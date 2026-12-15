@@ -54,7 +54,7 @@ class SnesAddressMode(Enum):
     )
 
 
-OPS_BY_MENUMONIC_THEN_MODE:dict[str, dict[SnesAddressMode, int]] = {
+OPS_BY_MNEMONIC_THEN_MODE:dict[str, dict[SnesAddressMode, int]] = {
     "clc": {
         SnesAddressMode.IMPLIED: 0x18,
     },
@@ -172,19 +172,19 @@ class SnesCompiler:
         Assemble an instruction that takes a 16 bit address.
 
         Args:
-            kwargs: "mneumonic", the instruction's name; "mode", the
+            kwargs: "mnemonic", the instruction's name; "mode", the
                     addressing mode; "address", the address
         """
         # Set ourselves up.
-        mneumonic:str = kwargs.get("mneumonic", "NOP")
-        mneumonic = mneumonic.lower()
+        mnemonic:str = kwargs.get("mnemonic", "NOP")
+        mnemonic = mnemonic.lower()
 
         mode:SnesAddressMode = kwargs.get("mode", SnesAddressMode.IMPLIED)
 
         address:int = kwargs.get("address", 0x0000)
         address_bytes:list[int] = self.helper_reorder_bytes(address, 2)
 
-        opcode:int = OPS_BY_MENUMONIC_THEN_MODE[mneumonic][mode]
+        opcode:int = OPS_BY_MNEMONIC_THEN_MODE[mnemonic][mode]
 
         # Put it all together.
         asm:list[int] = [opcode, address_bytes[0], address_bytes[1]]
@@ -197,13 +197,13 @@ class SnesCompiler:
         Assemble an instruction that takes a 24 bit address.
 
         Args:
-            kwargs: "mneumonic", the instruction's name; "mode", the
+            kwargs: "mnemonic", the instruction's name; "mode", the
                     addressing mode; "address", the low 16 bits of the
                     address; "bank", the top 8 bits
         """
         # Set ourselves up.
-        mneumonic:str = kwargs.get("mneumonic", "NOP")
-        mneumonic = mneumonic.lower()
+        mnemonic:str = kwargs.get("mnemonic", "NOP")
+        mnemonic = mnemonic.lower()
 
         mode:SnesAddressMode = kwargs.get("mode", SnesAddressMode.IMPLIED)
 
@@ -212,7 +212,7 @@ class SnesCompiler:
 
         bank:int = kwargs.get("bank", 0x00)
 
-        opcode:int = OPS_BY_MENUMONIC_THEN_MODE[mneumonic][mode]
+        opcode:int = OPS_BY_MNEMONIC_THEN_MODE[mnemonic][mode]
 
         # Put it all together.
         asm:list[int] = [opcode, address_bytes[0], address_bytes[1], bank]
@@ -226,7 +226,7 @@ class SnesCompiler:
         the processor state says it should be.
 
         Args:
-            kwargs: "mneumonic", the instruction's name; "mode", the
+            kwargs: "mnemonic", the instruction's name; "mode", the
                     addressing mode; "address", the value
         """
         status_reg = self.ram._cpu_registers._processor_status
@@ -249,19 +249,19 @@ class SnesCompiler:
                         width = 2
 
         # Swing it.
-        mneumonic:str = kwargs.get("mneumonic", "NOP")
-        mneumonic = mneumonic.lower()
+        mnemonic:str = kwargs.get("mnemonic", "NOP")
+        mnemonic = mnemonic.lower()
 
         mode:SnesAddressMode = kwargs.get("mode", SnesAddressMode.IMPLIED)
 
         # Certain mnemonics are always 8 bit.
-        if (mneumonic == "rep"):
+        if (mnemonic == "rep"):
             width = 1
 
         address:int = kwargs.get("address", 0x0000)
         address_bytes:list[int] = self.helper_reorder_bytes(address, width)
 
-        opcode:int = OPS_BY_MENUMONIC_THEN_MODE[mneumonic][mode]
+        opcode:int = OPS_BY_MNEMONIC_THEN_MODE[mnemonic][mode]
 
         # Put it all together.
         asm:list[int] = [opcode]
@@ -277,17 +277,17 @@ class SnesCompiler:
         Assemble an instruction that takes nothing.
 
         Args:
-            kwargs: "mneumonic", the instruction's name; "mode", the
+            kwargs: "mnemonic", the instruction's name; "mode", the
                     addressing mode
         """
         # TODO: Mode 1
         # TODO: Mode 2
         # TODO: Mode 3
-        mneumonic:str = kwargs.get("mneumonic", "NOP")
-        mneumonic = mneumonic.lower()
+        mnemonic:str = kwargs.get("mnemonic", "NOP")
+        mnemonic = mnemonic.lower()
 
         mode:SnesAddressMode = kwargs.get("mode", SnesAddressMode.IMPLIED)
-        opcode:int = OPS_BY_MENUMONIC_THEN_MODE[mneumonic][mode]
+        opcode:int = OPS_BY_MNEMONIC_THEN_MODE[mnemonic][mode]
 
         self.rom.inject_next([opcode])
 
@@ -295,7 +295,7 @@ class SnesCompiler:
         """
         Clear the carry flag.
         """
-        self.asm_assemble_implied(mneumonic="clc")
+        self.asm_assemble_implied(mnemonic="clc")
         self.ram._cpu_registers._processor_status.carry = 0
 
     def asm_lda(
@@ -334,7 +334,7 @@ class SnesCompiler:
             mask: the bits to clear
         """
         # Assemble.
-        self.asm_assemble_immediate(mneumonic="rep", address=mask)
+        self.asm_assemble_immediate(mnemonic="rep", address=mask)
 
         # Use what we know about the CPU to set it up.
         status = self.ram._cpu_registers._processor_status
