@@ -2,8 +2,9 @@
 Operands for assembly instructions of the MIPS I instruction set.
 """
 
-from enum import IntEnum, unique
-from functools import partial
+import enum
+import functools
+from enum import IntEnum
 from typing import Any
 
 from glorp.isa.mips_i.context.context import Context
@@ -70,7 +71,7 @@ class OpCode(IntEnum):
     XORI = 0b001110
 
 
-@unique
+@enum.unique
 class SpecialCode(IntEnum):
     """
     The function codes of the SPECIAL group: the bottom 6 bits of an
@@ -107,7 +108,7 @@ class SpecialCode(IntEnum):
     XOR = 0b100110
 
 
-@unique
+@enum.unique
 class RegimmCode(IntEnum):
     """
     The codes of the REGIMM group: the 5 bits in the rt field of an
@@ -279,7 +280,7 @@ class AddressOperand(Operand):
         raise NotImplementedError()
 
 
-OpOperand = partial(
+OpOperand = functools.partial(
     ConstantOperand,
     role="op",
     doc="operation code",
@@ -289,7 +290,7 @@ OpOperand = partial(
 operation code
 """
 
-RdOperand = partial(
+RdOperand = functools.partial(
     RegisterOperand,
     role="rd",
     doc="CPU register which receives the result (register destination)",
@@ -299,7 +300,7 @@ RdOperand = partial(
 CPU register which receives the result (register destination)
 """
 
-RsOperand = partial(
+RsOperand = functools.partial(
     RegisterOperand,
     role="rs",
     doc="CPU register used as operand (register specifier)",
@@ -309,7 +310,7 @@ RsOperand = partial(
 CPU register used as operand (register specifier)
 """
 
-RtOperand = partial(
+RtOperand = functools.partial(
     RegisterOperand,
     role="rt",
     doc=(
@@ -323,7 +324,7 @@ CPU register used as operand (register target - source/destination) or
 branch condition
 """
 
-ImmOperand = partial(
+ImmOperand = functools.partial(
     ConstantOperand,
     role="imm",
     doc=(
@@ -337,7 +338,7 @@ ImmOperand = partial(
 displacement
 """
 
-TargetOperand = partial(
+TargetOperand = functools.partial(
     AddressOperand,
     role="target",
     doc="jump target address",
@@ -347,7 +348,7 @@ TargetOperand = partial(
 jump target address
 """
 
-ShamtOperand = partial(
+ShamtOperand = functools.partial(
     ConstantOperand,
     role="shamt",
     doc="shift amount",
@@ -357,7 +358,7 @@ ShamtOperand = partial(
 shift amount
 """
 
-FunctOperand = partial(
+FunctOperand = functools.partial(
     ConstantOperand,
     role="funct",
     doc="function field",
