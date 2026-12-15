@@ -184,3 +184,30 @@ def test_every_python_keyword_is_a_keyword() -> None:
     """
     for word in keyword.kwlist:
         assert (types_of(word)[0] != TokenType.IDENTIFIER)
+
+def test_comments_change_nothing() -> None:
+    """
+    Checks that a comment makes no tokens, and that one on a line of its
+    own neither indents nor dedents, wherever it starts.
+    """
+    # The same program, with comments in every place one can be.
+    commented:str = (
+        "# first" + "\n" +
+        "def a():  # after a colon" + "\n" +
+        "# out at the margin, inside the body" + "\n" +
+        "        # too far in, with\ta tab and ( a bracket" + "\n" +
+        "    b(  # inside brackets )" + "\n" +
+        "    )" + "\n" +
+        "  # at a level nothing opened" + "\n" +
+        "# last, with no newline"
+    )
+
+    assert (types_of(commented) == types_of("def a():\n    b()"))
+
+def test_a_lone_carriage_return_is_refused() -> None:
+    """
+    Checks that a CR with no LF is an error, even in a comment. Python ends
+    a line at one, so skipping it would hide code.
+    """
+    with pytest.raises(SyntaxError):
+        types_of("def a():\n    b()  # comment\r    c()")

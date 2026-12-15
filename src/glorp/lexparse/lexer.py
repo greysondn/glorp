@@ -18,6 +18,14 @@ Token types a word must never become on its own. A word spelled like one of
 these ("indent", "eof" and so on) is an ordinary identifier.
 """
 
+NOTHING_ON_LINE:list[str] = [
+    "\n",
+    "#",
+]
+"""
+Characters that, first on a line, mean the line holds nothing.
+"""
+
 KEYWORDS:dict[str, TokenType] = {}
 """
 Every word that is a token type of its own, by spelling. Filled just below.
@@ -35,7 +43,8 @@ class Lexer:
     Layout follows Python's rules:
 
     - every line that holds something ends in a NEWLINE, the last one too;
-    - a line that holds nothing makes no tokens and moves no indentation;
+    - a line that holds nothing, or only a comment, makes no tokens and
+      moves no indentation;
     - inside brackets, line breaks and indentation mean nothing;
     - each level of indentation left gets a DEDENT of its own, whose value
       is the level it closes;
@@ -78,6 +87,11 @@ class Lexer:
 
         # Windows ends lines in CRLF, which means just what LF does.
         self.source = source.replace("\r\n", "\n")
+
+        # Python ends a line at a lone CR, even in a comment. Skipping one
+        # would hide whatever follows it.
+        if ("\r" in self.source):
+            raise SyntaxError("A carriage return without a newline!")
 
         # The first line has indentation to read, like any other.
         self._start_line()
@@ -153,6 +167,8 @@ class Lexer:
                 self._handle_newline()
             case " ":
                 self._skip_whitespace()
+            case "#":
+                self._skip_comment()
             case "(":
                 self._emit_single(TokenType.LPAREN)
                 self.bracket_depth += 1
@@ -324,7 +340,7 @@ class Lexer:
                     f"ln {self.line}, col {self.column}"
                 )
 
-            if (self.current_symbol != "\n"):
+            if (self.current_symbol not in NOTHING_ON_LINE):
                 self._handle_indent()
 
     def _handle_indent(self) -> None:
@@ -403,6 +419,17 @@ class Lexer:
                 column=self.column,
             )
         )
+
+    def _skip_comment(self) -> None:
+        """
+        Skip a comment, up to but not over the line break that ends it.
+        """
+        # The break is left, as it may have a line to end.
+        while (
+            (self.position < len(self.source)) and
+            (self.current_symbol != "\n")
+        ):
+            self._advance()
 
     def _skip_whitespace(self) -> None:
         """

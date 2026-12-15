@@ -172,3 +172,12 @@ def test_what_is_not_written_yet_says_what_and_where() -> None:
     """
     with pytest.raises(NotImplementedError, match="WHILE at line 3,"):
         parse("def a():\n    b()\n    while")
+
+def test_comments_are_not_statements() -> None:
+    """
+    Checks that comments around and inside definitions leave the tree as
+    it was.
+    """
+    tree:ast.AST = parse("# a\ndef a():\n    b()  # b\n# c\n    c()")
+
+    assert (outline(tree) == {"a": ["b", "c"]})
