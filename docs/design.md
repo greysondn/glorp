@@ -222,12 +222,27 @@ same rule as `replace` at the size of one instruction, for a function glorp
 does not own and does not want to replace whole. It names a place, says
 which instruction is expected there, says the change, and says why:
 
-- the expected instruction is **decoded under the state the map gives at that
-  place** and never compared as bytes. On the 65816 an instruction's length
-  depends on that state, so a missing state is asked for and not guessed;
-- the change is `no_op`, `call: NAME` (point it at a named function) or
-  `load: VALUE` (put a value in the same register). `no_op` is the
-  processor's own, and is padded to the instruction's length;
+- the expected instruction is **decoded under the state the site says**
+  (`m`, `x`, `db`, as `entry_state` does) and never compared as bytes. It
+  names the mnemonic and, for a jump, call or branch, **where it goes**; for
+  a change over several instructions it names each one's mnemonic. On the
+  65816 an instruction's length depends on that state, so a missing state is
+  asked for and not guessed;
+- the change is one of: `no_op`; `return` (`rts` or `rtl`, as the processor
+  returns from there); `retarget` (a jump in its own bank goes elsewhere);
+  `always` (a conditional branch becomes an unconditional one, same offset);
+  `load` (a load from an address becomes a load of a number, which may be a
+  named setting the caller gives at build time); `hook` (the instructions it
+  names become a jump to a named place, which does what they did and comes
+  back); `call` (a call goes to another named place); `operand` (the
+  instruction stays and names another address, which has to be reachable in
+  its addressing mode under the data bank said); `byte` (one data byte, with
+  the byte expected there); and `track` (nothing changes, and what is there
+  is checked). `no_op` is the processor's own, and is the padding of every
+  change that is shorter than what it replaces;
+- a hook's way back is named, not typed: the address after what it took and
+  where a branch it took went to are names the site gives (`site.next` and
+  `site.target`);
 - it is strictly in place. A change that is longer than the instruction is an
   error that says how many bytes short, as a replacement is. Nothing moves;
 - the receipt records the place and what was done, never the bytes;

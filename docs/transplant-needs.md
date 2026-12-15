@@ -1,179 +1,375 @@
-# What snesai needs that the plan does not have
+# What snesai needs that glorp does not have
 
-Written 2026-12-15 at `1ad8300`, after reading design.md, plan-review.md,
-handoff.md and data-formats.md, and snesai's `transplant.py`. It is a list of
-needs, each with what the docs say now, so that nobody has to guess whether a
-gap is known. **Everything here is proposed.** Nothing is decided until the
-author moves it into design.md.
+Written 2026-12-15 at `8953c41`, and rewritten the same day after reading the
+code on both sides. The first version of this page was made from the docs
+alone. Several of its needs were wrong, and some are now gone (see "What the
+first version got wrong"). **Everything here is proposed.** Nothing is decided
+until the author moves it into design.md, except the `site` action, which the
+author did decide.
 
-The user is `snesai`, the card game on Super Mario All-Stars. It lifts the
-Super Mario Bros. engine out of one cartridge and makes it run inside a
-cartridge of its own, and it injects stages into new space. It does that now
-with Python and hand-found sites (`src/snesai/transplant.py`). The point of
-this page is what glorp would have to add to do that job, so that snesai's
-version can one day be retired.
+How sure each statement is:
 
-As in the rest of glorp's docs, the numbers below are invented. The real ones
-are in snesai's notes.
+- **Read:** seen in the code, with the file named.
+- **Run:** done, on 2026-12-15. The only thing run is glorp's own suite
+  (1,848 tests passed, with `ruamel.yaml` on the path). glorp was never run
+  on anything of snesai's.
+- **Not found:** I looked and did not find it. It may exist where I did not
+  look.
 
-## What snesai does, in the terms glorp uses
+Addresses below are invented, as glorp's rules ask. snesai's real ones are in
+its own files.
 
-1. **Read banks out of one image and write them into a different image.** The
-   source is a LoROM cartridge with 32 KB banks. The target is a HiROM
-   cartridge with 64 KB banks and a bootstrap of its own in its first bank.
-2. **Keep every address, move only the bytes.** Bank `N` of the source goes
-   into the upper half of bank `N` of the target. The CPU sees the same
-   address, so no instruction in the engine changes for the move itself.
-3. **Renumber a few banks,** where the target is too small to hold them at
-   their old number, and change every reference to match.
-4. **Turn named places into something else:** no-op an instruction, point a
-   call at a shim in the target, or load a build-time value in place of a
-   read of battery RAM. There are some 40 places for the battery RAM alone.
-   Each is found by address, and the instruction there is decoded and
-   checked first.
-5. **Refuse a build if a list is incomplete.** A scanner finds every access to
-   battery RAM in the engine, and the build fails if one is not in the list.
-6. **Treat parts of the engine as data that runs elsewhere:** the sound
-   program for the SPC700 sits in the same banks.
-7. **Not write a file.** The segments are built in memory, handed to a loader
-   that writes them into the running cartridge, and cleared again afterward.
-8. **Take values from the caller.** The list's numbers come from a Python
-   argument at build time.
-9. **Inject new data into a new bank,** leaving the original alone, with
-   16-bit pointers into it that the engine reads with a bank it already has.
+## What snesai does, from its code
 
-## The needs
+Read in `src/snesai/`: `transplant.py`, `sram_sites.py`, `sram_scan.py`,
+`mechanics_sites.py`, parts of `loader.py` and `stage.py`, and
+`asm/api.inc` with the shims in `asm/states/play.asm`.
 
-Each row: what snesai needs, what the docs say now, and where it would fit.
-"Not planned" means that no document found says it will be built.
+1. **It copies banks out of one cartridge into a different one.** The source
+   is LoROM, 32 KB to a bank. The target is HiROM, 64 KB to a bank, built by
+   another tool (asar) around its own bootstrap. Bank `N` goes into the
+   upper half of bank `N` of the target, so the CPU sees the same addresses
+   and no instruction changes for the move. A few banks are renumbered
+   because the target is smaller, and one bank is copied to a new place for
+   two reads. The result is a list of `(file offset, bytes)` segments,
+   built in memory. Nothing is written to disk.
+2. **It then changes about 120 places** in what it copied, each found by
+   address and checked first by decoding what is there. The 35 engine
+   patches, 37 battery RAM sites and 47 mechanics sites are three lists of
+   one kind of thing (the next section says what kinds).
+3. **It refuses to build if a scan finds a battery RAM access that the list
+   does not cover,** or if the list names a place the scan does not find
+   an access at (`sram_scan.py`, called from `transplant.check_sram_coverage`).
+4. **It copies a block of the sound program** (code and data for another
+   processor, the SPC700) after checking its shape: four blocks, the third
+   at a stated place and length, a stated entry. Two lists are joined into
+   one, and a 111-byte routine is copied after checking its first
+   instruction.
+5. **It writes new data over the engine** and into a new bank: the
+   compiled stage's streams, with their 16-bit pointers repointed, and a
+   fill byte for the rest of the new bank.
+6. **It runs again for every stage the player is dealt.** The loader calls
+   `engine_segments` with that stage's patches and the build's settings and
+   writes only what differs into the running cartridge.
 
-| # | Need | Now | Fits |
-|---|---|---|---|
-| N1 | A second image: read from a source, write to a target with a different layout | **Not planned.** One game's files in, a patched copy out. `copy` takes bytes from the same game | new milestone, M6b |
-| N2 | An address-keeping relayout: source bank `N` to the visible half of target bank `N` | **Not planned.** The address space object is designed, with LoROM and HiROM "first" | M6b, on N11 |
-| N3 | HiROM, so that the target can be described | **Refused** by the platform. The handoff says so, and that M7's Frogger reference is HiROM too | M5 follow-up, M5b |
-| N4 | Move a bank to another number and rewrite every long reference into it | **Not planned.** M6 moves functions, one at a time | M6b |
-| N5 | A query on the reference graph: every reference whose target is in a range | **Partly.** M6 step 1 records each reference's source, target, form and whether it is known. A query, and a build gate on its result, are not stated | M6 step 1 |
-| N6 | A coverage gate: refuse the build when a reference into a range is not covered by the list | **Not planned.** `accept_possible_jumps` is the only gate | M6b, on N5 |
-| N7 | A site: change one decoded instruction in a function glorp does not own | **Decided** (2026-12-15, the author): the action `site`, written in design.md under "Actions". Not built | M6b, and in place so it can come first |
-| N8 | Retarget one reference to a name, without moving what it pointed at | **Not planned.** M6 step 5 rewrites references only as part of moving an entry | M6b |
-| N9 | Names that come from outside: shims in the target, written in another assembler | **Not planned.** Names come from the map. snesai's are in an `.inc` file | M6b |
-| N10 | A region that is code for another processor (the SPC700), skipped by the decoder and the scans | **Open.** "SPC700: no instruction set." Needed by M7 as well | M5b, region kind |
-| N11 | A region as the unit of work: "these banks are code, entered here, in this state" | **Not planned.** The map is functions. A whole engine is hundreds of kilobytes | M6, M6b |
-| N12 | Output as segments (target address and bytes), not only files, written to a live cartridge and cleared | **Partly.** SNI is named as a transport. Clearing is not stated | M3 transport, M6b |
-| N13 | The build callable from Python, with named values from the caller | **Unknown.** The docs describe the command. I did not find a statement that the same build is a library call | M3, M6b |
-| N14 | A whole new cartridge: header, size, map mode, battery RAM size, checksum | **Partly.** "A patched cartridge's checksum is left wrong". Growing an image is "a separate, later piece" | M5b |
-| N15 | Move a data blob to a new place and repoint its 16-bit users, leaving the original | **Partly.** "Data references" is a hole, due M6, and M6 step 4 adds a `pointer` annotation. Moving data and not only code is not stated | M6 |
-| N16 | An acceptance test that is not a made-up game | **Not planned.** The rules say tests use traces | M6b, needs the author |
+What it does not do, and glorp is not being asked to: the bootstrap and the
+shims (assembled with asar), choosing and cutting stages, and the loader.
 
-### N7, the site action (decided, not built)
+### The kinds of change (read, `transplant.py` and `mechanics_sites.py`)
 
-design.md says that a patch which turns instructions into no-ops to disable a
-check "is a function rewrite in disguise" and should become a real
-replacement. For a function glorp owns, that is right. snesai's case is the
-other one: an engine of hundreds of kilobytes, and some 40 single
-instructions in it to change. Replacing 40 whole functions to change 40
-instructions is not what anyone would want, and lifting them to do it brings
-every risk in the handoff.
+| Kind | What it does to the instruction(s) at the place | Count (all lists) |
+|---|---|---|
+| no-op | all bytes become `nop` | 3 + 15 + 8 |
+| return | first instruction becomes `rts` or `rtl`, the rest `nop` | 7 |
+| retarget a jump | `jmp` to another place in the same bank | 1 |
+| always | a conditional branch becomes `bra`, same offset | 1 |
+| immediate | a load from a long address becomes a load of a number, padded with `nop`. The number is a **named setting** the caller gives | 22 + 2 |
+| hook | one or more instructions become a `jml` to a shim, padded with `nop`. The shim does what they did and `jml`s back | 11 + 6 |
+| call | one `jsl` is pointed at a shim, or at a bare `rtl` | 4 + 1 + 6 exits |
+| operand | the instruction stays, and so does what it does, but it names another address | 11 |
+| byte | a data byte, with the byte expected there | 16 |
+| track | nothing changes, but what is there is checked, so that a list "knows" it | 5 |
 
-**Decided, and written into design.md (named `site`, because `patch` already
-means what, to what and when).** The proposal, as it was put to the author:
-an action of its own, that is the same rule as
-`replace` at the size of one instruction. It names an address, says the
-instruction expected there as decoded (never as bytes), says the change
-(`no_op`, `call: NAME`, `load: VALUE` into the same register) and states why.
-It is strictly in place, so it is the first level of injection and costs
-nothing in M6. A change that is longer than the instruction is refused, as a
-replacement is. Written so, it is the stated intent the design asks for, and
-the receipt records the place and never the bytes.
+Every one checks the **mnemonic**, most check where a jump or call **goes**
+(its decoded target), a hook checks the **mnemonics of every instruction** it
+takes, and the ones in code that changes width are decoded **under the
+accumulator width** they say (`wide`).
 
-Widths matter: the length of an instruction on the 65816 depends on the
-state at that address, so the expected instruction is decoded under the state
-the map gives there, and a missing state is asked for, not guessed.
+## What glorp has, from its code
+
+- **One platform per project.** `Project.platform` is one machine, and its
+  files are given by SHA-1 (read, `project.py`, `image.py`).
+- **Address-keeping is already expressible.** An `image.Segment` is any run
+  of any file at any address, so "bank `N` of the source at these file
+  positions" is a segment. (Read, `image.py`.)
+- **A function replacement** needs an entry with an extent and a body, writes
+  it over the extent, and fills the rest with something that stops the
+  processor (read, `patcher._replace`). It refuses what a known entry lands
+  in the middle of.
+- **A variable** is bytes at a span, with a condition and guards. The docs
+  say a value to *expect before writing* is written `original`, but I found
+  no check of an expected value in `patcher._set_variable` (not found).
+- **State on the 65816:** `m`, `x`, `e`, `db`, `dp`, carried through code,
+  and a map annotation `entry_state` that may say them "inside one" function
+  (read, `isa/w65816/state.py`, data-formats.md).
+- **Jump finding** follows one mapped function at a time from the places the
+  map says are entered, by the state it is given (read, `jumps.Walk`).
+- **Data copied from the user's copy,** inside a body: `ASTData` with a
+  `source` span, which `Layout._copy_of` reads from the original (read).
+- **Platform hooks:** `Platform.loaded(data)` says where a file's banks
+  show, `place()` says which addresses are one place, including that work
+  RAM shows in the low addresses of every bank (read, `snes/platform.py`).
+- **An in-memory result:** `Patcher.apply()` returns a `State` whose
+  `current` is every file's bytes (read). `output.Build.save` is what writes
+  to disk, with a receipt.
+
+## What is missing, in the order it blocks
+
+### 1. Two images in one project
+
+**snesai:** reads one cartridge, builds into another. Both have the same
+bus addresses with different bytes.
+
+**glorp:** `Project` has one `platform`, and `Platform.loaded` gives every
+file's banks as plain bus addresses (bank `None`). `image.add_segments`
+refuses two files at one address, and its message says an overlay has to be
+a bank of its own (read, `image.py`, `snes/platform.py`). The way an overlay is
+a bank, `meta.banks` with `loaded_from`, is for PlayStation overlays, and
+`project._check_unbanked` refuses an address that does not name its bank
+where banks load.
+
+**Needed:** a way to say "this file is the source" and "this file is the
+target", with their own layouts, so that an address says which it means. The
+smallest reading of the existing design is that each image is a bank
+namespace: `Platform.loaded` takes the name to put in each address's `bank`.
+I did not check what that does to `names`, `jumps` and `lowering`, which
+all hold addresses.
+
+### 2. A target that is not an original
+
+**snesai:** the target is built by asar and has no checksum that is shared,
+and the engine goes into space of it that is empty or overlay.
+
+**glorp:** every file a patch touches is one of the user's originals, given
+and known by SHA-1; `State` copies them (read, `patcher.State`,
+`output.started`).
+
+**Needed:** a target that is made, not given: an empty image of a stated size
+and fill, or a segment list with no file at all (see 5), whose free space is
+declared in the map so that placement is checked against it.
+
+### 3. HiROM, for the target
+
+**glorp:** `Platform.loaded` raises `NotImplementedError` for any layout but
+LoROM, and the platform's docstring says LoROM only (read). My
+`snes.memory.rom_offset` does HiROM, and is not wired in. The handoff lists
+HiROM, ExHiROM and LoROM past 4 MB as refused, and says M7's Frogger
+reference is HiROM too.
+
+**Needed:** `loaded` and `place` for HiROM, with the same address rules.
+
+### 4. Site edits (the `site` action, now decided)
+
+**snesai:** about 120 sites of the ten kinds above, in unmapped engine code.
+
+**glorp:** nothing works on one instruction inside code it does not own.
+`replace` needs a mapped function; variables are bytes.
+
+**Needed.** design.md's `site` section now says it. In short:
+
+- **Expected, by decoding:** mnemonic, **and where it goes**, and for more
+  than one instruction **each mnemonic**, under a stated state (`m`, `x`,
+  `db`). The state is *said* at the site, as `entry_state` already does. It
+  does not have to be found by following code.
+- **Changes:** at least those in the table: no-op, return (`rts` or
+  `rtl`, as the call form is), retarget a jump in its bank, always, immediate
+  (with a named setting), hook, call, operand, byte (with the byte
+  expected), and track (check, change nothing).
+- **Length rules:** the new code may be shorter, padded with `nop`, and is
+  an error when longer. `nop` is the padding, and not the "stops loudly"
+  fill that `replace` uses, because a site is in the middle of code that
+  goes on.
+- **`operand` is checked for reach:** a 16-bit absolute operand is read
+  through the data bank, so a new address has to be reachable from `db`
+  (snesai relies on work RAM showing in the low addresses of every bank).
+  glorp's `place()` already knows which addresses are one place, so it can
+  answer this.
+- **A name is as good as an address** for where a hook, call or jump goes
+  (see 6).
+
+### 5. Output as segments
+
+**snesai:** wants `(file offset, bytes)` runs for what was built, each time.
+
+**glorp:** `Patcher.apply()` returns whole files in `State.current`. What is
+written is recorded as `Written` (place and span, no bytes). I found no call
+that says "what differs, as runs" (not found).
+
+**Needed:** the result as a list of runs of the target, and no folder.
+
+### 6. Names from outside, and what a hook returns to
+
+**snesai:** the shims are assembled elsewhere, at fixed slots whose
+addresses live in `api.inc`. A hook's shim does the displaced instructions
+and then `jml`s to **addresses hand-written in the shim**: the next
+instruction, or a branch's target. I read two such shims. Getting either
+wrong is silent.
+
+**glorp:** names come from the map, in YAML (`project._take_symbols`). I
+found no way to bring in names from another tool.
+
+**Needed:**
+- **imports:** a plain file of names and addresses, which snesai can write
+  from its own definitions, read as part of the map;
+- **names for a site's own exits:** `site.next` (the address after what a
+  hook took) and `site.target` (where a branch went), usable in the shim, so
+  that nobody types the address;
+- **proposed, not needed to match snesai:** a hook that moves the displaced
+  instructions into a trampoline and returns by itself. It is the safer form.
+  It needs relocation of what is taken, and refusal where the instruction
+  cannot be moved (a relative branch out of range).
+
+### 7. Build-time values, and a build that Python can run again
+
+**snesai:** builds for each stage with that stage's bytes and the settings
+the caller names, in one process, many times.
+
+**glorp:** a project is read from files on disk (`Loader(path)`), and a
+patch's value is in the YAML. `Patcher.__init__` runs
+`_check_known_entries` each time. I did not measure the time.
+
+**Needed:**
+- a project built in memory, or values given as arguments of a build;
+- **analysis once, apply many:** what is learned about the original (what
+  jumps where) is kept and reused, and only what the values change is
+  checked again. Without it each stage pays for the whole walk.
+
+The classes (`Loader`, `Project`, `Patcher`, `State`) are importable now, so
+this is not a command line gap, but nothing says the call is supported.
+
+### 8. The coverage gate
+
+**snesai:** `sram_scan.py` finds every access to a range of addresses in the
+code, by following the code from its entries **and sweeping the rest
+linearly** (which finds data that only looks like code). It says what each
+finding is: a **direct** 24-bit address in the range, a **block move** with a
+bank in the range, or **indirect** (through a pointer, and cannot be judged).
+The build fails on a direct or block access the list does not cover, and on
+a list entry with no access there. A list of places that are data, not code
+(`not_sram`), settles the false hits.
+
+**glorp:** nothing finds references by their target. `jumps` follows
+**jumps** in mapped functions. The reference graph is M6 step 1 and is not
+started, and the handoff says the walks in `decoder` and `jumps` are
+separate and wrong in places (S1 to S5).
+
+**Needed:**
+- a query: every instruction, in these ranges, whose address, or block move
+  bank, is in this range, with what it is (direct, move, indirect);
+- the linear sweep for what the flow does not reach, with a way to say "this
+  is data";
+- **a gate that fails a build on a finding nobody accounted for,** and on an
+  account with no finding;
+- **indirect accesses are only reported.** snesai clears them by watching
+  the range while the game is played. That is an emulator, which glorp's
+  rules do not allow yet. The gate has to say so and not pretend.
+
+### 9. Copying banks, and checking what was copied
+
+**snesai:** copies whole banks, and checks the sound program's shape and a
+routine's first instruction.
+
+**glorp:** `copy` is accepted and does nothing (data-formats.md, handoff).
+A body can include data from the user's copy by span (`ASTData.source`),
+which is bytes in a function and not a bank.
+
+**Needed:** a copy of a range of the source to a place in the target, at the
+same address or another. It is checked first: by length, and for long
+ranges by a checksum of the range, which design.md allows (short
+checksums are what it forbids). Where a range is the other processor's
+program, a shape check by name is wanted (see 10). **Where it came from is
+never put in a file that is shared.**
+
+### 10. A region that is another processor's
+
+**snesai:** a sound program for the SPC700 sits in the same banks, copied
+as data and sent to the sound chip.
+
+**glorp:** the SNES platform has the 65816 only. `entries.Reader._check_isa`
+refuses a function whose `isa` is not the machine's, so there is no way to
+name a function of another processor, and no SPC700 table. A range that is
+not a function has no `processor` at all (not found). The handoff's M5 row says "no
+instruction set", and that M7's sound needs an answer.
+
+**Needed for transplant:** only that such a range can be named, copied, and
+left out of every walk and scan. **Needed for M7:** the instruction set.
+
+### 11. Data written into a new bank, and its pointers
+
+**snesai:** a stage is bytes in a new bank, with pointers repointed, and
+the engine's bank byte for it changed (an operand).
+
+**glorp:** variables set bytes in the files. Pointers in data are a hole in
+plan-review.md, due M6, and M6 step 4 adds a `pointer` annotation.
+
+**Needed:** nothing beyond 2, 4 (operand), 7 and the pointer annotation. A
+stage compiler stays in snesai, and glorp is given its bytes.
+
+## What the first version got wrong
+
+- **A relayout that keeps addresses** (old N2) is not a separate feature. A
+  `Segment` already maps any address to any file position. It needs 1, 2 and
+  3.
+- **Renumbering banks** (old N4) is not a feature either. snesai does it by
+  listing nine operand sites and one copy. What makes it safe is the gate in
+  8 (no reference into the old number is missed).
+- **A region as the unit of work** (old N11) is needed by the copy and the
+  scan, not by the sites, which are single instructions in unmapped code.
+- **The header and checksum of a patched cartridge** (old N14) does not
+  matter here: the transplant writes into the overlay of a running cartridge
+  whose header is snesai's. It matters to glorp's own patching.
+- **The site change list** in design.md had three kinds (no-op, call, load)
+  and now has the ten that snesai uses.
+- **Acceptance by byte equality** was right, and its cost was understated:
+  every one of the 120 sites needs its expectation written in glorp's
+  terms, and most need a name that exists first (6).
 
 ## Changes to the plan
 
-### Before M6 (not new, but the order matters)
+All proposed.
 
-- Fix S1 to S7, as the handoff proposes. N5 and N6 stand on the same graph
-  that fixes them.
-- **Decide about an emulator.** N16 and M6's own "done when" both need one. I
-  see no way to say that a transplant works without it.
+### Before M6
 
-### M5b: the 65816 for a whole cartridge (new, small, before M6)
+- **Fix S1 to S7.** The gate (8) and the site checks both stand on the walk
+  that S1 to S5 are about.
+- **Decide about an emulator.** It is the only way to clear indirect
+  accesses (8), and the milestones' "done when" need it.
 
-**Proposed.** Done when a made-up HiROM cartridge can be described, read
-and written, and its header and checksum come out right:
+### M5b: images (new, before M6)
 
-- HiROM, ExHiROM and LoROM past 4 MB are accepted (N3), with the address
-  space object from design.md converting in both directions;
-- header and checksum written, battery RAM size and map mode settable (N14).
-  The code for the header and checksum exists in `glorp.snes.header` and is
-  checked against real images, but it is not wired to the output;
-- a region kind for code of another processor, which the decoder, jump check
-  and scans leave alone (N10);
-- `snes.ram` is retired or rebuilt. Nothing uses it, and it is wrong.
+Done when a made-up LoROM source and a made-up HiROM target can be named in
+one project, with their addresses told apart, a copy of a bank from one to the
+other can be checked, and the result comes out as runs:
 
-### M6: repoint, with two changes
+- two images in one project (1) and a made target (2);
+- HiROM in `loaded` and `place` (3);
+- the result as runs (5);
+- names from outside (6, imports);
+- a project built in memory, and a build with arguments (7).
 
-- **Step 1 (the graph) also gets a query and a gate** (N5): every reference
-  whose target is in a range, with its form and whether known, and a way to
-  fail a build on one that is not accounted for. This is small if the graph
-  is built for it and awkward if it is added after.
-- **The unit may be a region** (N11): "banks 3 to 12 are code of this
-  processor, entered at these places in this state". A function map for a
-  whole engine is not wanted, and the decoder reads straight on past returns
-  today (the handoff's M2 row), which is the wrong behaviour for a region
-  that is mostly code. The region should be walked from its entries and the
-  rest reported as unreached, not decoded.
-- **Step 3 (`copy`) takes a region** and can name a *source image* (N1).
-- **Step 4 (moving) can move data,** with its pointers (N15).
+### M5c: sites (new, before M6)
 
-### M6b: transplant (new milestone)
+Done when the ten kinds work, each on made-up code, each refused when the
+expected instruction is not there. They move nothing, so they need nothing
+from M6 (4, 6).
 
-**Proposed.** Between M6 and M7, because M7's NES and Game Boy work needs the
-same two pieces (a second image, and sites in code that glorp does not own).
+### M6: repoint
 
-| | Milestone | Done when |
-|---|---|---|
-| M6b | Transplant | a made-up LoROM game, entered from a made-up HiROM host, runs on the trace with its banks at their old addresses and its listed sites changed. On the author's machine, snesai's own engine banks come out of glorp byte for byte as they come out of `transplant.py` |
+- **Step 1, the graph, also answers 8:** the query, the sweep, the gate. It
+  is cheaper built in than added.
+- **Step 3 (`copy`) copies a range to another image** (9).
+- **Step 4 (moving)** moves data too, with pointers (11).
 
-What it is made of:
+### M6b: transplant (new, after M6)
 
-1. **A second image** (N1). A project names a source and a target, each with
-   its own layout. `copy` and `use` say which.
-2. **A relayout that keeps addresses** (N2), and one that renumbers (N4), both
-   as one rule and not as a set of moves. The renumbering rewrites every
-   reference into the bank, as M6 step 5 does for an entry, and the coverage
-   gate proves there is none that it missed.
-3. **The `patch` action** (N7), and a retarget of one reference to a name
-   (N8). A site list is a data file in the same shape as the others: no
-   bytes, only places, the expected instruction and what to do.
-4. **Names from outside** (N9): an imports file of plain names and addresses,
-   so that a call can be pointed at a shim that something else assembled.
-5. **A coverage gate** (N6): "no reference into this range may be left out of
-   the list", failing the build and printing each one that is. snesai's
-   scanner is the reference for what it must catch.
-6. **Output as segments** (N12) and a build that Python can call with named
-   values (N13). The command stays, over the same call.
-
-The acceptance test (N16) is the only one that cannot use made-up data. It
-**must run on the author's machine only,** reading the user's own copy, and
-nothing it reads or writes may go into any repo. snesai's `rom_leak_check.py`
-is the check before any commit.
+Done when, on the author's machine only, glorp builds from the user's copy
+the same segments that `transplant.py` builds, byte for byte, for a stage and
+for the default. Nothing it reads or writes may go into any repo (snesai's
+`rom_leak_check.py` is the check). Made-up data is the rest of the test, as
+the rules say.
 
 ### M7: unchanged, with a note
 
-M7's sound work needs the SPC700 (N10), and its Frogger reference is HiROM
-(N3). Both are done by M5b if M5b is done.
+It needs the SPC700 (10) and HiROM (3).
 
 ## What I did not check
 
-- I did not read `project.py`, `patcher.py` or `layout.py` for what they do
-  now beyond their docs. A need marked "not planned" may be half there in
-  code.
-- N13 may already be true. The command could be a thin layer over a Python
-  call. The docs do not say so.
-- I assumed one build per target. snesai also builds state blobs and a
-  bootstrap with asar, and glorp is not expected to replace that.
-- The size of M6b is a guess. N1, N2 and N4 are the parts that could grow.
+- That glorp's `names`, `jumps` and `lowering` hold up when two images share
+  addresses (1). I read where addresses are created and did not read all
+  that uses them.
+- How long a build takes on a whole engine (7). Nobody has run one.
+- Whether the patcher checks an expected value before writing a variable. The
+  docs say it should, `_set_variable` does not, and I did not search the rest
+  of the file.
+- `overlays.py`, the loader's SNI side and `stage.py`'s compiler, beyond the
+  parts named. They are snesai's and may hold a need I did not see.

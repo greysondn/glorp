@@ -58,6 +58,7 @@ ends in a test.
 
 The `snes.ram` rows above are left: nothing in M5 uses that code.
 
-**Proposed, not agreed:** [transplant-needs.md](transplant-needs.md) lists
-what snesai needs that this table does not have, and suggests a small M5b
-before M6 and an M6b (transplant) between M6 and M7.
+**Proposed, not agreed:** [transplant-needs.md](transplant-needs.md) lists,
+from a reading of both codebases, what snesai needs that this table does not
+have. It suggests M5b (images) and M5c (sites) before M6, and M6b
+(transplant) between M6 and M7. The `site` action in design.md is decided.
