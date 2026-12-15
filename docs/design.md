@@ -266,10 +266,10 @@ now.
 - **free**: these bytes may be written over.
 
 They are not opposites. A function can have a fixed entry and a body that is
-free to be laid out anywhere. **Open:** the default. The intent is that an
-entry with no flag is treated as fixed, because a wrongly fixed entry fails
-loudly at once ("does not fit") and a wrongly moved one fails quietly later.
-That should be confirmed before it is written into the loader.
+free to be laid out anywhere. **Decided (2026-12-15, the choice
+delegated):** an entry with no flag is treated as fixed, because a wrongly
+fixed entry fails loudly at once ("does not fit") and a wrongly moved one
+fails quietly later.
 
 ## Looking functions up
 
@@ -882,6 +882,148 @@ The PlayStation is a special case in another way. It runs code out of RAM, so
 writing code is possible, and the first need is to alter what is already in
 RAM. So the first MIPS back end writes into RAM through a transport, and
 rebuilding a disc image is not part of proving the toolchain.
+
+## Putting code into a game
+
+**Decided (2026-12-15: the checksum by the author, the rest delegated).
+Not built yet.** These were the holes in the way of M3. The spellings are in
+[data-formats.md](data-formats.md).
+
+### Which game this is
+
+- **A file is known by the SHA-1 of all of it** (the author's choice; it is
+  what game databases publish). Its name does not matter.
+- A game's data lists its releases, and each release its files. The files
+  that a person gives choose the release. A file that matches none is
+  refused, and the error shows the SHA-1 it has. There is no way past this,
+  as every address rests on it.
+- With more than one release, every entry that has an address says which
+  releases it is for, under `versions`. An address never carries from one
+  release to another silently.
+- A file that glorp patched is known by its receipt (below), so patching
+  it again still knows which game it was.
+
+### What comes out
+
+- **What is shared is the project**: maps, bodies and patches. It holds
+  none of the game. There is no binary patch format, as a difference of
+  bytes can carry the game's own code (`original` values and `source`
+  ranges put it there).
+- **What is built is patched copies of the user's files**, in a folder of
+  their own, and a receipt beside them. An original is never written to.
+  These stay on the user's machine.
+- The files stay the size they were. Growing an image and handing out banks
+  come with chaining and repointing. A checksum inside a format is for that
+  machine's package to fix, and a PS-X EXE has none. Putting a file back on
+  a disc is not glorp's job.
+- An address that is in no file (`.bss`, RAM filled as the game runs) is
+  refused when building files, and says so.
+
+### How it is run
+
+`glorp` is a command: `identify`, `list`, `apply`, `status` and `decode`.
+
+- A **project** is a data file that may include others and name files of
+  bodies. One patch in a file by itself is a project too, if it includes
+  the map it talks about.
+- **Applying is one fold over patches.** One command with three patches
+  makes the same bytes as three commands with one each, in the same order.
+  Several projects are the same fold, in the order given.
+- The receipt records the originals' checksums, what came out, and what
+  each patch wrote (where, never the bytes). Applying again carries on from
+  it, after checking that nothing changed the files in between.
+- **All or nothing per command.** One bad patch and nothing is written.
+- Applying what is already applied changes nothing. A variable may be set
+  again and the later wins. Anything else landing on a replaced function is
+  an error that names both patches. To take a patch out, build again from
+  the originals without it.
+- After each patch the functions patched so far are checked again against
+  memory as it now is, as a new neighbour can break a hazard rule.
+
+### How sure free space is
+
+Four grades, weakest first:
+
+| Grade | Means |
+|---|---|
+| `doubtful` | a candidate near code that runs rarely, or with nothing said |
+| `unobserved` | never seen touched in recorded play |
+| `unreached` | shown that nothing can reach it |
+| `certain` | the machine never uses it, or we moved out what was there |
+
+Code asks for `unreached`. A patch may accept less, by saying so itself,
+and the receipt keeps the grade it was given. An entry with no grade is
+`doubtful`, so leaving it out can never make space safer. Free space that
+overlaps something the map knows is an error.
+
+### What a person has to assert for a replacement
+
+- **inner entry**: a place inside code that is entered from outside.
+- **jump table**: where entries are that point into code. They are read
+  from the user's copy. A table belonging to a function (`owner`) goes
+  when that function is replaced.
+- **no return**: a routine whose callers are never come back to, as with
+  inline-table jump engines. What follows such a call is not code unless
+  something else says so.
+
+Glorp finds the direct jumps and branches into a replaced extent itself,
+and they are errors. Where the "jump" is really data, `inline_data` there
+says so. What it cannot see (a computed address, code it was not given) is
+why the annotations exist.
+
+### Names
+
+A map's name stays what a person wrote. Its name in source is worked out
+by one rule: each run of what cannot be in a name becomes one `_`, none is
+left at the ends, a leading digit gets `_` before it and a reserved word
+gets `_` after it. `game state` is `game_state`. Two that come out the same
+are an error that asks for a `symbol` on one of them. `glorp list` shows
+both names.
+
+### What a patch is
+
+**What** (a name in the map), **to what** (a named value, a number, bytes,
+`original`, or a body) and **when** (a condition). A variable's guards and
+a patch's condition both have to hold. They are one grammar and two facts.
+A function entry whose action is `replace` is a patch by itself.
+
+A file is built before the game runs, so there `always` applies, `never` is
+skipped, and a condition that has to look at memory is an error: it needs
+a running game.
+
+### Writing to a running PlayStation
+
+The rule is the author's: anything may be rewritten except the code and
+data that are in use. SNESAI's bootstrap shows the way: **hold execution
+in a known place while the writing is done.** A console adds three facts
+(psx-spx, "i-Cache" and "FlushCache"):
+
+- a store does not change the instruction cache, so old code goes on
+  running until the cache is flushed;
+- the kernel's FlushCache can hang if an interrupt comes while it runs;
+- DMA goes on with interrupts off, so an overlay can change underneath.
+
+So there is a **parking stub**, a small routine of ours that the game calls
+once a frame from its main loop, never from an interrupt:
+
+1. the host writes a ticket in the mailbox and waits;
+2. the stub turns interrupts off, saves every register on the stack, says
+   where the stack is, echoes the ticket and waits;
+3. the host checks that each place holds what it expects (which is also
+   the check that the right overlay is loaded) and that nothing on the
+   stack points inside code it will replace;
+4. the host writes, reads it back, and clears the ticket last;
+5. the stub flushes the cache, turns interrupts on and goes on.
+
+If the host gives up before writing, it clears the ticket and nothing has
+changed. If a write fails, it puts back what was there before it lets go.
+If it cannot, it leaves the game parked and says so, as stopped is better
+than half written.
+
+The stack check cannot see a second thread or an address kept in a
+variable. Those are for the person who chooses the hook. The stub gets in
+through a patched file or a save state. It cannot safely install itself
+into a game that is already running.
 
 ## What is known about memory
 
@@ -1499,11 +1641,7 @@ For now, and each can be added when something needs it:
 - The least length of data that may have a shared checksum.
 - The parts of [intermediate-language.md](intermediate-language.md) marked
   proposed: the verifier and the portable level's details.
-- Whether an entry with no `fixed_entry` flag means fixed. (Intended: yes.)
 - Folding an address-building pair, or noting it. (Leaning: note.)
-- Whether guards in the map and conditions in patches are one grammar. They
-  are used the same way now, and mean different things (see
-  [data-formats.md](data-formats.md#guards-and-conditions)).
 - Exactly what the descriptions in the variable map should say; Archipelago
   needs them as much as glorp does.
 - Specialise or demand one stated truth when decoding state is ambiguous at a
@@ -1514,5 +1652,3 @@ For now, and each can be added when something needs it:
   how a checkpoint list is verified.
 - Register shims: a registry keyed by source and target, or one-off; one per
   game, or parameterised quirks.
-- How grades on free candidates are written down, and what each kind of
-  injection demands.

@@ -18,17 +18,9 @@ delete it here. When this page is empty, delete the page.
 
 | Hole | Why it matters | Needed by |
 |---|---|---|
-| Identity of the input image | every address is wrong on another revision, and `original` values rest on it; functions have no `versions` | M3 |
-| Output | no patch format, checksum fix-up, ROM growth or bank allocation | M3 |
-| How a person runs it | no project file, command or order of loading | M3 |
 | Data references | moving code misses pointers held in data, which the graph never sees | M6 |
-| Free-space grades in the file | the design requires grades and the format has only `free` | M3 |
-| Annotations: no return, inner entry | inline-table jump engines never return after the call; `replace` must know inner entries | M3 |
 | Interrupts | who may clobber what, re-entry, widths on entry | M5 |
-| Writing live PS1 code | the instruction cache can hold the old code, the write can land mid-execution, and overlays reuse addresses | M3 |
 | Feasibility gate | "can outrun the original" is false for measured double-speed GBC games; load decides | M7 |
-| Map names that are not names in source | maps have names like `game state`, and a reference cannot spell a space or a keyword | M3 |
-| Patch shape | the example names no variable, and calls its condition a guard | M3 |
 
 ## Where the code differs from the plan
 

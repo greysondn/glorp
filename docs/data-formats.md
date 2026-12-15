@@ -2,7 +2,10 @@
 
 What the data files hold and why. The reasons for the design are in
 [design.md](design.md); this page is about the files. Nothing here reads
-them yet: the format is agreed, the loader is not written.
+them yet: the format is decided, the loader is not written.
+
+Every file has the same shape, whichever layers are in it, and any of them
+can be a project.
 
 There are three kinds of file content, and they are different layers of one
 thing:
@@ -24,6 +27,11 @@ A file begins with a `meta` block saying which game and machine it is for.
 meta:
     game: <name>
     platform: <machine>
+    versions:
+        usa:
+            files:
+                main: <SHA-1 of the whole file, 40 hex digits>
+                OVERLAY.BIN: <SHA-1 of that file>
     load_extra:
         - <processor>
         - <middleware or BIOS entries to load>
@@ -40,20 +48,39 @@ meta:
             free:
                 - start: 0x10000
                   end: 0x20000
+                  grade: unreached
+                  evidence: <how that is known>
     defaults:
         byte_order: little
         format: hex
 ```
 
+- `versions` is the game's releases. A file's key is what a bank's
+  `loaded_from` calls it, and is not a file name. `glorp identify` prints
+  the line to paste.
+- `grade` is `doubtful`, `unobserved`, `unreached` or `certain` (see
+  design.md, "How sure free space is"). None is `doubtful`.
 - `load_extra` names further sets of definitions to bring in: a processor's
   conventions, a middleware library's functions, a BIOS.
 - `workspaces` are the places memory lives in (RAM, ROM). `regions` split
   one into stretches. **`labeled`** regions are known to hold something and
   **`free`** regions may be written over. An `end` is exclusive, one past
   the last address, and must come after its `start`.
-- The map's own `domain` (for example `MainRAM`) and the header's workspace
-  and region are one idea written two ways: a space, divided into regions.
-  The two spellings should be made to agree.
+- The map's own `domain` (for example `MainRAM`) is an older spelling of
+  `space`, and both are accepted.
+
+## A project
+
+```yaml
+include:
+    - game.yaml
+bodies:
+    -   file: better.glorp
+        namespace: main
+```
+
+Paths are from the file they are written in. What is included is read
+first, and once. A name defined twice is an error.
 
 ### Addresses in a file
 
@@ -61,7 +88,7 @@ An `address` is written as a disassembler or an emulator shows it (see
 design.md, "The one address type"). Nearly every entry needs nothing more.
 An entry may add `space` (or the map's older `domain`) when it is not on the
 main bus, and `bank` when it is in an overlay or a switched bank. Banks are
-declared once, in `meta`. The key names are provisional:
+declared once, in `meta`:
 
 ```yaml
 banks:
@@ -88,9 +115,12 @@ The map keeps the format already in use. The parts glorp reads are:
 | `values` | optional names for particular values |
 | `guards` | when it may be read or written |
 
-Other fields in existing files (`readonly`, `default`, `aliases`, `versions`)
-are ignored, apart from `versions` being how a game's different releases
-get different addresses.
+`symbol` gives the name in source where the one worked out will not do
+(see design.md, "Names"). `versions` is how releases differ: what is under
+the release's name is laid over the entry. It works the same on functions,
+annotations, banks and free space, and is required on them all when a game
+has more than one release. `readonly: true` is the guard `never`. Other
+fields in existing files (`default`, `aliases`) are ignored.
 
 - **`values`** are written name first, then the number. Some existing entries
   have the number first; they should be turned round, and a loader may build
@@ -153,9 +183,9 @@ variables that stays as it is.
 ## Functions
 
 A new kind of entry, in the same file as the variables. The fields below
-are agreed in meaning; `isa`, `convention`, `returns`, `fixed_entry`,
-`equivalent_to`, `machine_specific` and `fingerprint` are provisional
-*names*, to be settled when the loader is written.
+are agreed in meaning. A key that is not here is an error, as a misspelt
+one would be a fact silently lost. `fingerprint` and `equivalent_to` are
+kept for later and read by nothing.
 
 | Field | Meaning |
 |---|---|
@@ -201,7 +231,7 @@ functions:
 - `returns` is at the same level as `args` and shaped like one argument.
 - `isa` and `convention` are left out for the common case. The old
   `caller_type: mips_standard` is replaced by these two.
-- `fixed_entry` is intended to default to true.
+- `fixed_entry` defaults to true.
 - The function's **body is not here**. For `replace`, the action names it.
 
 ### Actions
@@ -262,12 +292,11 @@ copy is the right one is a checksum of the image or file it sits in.
 
 ## Annotations that are not functions
 
-**Provisional.** Alongside functions, a game's file needs a few more things a
+Alongside functions, a game's file needs a few more things a
 person asserts about its bytes, because they cannot always be worked out. The
 kinds and their meaning are in
-[design.md](design.md#annotations-that-are-not-functions); the names below are
-to be settled when the loader is written. Each says where and how long, and
-none holds the game's bytes.
+[design.md](design.md#annotations-that-are-not-functions). Each says where
+and how long, and none holds the game's bytes.
 
 ```yaml
 annotations:
@@ -278,6 +307,11 @@ annotations:
         kind: jump_table
         count: 12
         entry_size: 2
+        owner: main::do_stuff      # goes when that function is replaced
+    -   address: 0x8150
+        kind: inner_entry          # entered from outside, inside a function
+    -   address: 0x8180
+        kind: no_return            # a call to this does not come back
     -   address: 0x8200
         kind: inline_data          # bytes after a call that are not instructions
         length: 4
@@ -296,28 +330,34 @@ annotations:
 
 ## Plan
 
-The patch format works and is kept for variables. It says: set this, to
-that, under this condition.
+A patch is **what** (a name in the map), **to** what, and **when**.
 
 ```yaml
 patches:
     -   name: unlock first world
-        value: 2
-        guard:
+        what: first world
+        to: unlocked               # one of that variable's named values
+        when:
             type: always
+    -   name: better stuff
+        what: main::do_stuff
+        to: main::do_stuff_better  # a body
+        accept: unobserved         # weaker free space than code asks for
 ```
 
-Two complaints about it, to be fixed in time:
+- `what` is the map's name or the name in source.
+- `to` for a variable is a named value, `original`, a number or a list of
+  bytes. For a function it is a body, and may be left out when the
+  function's action already names one.
+- `when` left out is `always`.
+- A function whose action is `replace` is a patch named by its full name,
+  unless a patch here is about that function. Those go first, in the
+  functions' order, then the patches in theirs.
+- The older shape (`value`, and a `guard` on a patch) is an error that says
+  what to write: it named no variable, and called its condition a guard.
 
-- Patches repeat byte values the map already knows. A patch should name the
-  variable and one of its named values (`disable`) and let the bytes come
-  from the map. The map's `values` are exactly that.
-- A patch that puts no-ops over instructions should not be a patch of
-  bytes at all. It is a function change: say what behaviour is wanted, and
-  let a function replacement achieve it.
-
-In the end a patch is: **what** (a name in the map), **to what** (a named
-value, a number, or a function body), and **when** (a condition).
+A patch that puts no-ops over instructions should in time be a function
+change: say what behaviour is wanted, and let a replacement achieve it.
 
 ## Things to fix in the files this format came from
 
