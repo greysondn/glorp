@@ -157,6 +157,21 @@ class InstructionSet(Protocol):
         """
         ...
 
+    def is_indirect_jump(self, node:ASTInstruction) -> bool:
+        """
+        Say whether an instruction jumps where the tree does not say.
+
+        A return by the processor's convention is not one, and nor is a
+        call, which comes back.
+
+        Args:
+            node: the instruction
+
+        Returns:
+            True when it does
+        """
+        ...
+
     def check(
         self,
         code:list[AddressRange],

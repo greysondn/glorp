@@ -348,6 +348,42 @@ def test_a_jump_inside_follows_a_move() -> None:
     assert (words_of(raw)[1] == 0x08040001)
     assert (words_of(built(function, copy, MOVED, found))[1] == 0x08060001)
 
+def test_a_jump_through_a_register_is_not_moved() -> None:
+    """
+    Checks that such a function rebuilds where it was and is refused
+    anywhere else, as its targets would be in the old body.
+    """
+    source:str = (
+        "def switches():" + "\n" +
+        "    asm.jr(reg.v0)" + "\n" +
+        "    asm.sll(reg.zero, reg.zero, 0)" + "\n"
+    )
+    raw:bytes = built(parsed(source), {})
+    copy:dict[glorp.address.Address, bytes] = {START: raw}
+    found:glorp.address.AddressRange = AddressRange(START, START.offset + 8)
+
+    assert (built(parsed(source), copy, found=found) == raw)
+
+    with pytest.raises(ValueError, match="cannot be moved"):
+        built(parsed(source), copy, MOVED, found)
+
+    # A return and a call through a register both come back right.
+    safe:str = (
+        "def calls():" + "\n" +
+        "    asm.jalr(reg.ra, reg.t9)" + "\n" +
+        "    asm.sll(reg.zero, reg.zero, 0)" + "\n" +
+        "    asm.jr(reg.ra)" + "\n" +
+        "    asm.sll(reg.zero, reg.zero, 0)" + "\n"
+    )
+    safe_raw:bytes = built(parsed(safe), {})
+    safe_copy:dict[glorp.address.Address, bytes] = {START: safe_raw}
+    safe_found:glorp.address.AddressRange = AddressRange(
+        START,
+        START.offset + 16,
+    )
+
+    assert (built(parsed(safe), safe_copy, MOVED, safe_found) == safe_raw)
+
 def test_memory_is_what_is_written_over_the_copy() -> None:
     """
     Checks what is seen inside, beside and partly across what is written.

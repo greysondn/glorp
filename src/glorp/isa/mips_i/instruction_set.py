@@ -23,6 +23,10 @@ from glorp.isa.mips_i import (
     hazards,
     registry,
 )
+from glorp.isa.mips_i.asm.definition import (
+    Flow,
+    LINK,
+)
 from glorp.isa.mips_i.asm.instruction import Instruction
 from glorp.isa.mips_i.asm.operand import WORD_BYTES
 from glorp.isa.mips_i.context.context import Context
@@ -199,6 +203,34 @@ class InstructionSet:
             instruction.lift(self.name),
             WORD_BYTES,
         )
+
+        return ret
+
+    def is_indirect_jump(self, node:ASTInstruction) -> bool:
+        """
+        Say whether an instruction jumps to what a register holds, other
+        than to return.
+
+        Args:
+            node: the instruction
+
+        Returns:
+            True when it does
+
+        Raises:
+            LookupError: when it is not registered
+            ValueError: when it is misshapen
+        """
+        ret:bool = False
+        definition, instruction_class = self.registry.named(node.mnemonic)
+
+        # A jump with no target field goes where its register says.
+        if (
+            (definition.flow == Flow.JUMP) and
+            ("target" not in definition.arguments)
+        ):
+            jump:Instruction = instruction_class.lower(definition, node)
+            ret = (LINK not in jump.registers_read())
 
         return ret
 

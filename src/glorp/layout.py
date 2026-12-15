@@ -430,8 +430,8 @@ class Layout:
 
         Raises:
             LookupError: when nothing here is its processor
-            ValueError: when it has no processor, is placed already, or
-                        lands on another
+            ValueError: when it has no processor, is placed already, lands
+                        on another, or is moved and cannot be
         """
         isa:str|None = function.entry_isa
 
@@ -458,6 +458,10 @@ class Layout:
                     f"{ret.name} at {ret.span} lands on {other.name} " +
                     f"at {other.span}"
                 )
+
+        if (found is not None):
+            if (start != found.start):
+                _check_movable(ret)
 
         self.placements.append(ret)
         self._by_name[ret.name] = ret
@@ -765,6 +769,34 @@ class Layout:
             ret[problem["key"]] += 1
 
         return ret
+
+def _check_movable(placement:Placement) -> None:
+    """
+    Refuse to move a function that jumps where the tree does not say.
+
+    Where it was, every such target is right. Moved, it would jump back
+    into the old body. See docs/design.md, "Jumps whose target is not in
+    the instruction".
+
+    Args:
+        placement: the moved function
+
+    Raises:
+        ValueError: when it has such a jump
+    """
+    for placed in placement.statements:
+        node:ASTNode = placed["node"]
+
+        if (isinstance(node, ASTInstruction)):
+            if (placement.instruction_set.is_indirect_jump(node)):
+                raise ValueError(
+                    f"{placement.name} cannot be moved: the " +
+                    f"{node.mnemonic} at {placed['address']} jumps to " +
+                    "what a register holds, which is most likely a place " +
+                    "in the old body. Moving it needs that jump's targets " +
+                    "given, which is repointing (M6). It can be rebuilt " +
+                    f"at {placement.found.start}."
+                )
 
 def _qualified(namespace:str, name:str) -> str:
     """
