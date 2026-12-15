@@ -182,11 +182,214 @@ def test_comments_are_not_statements() -> None:
 
     assert (outline(tree) == {"a": ["b", "c"]})
 
-def test_step_2_text_is_not_parsed_yet() -> None:
+def test_arguments_to_a_call_are_not_parsed_yet() -> None:
     """
-    Checks that arguments and dotted names, which lex but have no nodes
-    yet, are errors and are never dropped.
+    Checks that arguments to a portable call, which come with the portable
+    level, are errors and are never dropped.
     """
-    for body in ("asm.rts()", "b(1)", "label(\"wait\")", "b(-24)"):
-        with pytest.raises((NotImplementedError, ValueError)):
+    for body in ("b(1)", "main.b(x)", "b(-24)"):
+        with pytest.raises(NotImplementedError):
             parse(f"def a():\n    {body}\n")
+
+def machine(body:str) -> list[ast.ASTNode]:
+    """
+    Parse statements as the body of a MIPS I function.
+
+    Args:
+        body: the statements, each on its own unindented line
+
+    Returns:
+        the statements' nodes
+    """
+    indented:str = body.replace("\n", "\n    ")
+    tree:ast.AST = Parser().parse(
+        Lexer().tokenize(f"def a():\n    {indented}"),
+        main_isa="mips_i",
+    )
+    ret:list[ast.ASTNode] = tree.body[0].body
+
+    return ret
+
+def test_an_instruction() -> None:
+    """
+    Checks an instruction with registers and a negative number.
+    """
+    result:ast.ASTNode = machine("asm.addiu(reg.sp, reg.sp, -24)")[0]
+    expected:ast.ASTNode = ast.ASTInstruction(
+        "mips_i",
+        "addiu",
+        [
+            ast.ASTRegister("sp"),
+            ast.ASTRegister("sp"),
+            ast.ASTNumber(-24),
+        ],
+    )
+
+    assert (result.meaning() == expected.meaning())
+
+def test_operands_nest_and_references_have_parts() -> None:
+    """
+    Checks an operand made of a part of a reference with an addend, and a
+    register.
+    """
+    result:ast.ASTNode = machine(
+        "asm.lw(reg.t1, offset(low(game.counter + 4), reg.t0))"
+    )[0]
+    expected:ast.ASTNode = ast.ASTOperand(
+        "offset",
+        [
+            ast.ASTReference("game.counter", 4, ast.Part.LOW),
+            ast.ASTRegister("t0"),
+        ],
+    )
+
+    assert (result.operands[1].meaning() == expected.meaning())
+
+def test_every_part() -> None:
+    """
+    Checks each part's word, and that carried high is not read as high.
+    """
+    for part in ast.Part:
+        if (part != ast.Part.ALL):
+            result:ast.ASTNode = machine(f"asm.x({part.value}(a.b - 2))")[0]
+            expected:ast.ASTNode = ast.ASTReference("a.b", -2, part)
+
+            assert (result.operands[0].meaning() == expected.meaning())
+
+def test_a_width_is_read_off_the_kind() -> None:
+    """
+    Checks that "imm16" is the kind "imm", 16 bits wide.
+    """
+    result:ast.ASTNode = machine("asm.lda(imm16(0x20))")[0]
+    expected:ast.ASTNode = ast.ASTOperand("imm", [ast.ASTNumber(32)], 16)
+
+    assert (result.operands[0].meaning() == expected.meaning())
+
+def test_a_keyword_mnemonic_loses_its_underscore() -> None:
+    """
+    Checks that "and_" is the instruction "and", and that an underscore
+    after anything else is the mnemonic's own.
+    """
+    result:list[ast.ASTNode] = machine("asm.and_()\nasm.odd_()")
+
+    assert (result[0].mnemonic == "and")
+    assert (result[1].mnemonic == "odd_")
+
+def test_labels_and_their_uses() -> None:
+    """
+    Checks that a string is a label's name, where it is defined and where
+    it is used.
+    """
+    result:list[ast.ASTNode] = machine(
+        "label(\"wait\")\nasm.bne(relative(\"wait\"))"
+    )
+    used:ast.ASTNode = result[1].operands[0].values[0]
+
+    assert (result[0].meaning() == ast.ASTLabel("wait").meaning())
+    assert (used.meaning() == ast.ASTLabelReference("wait").meaning())
+
+def test_data() -> None:
+    """
+    Checks data the user wrote and data that is a range of their copy.
+    """
+    result:list[ast.ASTNode] = machine(
+        "data(\"uint\", 4, game.table + 8)" + "\n" +
+        "data(\"bytes\", 0x10, source(0x100, 0x110))"
+    )
+    written:ast.ASTNode = ast.ASTData(
+        "uint",
+        4,
+        values=[ast.ASTReference("game.table", 8)],
+    )
+    copied:ast.ASTNode = ast.ASTData("bytes", 16, source=(0x100, 0x110))
+
+    assert (result[0].meaning() == written.meaning())
+    assert (result[1].meaning() == copied.meaning())
+
+def test_the_entry_gives_the_isa_and_namespace() -> None:
+    """
+    Checks that a function's own isa beats the main processor's, and that
+    the file's namespace reaches each function.
+    """
+    tree:ast.AST = Parser().parse(
+        Lexer().tokenize(
+            "def a():\n    asm.nop()\n" +
+            "def b():\n    asm.nop()\n" +
+            "def c():\n    init()\n"
+        ),
+        namespace="main",
+        main_isa="w65816",
+        isas={"b": "spc700"},
+    )
+
+    assert (tree.body[0].isa == "w65816")
+    assert (tree.body[1].body[0].isa == "spc700")
+    assert (tree.body[2].isa is None)
+    assert (tree.body[2].namespace == "main")
+
+def test_machine_code_needs_an_isa() -> None:
+    """
+    Checks that machine level text is an error, with its line, when no isa
+    is given.
+    """
+    for body in ("asm.rts()", "label(\"a\")", "data(\"uint\", 1, 2)"):
+        with pytest.raises(ValueError, match="line 2"):
+            parse(f"def a():\n    {body}")
+
+def test_pass_is_an_empty_body() -> None:
+    """
+    Checks that "pass" alone is an empty body, and that it is only alone.
+    """
+    assert (outline(parse("def a():\n    pass\n")) == {"a": []})
+
+    for body in ("pass\n    b()", "b()\n    pass"):
+        with pytest.raises((NotImplementedError, ValueError)):
+            parse(f"def a():\n    {body}")
+
+def test_malformed_machine_text_is_refused() -> None:
+    """
+    Checks that near misses are errors with their line, and are never read
+    as something like them.
+    """
+    cases:list[str] = [
+        "asm()",
+        "asm.and()",
+        "asm.x.y()",
+        "reg.t0()",
+        "label(wait)",
+        "label(\"a\", \"b\")",
+        "asm.x(,)",
+        "asm.x(1 2)",
+        "asm.x(--1)",
+        "asm.x(reg)",
+        "asm.x(reg.a.b)",
+        "asm.x(reg.a + 1)",
+        "asm.x(asm.y())",
+        "asm.x(all(a))",
+        "asm.x(low(1))",
+        "asm.x(low(high(a)))",
+        "asm.x(low(a, b))",
+        "asm.x(low(a) + 1)",
+        "asm.x(a + b)",
+        "asm.x(a + 1 + 2)",
+        "asm.x(imm08(1))",
+        "data(\"uint\", 4)",
+        "data(uint, 4, 1)",
+        "data(\"uint\", 4, reg.a)",
+        "data(\"bytes\", 4, source(0, 3))",
+        "data(\"bytes\", 4, source(0))",
+    ]
+
+    for body in cases:
+        with pytest.raises(ValueError, match="line 2"):
+            machine(body)
+
+def test_the_deepest_operand_parses() -> None:
+    """
+    Checks that operands nested as deep as the lexer allows do not run the
+    parser or meaning() out of stack.
+    """
+    depth:int = lexparse.lexer.DEEPEST_BRACKETS - 1
+    text:str = ("x(" * depth) + "1" + (")" * depth)
+
+    assert (len(machine(f"asm.deep({text})")[0].meaning()) > 0)
