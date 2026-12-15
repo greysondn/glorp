@@ -16,13 +16,13 @@ tuple[value:int, width_in_bits:int]
 """
 
 
+@enum.unique
 class OpCode(IntEnum):
     """
     The primary operation codes: the top 6 bits of an instruction.
 
-    Some names share a value, on purpose: MFCn is the same primary code as
-    COPn, and the field below it picks which of them is meant. That is why
-    this is not marked unique.
+    A coprocessor's moves, branches and commands all share its COPn code.
+    The fields below pick which is meant (see CoprocessorCode).
     """
 
     SPECIAL = 0b000000
@@ -53,10 +53,6 @@ class OpCode(IntEnum):
     LWC3 = 0b110011
     LWL = 0b100010
     LWR = 0b100110
-    MFC0 = 0b010000
-    MFC1 = 0b010001
-    MFC2 = 0b010010
-    MFC3 = 0b010011
     ORI = 0b001101
     SB = 0b101000
     SH = 0b101001
@@ -119,6 +115,20 @@ class RegimmCode(IntEnum):
     BGEZAL = 0b10001
     BLTZ = 0b00000
     BLTZAL = 0b10000
+
+
+@enum.unique
+class CoprocessorCode(IntEnum):
+    """
+    The codes of a coprocessor group: the 5 bits in the rs field, when the
+    co bit at the top of that field is clear.
+    """
+
+    MF = 0b00000
+    CF = 0b00010
+    MT = 0b00100
+    CT = 0b00110
+    BC = 0b01000
 
 
 class Operand:
