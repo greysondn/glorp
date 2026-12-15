@@ -499,17 +499,39 @@ class Patcher:
                 f"{needs.name.lower()} or surer"
             )
 
-            for weaker in sorted(free_space.Grade, reverse=True):
-                if (weaker < needs):
-                    more:int = free_space.room_after(stretches, after, weaker)
+            raise ValueError(message + self._accept_hint(
+                patch,
+                after,
+                length - extent.length,
+            ))
 
-                    if (extent.length + more >= length):
-                        message += (
-                            f". It would fit with accept: {weaker.name.lower()}"
-                        )
-                        break
+    def _accept_hint(self, patch:Patch, after:Address, wanted:int) -> str:
+        """
+        Say whether weaker free space would be room enough.
 
-            raise ValueError(message)
+        Args:
+            patch: the patch
+            after: where the room starts
+            wanted: how much is needed
+
+        Returns:
+            the surest grade that would do, as a hint, or nothing
+        """
+        ret:str = ""
+
+        # Weakest first, so the surest that would do is the last word.
+        for weaker in sorted(free_space.Grade):
+            if (weaker < patch["needs"]):
+                more:int = free_space.room_after(
+                    self._project.free,
+                    after,
+                    weaker,
+                )
+
+                if (more >= wanted):
+                    ret = f". It would fit with accept: {weaker.name.lower()}"
+
+        return ret
 
     def _is_already(self, record:Written, code:bytes) -> bool:
         """

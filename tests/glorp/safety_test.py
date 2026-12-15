@@ -101,8 +101,13 @@ def failed(
     Returns:
         what it said was wrong
     """
+    typed:list[str] = []
+
+    for argument in arguments:
+        typed.append(str(argument))
+
     with pytest.raises(SystemExit) as error:
-        cli.main([str(argument) for argument in arguments])
+        cli.main(typed)
 
     assert (error.value.code == 1)
 
@@ -237,7 +242,9 @@ def test_jump_cannot_be_written_into_what_is_replaced(
             "    asm.sll(reg.zero, reg.zero, 0)\n"
         ),
     )
-    later:str = "    - {name: jumps, what: 'main::second', to: 'main::jumps'}\n"
+    later:str = (
+        "    - {name: jumps, what: 'main::second', to: 'main::jumps'}\n"
+    )
 
     if (is_variable):
         later = "    - {name: jumps, what: game state, to: 0x08040001}\n"
@@ -306,7 +313,11 @@ def test_what_is_in_no_file_is_refused(
     RAM the game fills as it runs cannot be built into a file.
     """
     game:pathlib.Path = made_up.written(tmp_path)
-    add_to_map(tmp_path, "0x100040\n        length", "0x100400\n        length")
+    add_to_map(
+        tmp_path,
+        "0x100040\n        length",
+        "0x100400\n        length",
+    )
     plan:pathlib.Path = made_up.patch_file(tmp_path, "a.yaml", SET_STATE)
     found:str = failed(
         capsys, "apply", plan, "-g", game, "-o", tmp_path / "out",

@@ -275,7 +275,7 @@ class Project:
                 )
 
                 if (name in self.banks):
-                    raise ValueError(f"{where}: the bank {name} is there twice")
+                    raise ValueError(f"{where}: there are two banks {name}")
 
                 self.banks[name] = self._reader.bounded(block, where, name)
 

@@ -21,6 +21,7 @@ from typing import (
     TypedDict,
 )
 
+from glorp import names
 from glorp.address import (
     Address,
     AddressRange,
@@ -61,11 +62,6 @@ The format of whole numbers with a sign.
 BYTE_BITS:int = 8
 """
 How many bits a byte has.
-"""
-
-NAMESPACE_MARK:str = "::"
-"""
-What joins namespaces in data, where source has a dot.
 """
 
 
@@ -163,7 +159,7 @@ class Placement:
         Returns:
             its namespace and name, with dots
         """
-        ret:str = _qualified(self.function.namespace, self.function.name)
+        ret:str = names.qualified(self.function.namespace, self.function.name)
 
         return ret
 
@@ -681,7 +677,7 @@ class Layout:
             # A name with no dot is in the function's own namespace first.
             if ("." not in name):
                 base = self._named(
-                    _qualified(placement.function.namespace, name)
+                    names.qualified(placement.function.namespace, name)
                 )
 
             if (base is None):
@@ -849,24 +845,6 @@ def _check_movable(placement:Placement) -> None:
                     "given, which is repointing (M6). It can be rebuilt " +
                     f"at {placement.found.start}."
                 )
-
-def _qualified(namespace:str, name:str) -> str:
-    """
-    Write a full name as source does.
-
-    Args:
-        namespace: the namespace, as data or source writes it
-        name: the name in it
-
-    Returns:
-        the two with dots, or just the name if there is no namespace
-    """
-    ret:str = name
-
-    if (namespace != ""):
-        ret = f"{namespace.replace(NAMESPACE_MARK, '.')}.{name}"
-
-    return ret
 
 def _join_or_add(runs:list[AddressRange], span:AddressRange) -> None:
     """

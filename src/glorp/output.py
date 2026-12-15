@@ -52,6 +52,16 @@ ENCODING:str = "utf-8"
 How a receipt is written.
 """
 
+RANGE_PARTS:int = 4
+"""
+How many parts a range has in a receipt.
+"""
+
+PLACE_PARTS:int = 2
+"""
+How many parts a place in a file has there.
+"""
+
 UNFINISHED:str = ".glorp-new"
 """
 What a file's name ends with while it is being written.
@@ -273,9 +283,13 @@ def resumed(
         files.append(game_file)
 
     if (len(given) > 0):
+        strangers:list[str] = []
+
+        for path in given.values():
+            strangers.append(str(path))
+
         raise ValueError(
-            f"{folder} was not built from " +
-            ", ".join(str(path) for path in given.values()) +
+            f"{folder} was not built from {', '.join(strangers)}" +
             ". A build starts with all of the files it is to have"
         )
 
@@ -521,7 +535,7 @@ def _range_in(value:Any) -> AddressRange:
     """
     parts:list[Any] = fields.listing(value, RECEIPT)
 
-    if (len(parts) != 4):
+    if (len(parts) != RANGE_PARTS):
         raise ValueError(f"{RECEIPT}: a range has four parts")
 
     space, bank, start, end = parts
@@ -553,14 +567,20 @@ def _written_out(record:patcher.Written) -> dict[str, Any]:
 
     # A variable has no code to check again.
     if (record["kind"] == patcher.FUNCTION):
-        entered:list[AddressRange] = []
+        ret["runs"] = []
+        ret["entered"] = []
+        ret["was"] = []
+
+        for run in record["runs"]:
+            ret["runs"].append(_range_out(run))
 
         for address in record["entered"]:
-            entered.append(AddressRange(address, address.offset))
+            ret["entered"].append(
+                _range_out(AddressRange(address, address.offset))
+            )
 
-        ret["runs"] = [_range_out(run) for run in record["runs"]]
-        ret["entered"] = [_range_out(point) for point in entered]
-        ret["was"] = [_range_out(run) for run in record["was"]]
+        for found in record["was"]:
+            ret["was"].append(_range_out(found))
 
     return ret
 
@@ -588,7 +608,7 @@ def _written_in(block:dict[Any, Any]) -> patcher.Written:
     if (kind not in (patcher.VARIABLE, patcher.FUNCTION)):
         raise ValueError(f"{where}: {kind!r} is no kind of write")
 
-    if (len(place) != 2):
+    if (len(place) != PLACE_PARTS):
         raise ValueError(f"{where}: a write has a start and an end")
 
     for key in ("runs", "entered", "was"):

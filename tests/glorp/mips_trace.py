@@ -181,8 +181,11 @@ class Trace:
         line:dict[int, int] = self._cache.get(index, {})
 
         if (place not in line):
-            if (line_start not in (key - (key % LINE_BYTES) for key in line)):
-                line = {}
+            for held in line:
+                # A line holds one place in RAM at a time.
+                if ((held - (held % LINE_BYTES)) != line_start):
+                    line = {}
+                    break
 
             # A miss fills from the word asked to the end of its line.
             for at in range(place, line_start + LINE_BYTES, 4):

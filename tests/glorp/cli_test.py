@@ -49,9 +49,13 @@ def run(*arguments:object) -> int:
         its exit status
     """
     ret:int = 0
+    typed:list[str] = []
+
+    for argument in arguments:
+        typed.append(str(argument))
 
     try:
-        cli.main([str(argument) for argument in arguments])
+        cli.main(typed)
     except SystemExit as error:
         ret = error.code
 
@@ -86,14 +90,14 @@ def test_patches_one_at_a_time_match_all_at_once(
     once:pathlib.Path = tmp_path / "once"
     serial:pathlib.Path = tmp_path / "serial"
 
-    assert run("apply", together, "-g", game, "-o", once) == 0
-    assert run(
+    assert (run("apply", together, "-g", game, "-o", once) == 0)
+    assert (run(
         "apply", together, "-g", game, "-o", serial, "-p", "pause",
-    ) == 0
-    assert run("apply", together, "-o", serial, "-p", "better first") == 0
-    assert run("apply", together, "-o", serial, "-p", "larger second") == 0
-    assert patched(once) == patched(serial)
-    assert patched(once) != game.read_bytes()[0x800:]
+    ) == 0)
+    assert (run("apply", together, "-o", serial, "-p", "better first") == 0)
+    assert (run("apply", together, "-o", serial, "-p", "larger second") == 0)
+    assert (patched(once) == patched(serial))
+    assert (patched(once) != game.read_bytes()[0x800:])
 
 def test_single_patch_files_stack(tmp_path:pathlib.Path) -> None:
     """
@@ -106,10 +110,10 @@ def test_single_patch_files_stack(tmp_path:pathlib.Path) -> None:
     once:pathlib.Path = tmp_path / "once"
     serial:pathlib.Path = tmp_path / "serial"
 
-    assert run("apply", first, second, third, "-g", game, "-o", once) == 0
-    assert run("apply", first, "-g", game, "-o", serial) == 0
-    assert run("apply", second, third, "-o", serial) == 0
-    assert patched(once) == patched(serial)
+    assert (run("apply", first, second, third, "-g", game, "-o", once) == 0)
+    assert (run("apply", first, "-g", game, "-o", serial) == 0)
+    assert (run("apply", second, third, "-o", serial) == 0)
+    assert (patched(once) == patched(serial))
 
 def test_replace_fills_with_what_stops(tmp_path:pathlib.Path) -> None:
     """
@@ -118,13 +122,13 @@ def test_replace_fills_with_what_stops(tmp_path:pathlib.Path) -> None:
     game:pathlib.Path = made_up.written(tmp_path)
     plan:pathlib.Path = made_up.patch_file(tmp_path, "a.yaml", REPLACE)
 
-    assert run("apply", plan, "-g", game, "-o", tmp_path / "out") == 0
+    assert (run("apply", plan, "-g", game, "-o", tmp_path / "out") == 0)
 
     found:bytes = patched(tmp_path / "out")
 
-    assert found[:4] == b"\x07\x00\x02\x24"
-    assert found[12:16] == BREAK
-    assert found[16:] == game.read_bytes()[0x810:]
+    assert (found[:4] == b"\x07\x00\x02\x24")
+    assert (found[12:16] == BREAK)
+    assert (found[16:] == game.read_bytes()[0x810:])
 
 def test_free_space_is_room_and_unused_is_left(
     tmp_path:pathlib.Path,
@@ -135,12 +139,12 @@ def test_free_space_is_room_and_unused_is_left(
     game:pathlib.Path = made_up.written(tmp_path)
     plan:pathlib.Path = made_up.patch_file(tmp_path, "a.yaml", EXTEND)
 
-    assert run("apply", plan, "-g", game, "-o", tmp_path / "out") == 0
+    assert (run("apply", plan, "-g", game, "-o", tmp_path / "out") == 0)
 
     found:bytes = patched(tmp_path / "out")
 
-    assert found[0x28:] == bytes(made_up.GAME_BYTES - 0x28)
-    assert found[0x20:0x24] == b"\x08\x00\xe0\x03"
+    assert (found[0x28:] == bytes(made_up.GAME_BYTES - 0x28))
+    assert (found[0x20:0x24] == b"\x08\x00\xe0\x03")
 
 def test_weak_free_space_has_to_be_accepted(
     tmp_path:pathlib.Path,
@@ -158,11 +162,11 @@ def test_weak_free_space_has_to_be_accepted(
         EXTEND.replace("}", ", accept: unobserved}"),
     )
 
-    assert run("apply", plain, "-g", game, "-o", tmp_path / "out") == 1
-    assert "8 bytes short" in capsys.readouterr().err
-    assert not (tmp_path / "out").exists()
-    assert run("apply", accepted, "-g", game, "-o", tmp_path / "out") == 0
-    assert "graded unobserved" in capsys.readouterr().out
+    assert (run("apply", plain, "-g", game, "-o", tmp_path / "out") == 1)
+    assert ("8 bytes short" in capsys.readouterr().err)
+    assert (not (tmp_path / "out").exists())
+    assert (run("apply", accepted, "-g", game, "-o", tmp_path / "out") == 0)
+    assert ("graded unobserved" in capsys.readouterr().out)
 
 def test_one_bad_patch_writes_nothing(tmp_path:pathlib.Path) -> None:
     """
@@ -178,16 +182,16 @@ def test_one_bad_patch_writes_nothing(tmp_path:pathlib.Path) -> None:
     )
     out:pathlib.Path = tmp_path / "out"
 
-    assert run("apply", bad, "-g", game, "-o", out) == 1
-    assert not out.exists()
-    assert run("apply", good, "-g", game, "-o", out) == 0
+    assert (run("apply", bad, "-g", game, "-o", out) == 1)
+    assert (not out.exists())
+    assert (run("apply", good, "-g", game, "-o", out) == 0)
 
     before:bytes = patched(out)
     receipt:bytes = (out / "glorp.receipt.yaml").read_bytes()
 
-    assert run("apply", bad, "-o", out) == 1
-    assert patched(out) == before
-    assert (out / "glorp.receipt.yaml").read_bytes() == receipt
+    assert (run("apply", bad, "-o", out) == 1)
+    assert (patched(out) == before)
+    assert ((out / "glorp.receipt.yaml").read_bytes() == receipt)
 
 def test_applying_again_changes_nothing(tmp_path:pathlib.Path) -> None:
     """
@@ -201,14 +205,14 @@ def test_applying_again_changes_nothing(tmp_path:pathlib.Path) -> None:
     )
     out:pathlib.Path = tmp_path / "out"
 
-    assert run("apply", plan, "-g", game, "-o", out) == 0
+    assert (run("apply", plan, "-g", game, "-o", out) == 0)
 
     receipt:bytes = (out / "glorp.receipt.yaml").read_bytes()
     built:bytes = patched(out)
 
-    assert run("apply", plan, "-o", out) == 0
-    assert patched(out) == built
-    assert (out / "glorp.receipt.yaml").read_bytes() == receipt
+    assert (run("apply", plan, "-o", out) == 0)
+    assert (patched(out) == built)
+    assert ((out / "glorp.receipt.yaml").read_bytes() == receipt)
 
 def test_later_variable_wins(tmp_path:pathlib.Path) -> None:
     """
@@ -223,10 +227,10 @@ def test_later_variable_wins(tmp_path:pathlib.Path) -> None:
     )
     out:pathlib.Path = tmp_path / "out"
 
-    assert run("apply", first, "-g", game, "-o", out) == 0
-    assert patched(out)[0x40:0x44] == b"\x20\x00\x00\x00"
-    assert run("apply", second, "-o", out) == 0
-    assert patched(out)[0x40:0x44] == bytes(4)
+    assert (run("apply", first, "-g", game, "-o", out) == 0)
+    assert (patched(out)[0x40:0x44] == b"\x20\x00\x00\x00")
+    assert (run("apply", second, "-o", out) == 0)
+    assert (patched(out)[0x40:0x44] == bytes(4))
 
 def test_two_replacements_of_one_function_conflict(
     tmp_path:pathlib.Path,
@@ -251,9 +255,9 @@ def test_two_replacements_of_one_function_conflict(
     )
     out:pathlib.Path = tmp_path / "out"
 
-    assert run("apply", first, "-g", game, "-o", out) == 0
-    assert run("apply", second, "-o", out) == 1
-    assert "a: better first" in capsys.readouterr().err
+    assert (run("apply", first, "-g", game, "-o", out) == 0)
+    assert (run("apply", second, "-o", out) == 1)
+    assert ("a: better first" in capsys.readouterr().err)
 
 @pytest.mark.parametrize("extra", [
     "annotations:\n    - {address: 0x80100008, kind: inner_entry}",
@@ -281,7 +285,7 @@ def test_known_inner_entry_is_an_error(
     )
     plan:pathlib.Path = made_up.patch_file(tmp_path, "a.yaml", REPLACE)
 
-    assert run("apply", plan, "-g", game, "-o", tmp_path / "out") == 1
+    assert (run("apply", plan, "-g", game, "-o", tmp_path / "out") == 1)
 
 @pytest.mark.parametrize("is_data", [False, True])
 def test_jump_into_the_middle_is_found(
@@ -314,7 +318,7 @@ def test_jump_into_the_middle_is_found(
     plan:pathlib.Path = made_up.patch_file(tmp_path, "a.yaml", REPLACE)
     status:int = run("apply", plan, "-g", game, "-o", tmp_path / "out")
 
-    assert status == int(not is_data)
+    assert (status == int(not is_data))
 
 @pytest.mark.parametrize("when, status", [
     ("{type: never}", 0),
@@ -336,10 +340,10 @@ def test_condition_on_files(
     )
     out:pathlib.Path = tmp_path / "out"
 
-    assert run("apply", plan, "-g", game, "-o", out) == status
+    assert (run("apply", plan, "-g", game, "-o", out) == status)
 
     if (status == 0):
-        assert patched(out) == game.read_bytes()[0x800:]
+        assert (patched(out) == game.read_bytes()[0x800:])
 
 def test_original_is_never_written(tmp_path:pathlib.Path) -> None:
     """
@@ -349,8 +353,8 @@ def test_original_is_never_written(tmp_path:pathlib.Path) -> None:
     before:bytes = game.read_bytes()
     plan:pathlib.Path = made_up.patch_file(tmp_path, "a.yaml", SET_STATE)
 
-    assert run("apply", plan, "-g", game, "-o", tmp_path) == 1
-    assert game.read_bytes() == before
+    assert (run("apply", plan, "-g", game, "-o", tmp_path) == 1)
+    assert (game.read_bytes() == before)
 
 def test_changed_output_is_refused(tmp_path:pathlib.Path) -> None:
     """
@@ -360,12 +364,12 @@ def test_changed_output_is_refused(tmp_path:pathlib.Path) -> None:
     plan:pathlib.Path = made_up.patch_file(tmp_path, "a.yaml", SET_STATE)
     out:pathlib.Path = tmp_path / "out"
 
-    assert run("apply", plan, "-g", game, "-o", out) == 0
+    assert (run("apply", plan, "-g", game, "-o", out) == 0)
 
     (out / "GAME.EXE").write_bytes(b"something else")
 
-    assert run("apply", plan, "-o", out) == 1
-    assert run("status", out) == 1
+    assert (run("apply", plan, "-o", out) == 1)
+    assert (run("status", out) == 1)
 
 def test_moved_original_is_given_again(tmp_path:pathlib.Path) -> None:
     """
@@ -376,12 +380,12 @@ def test_moved_original_is_given_again(tmp_path:pathlib.Path) -> None:
     second:pathlib.Path = made_up.patch_file(tmp_path, "b.yaml", REPLACE)
     out:pathlib.Path = tmp_path / "out"
 
-    assert run("apply", first, "-g", game, "-o", out) == 0
+    assert (run("apply", first, "-g", game, "-o", out) == 0)
 
     moved:pathlib.Path = game.rename(tmp_path / "renamed.bin")
 
-    assert run("apply", second, "-o", out) == 1
-    assert run("apply", second, "-g", moved, "-o", out) == 0
+    assert (run("apply", second, "-o", out) == 1)
+    assert (run("apply", second, "-g", moved, "-o", out) == 0)
 
 def test_dry_run_writes_nothing(tmp_path:pathlib.Path) -> None:
     """
@@ -391,8 +395,8 @@ def test_dry_run_writes_nothing(tmp_path:pathlib.Path) -> None:
     plan:pathlib.Path = made_up.patch_file(tmp_path, "a.yaml", REPLACE)
     out:pathlib.Path = tmp_path / "out"
 
-    assert run("apply", plan, "-g", game, "-o", out, "--dry-run") == 0
-    assert not out.exists()
+    assert (run("apply", plan, "-g", game, "-o", out, "--dry-run") == 0)
+    assert (not out.exists())
 
 def test_function_action_is_a_patch(tmp_path:pathlib.Path) -> None:
     """
@@ -411,8 +415,8 @@ def test_function_action_is_a_patch(tmp_path:pathlib.Path) -> None:
     )
     plan:pathlib.Path = made_up.patch_file(tmp_path, "a.yaml", "    []\n")
 
-    assert run("apply", plan, "-g", game, "-o", tmp_path / "out") == 0
-    assert patched(tmp_path / "out")[12:16] == BREAK
+    assert (run("apply", plan, "-g", game, "-o", tmp_path / "out") == 0)
+    assert (patched(tmp_path / "out")[12:16] == BREAK)
 
 def test_decoded_function_goes_back_identical(
     tmp_path:pathlib.Path,
@@ -429,15 +433,15 @@ def test_decoded_function_goes_back_identical(
     body:pathlib.Path = tmp_path / "second.glorp"
     out:pathlib.Path = tmp_path / "out"
 
-    assert run(
+    assert (run(
         "decode", tmp_path / "game.yaml", "main::second",
         "-g", game, "-o", body,
-    ) == 0
+    ) == 0)
 
     (tmp_path / "better.glorp").write_bytes(body.read_bytes())
 
-    assert run("apply", plan, "-g", game, "-o", out) == 0
-    assert patched(out) == game.read_bytes()[0x800:]
+    assert (run("apply", plan, "-g", game, "-o", out) == 0)
+    assert (patched(out) == game.read_bytes()[0x800:])
 
 def test_identify_and_list(
     tmp_path:pathlib.Path,
@@ -448,10 +452,10 @@ def test_identify_and_list(
     """
     game:pathlib.Path = made_up.written(tmp_path)
 
-    assert run("identify", game) == 0
-    assert glorp.image.checksum(game.read_bytes()) in capsys.readouterr().out
-    assert run("list", tmp_path / "game.yaml") == 0
-    assert "game state = game_state" in capsys.readouterr().out
+    assert (run("identify", game) == 0)
+    assert (glorp.image.checksum(game.read_bytes()) in capsys.readouterr().out)
+    assert (run("list", tmp_path / "game.yaml") == 0)
+    assert ("game state = game_state" in capsys.readouterr().out)
 
 def test_receipt_cannot_point_out_of_its_folder(
     tmp_path:pathlib.Path,
@@ -463,7 +467,7 @@ def test_receipt_cannot_point_out_of_its_folder(
     plan:pathlib.Path = made_up.patch_file(tmp_path, "a.yaml", SET_STATE)
     out:pathlib.Path = tmp_path / "out"
 
-    assert run("apply", plan, "-g", game, "-o", out) == 0
+    assert (run("apply", plan, "-g", game, "-o", out) == 0)
 
     receipt:pathlib.Path = out / "glorp.receipt.yaml"
     receipt.write_text(
@@ -474,4 +478,4 @@ def test_receipt_cannot_point_out_of_its_folder(
         encoding="utf-8",
     )
 
-    assert run("status", out) == 1
+    assert (run("status", out) == 1)

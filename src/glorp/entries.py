@@ -290,7 +290,10 @@ class Reader:
                 symbol=_symbol(block, name, where),
                 span=self._sized(
                     block,
-                    fields.number(fields.needed(block, "length", where), where),
+                    fields.number(
+                        fields.needed(block, "length", where),
+                        where,
+                    ),
                     where,
                 ),
                 format=fields.text(
@@ -340,7 +343,10 @@ class Reader:
             if ("address" in block):
                 found = self._sized(
                     block,
-                    fields.number(fields.needed(block, "length", where), where),
+                    fields.number(
+                        fields.needed(block, "length", where),
+                        where,
+                    ),
                     where,
                 )
 
@@ -545,7 +551,10 @@ class Reader:
         if (length <= 0):
             raise ValueError(f"{where}: a length has to be above zero")
 
-        first:int = fields.number(fields.needed(block, "address", where), where)
+        first:int = fields.number(
+            fields.needed(block, "address", where),
+            where,
+        )
         start:Address = self._address(block, first, where)
 
         # The last byte has to be an address as much as the first.

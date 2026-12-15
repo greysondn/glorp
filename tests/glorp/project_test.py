@@ -74,8 +74,8 @@ def test_map_name_becomes_a_name_in_source(name:str, symbol:str) -> None:
     """
     One rule makes a person's words a name.
     """
-    assert glorp.names.symbol_for(name) == symbol
-    assert glorp.lexparse.lexer.is_name(symbol)
+    assert (glorp.names.symbol_for(name) == symbol)
+    assert (glorp.lexparse.lexer.is_name(symbol))
 
 def test_name_of_nothing_is_refused() -> None:
     """
@@ -98,7 +98,7 @@ def test_pasted_addresses_become_one_spelling(pasted:int, offset:int) -> None:
     """
     found:Address = glorp.psx.platform.Platform().address(pasted)
 
-    assert found == Address("psx", None, offset)
+    assert (found == Address("psx", None, offset))
 
 def test_executable_says_where_it_loads() -> None:
     """
@@ -108,9 +108,9 @@ def test_executable_says_where_it_loads() -> None:
         made_up.executable()
     )
 
-    assert loaded[0][0] == 0x800
-    assert loaded[0][1].start.offset == made_up.LOAD
-    assert loaded[0][1].length == made_up.GAME_BYTES
+    assert (loaded[0][0] == 0x800)
+    assert (loaded[0][1].start.offset == made_up.LOAD)
+    assert (loaded[0][1].length == made_up.GAME_BYTES)
 
 def test_short_executable_is_refused() -> None:
     """
@@ -128,10 +128,10 @@ def test_image_reads_by_address(tmp_path:pathlib.Path) -> None:
     start:Address = Address("psx", None, made_up.LOAD)
     span:Any = glorp.address.AddressRange(start, start.offset + 0x20)
 
-    assert found.original.read(span) == made_up.assembled(
+    assert (found.original.read(span) == made_up.assembled(
         made_up.CODE,
         made_up.LOAD,
-    )
+    ))
 
 def test_map_gives_names_in_source(tmp_path:pathlib.Path) -> None:
     """
@@ -140,9 +140,9 @@ def test_map_gives_names_in_source(tmp_path:pathlib.Path) -> None:
     made_up.written(tmp_path)
     found:project.Project = opened(tmp_path)
 
-    assert found.symbols["game_state"].offset == 0x80100040
-    assert found.symbols["main.second"].offset == 0x80100010
-    assert found.functions[0]["fixed_entry"] is True
+    assert (found.symbols["game_state"].offset == 0x80100040)
+    assert (found.symbols["main.second"].offset == 0x80100010)
+    assert (found.functions[0]["fixed_entry"] is True)
 
 def test_another_revision_is_refused(tmp_path:pathlib.Path) -> None:
     """
@@ -168,7 +168,7 @@ def test_free_space_has_a_grade(
     """
     made_up.written(tmp_path, grade=grade)
 
-    assert opened(tmp_path).free[0]["grade"].name == expected
+    assert (opened(tmp_path).free[0]["grade"].name == expected)
 
 def test_free_space_with_no_grade_is_doubtful(tmp_path:pathlib.Path) -> None:
     """
@@ -181,7 +181,7 @@ def test_free_space_with_no_grade_is_doubtful(tmp_path:pathlib.Path) -> None:
         encoding="utf-8",
     )
 
-    assert opened(tmp_path).free[0]["grade"].name == "DOUBTFUL"
+    assert (opened(tmp_path).free[0]["grade"].name == "DOUBTFUL")
 
 @pytest.mark.parametrize("extra, message", [
     (
@@ -315,7 +315,7 @@ def test_conditions_say_when_they_cannot_know(
 
     glorp.condition.check(shape, "a test")
 
-    assert glorp.condition.holds(shape, ask) is expected
+    assert (glorp.condition.holds(shape, ask) is expected)
 
 def test_fill_stops_loudly() -> None:
     """
@@ -323,7 +323,7 @@ def test_fill_stops_loudly() -> None:
     """
     mips:Any = glorp.psx.platform.Platform().instruction_set
 
-    assert mips.fill(8) == b"\x0d\x00\x00\x00" * 2
+    assert (mips.fill(8) == b"\x0d\x00\x00\x00" * 2)
 
 def test_direct_targets_are_found() -> None:
     """
@@ -347,7 +347,7 @@ def test_direct_targets_are_found() -> None:
         functools.partial(given, code),
     )
 
-    assert found == [
+    assert (found == [
         (start, start.plus(0x20)),
         (start.plus(8), start.plus(0x40)),
-    ]
+    ])

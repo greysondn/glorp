@@ -18,6 +18,7 @@ from typing import Optional
 
 from glorp import (
     decoder,
+    entries,
     image,
     lexparse,
     output,
@@ -228,7 +229,7 @@ def decode_command(options:argparse.Namespace) -> None:
         _read_games(options.game),
         options.release,
     )
-    function:dict = found.function_named(options.function)
+    function:entries.Function = found.function_named(options.function)
     extent:AddressRange|None = function["found"]
 
     if (extent is None):
