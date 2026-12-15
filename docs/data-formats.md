@@ -66,11 +66,11 @@ declared once, in `meta`. The key names are provisional:
 ```yaml
 banks:
     -   name: title
-        start: 0x8007AA38
-        end: 0x8007E238
+        start: 0x80100000
+        end: 0x80104000
         loaded_from:
-            space: WAD.WAD
-            start: 0x5B800
+            space: OVERLAY.BIN
+            start: 0x20000
 ```
 
 ## Variables

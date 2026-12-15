@@ -1235,9 +1235,9 @@ three facts and nothing else:
 
 | Fact | Is | Examples |
 |---|---|---|
-| space | whose numbering the number is in | `psx`, `psx.vram`, `snes`, `SCUS_942.28` |
+| space | whose numbering the number is in | `psx`, `psx.vram`, `snes`, `GAME.EXE` |
 | bank | what is switched or loaded in there, if the number does not say | an overlay's name, a Game Boy ROM bank. Usually none |
-| offset | the number as that space writes it | `0x80033C04`, `0x808000` |
+| offset | the number as that space writes it | `0x80012340`, `0x808000` |
 
 - **The number is the one a person sees** in a disassembler. A bank that is
   already in the number (the SNES's) is not taken out of it. A machine's
@@ -1247,8 +1247,8 @@ three facts and nothing else:
   which is the same problem as a switched ROM bank and gets the same answer.
 - **Equal and same place are two questions.** Addresses are equal when all
   three facts are. Whether two reach the same place is asked of the
-  machine's address space object, which knows the mirrors: `0x80033C04`,
-  `0xA0033C04` and `0x00033C04` are one place on the PS1. Map lookup,
+  machine's address space object, which knows the mirrors: `0x80012340`,
+  `0xA0012340` and `0x00012340` are one place on the PS1. Map lookup,
   overlap and "is this free" ask about the place. Encoding and printing keep
   the number as written, because the segment means something (cached or
   not, and whether a jump reaches).
