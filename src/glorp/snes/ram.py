@@ -658,13 +658,11 @@ class SnesProcessStatusRegister:
         else:
             self._index_register_select = 0
 
-        # Memory / accumulator select. A clear bit here clears the index
-        # register select, not this flag. That looks like a slip, but it is
-        # what this has always done.
+        # Memory / accumulator select.
         if ((value & 0x20) != 0):
             self._memory_accumulator_select = 1
         else:
-            self._index_register_select = 0
+            self._memory_accumulator_select = 0
 
         # Overflow.
         if ((value & 0x40) != 0):

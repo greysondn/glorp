@@ -66,7 +66,7 @@ OPS_BY_MNEMONIC_THEN_MODE:dict[str, dict[SnesAddressMode, int]] = {
         SnesAddressMode.IMPLIED: 0xEA,
     },
     "rep": {
-        SnesAddressMode.IMMEDIATE: 0xE2,
+        SnesAddressMode.IMMEDIATE: 0xC2,
     },
     "sec": {
         SnesAddressMode.IMPLIED: 0x38,
@@ -79,7 +79,7 @@ OPS_BY_MNEMONIC_THEN_MODE:dict[str, dict[SnesAddressMode, int]] = {
     },
     "sta": {
         SnesAddressMode.ABSOLUTE: 0x8D,
-        SnesAddressMode.ABSOLUTE_LONG: 0xAF,
+        SnesAddressMode.ABSOLUTE_LONG: 0x8F,
     },
     "tcd": {
         SnesAddressMode.IMPLIED: 0x5B,
@@ -143,18 +143,8 @@ class SnesCompiler:
         Returns:
             list of input bytes reordered accordingly
         """
-        # Set up ret.
-        ret:list[int] = [] * size_in_bytes
-
-        # Zero out ret just to be safe.
-        for i in range(len(ret)):
-            ret[i] = 0x00
-
         # This isn't too hard, thanks to builtins.
-        swp:list[int] = list(value.to_bytes(size_in_bytes, "little"))
-
-        for i in range(len(ret)):
-            ret[i] = swp[i]
+        ret:list[int] = list(value.to_bytes(size_in_bytes, "little"))
 
         return ret
 
@@ -334,7 +324,11 @@ class SnesCompiler:
             mask: the bits to clear
         """
         # Assemble.
-        self.asm_assemble_immediate(mnemonic="rep", address=mask)
+        self.asm_assemble_immediate(
+            mnemonic="rep",
+            mode=SnesAddressMode.IMMEDIATE,
+            address=mask,
+        )
 
         # Use what we know about the CPU to set it up.
         status = self.ram._cpu_registers._processor_status
@@ -400,19 +394,19 @@ class SnesCompiler:
         """
         Transfer accumulator to direct page register.
         """
-        self.asm_inject_no_args(0x5B)
+        self.asm_assemble_no_args(0x5B)
 
     def asm_sec(self) -> None:
         """
         Set the carry flag.
         """
-        self.asm_inject_no_args(0x38)
+        self.asm_assemble_no_args(0x38)
 
     def asm_sei(self) -> None:
         """
         Set interrupt.
         """
-        self.asm_inject_no_args(0x78)
+        self.asm_assemble_no_args(0x78)
 
     def asm_sep(self, nvmdizc:int) -> None:
         """
@@ -429,7 +423,7 @@ class SnesCompiler:
         """
         Exchanges values of carry and emulation bits.
         """
-        self.asm_inject_no_args(0xFB)
+        self.asm_assemble_no_args(0xFB)
 
     def macro_set_mode_emulated(self) -> None:
         """
