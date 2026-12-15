@@ -12,14 +12,14 @@ delete it here. When this page is empty, delete the page.
 |---|---|---|
 | Over what span is timing surplus eaten? | between synchronising points, so fast functions can pay for slow ones | M7 |
 | What is the least length that may have a shared checksum? | none yet; measure on real functions | M3 |
-| Are the proposed node details, spelling and verifier right? | as written in [intermediate-language.md](intermediate-language.md) | M1 |
+| Are the proposed node details, spelling and verifier right? | as written in [intermediate-language.md](intermediate-language.md); the nodes and spelling are now built that way | M2, before more rests on them |
 
 ## Holes that need design
 
 | Hole | Why it matters | Needed by |
 |---|---|---|
 | Identity of the input image | every address is wrong on another revision, and `original` values rest on it; functions have no `versions` | M3 |
-| One address type (space, bank, offset) | files use bare integers, PS1 addresses have three segments (KUSEG, KSEG0, KSEG1), translation has two machines at once | M2 |
+| One address type (space, bank, offset) | files use bare integers, PS1 addresses have three segments (KUSEG, KSEG0, KSEG1), translation has two machines at once, and a data node's source range is bare integers | M2 |
 | Output | no patch format, checksum fix-up, ROM growth or bank allocation | M3 |
 | How a person runs it | no project file, command or order of loading | M3 |
 | Data references | moving code misses pointers held in data, which the graph never sees | M6 |
@@ -30,6 +30,7 @@ delete it here. When this page is empty, delete the page.
 | Feasibility gate | "can outrun the original" is false for measured double-speed GBC games; load decides | M7 |
 | MIPS load delay and HI/LO hazards | only branch delay slots are in the plan | M2 |
 | MIPS code fields | SYSCALL, BREAK and COPz have fields outside the "closed" vocabulary, so decoding them loses bits | M2 |
+| Map names that are not names in source | maps have names like `game state`, and a reference cannot spell a space or a keyword | M3 |
 | Patch shape | the example names no variable, and calls its condition a guard | M3 |
 
 ## Where the code differs from the plan
@@ -62,7 +63,7 @@ ends in a test.
 | | Milestone | Done when |
 |---|---|---|
 | M0 | Repair the front end | **done**: tested in `tests/glorp/lexparse` |
-| M1 | Nodes, printer, parser for the machine level | print and parse round-trips |
+| M1 | Nodes, printer, parser for the machine level | **done**: print and parse round-trips, tested in `tests/glorp/lexparse` |
 | M2 | MIPS I registry, decode, encode, layout | a function rebuilds byte-identical |
 | M3 | Map loader, resolver, `use`, `replace`, RAM transport | a hand-written body runs in a PS1 game |
 | M4 | Portable level, lowering to MIPS I | an M3 body rewritten as portable behaves the same |

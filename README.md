@@ -9,7 +9,8 @@ registers and bank-switching boards. See [docs/machines.md](docs/machines.md).
 
 What it is for, and how it is meant to work, is in [docs/design.md](docs/design.md);
 the data files are described in [docs/data-formats.md](docs/data-formats.md).
-The proposed intermediate language is in
+The intermediate language, of which the machine level's tree and text are
+built, is in
 [docs/intermediate-language.md](docs/intermediate-language.md), and what is
 still to be decided is in [docs/plan-review.md](docs/plan-review.md).
 

@@ -2,7 +2,10 @@
 
 **Decided:** one tree, with a portable and a machine level, that maps cleanly
 in and out of the Pythonic text; and the first portable subset. **Proposed:**
-everything else on this page. Nothing here is built.
+everything else on this page. **Built, as proposed:** the machine level's
+nodes, its parser and the printer (`glorp.lexparse`). The portable level is
+built only as far as a call with no arguments. The passes that need to know
+a machine are not built.
 
 ## The gap
 
@@ -71,9 +74,9 @@ Machine level:
 | Node | Holds |
 |---|---|
 | instruction | isa, mnemonic, operands |
-| operand | kind (addressing mode or field role), width, value or reference |
+| operand | a bare number, register or reference; or a kind (addressing mode or field role), a width if stated, and the values it is made of |
 | label | a name local to its function |
-| data | length and format, plus user-written values or a source range |
+| data | format and length of the whole run, plus user-written values or a source range |
 
 Both levels:
 
@@ -107,12 +110,17 @@ top bit is set the high half must be one more. `ori` takes the plain one.
 | Meaning | isa, mnemonic, mode, operand width | in the node | always, except what the entry gives |
 | Binding | which function a name is | annotation | no, the name prints |
 | Origin | source address, node it was lowered from | annotation | as a comment |
+| Spelling | the base a number was written in | annotation | while it still says the value |
 | Analysis | known registers, live flags | annotation, can be thrown away | no |
 | Placement | address, branch form chosen | layout's result | no |
 
 The test: **delete every annotation, print, parse, resolve, and the same
 bytes come out at the same addresses**, given the same entries and layout
 inputs. A fact that breaks this was meaning and belongs in the node.
+
+Nodes compare and hash by identity, so that side tables can have one entry
+for each occurrence. Whether two trees say the same is asked with
+`meaning()`, which leaves every annotation out.
 
 That settles immediate width on the 65816. The width is meaning, so it is in
 the node and in the text. The `m` and `x` state carried through layout
@@ -165,8 +173,22 @@ def wait_for_pad():
   blocks and loops are recovered. Recovery is never needed to rebuild.
 - **The mode is always written.** Direct page and absolute can name the same
   byte and differ in length and timing, so it is never inferred from a value.
+- **Widths** are in bits, on the end of the kind: `imm16(0x20)` is the kind
+  `imm`, 16 bits. So a kind never ends in a digit.
+- **An addend** is one number after the name: `game.table + 4`,
+  `"wait" - 2`. Part words go round that and nothing else:
+  `low(game.table + 4)`. They are never operand kinds.
+- **A string** where a value is wanted is one of the function's own labels.
+- **A statement** that is not an instruction, `label` or `data` is a call.
+  A body with nothing in it is a lone `pass`.
+- **Data** is `data("uint", 4, game.table + 8)` for what the user wrote and
+  `data("bytes", 0x10, source(0x100, 0x110))` for a range of their copy,
+  its end exclusive. The length is bytes in the whole run. Whether values
+  fit that format and length is the encoder's check.
 - **Bytes from a game are never printed into anything shared.** A data node
   from a game prints as a source range.
+- **Numbers** print as they were written. One that never was written prints
+  in decimal below ten either side of zero, and otherwise in hex.
 
 ## What a processor must say about an instruction
 
@@ -267,11 +289,15 @@ Run between passes. Each rule is an error that names the node and its origin.
    "When a missing function is a problem").
 8. No node holding a game's bytes reaches a file meant for sharing.
 
+The nodes already hold to rule 1 as they are built. The verifier is not
+built.
+
 ## How to know it works
 
 In the order they can be reached:
 
-1. Parse, print and parse again gives an equal tree.
+1. Parse, print and parse again gives an equal tree. (Built, and tested in
+   `tests/glorp/lexparse`.)
 2. For every registered opcode, decode, print, parse and encode gives
    identical bytes, including fields the processor ignores.
 3. A function decoded and rebuilt at its own address is byte-identical.

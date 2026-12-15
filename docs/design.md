@@ -112,12 +112,12 @@ For this to work a reference to a function is a node of its own rather than a
 string. Tree nodes are defined in one place; the front end builds them, the
 resolver annotates them and the back ends read them.
 
-**Built:** the lexer for step 2 text, which follows Python's layout rules
-and refuses what it would read differently from Python (tabs outside
-comments, escapes, floats and names not in NFKC among them), and a parser
-for modules of `def`s with no parameters whose bodies are calls with no
-arguments. **Not built:** arguments, dotted names, variables, control flow,
-and the printing of the tree back out.
+**Built:** the machine level's nodes, with a lexer, parser and printer that
+take step 2 text to a tree and back. The text follows Python's layout rules,
+and what would read differently from Python is refused (tabs outside
+comments and strings, escapes, floats and names not in NFKC among them).
+**Not built:** the resolver, and the portable level past a call with no
+arguments: arguments, variables and control flow.
 
 ## Where code lives
 
