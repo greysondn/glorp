@@ -196,7 +196,8 @@ only written down for a function that breaks its convention.
 ## Actions
 
 **Decided.** An entry says what to do with a function. There are three
-actions and the set is closed:
+actions on a function and the set is closed (a fourth, `site`, acts on one
+instruction and is described after them):
 
 - **use**: the function is here, it is this long and it has this signature;
   call it where it is. Nothing is copied or changed.
@@ -215,6 +216,27 @@ actions and the set is closed:
   - A known entry into the middle of the extent is an error, because what
     entered there would land in the new body or in the fill.
   - If the body cannot be emitted, nothing at all is written.
+
+**Decided (2026-12-15, by the author): `site`.** The fourth action, and the
+same rule as `replace` at the size of one instruction, for a function glorp
+does not own and does not want to replace whole. It names a place, says
+which instruction is expected there, says the change, and says why:
+
+- the expected instruction is **decoded under the state the map gives at that
+  place** and never compared as bytes. On the 65816 an instruction's length
+  depends on that state, so a missing state is asked for and not guessed;
+- the change is `no_op`, `call: NAME` (point it at a named function) or
+  `load: VALUE` (put a value in the same register). `no_op` is the
+  processor's own, and is padded to the instruction's length;
+- it is strictly in place. A change that is longer than the instruction is an
+  error that says how many bytes short, as a replacement is. Nothing moves;
+- the receipt records the place and what was done, never the bytes;
+- a place that is not what was expected, or that a known entry lands in the
+  middle of, is an error and nothing at all is written.
+
+`site` is the first level of injection and costs nothing in M6. It is named
+for the place, because `patch` already means a thing of a different size:
+what, to what and when (see "What a patch is"). A `site` is one kind of what.
 
 A copy is the start of other things, which are *transforms on a copied
 body* and not actions of their own:
@@ -1660,12 +1682,14 @@ proved to fit. No decision; this is still being explored.
 - **More machines**: see "Adding a machine" in machines.md.
 - **Patches that change functions.** The patch format is kept for variables.
   A patch that turns instructions into no-ops to disable a check is a
-  function rewrite in disguise. It should become a real replacement, so
-  that the change is stated ("this check always passes") and not as bytes
-  that may collide with another patch or land on a branch delay slot.
-  Small named alternatives at one fixed place (the instruction is either
-  `default` or `disable`) are fine as data until what they want to do no
-  longer fits in the space. `default` is then a place in the user's copy,
+  function rewrite in disguise. For a function glorp owns, it should become
+  a real replacement, so that the change is stated ("this check always
+  passes") and not as bytes that may collide with another patch or land on a
+  branch delay slot. For one it does not own, and wants to change in a few
+  places, it is a `site` (see "Actions"), which states the change the same
+  way. Small named alternatives at one fixed place (the instruction is
+  either `default` or `disable`) are fine as data until what they want to do
+  no longer fits in the space. `default` is then a place in the user's copy,
   never the bytes (see "The legal line").
 
 ## Left out on purpose

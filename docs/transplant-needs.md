@@ -55,7 +55,7 @@ Each row: what snesai needs, what the docs say now, and where it would fit.
 | N4 | Move a bank to another number and rewrite every long reference into it | **Not planned.** M6 moves functions, one at a time | M6b |
 | N5 | A query on the reference graph: every reference whose target is in a range | **Partly.** M6 step 1 records each reference's source, target, form and whether it is known. A query, and a build gate on its result, are not stated | M6 step 1 |
 | N6 | A coverage gate: refuse the build when a reference into a range is not covered by the list | **Not planned.** `accept_possible_jumps` is the only gate | M6b, on N5 |
-| N7 | A site patch: change one decoded instruction in a function glorp does not own | **Contradicted.** "Other things on the list" says a patch of no-ops should become a real replacement | M6b. See below |
+| N7 | A site: change one decoded instruction in a function glorp does not own | **Decided** (2026-12-15, the author): the action `site`, written in design.md under "Actions". Not built | M6b, and in place so it can come first |
 | N8 | Retarget one reference to a name, without moving what it pointed at | **Not planned.** M6 step 5 rewrites references only as part of moving an entry | M6b |
 | N9 | Names that come from outside: shims in the target, written in another assembler | **Not planned.** Names come from the map. snesai's are in an `.inc` file | M6b |
 | N10 | A region that is code for another processor (the SPC700), skipped by the decoder and the scans | **Open.** "SPC700: no instruction set." Needed by M7 as well | M5b, region kind |
@@ -66,7 +66,7 @@ Each row: what snesai needs, what the docs say now, and where it would fit.
 | N15 | Move a data blob to a new place and repoint its 16-bit users, leaving the original | **Partly.** "Data references" is a hole, due M6, and M6 step 4 adds a `pointer` annotation. Moving data and not only code is not stated | M6 |
 | N16 | An acceptance test that is not a made-up game | **Not planned.** The rules say tests use traces | M6b, needs the author |
 
-### N7, the site patch, needs a ruling
+### N7, the site action (decided, not built)
 
 design.md says that a patch which turns instructions into no-ops to disable a
 check "is a function rewrite in disguise" and should become a real
@@ -76,7 +76,9 @@ instructions in it to change. Replacing 40 whole functions to change 40
 instructions is not what anyone would want, and lifting them to do it brings
 every risk in the handoff.
 
-**Proposed:** an action of its own, `patch`, that is the same rule as
+**Decided, and written into design.md (named `site`, because `patch` already
+means what, to what and when).** The proposal, as it was put to the author:
+an action of its own, that is the same rule as
 `replace` at the size of one instruction. It names an address, says the
 instruction expected there as decoded (never as bytes), says the change
 (`no_op`, `call: NAME`, `load: VALUE` into the same register) and states why.
