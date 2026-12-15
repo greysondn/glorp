@@ -249,9 +249,8 @@ toolchain on MIPS I and then the 65816:
   `continue`;
 - multiply and divide are calls to named functions, so their cost shows.
 
-`return` is not yet a keyword in the lexer, and has to be added. The
-object-oriented face in design.md is outside this version: the lexer forbids
-`class`, so that wish needs a decision of its own.
+The object-oriented face in design.md is outside this version: the lexer
+forbids `class`, so that wish needs a decision of its own.
 
 ## The verifier
 

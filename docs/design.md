@@ -108,10 +108,12 @@ For this to work a reference to a function is a node of its own rather than a
 string. Tree nodes are defined in one place; the front end builds them, the
 resolver annotates them and the back ends read them.
 
-**Built:** enough lexer and parser for one `def` holding one call with no
-arguments, and no newline at the end. **Not built:** a second statement or
-function, arguments, variables, control flow, and the printing of the tree
-back out.
+**Built:** the lexer for step 2 text, which follows Python's layout rules
+and refuses what it would read differently from Python (tabs outside
+comments, escapes, floats and names not in NFKC among them), and a parser
+for modules of `def`s with no parameters whose bodies are calls with no
+arguments. **Not built:** arguments, dotted names, variables, control flow,
+and the printing of the tree back out.
 
 ## Where code lives
 

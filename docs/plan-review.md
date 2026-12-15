@@ -46,11 +46,6 @@ Each of these was run or computed, not only read.
 
 | Found | Effect |
 |---|---|
-| A file ending in a newline or a space | the lexer raises IndexError |
-| Two calls in one body, or two functions | the parser refuses them |
-| A call at top level | silently dropped |
-| A dedent of several levels | one DEDENT is emitted for all of them |
-| `#`, digits and `.` | not lexed, so step 2 text cannot be read |
 | 65816 immediate width with `m` | backwards: 2 bytes where 3 are right, and the reverse |
 | `sep`, and the native-mode macro | do not update the tracked state |
 | `RAMSegment` | every address in a segment is one shared byte object: write 0x5A at 3 and 9 reads 0x5A |
@@ -74,7 +69,7 @@ ends in a test.
 
 | | Milestone | Done when |
 |---|---|---|
-| M0 | Repair the front end | every front-end row above has a passing test |
+| M0 | Repair the front end | **done**: tested in `tests/glorp/lexparse` |
 | M1 | Nodes, printer, parser for the machine level | print and parse round-trips |
 | M2 | MIPS I registry, decode, encode, layout | a function rebuilds byte-identical |
 | M3 | Map loader, resolver, `use`, `replace`, RAM transport | a hand-written body runs in a PS1 game |
@@ -83,4 +78,4 @@ ends in a test.
 | M6 | Repoint | a moved function's recorded run shows no unexplained difference |
 | M7 | Translation and sound, 6502 and then SM83 | matches snesai's Excitebike, then Frogger |
 
-The SNES rows above are not repaired in M0: M5 replaces that code.
+The SNES rows above are left until M5, which replaces that code.
