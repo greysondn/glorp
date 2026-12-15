@@ -3,11 +3,11 @@
 **Decided:** one tree, with a portable and a machine level, that maps cleanly
 in and out of the Pythonic text; the machine level's nodes and spelling; and
 the first portable subset. **Proposed:** everything else on this page.
-**Built:** the machine level's nodes, its parser and the printer
-(`glorp.lexparse`), and for MIPS I decode, layout and encode
-(`glorp.decoder`, `glorp.layout`, `glorp.isa.mips_i`). The portable level is
-built only as far as a call with no arguments. Resolve, lower and translate
-are not built.
+**Built:** both levels' nodes, the parser and the printer
+(`glorp.lexparse`), the portable level's check (`glorp.portable`), and for
+MIPS I decode, lower, layout and encode (`glorp.decoder`, `glorp.lowering`,
+`glorp.layout`, `glorp.isa.mips_i`). Resolve as a pass of its own and
+translate are not built: names are bound by the check and by layout.
 
 ## The gap
 
@@ -61,7 +61,7 @@ any tree     --print----->  source text
 | parse | makes them | no | the text is not in the subset |
 | decode | makes them | yes | an opcode or a needed fact is unknown |
 | resolve | annotations only | no | never: it marks what is unbound |
-| lower | makes a new tree | yes | a name is unbound, or no lowering exists |
+| lower | makes a new tree | yes | a name is unbound, a rule of the level is broken, or no lowering exists |
 | translate | makes a new tree | both machines | no rule exists for a node |
 | layout | no | through the contract | it does not fit |
 | encode | no | yes | a value does not fit its field |
@@ -89,8 +89,18 @@ Both levels:
 | reference | the name as written, an addend, which part (all, low, high, carried high, bank) |
 | call | a reference and arguments |
 
-Portable level, added as bodies need them: constant, variable, assign,
-unary and binary operation, compare, if, while, return.
+Portable level:
+
+| Node | Holds |
+|---|---|
+| parameter | a name, and a type if written |
+| assignment | a target, a value, and a type where it declares a local |
+| unary and binary operation | an operator and its values, comparisons among them |
+| if | a condition, a body, and what is otherwise (an `elif` is an if in that) |
+| while | a condition and a body |
+| return | a value, or none |
+
+A constant is a number node and a variable is a reference.
 
 An instruction node is plain data and is defined with the other nodes. What
 the instruction *is* (encoding, effects) belongs to the processor's registry
@@ -257,8 +267,8 @@ Look again if a second translation target becomes real.
 
 ## The portable level, first version
 
-**Decided.** Only enough to write a replacement body, and to prove the
-toolchain on MIPS I and then the 65816:
+**Decided, and built for MIPS I.** Only enough to write a replacement body,
+and to prove the toolchain on MIPS I and then the 65816:
 
 - integers of stated width: `u8`, `s8`, `u16`, `s16`, `u32`, `s32`. They
   wrap. A processor with no lowering for a width refuses it, by name;
@@ -282,6 +292,65 @@ toolchain on MIPS I and then the 65816:
 
 The object-oriented face in design.md is outside this version: the lexer
 forbids `class`, so that wish needs a decision of its own.
+
+```python
+def add_gems(amount:u8) -> u32:
+    total:u32 = gems + u32(amount)
+    if total > 9999:
+        total = 9999
+    gems = total
+    return total
+```
+
+### What the list above left open
+
+**Decided (2026-12-15, the choice delegated) and built.**
+
+- **Signatures.** A type is in the text, in the function's entry (`args`,
+  `returns`) or in both, which then agree. Where a callee's entry is silent
+  and one body in the project replaces it, that body's text speaks. A callee
+  whose arguments nobody says can be called with none. One whose result
+  nobody says is no value.
+- **A declared name is a local for the whole body** and covers the map's.
+  It has a value on every way to each use, or is an error.
+- **A shift's count** has no sign. A written one is less than the width. A
+  computed one of the width or more gives what shifting one bit at a time
+  would (0, or all sign), whatever the processor does.
+- **`address_of(name)`** gives an address, in the processor's pointer type
+  (`u32` on MIPS I).
+- **The level's own words** (the types, `address_of`, `load_` and `store_`
+  with a type) cannot also be names in the map that a body sees. Give the
+  map's a `symbol`.
+- **Every read or write that is written is one access**, left to right,
+  never folded, dropped or reordered, as any may be hardware.
+- **Guards.** Writing a variable whose guard says never is an error, and one
+  whose guard looks at memory is not built. A store at a computed address is
+  *not* checked against guards, as where it lands is not known.
+- **`pass` alone** is a function that does nothing and returns. A body at
+  the machine level that comes out as no code is refused.
+- **Recursion** is found through the portable calls of one project. A body
+  calling the function it replaces is recursion, as the original is gone.
+  Assembly's calls, another project's and interrupts are not looked through.
+- **Assembly may be mixed in** if it runs straight on: no labels, data,
+  branches, jumps or `sp`, and a call has its slot written after it. A
+  register it names never holds a local or a temporary. Between statements
+  lowering may use `at`, `v0` and the argument registers.
+- **Not built, and refused by name:** variables in the other byte order,
+  variables not aligned for their width, conventions other than o32.
+
+### Lowering to MIPS I
+
+**Decided (2026-12-15, the choice delegated) and built.**
+
+- o32. A caller extends narrow values, and neither the callee nor, for a
+  result, the caller trusts that the other did.
+- A local has one home for the whole body, a register while there are any
+  and then the stack. There is no liveness, so lowered code is longer and
+  slower than a person's would be.
+- Delay slots get a no-op, and so does a load that what follows would read
+  too soon.
+- The result is an ordinary tree at the machine level. It prints, with each
+  statement's source as a comment, and parses back to the same bytes.
 
 ## The verifier
 
@@ -317,8 +386,12 @@ In the order they can be reached:
    (Built, for MIPS I, and tested in `tests/glorp/layout_test.py`.)
 4. The same function at another address differs only in its references.
    (Tested for what layout moves: labels and names. Repointing is M6.)
-5. A translated instruction, run from many starting states, matches a model
+5. A lowered body does what the portable body means: its result, each
+   access and call in order, and the registers it has to keep. (Built, for
+   MIPS I, against a reference that uses none of glorp, on a trace and not
+   on a console or an emulator: `tests/glorp/portable`.)
+6. A translated instruction, run from many starting states, matches a model
    of the source processor (the method `snesai`'s tests already use).
-6. A recorded run is compared on known memory, as a diagnostic. Timing is
+7. A recorded run is compared on known memory, as a diagnostic. Timing is
    an aim, so drift is reported and explained, and is not by itself a
    failure.

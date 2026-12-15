@@ -2,11 +2,12 @@
 
 What the data files hold and why. The reasons for the design are in
 [design.md](design.md); this page is about the files. `glorp.loader` and
-`glorp.project` read them. Of what is below, `workspaces`, `args`,
-`returns`, `convention`, `machine_specific` and the `entry_state`,
-`register` and `timing` annotations are accepted and not yet used, and
-`no_return` is only taken as an entry. `copy` is accepted and not built: a
-copied function has no name in source.
+`glorp.project` read them. Of what is below, `workspaces`,
+`machine_specific` and the `entry_state`, `register` and `timing`
+annotations are accepted and not yet used, and `no_return` is only taken as
+an entry. `args`, `returns` and `convention` are used by portable bodies
+alone, so what is in an argument is checked when a body needs its type.
+`copy` is accepted and not built: a copied function has no name in source.
 
 Every file has the same shape, whichever layers are in it, and any of them
 can be a project.

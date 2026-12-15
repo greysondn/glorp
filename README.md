@@ -9,8 +9,8 @@ registers and bank-switching boards. See [docs/machines.md](docs/machines.md).
 
 What it is for, and how it is meant to work, is in [docs/design.md](docs/design.md);
 the data files are described in [docs/data-formats.md](docs/data-formats.md).
-The intermediate language, of which the machine level is built for MIPS I
-(decode, print, parse, lay out and encode), is in
+The intermediate language, which is built for MIPS I (decode, print, parse,
+lower, lay out and encode), is in
 [docs/intermediate-language.md](docs/intermediate-language.md), and what is
 still to be decided is in [docs/plan-review.md](docs/plan-review.md).
 

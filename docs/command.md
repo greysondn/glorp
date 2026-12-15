@@ -62,6 +62,26 @@ glorp decode game.yaml main::do_stuff -g GAME.EXE -o do_stuff.glorp
 Edit that, name it under `bodies`, and make a patch `to` it. Use `-o` and
 not `>`: Windows PowerShell 5's `>` does not write UTF-8.
 
+## Writing one without assembly
+
+A body can be portable, and `glorp apply` lowers it. Nothing else is typed.
+
+```python
+def add_gems(amount:u8) -> u32:
+    total:u32 = gems + u32(amount)
+    if total > 9999:
+        total = 9999
+    gems = total
+    return total
+```
+
+Names are the map's. Types may be left to the function's `args` and
+`returns`. To call a function of the game and give it something, or use
+what it gives back, its entry needs those. The rules are in
+[intermediate-language.md](intermediate-language.md), "The portable level,
+first version". Lowered code is plainer than a person's, so it may need
+more room than the assembly would.
+
 ## When it says no
 
 - **Not for these files:** another revision. The message has the SHA-1.
@@ -72,6 +92,10 @@ not `>`: Windows PowerShell 5's `>` does not write UTF-8.
   function's bounds are wrong or it shares code with its neighbour.
 - **Already written by:** build again from the originals without that
   patch. There is no undo in a built folder.
+- **A line of a body:** the message has the body, the line and the rule.
+  Nothing has been written.
+- **Come back round:** recursion, which portable bodies cannot have. To
+  call the function being replaced is that too.
 - **Needs a running game:** the condition or guard looks at memory.
 
 What comes out, the receipt's folder and anything from `decode` stay on your

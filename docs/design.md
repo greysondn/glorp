@@ -125,12 +125,12 @@ For this to work a reference to a function is a node of its own rather than a
 string. Tree nodes are defined in one place; the front end builds them, the
 resolver annotates them and the back ends read them.
 
-**Built:** the machine level's nodes, with a lexer, parser and printer that
+**Built:** both levels' nodes, with a lexer, parser and printer that
 take step 2 text to a tree and back. The text follows Python's layout rules,
 and what would read differently from Python is refused (tabs outside
 comments and strings, escapes, floats and names not in NFKC among them).
-**Not built:** the resolver, and the portable level past a call with no
-arguments: arguments, variables and control flow.
+The portable level's first version is checked and lowered to MIPS I.
+**Not built:** the resolver as a pass of its own.
 
 ## Where code lives
 
@@ -626,7 +626,8 @@ If MIPS is the only target at first, most of the machinery is not needed yet:
 - **Lifting is nearly absent.** There is nothing to lift until existing code
   is being read, which is a later step of the ladder. Bodies are written by
   hand in the Pythonic subset.
-- **Compiling is real.** A body is lowered to MIPS operations and encoded.
+- **Compiling is real, and built.** A body is lowered to MIPS operations
+  and encoded (intermediate-language.md, "Lowering to MIPS I").
   One tree node may become more than one instruction: a call to a known
   function is a jump-and-link plus its delay slot.
 - **Known functions are what make it useful.** A call names a function. The
@@ -665,10 +666,10 @@ The MIPS facts the back end has to get right, and where each belongs:
 ### Hazards
 
 **Decided (2026-12-15, the choice delegated). The check is built**
-(`glorp.isa.mips_i.hazards`, run by `glorp.layout`). **Not built:** the
-padding, which is lowering's (M4), and looking at a splice's callers, which
-needs to know who they are. MIPS I does not wait for some results. Nobody
-using glorp has to remember which.
+(`glorp.isa.mips_i.hazards`, run by `glorp.layout`), **and so is lowering's
+padding** for load delays, the only one lowered code meets. **Not built:**
+looking at a splice's callers, which needs to know who they are. MIPS I
+does not wait for some results. Nobody using glorp has to remember which.
 
 Who keeps the rules:
 
@@ -726,8 +727,9 @@ How far they were tested, beyond the unit tests:
 - The first three rows were also run on a model processor over random
   programs, with an interrupt at every point. The model was built from the
   manual, so it shows that the rules follow from the manual and no more.
-- Splices and lowering were not tested, and nothing was run on a console or
-  an emulator.
+- Lowered code was checked over random programs, on a trace with the load
+  delay. Splices were not tested, and nothing was run on a console or an
+  emulator.
 
 ### Checking an encoder without hardware
 
@@ -1650,7 +1652,7 @@ For now, and each can be added when something needs it:
 - The questions and holes in [plan-review.md](plan-review.md).
 - The least length of data that may have a shared checksum.
 - The parts of [intermediate-language.md](intermediate-language.md) marked
-  proposed: the verifier and the portable level's details.
+  proposed, the verifier among them.
 - Folding an address-building pair, or noting it. (Leaning: note.)
 - Exactly what the descriptions in the variable map should say; Archipelago
   needs them as much as glorp does.
