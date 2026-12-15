@@ -1,0 +1,209 @@
+"""
+MIPS I as the middle of the program sees it (see glorp.contract).
+"""
+
+from typing import (
+    Any,
+    Optional,
+)
+
+from glorp.address import Address
+from glorp.contract import (
+    Lookup,
+    Refer,
+)
+from glorp.isa.mips_i import (
+    definitions,
+    registry,
+)
+from glorp.isa.mips_i.asm.instruction import Instruction
+from glorp.isa.mips_i.asm.operand import WORD_BYTES
+from glorp.isa.mips_i.context.context import Context
+from glorp.lexparse.ast import ASTInstruction
+
+NAME:str = "mips_i"
+"""
+The isa of MIPS I's instructions.
+"""
+
+BYTE_ORDERS:tuple[str, ...] = ("little", "big")
+"""
+The ends a word can start from. The PlayStation's is little.
+"""
+
+
+class InstructionSet:
+    """
+    One MIPS I back end, with a registry of its own.
+    """
+
+    def __init__(
+        self,
+        registered:Optional[registry.Registry]=None,
+        byte_order:str="little",
+    ) -> None:
+        """
+        Make a back end.
+
+        Args:
+            registered: the instructions it knows, or None for all that
+                        glorp defines
+            byte_order: which end of a word is first
+
+        Raises:
+            ValueError: when the byte order is not one
+        """
+        if (byte_order not in BYTE_ORDERS):
+            raise ValueError(f"{byte_order!r} is not a byte order")
+
+        self.name:str = NAME
+        self.alignment:int = WORD_BYTES
+        self.byte_order:str = byte_order
+
+        # Each back end's registry is its own to add to.
+        self.registry:registry.Registry = definitions.make_registry()
+
+        if (registered is not None):
+            self.registry = registered
+
+    def initial_state(self) -> Any:
+        """
+        Give the state layout starts a function in. MIPS I has none.
+
+        Returns:
+            None
+        """
+        ret:None = None
+
+        return ret
+
+    def length(self, node:ASTInstruction, state:Any) -> int:
+        """
+        Say how long an instruction is.
+
+        Args:
+            node: the instruction
+            state: the state, of which there is none
+
+        Returns:
+            its length in bytes, which is always a word's
+        """
+        ret:int = WORD_BYTES
+
+        return ret
+
+    def next_state(self, node:ASTInstruction, state:Any) -> Any:
+        """
+        Say what state an instruction leaves.
+
+        Args:
+            node: the instruction
+            state: the state, of which there is none
+
+        Returns:
+            the same
+        """
+        ret:Any = state
+
+        return ret
+
+    def encode(
+        self,
+        node:ASTInstruction,
+        address:Address,
+        state:Any,
+        lookup:Lookup,
+    ) -> bytes:
+        """
+        Turn an instruction into bytes.
+
+        Args:
+            node: the instruction
+            address: where it is
+            state: the state, of which there is none
+            lookup: answers where a reference is
+
+        Returns:
+            its four bytes
+
+        Raises:
+            LookupError: when it is not registered, or a name is not bound
+            ValueError: when it is misshapen, misplaced or does not fit
+        """
+        if (node.isa != self.name):
+            raise ValueError(f"{node.mnemonic} is {node.isa}, not {self.name}")
+
+        _check_aligned(address)
+        definition, instruction_class = self.registry.named(node.mnemonic)
+        instruction:Instruction = instruction_class.lower(definition, node)
+
+        # Byte order is the encoder's, and never an operand's.
+        word:int = instruction.encode(Context(address, lookup=lookup))
+        ret:bytes = word.to_bytes(WORD_BYTES, self.byte_order)
+
+        return ret
+
+    def decode(
+        self,
+        code:bytes,
+        address:Address,
+        state:Any,
+        refer:Refer,
+    ) -> tuple[ASTInstruction, int]:
+        """
+        Turn the bytes at an address into an instruction.
+
+        Args:
+            code: bytes that begin with it
+            address: where they are
+            state: the state, of which there is none
+            refer: answers what to write for an address it names
+
+        Returns:
+            the instruction and its length in bytes
+
+        Raises:
+            LookupError: when no entry is registered for it
+            ValueError: when there is not a whole word there
+        """
+        _check_aligned(address)
+
+        if (len(code) < WORD_BYTES):
+            raise ValueError(f"There is not a whole word at {address}")
+
+        word:int = int.from_bytes(code[:WORD_BYTES], self.byte_order)
+        entry:registry.Entry|None = self.registry.find(word)
+
+        # There is no unknown instruction: the error is the to-do list.
+        if (entry is None):
+            raise LookupError(
+                "mips_i has nothing registered for " +
+                f"{registry.describe(word)}, at {address}"
+            )
+
+        definition, instruction_class = entry
+        instruction:Instruction = instruction_class.decode(
+            definition,
+            word,
+            Context(address, refer=refer),
+        )
+
+        ret:tuple[ASTInstruction, int] = (
+            instruction.lift(self.name),
+            WORD_BYTES,
+        )
+
+        return ret
+
+def _check_aligned(address:Address) -> None:
+    """
+    Refuse an address no instruction can be at.
+
+    Args:
+        address: the address
+
+    Raises:
+        ValueError: when it is not a multiple of four
+    """
+    if ((address.offset % WORD_BYTES) != 0):
+        raise ValueError(f"No instruction can be at {address}, off a word")
