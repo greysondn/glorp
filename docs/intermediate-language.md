@@ -1,0 +1,241 @@
+# The intermediate language
+
+**Proposed, all of it.** Nothing here is agreed or built. It keeps what
+[design.md](design.md) decided (the tree is the only intermediate form) and
+fills in what that sentence leaves unsaid. The questions it depends on are
+numbered in [plan-review.md](plan-review.md#decisions-needed).
+
+## The gap
+
+The design says that there is no second, lower language beneath the tree,
+and that nothing is rewritten into one. It also needs all of these:
+
+- `add(a, b)`, which means the same on every processor;
+- `asm.lda(...)`, which means one exact instruction on one processor;
+- lowering, where one node becomes several instructions;
+- translation, where one processor's instructions become another's.
+
+These fit in one language only if that language has levels, and if each pass
+says which levels it takes and gives.
+
+## One tree, two levels
+
+| Level | A node means | Tied to a processor | Comes from |
+|---|---|---|---|
+| Portable | an intent: call, assign, add, branch if | no | a person |
+| Machine | exactly one instruction, label or run of data | yes | decoding, lowering, translating, or a person |
+
+Both levels use the same node base, the same printer and the same Pythonic
+text. One function may mix them, and is then machine-specific.
+
+There is no third level for placed code. Addresses are what layout returns,
+kept beside the tree.
+
+"Nothing is rewritten" is then exact for resolving, which only annotates.
+Lowering and translating build a **new tree in the same language**. The
+input tree is left as it was, and each new node records its origin.
+
+## The passes
+
+```
+source text  --parse----->  portable and/or machine tree
+game bytes   --decode---->  machine tree (source processor)
+
+any tree     --resolve--->  the same tree, names bound
+portable     --lower----->  machine tree (target processor)
+machine (A)  --translate->  machine tree (processor B)
+machine      --layout---->  addresses and lengths, beside the tree
+machine      --encode---->  bytes
+
+any tree     --print----->  source text
+```
+
+| Pass | May change nodes | Needs to know the machine | Fails when |
+|---|---|---|---|
+| parse | makes them | no | the text is not in the subset |
+| decode | makes them | yes | an opcode or a needed fact is unknown |
+| resolve | annotations only | no | never: it marks what is unbound |
+| lower | makes a new tree | yes | a name is unbound, or no lowering exists |
+| translate | makes a new tree | both machines | no rule exists for a node |
+| layout | no | through the contract | it does not fit |
+| encode | no | yes | a value does not fit its field |
+| print | no | no | never |
+
+Repointing is not a level. It is decode, rebind references, layout, encode.
+
+## The nodes
+
+Machine level:
+
+| Node | Holds |
+|---|---|
+| instruction | isa, mnemonic, operands |
+| operand | kind (addressing mode or field role), width, value or reference |
+| label | a name local to its function |
+| data | length and format, plus user-written values or a source range |
+
+Both levels:
+
+| Node | Holds |
+|---|---|
+| module | functions |
+| function | namespace, name, arguments, result, isa if machine-specific, body |
+| reference | the name as written, an addend, which part (all, low, high, bank) |
+| call | a reference and arguments |
+
+Portable level, added as bodies need them: constant, variable, assign,
+unary and binary operation, compare, if, while, return.
+
+An instruction node is plain data and is defined with the other nodes. What
+the instruction *is* (encoding, effects) belongs to the processor's registry
+and is looked up by isa, mnemonic and operand kinds. So the middle can hold
+an `lda` without importing the 65816. This answers the design's open
+question: an operation's *occurrence* is the step 2 node, and its
+*definition* is not in the tree.
+
+A reference has a part and an addend because addresses get split: `lui` and
+`addiu` on MIPS, a bank and an offset on the 65816, `lda #<table` on the
+6502. Without them the split halves cannot follow a move.
+
+## Where each fact lives
+
+| Kind | Examples | Lives | Printed |
+|---|---|---|---|
+| Meaning | mnemonic, mode, operand width | in the node | always |
+| Binding | which function a name is | annotation | no, the name prints |
+| Origin | source address, node it was lowered from | annotation | as a comment |
+| Analysis | known registers, live flags | annotation, can be thrown away | no |
+| Placement | address, branch form chosen | layout's result | no |
+
+The test: **delete every annotation, print, parse, resolve, and the same
+bytes come out at the same addresses.** A fact that breaks this was meaning
+and belongs in the node.
+
+That settles immediate width on the 65816. The width is meaning, so it is in
+the node and in the text. The `m` and `x` state carried through layout
+*checks* the written width, and a disagreement is an error. It never
+silently picks one.
+
+## How it is written
+
+Machine level, on the 65816:
+
+```python
+def wait_for_pad():
+    asm.sep(imm8(0x20))
+    label("wait")
+    asm.lda(absolute(hardware.hvbjoy))
+    asm.and_(imm8(0x01))
+    asm.bne(relative("wait"))
+    asm.rts()
+```
+
+- **Keywords.** `and`, `or` and `break` are mnemonics, and `asm.and(...)` is
+  not Python. A mnemonic that is a keyword takes a trailing underscore.
+- **Namespaces.** `main::do_stuff` is not Python either. Data keeps `::` and
+  source writes `main.do_stuff`.
+- **Labels** are statements, so unstructured flow can be written before
+  blocks and loops are recovered. Recovery is never needed to rebuild.
+- **The mode is always written.** Direct page and absolute can name the same
+  byte and differ in length and timing, so it is never inferred from a value.
+- **Bytes from a game are never printed into anything shared.** A data node
+  from a game prints as a source range.
+
+## What a processor must say about an instruction
+
+| Fact | Used by |
+|---|---|
+| encode, decode, length | layout, encode, decode |
+| registers and flags read, written, clobbered | liveness, lowering, tracing |
+| flow: next, branch, jump, call, return, unknown | the graph, reachability |
+| memory read or written, and through what | hardware sites, repointing |
+| change to decoding state | decode, layout |
+| change to the stack | finding pushed-address jumps |
+| cycles, as a range when they vary | timing contracts |
+| hazards: delay slot, load delay | lowering, the verifier |
+
+This is enough for analysis to be written once, without describing what an
+instruction computes.
+
+## Translating between processors
+
+Translation goes from machine level to machine level. It does **not** go up
+through portable: that needs decompiling, which is left out, and it loses the
+flags and timing that the consistency principle protects.
+
+A translator is a set of rules for one (source, target) pair. A rule gets a
+node, or a run of nodes with no label inside, plus the analysis facts, and
+gives target nodes.
+
+`snesai` has built this by hand for the Game Boy, and it shows what the
+language has to carry:
+
+| What that translator needed | What it asks of this language |
+|---|---|
+| compute only the flags something reads | effects on every instruction, liveness |
+| carry is inverted on the 65816, fused into the next branch | rules over runs, labels as barriers |
+| registers mapped to A and direct page | one stated register mapping per pair |
+| each memory access classed exact, region or dynamic | access facts, hardware sites as annotations |
+| computed jumps through a source-to-target table | layout gives out a source-to-target address map |
+| a push of a code address later taken by a return | references to code as values, stack effects |
+| block copy and fill replaced whole | a reference can bind to a native body |
+| data left at its source addresses | every address says which space it is in |
+
+Its NES translator is the other extreme: 6502 code is copied as it is and
+only hardware sites are patched. Here that is the identity rule plus a few
+site rules, so it needs no separate mechanism.
+
+### The alternative not taken
+
+A semantic micro-operation language (as in Ghidra's P-code) would make N
+sources and M targets cost N+M instead of N times M. It is not proposed:
+
+- it is the second, lower language the design rules out;
+- there is one planned target, so N times M is N;
+- flags, decimal adjust and cycle counts are where such languages grow
+  large, and are what matters most here.
+
+Look again if a second translation target becomes real.
+
+## The portable level, first version
+
+Only enough to write a replacement body:
+
+- integers of stated width (`u8`, `s8`, `u16`, `s16`), which wrap;
+- no implicit widening, and no mixing of signed and unsigned;
+- named variables from the map, read and written with their stated width;
+- arguments and one result, placed by the convention;
+- calls, assignment, add, subtract, bitwise, shifts, compare, `if`, `while`;
+- no recursion, so locals can be given fixed slots;
+- no heap, floats, strings, closures or classes;
+- multiply and divide are calls to named functions, so their cost shows.
+
+The object-oriented face in design.md is outside this version. The lexer
+forbids `class` today, so that wish needs a decision of its own.
+
+## The verifier
+
+Run between passes. Each rule is an error that names the node and its origin.
+
+1. A function has one isa at machine level, or says where it changes.
+2. Every label is defined once, and every local branch finds its label.
+3. Operand kinds and widths are ones the registry has.
+4. A written width agrees with the decoding state that reaches it.
+5. Every path to a join agrees on that state, or an annotation states it.
+6. Delay slots are filled, and nothing branches into one unless marked.
+7. Before encoding, every reference is bound to something that will exist:
+   a declared segment, or a unit that is itself being emitted.
+8. No node holding a game's bytes reaches a file meant for sharing.
+
+## How to know it works
+
+In the order they can be reached:
+
+1. Parse, print and parse again gives an equal tree.
+2. For every registered opcode, decode, print, parse and encode gives
+   identical bytes, including fields the processor ignores.
+3. A function decoded and rebuilt at its own address is byte-identical.
+4. The same function at another address differs only in its references.
+5. A translated instruction, run from many starting states, matches a model
+   of the source processor (the method `snesai`'s tests already use).
+6. A recorded run keeps known memory in step, within the timing contract.

@@ -5,9 +5,12 @@ will work, including the parts that are not built yet. It is the place to
 look before adding a feature, so that the feature goes where the design
 wants it.
 
-Each section says whether it is **built**, **decided** (agreed, not written)
-or **open** (still to be settled). Facts about particular games and consoles
-are not here: they live in the `claude_game_notes` repo, and the machines
+Sections are marked **built**, **decided** (agreed, not written; "as
+direction" when only the shape is agreed), **proposed** (written down, not
+agreed) or **open** (still to be settled). **Under review** flags a decided
+part that conflicts with another, listed in [plan-review.md](plan-review.md).
+Facts about particular games and consoles are not here: they live in the
+`claude_game_notes` repo, and the machines
 glorp already knows are on [machines.md](machines.md). The file layouts are
 on [data-formats.md](data-formats.md).
 
@@ -27,8 +30,8 @@ what keeps the code small:
   they can be called, copied, replaced or moved. Most of this is a linker and
   a symbol table. It does not need to understand the code it points at.
 
-The compiler that exists is the first job. The README's "repointing" is the
-second. The shared part, the descriptors and the lookup that binds a name to
+The compiler that was started is the first job. The README's "repointing" is
+the second. The shared part, the descriptors and the lookup that binds a name to
 one, is the centre of gravity, and it is what is least built.
 
 ### The legal line
@@ -62,9 +65,13 @@ For this to work a reference to a function is a node of its own rather than a
 string. Tree nodes are defined in one place; the front end builds them, the
 resolver annotates them and the back ends read them.
 
-**Built:** the lexer, and a parser that takes a `def` containing calls with
-no arguments. **Not built:** arguments, variables, control flow, and the
-printing of the tree back out.
+**Proposed:** what that form holds, its levels and its passes are in
+[intermediate-language.md](intermediate-language.md).
+
+**Built:** enough lexer and parser for one `def` holding one call with no
+arguments, and no newline at the end. **Not built:** a second statement or
+function, arguments, variables, control flow, and the printing of the tree
+back out.
 
 ## Where code lives
 
@@ -157,14 +164,17 @@ bare reference to bytes that nothing looks inside; the work of the project is
 the glue and the functions being replaced. Decompiling is a tool for later,
 chiefly for filling in descriptors.
 
+**Under review ([decision 6](plan-review.md#decisions-needed)):**
+what room `replace` may use, and whether an exact fit is allowed.
+
 ### Why replace stays strictly in place
 
 **Decided, for now.** A replacement that does not fit is an error rather than
 a cue to move things. Moving a function means finding and fixing everything
 that refers to it, which is the expensive part of the whole project, and
-nothing near-term needs it. The constraint costs little and the mechanism
-costs a lot. A copy is already the front half of a move, so the way is
-left open.
+the first level of injection does not need it. The constraint costs little
+and the mechanism costs a lot. A copy is already the front half of a move,
+so the way is left open.
 
 ### Three levels of injection
 
@@ -232,6 +242,9 @@ A **compilation unit is all or nothing.** It is emitted if every name in it is
 bound and not at all otherwise. That removes any need to track which
 function is "contaminated" by calling a missing one.
 
+**Under review ([decision 7](plan-review.md#decisions-needed)):**
+the rule above does not by itself remove contamination tracking.
+
 ### Standing in for a function
 
 **Decided.** An entry may say "this other function is pretty much the same
@@ -276,9 +289,13 @@ state.
   and the structure is kept loose enough that mode-specific behaviour can be
   added later.
 
+**Under review ([decision 11](plan-review.md#decisions-needed)):**
+self-registering classes conflict with instructions as data.
+
 The instruction set tables in `glorp.isa` are the opcode data these classes
-will be built on. **Built:** the tables, the MIPS I operand definitions and
-the SNES assembler helpers. **Not built:** the registering classes.
+will be built on. **Built:** the tables, the MIPS I operand definitions
+(their `emit` is a stub) and some SNES assembler helpers. **Not built:**
+the registering classes.
 
 Keep the three populations apart: functions known to the registry (data),
 instruction classes (code that registers itself) and the machines
@@ -444,6 +461,9 @@ that has to land in *their own processor's* registry. How a class says which
 one (a class argument, the package it is defined in) is not settled.
 
 ## What processors share, and what they do not
+
+**Under review ([decision 2](plan-review.md#decisions-needed)):**
+this argues from MIPS being first, which is not agreed.
 
 **Decided.** One back end is built, completely and concretely, before
 anything is lifted out of it. A shared base written from one example has the
@@ -625,7 +645,7 @@ processors.
 
 A join where two paths reach a label with different `m`/`x` states makes the
 length after it unknown. That is not inferred, and it is not a layout
-problem: it is the *entry state* annotation above, given by the author.
+problem: it is the *entry state* annotation below, given by the author.
 
 ## Where the code goes
 
@@ -640,7 +660,8 @@ machine. Machines sit at the edge, and the dependency runs one way:
 If the middle ever imports a machine, that machine's assumptions start to
 leak into everything. In the repo today the SNES assembler is still the top
 of the tree (`snes.compiler` imports the front end's tree type and runs
-the build, though nothing walks the tree yet), which is the opposite
+the build, though nothing walks the tree yet and the build still raises),
+which is the opposite
 arrangement. It is the oldest code and it will have to be turned round once
 a second machine needs the same middle.
 
@@ -912,6 +933,9 @@ that line falls for processors with 32-bit registers on a 16-bit bus (the
 whether the translator is limited by register width or by bus width, and a
 small trial on a real routine will answer it better than argument.
 
+**Under review ([decision 10](plan-review.md#decisions-needed)):**
+the driver named below is a game's code.
+
 **Sound is the main limit,** more than graphics. The SNES sound system is
 a sequencer-style sample player, so another machine's sound chip has to be
 imitated by code running on the SPC700. The plan is to reuse the existing NES
@@ -1010,6 +1034,9 @@ instruction set. Design it from the logical-address model above.
 
 ## Jumps whose target is not in the instruction
 
+**Under review ([decision 8](plan-review.md#decisions-needed)):**
+error here, a normal unknown under "The map and the trace".
+
 **Proposed.** Direct jumps are the easy case (above). An indirect jump or call
 takes its target from memory or a register, and in general that cannot be
 known without running the code. The rule is to *prove what can be proved, and
@@ -1100,6 +1127,9 @@ Because the default is the *original's* budget, an unaudited function is
 safe, and being faster is something a function is opted into after it has
 been checked.
 
+**Under review ([decision 4](plan-review.md#decisions-needed)):**
+this is not safe when the new code is slower or the path varies.
+
 The simple contract is one total. A function that touches the picture or sound
 hardware at a particular point *inside* its body (a split of the screen on one
 scanline, a write timed to the horizontal blank) has also to hit those same
@@ -1160,19 +1190,27 @@ proved to fit. No decision; this is still being explored.
   `default` or `disable`) are fine as data until what they want to do no
   longer fits in the space.
 
+**Under review ([decision 5](plan-review.md#decisions-needed)):**
+named alternatives can be a game's own instruction bytes.
+
 ## Left out on purpose
 
 For now, and each can be added when something needs it:
 
-- moving functions, and finding who calls them (the next thing to design: see
-  "Addresses are logical, not file offsets");
-- decompiling;
+- building the moving of functions and the finding of who calls them, until
+  it is designed (the next thing to design: see "Addresses are logical, not
+  file offsets");
+- decompiling past step 2 of the ladder (recovering blocks, `if` and loops).
+  Step 2, assembly wrapped in Python, is wanted first;
 - more than one calling convention per processor beyond naming the field;
 - a mirror model that holds every byte as an object;
 - generating code for any machine other than the SNES.
 
 ## Still open
 
+- The numbered decisions in [plan-review.md](plan-review.md#decisions-needed).
+- What the intermediate language holds (proposed in
+  [intermediate-language.md](intermediate-language.md)).
 - Whether an entry with no `fixed_entry` flag means fixed. (Intended: yes.)
 - Folding an address-building pair, or noting it. (Leaning: note.)
 - Whether guards in the map and conditions in patches are one grammar. They

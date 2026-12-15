@@ -79,8 +79,9 @@ game touches) it is in the game notes, not here.
 - Game Boy: the MBC6, MBC7, MMM01 and the other rare boards' registers
   (their cartridge types are named, nothing more); the SM83's cycle counts
   at double speed.
-- No assembler or disassembler yet. The tables are there for one to be built
-  on.
+- No general assembler or disassembler yet (`snes.compiler` has a few 65816
+  helpers, with their own opcode table). The tables are there for one to be
+  built on.
 
 ## Notes on the data
 

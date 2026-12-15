@@ -55,6 +55,9 @@ meta:
   and region are one idea written two ways: a space, divided into regions.
   The two spellings should be made to agree.
 
+**Under review ([decision 9](plan-review.md#decisions-needed)):**
+`end` is exclusive here and inclusive in `machine.memory`.
+
 ## Variables
 
 The map keeps the format already in use. The parts glorp reads are:
@@ -112,13 +115,13 @@ they are **not the same thing**:
 A write must satisfy both. The shapes available:
 
 ```yaml
-type: always
-type: never
-type: memory_equals
-params: {name: <variable>, value: <named value>}
-type: and          # or: or
-params:
-    next: [<shape>, <shape>, ...]
+- type: always
+- type: never
+- type: memory_equals
+  params: {name: <variable>, value: <named value>}
+- type: and          # or: or
+  params:
+      next: [<shape>, <shape>, ...]
 ```
 
 A shape the loader does not know is an **error**, not "always". Do not
@@ -221,6 +224,9 @@ functions when what is wanted no longer fits where it sits: when it adds
 behaviour, or grows.
 
 The loader's check should warn, and refuse only if asked to.
+
+**Under review ([decision 5](plan-review.md#decisions-needed)):**
+such values can be a game's own instruction bytes.
 
 ## Annotations that are not functions
 
