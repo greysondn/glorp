@@ -123,8 +123,9 @@ class Lexer:
             the tokens, ending with EOF
 
         Raises:
-            SyntaxError: on a character the language does not use, a tab as
-                         indentation, or brackets that do not balance
+            SyntaxError: on a character or token the language does not use,
+                         a tab as indentation, or brackets that do not
+                         balance
             ValueError: when a dedent matches no earlier indent
         """
         # Start from a clean slate, so one lexer can be used many times.
@@ -220,8 +221,8 @@ class Lexer:
         Read whatever starts at the current character.
 
         Raises:
-            SyntaxError: on a character the language does not use, or a
-                         bracket closed that was never opened
+            SyntaxError: on a character or token the language does not use,
+                         or a bracket closed that was never opened
         """
         symbol:str = self.current_symbol
 
@@ -318,7 +319,8 @@ class Lexer:
         Read an identifier or keyword that starts at the current character.
 
         Raises:
-            SyntaxError: when what was read is not a valid identifier
+            SyntaxError: when what was read is not a valid identifier, is
+                         not in NFKC, or is a string's prefix
         """
         # Stash some helpful stuff.
         start_position:int = self.position
