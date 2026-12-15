@@ -6,6 +6,7 @@ See docs/design.md, "How it is run".
 """
 
 import argparse
+import io
 import logging
 import pathlib
 import sys
@@ -529,7 +530,9 @@ def main(arguments:Optional[Sequence[str]]=None) -> None:
 
     # A map's names need not be in the console's code page.
     for stream in (sys.stdout, sys.stderr):
-        stream.reconfigure(errors="backslashreplace")
+        # Whoever calls main may have put something else there.
+        if (isinstance(stream, io.TextIOWrapper)):
+            stream.reconfigure(errors="backslashreplace")
 
     # What is wrong with the input is said without a traceback.
     try:

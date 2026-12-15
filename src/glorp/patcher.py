@@ -6,6 +6,7 @@ once or one at a time, as each is checked against what is there when its
 turn comes. See docs/design.md, "How it is run".
 """
 
+import functools
 from collections.abc import (
     Iterable,
     Mapping,
@@ -27,7 +28,10 @@ from glorp.address import (
     Address,
     AddressRange,
 )
-from glorp.contract import InstructionSet
+from glorp.contract import (
+    InstructionSet,
+    Read,
+)
 from glorp.project import (
     Patch,
     Project,
@@ -56,6 +60,12 @@ What became of a patch that was already so.
 SKIPPED:str = "skipped"
 """
 What became of a patch whose condition is never.
+"""
+
+
+Word = tuple[str, int]
+"""
+tuple[a file's checksum, which of its words]
 """
 
 
@@ -175,6 +185,11 @@ class Patcher:
             self._state.segments,
         )
         self._jumps:list[tuple[Address, Address]]|None = None
+        self._jumps_of:dict[int, list[tuple[Address, Address]]] = {}
+
+        # What each check read, so that only what could change is done again.
+        self._readers:dict[Word, set[int]] = {}
+        self._checked:set[int] = set()
 
         self._check_known_entries()
 
@@ -339,6 +354,9 @@ class Patcher:
         )
         ret:str = self._write(record, code)
 
+        # A value that is an instruction can be a jump.
+        self._check_jumps_out([self._words_of(span)], self._current.read)
+
         return ret
 
     def _value_of(self, patch:Patch, span:AddressRange) -> bytes:
@@ -422,7 +440,13 @@ class Patcher:
         if (not self._is_already(record, code)):
             self._check_unwritten(record)
             self._check_not_entered(function, span)
-            self._check_jumps_out(record, code)
+            self._check_jumps_out(
+                record["runs"],
+                layout.Memory(
+                    [layout.Emitted(address=span.start, code=code)],
+                    None,
+                ).read,
+            )
             outcome = self._write(record, code)
 
         grade:str|None = None
@@ -639,7 +663,7 @@ class Patcher:
                         self._isa.byte_order,
                     )
                     ret.append((
-                        Address(place.start.space, None, number),
+                        self._project.platform.address(number),
                         table["where"],
                     ))
 
@@ -658,7 +682,6 @@ class Patcher:
         Returns:
             each one's address and target
         """
-        runs:list[AddressRange] = []
         ret:list[tuple[Address, Address]] = []
 
         # The whole game is looked through once, then only what changed.
@@ -670,23 +693,32 @@ class Patcher:
 
             self._jumps = self._isa.direct_targets(spans, self._original.read)
 
-        for written in self._state.written:
-            if (written["kind"] == FUNCTION):
-                runs.extend(written["runs"])
-            else:
-                runs.append(self._words_of(written["span"]))
-
         for source, target in self._jumps:
             if (_enters(source, target, span)):
                 if (not self._is_written(source)):
                     ret.append((source, target))
 
-        for source, target in self._isa.direct_targets(
-            runs,
-            self._current.read,
-        ):
-            if (_enters(source, target, span)):
-                ret.append((source, target))
+        for number, written in enumerate(self._state.written):
+            found:list[tuple[Address, Address]] = []
+
+            if (written["kind"] == FUNCTION):
+                # Nothing can be written over a replaced function again.
+                if (number not in self._jumps_of):
+                    self._jumps_of[number] = self._isa.direct_targets(
+                        written["runs"],
+                        self._current.read,
+                    )
+
+                found = self._jumps_of[number]
+            else:
+                found = self._isa.direct_targets(
+                    [self._words_of(written["span"])],
+                    self._current.read,
+                )
+
+            for source, target in found:
+                if (_enters(source, target, span)):
+                    ret.append((source, target))
 
         return ret
 
@@ -750,29 +782,21 @@ class Patcher:
 
         return ret
 
-    def _check_jumps_out(self, record:Written, code:bytes) -> None:
+    def _check_jumps_out(self, runs:list[AddressRange], read:Read) -> None:
         """
-        Refuse a body that jumps into the middle of another replaced one.
+        Refuse what jumps into the middle of a replaced function.
 
         Args:
-            record: the body
-            code: its bytes
+            runs: what is being written
+            read: gives its bytes
 
         Raises:
             ValueError: when it does
         """
-        built:layout.Memory = layout.Memory(
-            [layout.Emitted(address=record["span"].start, code=code)],
-            None,
-        )
-
-        for source, target in self._isa.direct_targets(
-            record["runs"],
-            built.read,
-        ):
+        for source, target in self._isa.direct_targets(runs, read):
             for other in self._state.written:
                 if ((other["kind"] == FUNCTION) and
-                    (_is_inside(target, other["span"]))):
+                    (_enters(source, target, other["span"]))):
                     raise ValueError(
                         f"the jump at {source} goes to {target}, inside " +
                         f"what {other['patch']} replaced"
@@ -833,6 +857,10 @@ class Patcher:
         else:
             data[place["start"]:place["end"]] = code
 
+            # A check that read any of this is no longer true.
+            for word in self._file_words(place):
+                self._checked.difference_update(self._readers.get(word, ()))
+
             if (record not in self._state.written):
                 self._state.written.append(record)
 
@@ -847,20 +875,65 @@ class Patcher:
         """
         faults:list[str] = []
 
-        for written in self._state.written:
-            if (written["kind"] == FUNCTION):
+        for number, written in enumerate(self._state.written):
+            if ((written["kind"] == FUNCTION) and
+                (number not in self._checked)):
                 for problem in layout.new_problems(
                     self._isa,
                     written["runs"],
                     written["entered"],
-                    self._current.read,
+                    functools.partial(self._read_for, number),
                     written["was"],
                     self._original.read,
                 ):
                     faults.append(f"{written['patch']}: {problem['message']}")
 
+                self._checked.add(number)
+
         if (len(faults) > 0):
             raise ValueError("\n".join(faults))
+
+    def _read_for(self, number:int, span:AddressRange) -> bytes|None:
+        """
+        Read for the check of one write, noting what it depended on.
+
+        Args:
+            number: which write is being checked
+            span: what it reads
+
+        Returns:
+            the bytes as they now are, or None
+        """
+        place:image.Place|None = self._current.place_of(span)
+
+        if (place is not None):
+            for word in self._file_words(place):
+                self._readers.setdefault(word, set()).add(number)
+
+        ret:bytes|None = self._current.read(span)
+
+        return ret
+
+    def _file_words(self, place:image.Place) -> list[Word]:
+        """
+        List the words of a file that a run touches.
+
+        Args:
+            place: the run
+
+        Returns:
+            each word
+        """
+        size:int = self._isa.alignment
+        ret:list[Word] = []
+
+        for number in range(
+            place["start"] // size,
+            ((place["end"] - 1) // size) + 1,
+        ):
+            ret.append((place["sha1"], number))
+
+        return ret
 
 def _offset_of(address:Address) -> int:
     """

@@ -265,6 +265,7 @@ def resumed(
         )
 
         originals[sha1] = _original_of(game_file)
+        _check_apart(folder / game_file["name"], game_file["source"])
         current[sha1] = _patched_of(
             folder / game_file["name"],
             fields.needed(block, "patched", where),
@@ -382,6 +383,21 @@ def _plain_name(value:Any) -> str:
         raise ValueError(f"{RECEIPT}: {ret!r} is not a plain file name")
 
     return ret
+
+def _check_apart(copy:pathlib.Path, original:pathlib.Path) -> None:
+    """
+    Refuse a receipt whose copy is the original itself.
+
+    Args:
+        copy: where the copy is
+        original: where the original is
+
+    Raises:
+        ValueError: when they are one file
+    """
+    if (copy.is_file()):
+        if (copy.samefile(original)):
+            raise ValueError(f"{copy} is the original, which is never written")
 
 def _original_of(game_file:GameFile) -> bytes:
     """

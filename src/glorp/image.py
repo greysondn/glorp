@@ -115,10 +115,12 @@ class Image:
         place:Place|None = self.place_of(span)
 
         if (place is not None):
-            if (place["sha1"] in self.contents):
-                ret = bytes(
-                    self.contents[place["sha1"]][place["start"]:place["end"]]
-                )
+            data:bytes|bytearray|None = self.contents.get(place["sha1"])
+
+            # A bank can claim more than its file has.
+            if (data is not None):
+                if (place["end"] <= len(data)):
+                    ret = bytes(data[place["start"]:place["end"]])
 
         return ret
 

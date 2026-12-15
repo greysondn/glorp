@@ -545,11 +545,11 @@ class Reader:
         if (length <= 0):
             raise ValueError(f"{where}: a length has to be above zero")
 
-        start:Address = self._address(
-            block,
-            fields.number(fields.needed(block, "address", where), where),
-            where,
-        )
+        first:int = fields.number(fields.needed(block, "address", where), where)
+        start:Address = self._address(block, first, where)
+
+        # The last byte has to be an address as much as the first.
+        self._address(block, first + length - 1, where)
         ret:AddressRange = AddressRange(start, start.offset + length)
 
         return ret

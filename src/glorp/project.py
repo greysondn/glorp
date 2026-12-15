@@ -509,7 +509,7 @@ class Project:
                     namespace=body_file["namespace"],
                     main_isa=self.platform.instruction_set.name,
                 )
-            except (SyntaxError, ValueError) as error:
+            except (NotImplementedError, SyntaxError, ValueError) as error:
                 raise ValueError(f"{path}: {error}") from error
 
             for function in tree.body:
