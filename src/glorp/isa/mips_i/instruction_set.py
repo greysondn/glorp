@@ -2,18 +2,25 @@
 MIPS I as the middle of the program sees it (see glorp.contract).
 """
 
+from collections.abc import Collection
 from typing import (
     Any,
     Optional,
 )
 
-from glorp.address import Address
+from glorp.address import (
+    Address,
+    AddressRange,
+)
 from glorp.contract import (
     Lookup,
+    Problem,
+    Read,
     Refer,
 )
 from glorp.isa.mips_i import (
     definitions,
+    hazards,
     registry,
 )
 from glorp.isa.mips_i.asm.instruction import Instruction
@@ -192,6 +199,34 @@ class InstructionSet:
             instruction.lift(self.name),
             WORD_BYTES,
         )
+
+        return ret
+
+    def check(
+        self,
+        code:list[AddressRange],
+        entered:Collection[Address],
+        read:Read,
+    ) -> list[Problem]:
+        """
+        Find the hazards in some code. See docs/design.md, "Hazards".
+
+        Args:
+            code: the runs of instructions to check
+            entered: places in them known to be jumped to
+            read: gives the bytes of those runs and of what is around them
+
+        Returns:
+            each rule broken
+        """
+        checker:hazards.Checker = hazards.Checker(
+            self.registry,
+            self.byte_order,
+            code,
+            entered,
+            read,
+        )
+        ret:list[Problem] = checker.problems()
 
         return ret
 
