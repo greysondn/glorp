@@ -62,19 +62,23 @@ Read, in this order: this page, [plan-review.md](plan-review.md),
 
 ## Where the repo stands
 
-- Everything since `f2f9d7a` is on the branch above and only local. It has
-  no upstream.
-- Local `main` is 12 commits ahead of `origin/master`. GitHub's default is
-  still `master`. The author has to rename it there, then run
+- The branch above was merged into local `main` on 2026-12-15, as a
+  fast-forward from `f2f9d7a`, at the author's word. None of it is pushed,
+  nor are the 12 commits that `main` already had over `origin/master`.
+- GitHub's default is still `master`. The author has to rename it there,
+  then run
   `git fetch origin --prune`, `git branch -u origin/main main` and
   `git remote set-head origin -a`.
-- The branch merges into `main` with no conflict between commits. The main
-  checkout has uncommitted drafts (`README.md`, `docs/design.md`,
-  `docs/data-formats.md`) that will block the merge. Set them aside, and do
-  not delete them without asking.
+- The main checkout's old uncommitted drafts (`README.md`,
+  `docs/design.md`, `docs/data-formats.md`) were set aside for the merge in
+  stash `ffec5c7`, on that machine only. `7c7e9f4` has the same text but
+  for three real Spyro values, which is why the stash must not be committed
+  or pushed (`git push --mirror` would push it). Do not drop it without
+  asking.
 - **Before a push:** `a153e09`, `a667cd6` and `de9e4b4` have real Spyro
   addresses and file names as doc examples, removed in `b5cf013`. They are
-  not game code. Squashing them out was offered and not answered.
+  not game code. Squashing them out was offered and not answered. They
+  are in `main`'s history now, so squashing means rewriting local `main`.
 
 ### Running the tests
 
@@ -461,7 +465,7 @@ tidying translated routines (which would lose their quirks).
 | When may an emulator run? | when the fixes are in | M3's end, M6's end, M7's end |
 | M6 moves bodies before entries? | yes | M6's design |
 | What "matches" means, and whether asar may be needed | as suggested under M7 | M7's design |
-| Rename on GitHub, squash, merge, push | rename, decide on the squash, then merge and push | anyone else seeing this work |
+| Rename on GitHub, squash, push | rename, decide on the squash, then push | anyone else seeing this work |
 | `--isort` in the pytest config | take it out | running the tests plainly |
 
 ### Dangling outside this repo
