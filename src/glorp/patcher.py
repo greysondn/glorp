@@ -8,6 +8,7 @@ turn comes. See docs/design.md, "How it is run".
 
 import functools
 from collections.abc import (
+    Collection,
     Iterable,
     Mapping,
 )
@@ -18,6 +19,7 @@ from typing import (
 
 from glorp import (
     condition,
+    decoder,
     entries,
     free_space,
     image,
@@ -81,6 +83,8 @@ class Written(TypedDict):
         runs: a function's runs of instructions
         entered: its labels' addresses
         was: what was code there in the user's copy
+        starts: how far in each instruction starts, where alignment does
+                not say, or none
     """
 
     patch:str
@@ -90,6 +94,7 @@ class Written(TypedDict):
     runs:list[AddressRange]
     entered:list[Address]
     was:list[AddressRange]
+    starts:list[int]
 
 
 class Step(TypedDict):
@@ -173,6 +178,7 @@ class Patcher:
         self._project:Project = project
         self._isa:InstructionSet = project.platform.instruction_set
         self._state:State = state.copy()
+        self._starts_of:dict[AddressRange, set[Address]] = {}
 
         image.add_segments(self._state.segments, project.segments)
 
@@ -351,6 +357,7 @@ class Patcher:
             runs=[],
             entered=[],
             was=[],
+            starts=[],
         )
         ret:str = self._write(record, code)
 
@@ -443,6 +450,7 @@ class Patcher:
             runs=placed.code_runs(),
             entered=sorted(placed.labels.values(), key=_offset_of),
             was=placed.found_code(),
+            starts=placed.instruction_starts(),
         )
         outcome:str = UNCHANGED
 
@@ -455,6 +463,7 @@ class Patcher:
                     [layout.Emitted(address=span.start, code=code)],
                     None,
                 ).read,
+                _starts_in(record),
             )
             outcome = self._write(record, code)
 
@@ -726,7 +735,10 @@ class Patcher:
 
         for source, target in self._jumps:
             if (_enters(source, target, span)):
-                if (not self._is_written(source)):
+                if (
+                    (not self._is_written(source)) and
+                    (not self._is_inside_instruction(source))
+                ):
                     ret.append((source, target))
 
         for number, written in enumerate(self._state.written):
@@ -740,7 +752,12 @@ class Patcher:
                         self._current.read,
                     )
 
-                found = self._jumps_of[number]
+                starts:set[Address] = _starts_in(written)
+                found = []
+
+                for source, target in self._jumps_of[number]:
+                    if ((len(starts) == 0) or (source in starts)):
+                        found.append((source, target))
             else:
                 found = self._isa.direct_targets(
                     [self._words_of(written["span"])],
@@ -829,20 +846,101 @@ class Patcher:
 
         return ret
 
-    def _check_jumps_out(self, runs:list[AddressRange], read:Read) -> None:
+    def _is_inside_instruction(self, address:Address) -> bool:
+        """
+        Say whether the map shows that no instruction starts at a place.
+
+        It does where the place is in a function that decodes whole, with
+        nothing said to enter it between two of its instructions. Where
+        that cannot be known, the place may be a jump.
+
+        Args:
+            address: the place
+
+        Returns:
+            True when none does
+        """
+        ret:bool = False
+
+        if (self._isa.longest > self._isa.alignment):
+            for function in self._project.functions:
+                extent:AddressRange|None = function["found"]
+
+                if (extent is not None):
+                    if (extent.contains(address)):
+                        if (extent not in self._starts_of):
+                            self._starts_of[extent] = self._decoded(extent)
+
+                        starts:set[Address] = self._starts_of[extent]
+                        ret = ((len(starts) > 0) and (address not in starts))
+
+        return ret
+
+    def _decoded(self, extent:AddressRange) -> set[Address]:
+        """
+        Find where instructions start in a function of the user's copy.
+
+        Args:
+            extent: the function
+
+        Returns:
+            each place, or none where that cannot be known
+        """
+        data:list[AddressRange] = []
+
+        for annotation in self._project.annotations:
+            if (annotation["kind"] in ("inline_data", "jump_table")):
+                if (extent.contains(annotation["span"].start)):
+                    data.append(annotation["span"])
+
+        reading:decoder.Decoder = decoder.Decoder(
+            self._isa,
+            self._original.read,
+        )
+        ret:set[Address] = set()
+
+        # One that does not decode just proves nothing.
+        try:
+            reading.decode(
+                "read",
+                extent,
+                inline_data=data,
+                said=self._project.entry_states,
+            )
+            ret = reading.starts
+        except (LookupError, ValueError):
+            ret = set()
+
+        for address, _ in self._entry_points():
+            if ((extent.contains(address)) and (address not in ret)):
+                ret = set()
+
+        return ret
+
+    def _check_jumps_out(
+        self,
+        runs:list[AddressRange],
+        read:Read,
+        starts:Collection[Address]=(),
+    ) -> None:
         """
         Refuse what jumps into the middle of a replaced function.
 
         Args:
             runs: what is being written
             read: gives its bytes
+            starts: where its instructions start, or none where any
+                    candidate may be one
 
         Raises:
             ValueError: when it does
         """
         for source, target in self._isa.direct_targets(runs, read):
+            is_jump:bool = ((len(starts) == 0) or (source in starts))
+
             for other in self._state.written:
-                if ((other["kind"] == FUNCTION) and
+                if ((is_jump) and
+                    (other["kind"] == FUNCTION) and
                     (_enters(source, target, other["span"]))):
                     raise ValueError(
                         f"the jump at {source} goes to {target}, inside " +
@@ -1052,6 +1150,23 @@ def _is_inside(address:Address, span:AddressRange) -> bool:
         (_is_within(address, span)) and
         (address.offset != span.start.offset)
     )
+
+    return ret
+
+def _starts_in(record:Written) -> set[Address]:
+    """
+    Say where a written function's instructions start.
+
+    Args:
+        record: what was written
+
+    Returns:
+        each place, or none where alignment says them
+    """
+    ret:set[Address] = set()
+
+    for distance in record["starts"]:
+        ret.add(record["span"].start.plus(distance))
 
     return ret
 

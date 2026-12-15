@@ -79,6 +79,9 @@ class Decoder:
         self._said:dict[int, Mapping[str, Any]] = {}
         self._known:dict[int, Any] = {}
 
+        # Where each statement of the function last decoded was.
+        self.starts:set[Address] = set()
+
         if (names is not None):
             self._names.update(names)
 
@@ -111,6 +114,7 @@ class Decoder:
                         of a statement
         """
         self._found = found
+        self.starts = set()
         self._targets = set()
         self._labeled = {}
         self._said = {}
@@ -163,6 +167,9 @@ class Decoder:
                 f"{name} jumps inside a statement, at " +
                 ", ".join(sorted(places))
             )
+
+        for address, _ in statements:
+            self.starts.add(address)
 
         return ret
 

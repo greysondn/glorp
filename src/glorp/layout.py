@@ -201,6 +201,27 @@ class Placement:
 
         return ret
 
+    def instruction_starts(self) -> list[int]:
+        """
+        List where instructions start, where they are not all one length.
+
+        Returns:
+            each one's distance from the start, or none where alignment
+            says them all
+        """
+        ret:list[int] = []
+        instruction_set:InstructionSet = self.instruction_set
+
+        if (instruction_set.longest > instruction_set.alignment):
+            for placed in self.statements:
+                if (
+                    (isinstance(placed["node"], ASTInstruction)) and
+                    (placed["length"] > 0)
+                ):
+                    ret.append(placed["address"].offset - self.start.offset)
+
+        return ret
+
     def source_of(self, data:ASTData) -> AddressRange:
         """
         Find the place in the user's copy that data is taken from.

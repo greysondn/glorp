@@ -77,9 +77,11 @@ def bumped():
     asm.clc()
     asm.adc(imm8(1))
     asm.rtl()
+    asm.lda(long(0x80044C))
 """
 """
-The whole game.
+The whole game. The last instruction's operand would be a jump into main's
+middle, were an instruction to start there.
 """
 
 BODIES:str = """
@@ -388,6 +390,58 @@ def test_one_at_a_time_matches_all_at_once(tmp_path:pathlib.Path) -> None:
         (once / "game.sfc").read_bytes() ==
         (serial / "game.sfc").read_bytes()
     )
+
+@pytest.mark.parametrize("order", ("before", "after"))
+def test_operand_in_a_body_is_no_jump(
+    tmp_path:pathlib.Path,
+    order:str,
+) -> None:
+    """
+    Bytes inside a written instruction are not read as a jump.
+
+    Args:
+        tmp_path: a folder
+        order: when that body is written
+    """
+    bodies:str = BODIES.replace(
+        "imm8(2))\n    asm.rtl()",
+        "imm8(2))\n    asm.rtl()\n    asm.lda(long(0x80044C))",
+    )
+    patches:str = CALLING_PATCH + MACHINE_PATCH
+
+    if (order == "before"):
+        patches = MACHINE_PATCH + CALLING_PATCH
+
+    assert outcome(applied(tmp_path, patches, bodies))[0] == 0x6A
+
+def test_what_may_be_a_jump_is_refused(
+    tmp_path:pathlib.Path,
+    capsys:pytest.CaptureFixture[str],
+) -> None:
+    """
+    With no map of where instructions start, that operand may be a jump.
+    """
+    project, game = written(
+        tmp_path,
+        "    - {name: quiet, what: 'main::main', to: 'main::quiet'}\n",
+        bodies="def quiet():\n    pass\n",
+    )
+    map_file:pathlib.Path = tmp_path / "game.yaml"
+    text:str = map_file.read_text(encoding="utf-8")
+
+    # Bumped's width is what its instructions' lengths turn on.
+    map_file.write_text(
+        text.replace(
+            "entry_state, state: {m: 1, x: 0}",
+            "entry_state, state: {x: 0}",
+        ),
+        encoding="utf-8",
+    )
+    out:pathlib.Path = tmp_path / "out"
+
+    assert cli_test.run("apply", project, "-g", game, "-o", out) == 1
+    assert "enters at" in capsys.readouterr().err
+    assert not out.exists()
 
 def test_width_is_never_guessed(
     tmp_path:pathlib.Path,

@@ -582,6 +582,9 @@ def _written_out(record:patcher.Written) -> dict[str, Any]:
         for found in record["was"]:
             ret["was"].append(_range_out(found))
 
+        if (len(record["starts"]) > 0):
+            ret["starts"] = list(record["starts"])
+
     return ret
 
 def _written_in(block:dict[Any, Any]) -> patcher.Written:
@@ -617,6 +620,11 @@ def _written_in(block:dict[Any, Any]) -> patcher.Written:
         for value in fields.listing(block.get(key), where):
             lists[key].append(_range_in(value))
 
+    starts:list[int] = []
+
+    for value in fields.listing(block.get("starts"), where):
+        starts.append(fields.number(value, where))
+
     ret:patcher.Written = patcher.Written(
         patch=fields.needed(block, "patch", where),
         kind=kind,
@@ -629,6 +637,7 @@ def _written_in(block:dict[Any, Any]) -> patcher.Written:
         runs=lists["runs"],
         entered=[point.start for point in lists["entered"]],
         was=lists["was"],
+        starts=starts,
     )
 
     return ret
