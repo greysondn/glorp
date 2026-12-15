@@ -462,13 +462,15 @@ class Reader:
                 raise ValueError("A branch takes a label, name or address")
 
         after:int = self._address.offset + 1 + width
-        bank:int = self._address.offset >> BANK_BITS
+        bank:int = self._address.offset & ~IN_BANK
+        reached:int = bank | (target & IN_BANK)
 
-        if (self._place(target) >> BANK_BITS != bank):
+        # Part of a bank can be a mirror, whose one spelling is another bank.
+        if (self._place(reached) != self._place(target)):
             raise ValueError(f"A branch cannot leave its bank for {target:#x}")
 
         bits:int = width * BYTE_BITS
-        distance:int = (self._place(target) - after) & IN_BANK
+        distance:int = (target - after) & IN_BANK
 
         if (distance >= (1 << (BANK_BITS - 1))):
             distance -= (1 << BANK_BITS)
