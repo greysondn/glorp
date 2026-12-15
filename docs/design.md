@@ -883,9 +883,10 @@ reverse-engineering record, and live memory is a sparse snapshot.
 
 There is one map over RAM, ROM, VRAM, registers and the rest, each in its
 address space (see "The one address type"), as regions with their own
-properties (writable, reachable at run time, where it is mapped). Bits become bytes, bytes become types, types become structures,
-and a location is tagged with what it is for, whether it is occupied and
-what it holds, each as known or unknown. This is the **map**.
+properties (writable, reachable at run time, where it is mapped). Bits
+become bytes, bytes become types, types become structures, and a location is
+tagged with what it is for, whether it is occupied and what it holds, each as
+known or unknown. This is the **map**.
 
 Two kinds of fact need keeping apart, because they do not take the same
 arguments. A fact about a location (this is the player's health, it is
