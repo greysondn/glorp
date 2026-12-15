@@ -167,6 +167,7 @@ class InstructionSet:
         self,
         checked:Checked,
         entries:Optional[Mapping[Address, Any]]=None,
+        entered:Optional[Mapping[str, Any]]=None,
     ) -> ASTFunctionDef:
         """
         Lower a checked portable body to MIPS I.
@@ -174,6 +175,7 @@ class InstructionSet:
         Args:
             checked: the body, which is left as it was
             entries: the states on entry to others, of which there are none
+            entered: the state on entry to this, of which there is none
 
         Returns:
             a new function, all at the machine level

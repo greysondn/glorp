@@ -183,6 +183,7 @@ class InstructionSet:
         self,
         checked:Checked,
         entries:Optional[Mapping[Address, Mapping[str, Any]]]=None,
+        entered:Optional[Mapping[str, Any]]=None,
     ) -> ASTFunctionDef:
         """
         Lower a checked portable body to the 65816.
@@ -190,6 +191,7 @@ class InstructionSet:
         Args:
             checked: the body, which is left as it was
             entries: what is known on entry to what it may call
+            entered: what is said of how it is itself entered
 
         Returns:
             a new function, all at the machine level
@@ -211,6 +213,7 @@ class InstructionSet:
             checked,
             self.name,
             known,
+            self.initial_state(entered),
         ).lower()
 
         return ret

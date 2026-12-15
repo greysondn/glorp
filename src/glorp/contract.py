@@ -97,6 +97,7 @@ class InstructionSet(Protocol):
         self,
         checked:Checked,
         entries:Mapping[Address, Mapping[str, Any]|None]|None=None,
+        entered:Mapping[str, Any]|None=None,
     ) -> ASTFunctionDef:
         """
         Lower a checked portable body to a tree at the machine level.
@@ -105,6 +106,8 @@ class InstructionSet(Protocol):
             checked: the body, which is left as it was
             entries: the facts on entry to what it may call, or None for
                      what is lowered too and so takes any
+            entered: the facts said of how this body is entered, which is
+                     how the function it replaces was
 
         Returns:
             a new function

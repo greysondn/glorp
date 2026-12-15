@@ -86,6 +86,7 @@ class Lowering:
         self._declared:dict[str, Declared] = self._declarations(functions)
         self._lowered:dict[tuple[str, str], ASTFunctionDef] = {}
         self._checked:dict[tuple[str, str], Checked] = {}
+        self._said:Mapping[Address, Mapping[str, Any]] = entry_states
         self._entries:dict[Address, Mapping[str, Any]|None] = dict(
             entry_states,
         )
@@ -230,7 +231,11 @@ class Lowering:
                     self._declared[function["symbol"]],
                 ).check()
 
-                self._lowered[key] = self._isa.lower(checked, self._entries)
+                self._lowered[key] = self._isa.lower(
+                    checked,
+                    self._entries,
+                    self._said.get(function["found"].start),
+                )
                 self._checked[key] = checked
             except LookupError as error:
                 raise LookupError(f"{where}: {error}") from error

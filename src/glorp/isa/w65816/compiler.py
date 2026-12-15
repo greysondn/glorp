@@ -1,46 +1,530 @@
 """
-Lowering to the 65816, the back end's compiling half. Not built yet.
+Lowering to the 65816, the back end's compiling half.
+
+A checked portable body goes in and a new tree at the machine level comes
+out, for layout and encode. It sets its own widths, so it runs whichever
+way it is entered, and glorp.isa.w65816.frame says its convention.
 """
 
 from collections.abc import Mapping
 
 from glorp.address import Address
-from glorp.isa.w65816.state import State
-from glorp.lexparse.ast import ASTFunctionDef
-from glorp.portable.checker import Checked
+from glorp.isa.w65816 import (
+    emitter,
+    frame,
+    state as states,
+)
+from glorp.isa.w65816.expressions import Expressions
+from glorp.isa.w65816.operations import Operations
+from glorp.lexparse.ast import (
+    ASTAssignment,
+    ASTFunctionCall,
+    ASTFunctionDef,
+    ASTIf,
+    ASTInstruction,
+    ASTNode,
+    ASTReturn,
+    ASTWhile,
+    LINE,
+    statements_in,
+)
+from glorp.lexparse.printer import Printer
+from glorp.portable import integers
+from glorp.portable.checker import (
+    Callee,
+    Checked,
+    Kind,
+)
+
+LOWERED_ENTRY:states.State = states.State(m=0, x=0)
+"""
+The state to call a lowered body in, as it takes any and these lose nothing.
+"""
 
 
 class Compiler:
     """
-    Will lower one checked body.
+    Lowers one checked body, once.
     """
 
     def __init__(
         self,
         checked:Checked,
         isa:str,
-        known:Mapping[Address, State],
+        known:Mapping[Address, states.State|None],
+        entered:states.State,
     ) -> None:
         """
-        Take what there is to lower.
+        Get ready to lower a body.
 
         Args:
             checked: the body
             isa: the isa of what comes out
-            known: the state on entry to what it may call
+            known: the state on entry to what it may call, None for what
+                   is lowered too and takes any
+            entered: what is said of how this body is entered
+
+        Raises:
+            NotImplementedError: for asm, or a convention that is not built
+            ValueError: when what is said does not fit what it needs
         """
         self._checked:Checked = checked
+        self._isa:str = isa
+        self._known:Mapping[Address, states.State|None] = known
+        self._printer:Printer = Printer()
+
+        if (checked.function.isa not in (None, isa)):
+            raise ValueError(
+                f"{checked.name} is {checked.function.isa}, not {isa}"
+            )
+
+        for node in statements_in(checked.function.body):
+            if (isinstance(node, ASTInstruction)):
+                raise NotImplementedError(
+                    f"{self._place(node)}asm among portable statements is " +
+                    "not built on the 65816. Put it in a body that is all " +
+                    "asm, and call that"
+                )
+
+        self._convention:str = self._convention_of(
+            checked.convention,
+            checked.name,
+        )
+
+        parameters:list[str] = []
+
+        for _, type_ in checked.parameters:
+            parameters.append(type_)
+
+        self._check_registers(
+            checked.name,
+            parameters,
+            checked.result,
+            entered,
+        )
+
+        conventions:dict[ASTNode, str] = {}
+        entries:dict[ASTNode, states.State] = {}
+
+        for node, callee in checked.calls.items():
+            if (callee["kind"] == Kind.CALL):
+                conventions[node] = self._convention_of(
+                    callee["convention"],
+                    node.name,
+                )
+                entries[node] = self._entry_of(node, callee)
+
+                self._check_registers(
+                    node.name,
+                    callee["parameters"],
+                    callee["type"],
+                    entries[node],
+                )
+
+        self._out:emitter.Emitter = emitter.Emitter(isa)
+        self._frame:frame.Frame = frame.Frame(checked.locals)
+        self._result:frame.Value = ()
+
+        if (checked.result is not None):
+            self._result = self._frame.reserve(frame.words_in(checked.result))
+
+        self._expressions:Expressions = Expressions(
+            checked,
+            self._frame,
+            self._out,
+            entries,
+            conventions,
+        )
+        self._exit:str = self._expressions.operations.new_label("return")
+        self._exit_used:bool = False
 
     def lower(self) -> ASTFunctionDef:
         """
-        Refuse, as it is not built.
+        Lower the body.
 
         Returns:
-            nothing yet
+            a new function, all at the machine level
 
         Raises:
-            NotImplementedError: always, for now
+            ValueError: when it is too big for its stack
         """
-        raise NotImplementedError(
-            f"{self._checked.name}: lowering to the 65816 is not built"
+        source:ASTFunctionDef = self._checked.function
+        nodes:list[ASTNode] = []
+        closing:emitter.Emitter = emitter.Emitter(self._isa)
+        ends_with:str = frame.RETURNS[self._convention]
+
+        try:
+            if (len(source.body) == 0):
+                # It does nothing, so it has nothing to keep.
+                closing.begin(source, "nothing, and back to the caller")
+                closing.op(ends_with)
+            else:
+                self._block(source.body, is_last=True)
+
+                # The frame's size is known only once the body is done.
+                opening:emitter.Emitter = emitter.Emitter(self._isa)
+
+                self._open(opening)
+                self._close(closing)
+                closing.op(ends_with)
+                nodes = opening.nodes + self._out.nodes
+        except ValueError as error:
+            raise ValueError(f"{self._checked.name}: {error}") from error
+
+        ret:ASTFunctionDef = ASTFunctionDef(
+            source.name,
+            namespace=source.namespace,
+            isa=self._isa,
         )
+        ret.annotations[emitter.LOWERED_FROM] = source
+
+        for node in nodes + closing.nodes:
+            ret.add_node(node)
+
+        return ret
+
+    def _convention_of(self, said:str|None, whose:str) -> str:
+        """
+        Read a convention, which has to be said.
+
+        Args:
+            said: what data says
+            whose: the function
+
+        Returns:
+            it
+
+        Raises:
+            NotImplementedError: for one that is not built
+            ValueError: when none is said
+        """
+        if (said is None):
+            raise ValueError(
+                f"{self._checked.name} needs {whose}'s convention: " +
+                f"{frame.NEAR} where it returns by rts, {frame.FAR} where " +
+                "it returns by rtl. Which it is cannot be guessed"
+            )
+
+        if (said not in frame.RETURNS):
+            raise NotImplementedError(
+                f"{self._checked.name} needs the convention {said!r} for " +
+                f"{whose}, and {self._isa} has only {frame.NEAR} and " +
+                f"{frame.FAR} built"
+            )
+
+        ret:str = said
+
+        return ret
+
+    def _entry_of(self, node:ASTFunctionCall, callee:Callee) -> states.State:
+        """
+        Find the state a callee is to be called in.
+
+        Args:
+            node: the call
+            callee: what it calls
+
+        Returns:
+            the state, with m and x known
+
+        Raises:
+            NotImplementedError: for a callee in emulation
+            ValueError: when its widths are not known
+        """
+        address:Address = callee["address"]
+        ret:states.State = LOWERED_ENTRY
+
+        if (address in self._known):
+            said:states.State|None = self._known[address]
+
+            if (said is not None):
+                ret = said
+        else:
+            ret = states.UNKNOWN
+
+        if (ret.e == 1):
+            raise NotImplementedError(
+                f"{self._place(node)}{node.name} is in emulation, and " +
+                "calls into that are not built"
+            )
+
+        if ((ret.m is None) or (ret.x is None)):
+            raise ValueError(
+                f"{self._place(node)}how wide {node.name} takes A, X and " +
+                "Y is not known. Say it: {address: " +
+                f"{address.offset:#x}, kind: entry_state, " +
+                "state: {m: 0, x: 0}}, each 0 for a word or 1 for a byte"
+            )
+
+        return ret
+
+    def _check_registers(
+        self,
+        whose:str,
+        parameters:list[str],
+        result:str|None,
+        entered:states.State,
+    ) -> None:
+        """
+        Refuse what A, X and Y cannot pass as they are entered.
+
+        Args:
+            whose: the function
+            parameters: the types it takes
+            result: the type it gives, or None
+            entered: what is said of how it is entered
+
+        Raises:
+            NotImplementedError: for too many words, or for emulation
+            ValueError: when a word would lose its top byte in X or Y
+        """
+        # How many bits each word that is passed has to keep.
+        kept:list[int] = []
+
+        for type_ in parameters:
+            for _ in range(frame.words_in(type_)):
+                kept.append(min(integers.bits(type_), frame.WORD_BITS))
+
+        if (len(kept) > frame.ARGUMENT_WORDS):
+            raise NotImplementedError(
+                f"{whose} takes {len(kept)} words, and only the " +
+                f"{frame.ARGUMENT_WORDS} that fit in A, X and Y are built"
+            )
+
+        if (entered.e == 1):
+            raise NotImplementedError(
+                f"{whose} is entered in emulation, where lowered code " +
+                "cannot have words"
+            )
+
+        if (entered.x == 1):
+            in_index:list[int] = kept[1:]
+
+            if ((result is not None) and (frame.words_in(result) > 1)):
+                in_index.append(frame.WORD_BITS)
+
+            if (frame.WORD_BITS in in_index):
+                raise ValueError(
+                    f"{whose} is entered with x 1, so a word cannot be " +
+                    "passed or given back in X or Y"
+                )
+
+    def _place(self, node:ASTNode) -> str:
+        """
+        Say where a statement is, for an error.
+
+        Args:
+            node: the statement
+
+        Returns:
+            the body's name, and the line where that is known
+        """
+        ret:str = f"{self._checked.name}: "
+
+        if (LINE in node.annotations):
+            ret = f"{self._checked.name}, line {node.annotations[LINE]}: "
+
+        return ret
+
+    def _block(self, body:list[ASTNode], is_last:bool=False) -> bool:
+        """
+        Lower a block, as far as it can be reached.
+
+        Args:
+            body: its statements
+            is_last: whether the function ends where it does
+
+        Returns:
+            whether it always returns
+        """
+        ret:bool = False
+
+        for number, node in enumerate(body):
+            # What cannot be reached has no state to check widths by.
+            if (not ret):
+                ret = self._statement(
+                    node,
+                    ((is_last) and (number == len(body) - 1)),
+                )
+
+        return ret
+
+    def _statement(self, node:ASTNode, is_last:bool) -> bool:
+        """
+        Lower one statement and the blocks it has.
+
+        Args:
+            node: the statement
+            is_last: whether the function ends where it does
+
+        Returns:
+            whether it always returns
+
+        Raises:
+            TypeError: on what checking does not allow
+        """
+        ret:bool = False
+
+        self._out.begin(node, self._printer.print_first_line(node))
+
+        match node:
+            case ASTAssignment():
+                self._expressions.assign(node.target, node.value)
+            case ASTFunctionCall():
+                self._expressions.call_statement(node)
+            case ASTReturn():
+                self._return(node, is_last)
+                ret = True
+            case ASTIf():
+                ret = self._if(node, is_last)
+            case ASTWhile():
+                self._while(node)
+            case _:
+                raise TypeError(f"{type(node).__name__} is not a statement")
+
+        return ret
+
+    def _return(self, node:ASTReturn, is_last:bool) -> None:
+        """
+        Lower a return.
+
+        Args:
+            node: the return
+            is_last: whether the function ends there anyway
+        """
+        if (node.value is not None):
+            self._expressions.put(node.value, self._result)
+
+        if (not is_last):
+            self._out.jump(self._exit)
+            self._exit_used = True
+
+    def _if(self, node:ASTIf, is_last:bool) -> bool:
+        """
+        Lower an if.
+
+        Args:
+            node: the if
+            is_last: whether the function ends where it does
+
+        Returns:
+            whether it returns both ways
+        """
+        otherwise:str = self._expressions.operations.new_label("else")
+        after:str = self._expressions.operations.new_label("after")
+        has_else:bool = (len(node.otherwise) > 0)
+
+        self._expressions.jump_if(node.condition, otherwise, False)
+
+        # What is before an else is never where the function ends.
+        returned:bool = self._block(
+            node.body,
+            ((is_last) and (not has_else)),
+        )
+        needs_after:bool = ((has_else) and (not returned))
+
+        if (needs_after):
+            self._out.begin(node, "past the else")
+            self._out.jump(after)
+
+        self._out.label(otherwise)
+        otherwise_returned:bool = self._block(node.otherwise, is_last)
+
+        if (needs_after):
+            self._out.label(after)
+
+        ret:bool = ((returned) and (otherwise_returned))
+
+        return ret
+
+    def _while(self, node:ASTWhile) -> None:
+        """
+        Lower a while, with its test at the bottom.
+
+        Args:
+            node: the while
+        """
+        again:str = self._expressions.operations.new_label("again")
+        test:str = self._expressions.operations.new_label("test")
+
+        self._out.jump(test)
+        self._out.label(again)
+        self._block(node.body)
+        self._out.begin(node, self._printer.print_first_line(node))
+        self._out.label(test)
+        self._expressions.jump_if(node.condition, again, True)
+
+    def _saved(self) -> frame.Value:
+        """
+        Say where A, X and Y are saved, straight above the frame.
+
+        Returns:
+            their slots, in that order
+        """
+        first:int = self._frame.size + 1
+        ret:frame.Value = (
+            first,
+            first + frame.WORD_BYTES,
+            first + (2 * frame.WORD_BYTES),
+        )
+
+        return ret
+
+    def _open(self, out:emitter.Emitter) -> None:
+        """
+        Write what is before the body.
+
+        Args:
+            out: where to write
+        """
+        out.begin(self._checked.function, "what is kept, and the arguments")
+        out.op("php")
+        out.clear_flags(emitter.AT_HOME)
+        out.op("phy")
+        out.op("phx")
+        out.op("pha")
+
+        if (self._frame.size > 0):
+            out.op("tsc")
+            out.op("sec")
+            out.immediate("sbc", self._frame.size)
+            out.op("tcs")
+
+        saved:frame.Value = self._saved()
+        given:int = 0
+        operations_out:Operations = Operations(out)
+
+        for name, type_ in self._checked.parameters:
+            for slot in self._frame.homes[name]:
+                out.on_word("lda", saved[given])
+
+                # A caller is not trusted to have extended it.
+                operations_out.extend(type_)
+                out.on_word("sta", slot)
+                given += 1
+
+    def _close(self, out:emitter.Emitter) -> None:
+        """
+        Write what is after the body, short of the return itself.
+
+        Args:
+            out: where to write
+        """
+        if (self._exit_used):
+            out.label(self._exit)
+
+        out.begin(self._checked.function, "back to the caller")
+        saved:frame.Value = self._saved()
+
+        # A result goes where A, and then X, is pulled from.
+        for place, word in enumerate(self._result):
+            out.copy(saved[place], word)
+
+        if (self._frame.size > 0):
+            out.op("tsc")
+            out.op("clc")
+            out.immediate("adc", self._frame.size)
+            out.op("tcs")
+
+        for mnemonic in ("pla", "plx", "ply", "plp"):
+            out.op(mnemonic)
