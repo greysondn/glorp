@@ -74,14 +74,16 @@ def doubled():
     asm.rts()
 
 def bumped():
+    asm.pha()
+    asm.lda(long(0x80044C))
+    asm.pla()
     asm.clc()
     asm.adc(imm8(1))
     asm.rtl()
-    asm.lda(long(0x80044C))
 """
 """
-The whole game. The last instruction's operand would be a jump into main's
-middle, were an instruction to start there.
+The whole game. The operand of bumped's lda would be a jump into main's
+middle, were an instruction to start there. It is reached, so none does.
 """
 
 BODIES:str = """
@@ -174,6 +176,22 @@ A portable body over the function that calls both.
 """
 
 
+QUIET:str = """
+def quiet():
+    pass
+"""
+"""
+A body with nothing in it.
+"""
+
+QUIET_PATCH:str = (
+    "    - {name: quiet, what: 'main::main', to: 'main::quiet'}\n"
+)
+"""
+It over the game's first function, which makes that function's middle fill.
+"""
+
+
 def cartridge(map_mode:int=0x20) -> bytes:
     """
     Make the game's image.
@@ -234,6 +252,7 @@ def written(
     patches:str,
     said:str=SAID,
     bodies:str=BODIES,
+    data:bytes|None=None,
 ) -> tuple[pathlib.Path, pathlib.Path]:
     """
     Write the game, its map, the bodies and a project.
@@ -243,11 +262,14 @@ def written(
         patches: the list of patches
         said: what is said of the widths
         bodies: the bodies
+        data: the game, or None for the made-up one
 
     Returns:
         the project and the game
     """
-    data:bytes = cartridge()
+    if (data is None):
+        data = cartridge()
+
     game:pathlib.Path = folder / "game.sfc"
 
     game.write_bytes(data)
@@ -307,6 +329,8 @@ def outcome(image:bytes) -> list[int]:
     trace:w65816_trace.Trace = w65816_trace.Trace(MAIN, 0x1FF0)
 
     trace.poke(MAIN, image)
+    # Bumped reads the mirror of this, and has no use for it.
+    trace.poke(0x7E044C, bytes(2))
     trace.x = 0x2345
     trace.y = 0x6789
     trace.db = 0x83
@@ -419,17 +443,13 @@ def test_what_may_be_a_jump_is_refused(
     capsys:pytest.CaptureFixture[str],
 ) -> None:
     """
-    With no map of where instructions start, that operand may be a jump.
+    Where a function cannot all be followed, an operand may be a jump.
     """
-    project, game = written(
-        tmp_path,
-        "    - {name: quiet, what: 'main::main', to: 'main::quiet'}\n",
-        bodies="def quiet():\n    pass\n",
-    )
+    project, game = written(tmp_path, QUIET_PATCH, bodies=QUIET)
     map_file:pathlib.Path = tmp_path / "game.yaml"
     text:str = map_file.read_text(encoding="utf-8")
 
-    # Bumped's width is what its instructions' lengths turn on.
+    # Without its width, bumped cannot be followed all the way.
     map_file.write_text(
         text.replace(
             "entry_state, state: {m: 1, x: 0}",
@@ -440,7 +460,57 @@ def test_what_may_be_a_jump_is_refused(
     out:pathlib.Path = tmp_path / "out"
 
     assert cli_test.run("apply", project, "-g", game, "-o", out) == 1
-    assert "enters at" in capsys.readouterr().err
+    assert "may be jumps" in capsys.readouterr().err
+    assert not out.exists()
+
+def test_what_follows_a_return_is_not_known_code(
+    tmp_path:pathlib.Path,
+    capsys:pytest.CaptureFixture[str],
+) -> None:
+    """
+    A real jump behind a byte of data is not taken for an operand.
+
+    Decoded from the rtl on it is one lda long, but nothing goes that way.
+    """
+    image:bytearray = bytearray(cartridge())
+    hidden:int = image.index(b"\x6b", BUMPED - MAIN) + 1
+
+    image[hidden:hidden + 4] = b"\xaf\x4c\x04\x80"
+    project, game = written(
+        tmp_path,
+        QUIET_PATCH,
+        bodies=QUIET,
+        data=bytes(image),
+    )
+    out:pathlib.Path = tmp_path / "out"
+
+    assert cli_test.run("apply", project, "-g", game, "-o", out) == 1
+    assert "may be jumps" in capsys.readouterr().err
+    assert not out.exists()
+
+def test_what_follows_a_call_proves_no_operand(
+    tmp_path:pathlib.Path,
+    capsys:pytest.CaptureFixture[str],
+) -> None:
+    """
+    A call can take what follows for a table, and code can be behind it.
+
+    Read as code that comes back, it is an lda long and an rtl.
+    """
+    image:bytearray = bytearray(cartridge())
+    at:int = BUMPED - MAIN
+
+    image[at:at + 9] = b"\x22\x00\x82\x80\xaf\x4c\x04\x80\x6b"
+    project, game = written(
+        tmp_path,
+        QUIET_PATCH,
+        bodies=QUIET,
+        data=bytes(image),
+    )
+    out:pathlib.Path = tmp_path / "out"
+
+    assert cli_test.run("apply", project, "-g", game, "-o", out) == 1
+    assert "may be jumps" in capsys.readouterr().err
     assert not out.exists()
 
 def test_width_is_never_guessed(

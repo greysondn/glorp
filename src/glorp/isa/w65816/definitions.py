@@ -161,6 +161,11 @@ CALLS:frozenset[str] = frozenset(("jsr", "jsl"))
 The mnemonics that come back.
 """
 
+HANDED_OVER:frozenset[str] = CALLS | frozenset(("brk", "cop"))
+"""
+The mnemonics whose taker says where they come back to, if they do.
+"""
+
 CONDITIONAL:frozenset[str] = frozenset((
     "bcc", "bcs", "beq", "bmi", "bne", "bpl", "bvc", "bvs",
 ))

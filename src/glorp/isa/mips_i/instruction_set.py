@@ -58,6 +58,11 @@ POINTER_TYPE:str = "u32"
 The portable type that holds an address.
 """
 
+CALLS:frozenset[str] = frozenset(("jal", "jalr"))
+"""
+The mnemonics that keep where to come back to.
+"""
+
 STOP:int = SpecialCode.BREAK
 """
 The word that fills what was replaced: break(0). A zero would be a no-op,
@@ -335,6 +340,20 @@ class InstructionSet:
         ):
             jump:Instruction = instruction_class.lower(definition, node)
             ret = (LINK not in jump.registers_read())
+
+        return ret
+
+    def is_call(self, node:ASTInstruction) -> bool:
+        """
+        Say whether an instruction hands over and is expected back.
+
+        Args:
+            node: the instruction
+
+        Returns:
+            True for a jump or branch that links
+        """
+        ret:bool = (node.mnemonic in CALLS)
 
         return ret
 

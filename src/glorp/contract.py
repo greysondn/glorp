@@ -246,6 +246,18 @@ class InstructionSet(Protocol):
         """
         ...
 
+    def is_call(self, node:ASTInstruction) -> bool:
+        """
+        Say whether an instruction hands over and is expected back.
+
+        Args:
+            node: the instruction
+
+        Returns:
+            True when it does
+        """
+        ...
+
     def fill(self, length:int) -> bytes:
         """
         Give what fills a replaced extent: it stops loudly if it is run.

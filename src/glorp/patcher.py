@@ -8,7 +8,6 @@ turn comes. See docs/design.md, "How it is run".
 
 import functools
 from collections.abc import (
-    Collection,
     Iterable,
     Mapping,
 )
@@ -19,10 +18,10 @@ from typing import (
 
 from glorp import (
     condition,
-    decoder,
     entries,
     free_space,
     image,
+    jumps,
     layout,
     values,
 )
@@ -64,6 +63,16 @@ SKIPPED:str = "skipped"
 What became of a patch whose condition is never.
 """
 
+
+SHOWN_POSSIBLE:int = 6
+"""
+How many of what may be jumps an error lists.
+"""
+
+Candidate = tuple[Address, Address, jumps.Found]
+"""
+tuple[where a jump would be, where it would go, what it is found to be]
+"""
 
 Word = tuple[str, int]
 """
@@ -178,7 +187,6 @@ class Patcher:
         self._project:Project = project
         self._isa:InstructionSet = project.platform.instruction_set
         self._state:State = state.copy()
-        self._starts_of:dict[AddressRange, set[Address]] = {}
 
         image.add_segments(self._state.segments, project.segments)
 
@@ -196,6 +204,15 @@ class Patcher:
         # What each check read, so that only what could change is done again.
         self._readers:dict[Word, set[int]] = {}
         self._checked:set[int] = set()
+
+        self._known:jumps.KnownCode = jumps.KnownCode(
+            self._isa,
+            self._original.read,
+            project.functions,
+            project.annotations,
+            project.entry_states,
+            self._known_entered(),
+        )
 
         self._check_known_entries()
 
@@ -362,7 +379,7 @@ class Patcher:
         ret:str = self._write(record, code)
 
         # A value that is an instruction can be a jump.
-        self._check_jumps_out([self._words_of(span)], self._current.read)
+        self._check_jumps_out(self._jumps_in_value(span))
 
         return ret
 
@@ -457,14 +474,16 @@ class Patcher:
         if (not self._is_already(record, code)):
             self._check_unwritten(record)
             self._check_not_entered(function, span)
-            self._check_jumps_out(
-                record["runs"],
-                layout.Memory(
-                    [layout.Emitted(address=span.start, code=code)],
-                    None,
-                ).read,
-                _starts_in(record),
-            )
+            self._check_jumps_out(_jumps_in_body(
+                record,
+                self._isa.direct_targets(
+                    record["runs"],
+                    layout.Memory(
+                        [layout.Emitted(address=span.start, code=code)],
+                        None,
+                    ).read,
+                ),
+            ))
             outcome = self._write(record, code)
 
         grade:str|None = None
@@ -624,6 +643,50 @@ class Patcher:
 
         return ret
 
+    def _known_entered(self) -> set[Address]:
+        """
+        List every place the map says is entered, jump tables' too.
+
+        Returns:
+            them
+        """
+        ret:set[Address] = set()
+
+        for address, _ in self._entry_points():
+            ret.add(address)
+
+        for table in self._project.annotations:
+            if (table["kind"] == "jump_table"):
+                held:bytes|None = self._original.read(table["span"])
+
+                # One that cannot be read is refused where it would matter.
+                if (held is not None):
+                    ret.update(self._pointed_at(held))
+
+        return ret
+
+    def _pointed_at(self, held:bytes) -> list[Address]:
+        """
+        Read a jump table's bytes as addresses.
+
+        Args:
+            held: the bytes
+
+        Returns:
+            each address
+        """
+        ret:list[Address] = []
+        width:int = self._project.platform.pointer_bytes
+
+        for start in range(0, len(held), width):
+            number:int = int.from_bytes(
+                held[start:start + width],
+                self._isa.byte_order,
+            )
+            ret.append(self._project.platform.address(number))
+
+        return ret
+
     def _check_not_entered(
         self,
         function:entries.Function,
@@ -647,12 +710,24 @@ class Patcher:
             if (_is_inside(address, span)):
                 faults.append(f"{where} enters at {address}")
 
-        for source, target in self._jumps_into(span):
-            if (not self._is_data(source)):
+        possible:list[Candidate] = []
+
+        for candidate in self._jumps_into(span):
+            source, target, found = candidate
+
+            if (self._is_data(source)):
+                # The map says that it is no instruction.
+                pass
+            elif (found == jumps.Found.JUMP):
                 faults.append(
                     f"the jump or branch at {source} enters at {target} " +
                     "(if that is data, say inline_data there)"
                 )
+            else:
+                possible.append(candidate)
+
+        if (len(possible) > 0):
+            faults.append(_possible_said(possible))
 
         if (len(faults) > 0):
             raise ValueError(
@@ -679,7 +754,6 @@ class Patcher:
             LookupError: when a table cannot be read
         """
         ret:list[tuple[Address, str]] = []
-        width:int = self._project.platform.pointer_bytes
 
         for table in self._project.annotations:
             place:AddressRange = table["span"]
@@ -697,32 +771,23 @@ class Patcher:
                         "into what is being replaced"
                     )
 
-                for start in range(0, len(held), width):
-                    number:int = int.from_bytes(
-                        held[start:start + width],
-                        self._isa.byte_order,
-                    )
-                    ret.append((
-                        self._project.platform.address(number),
-                        table["where"],
-                    ))
+                for target in self._pointed_at(held):
+                    ret.append((target, table["where"]))
 
         return ret
 
-    def _jumps_into(
-        self,
-        span:AddressRange,
-    ) -> list[tuple[Address, Address]]:
+    def _jumps_into(self, span:AddressRange) -> list[Candidate]:
         """
-        List the direct jumps into a range from outside it, as it now is.
+        List what is or may be a jump into a range from outside it, as it
+        now is.
 
         Args:
             span: the range
 
         Returns:
-            each one's address and target
+            each, less what is known to be inside an instruction
         """
-        ret:list[tuple[Address, Address]] = []
+        ret:list[Candidate] = []
 
         # The whole game is looked through once, then only what changed.
         if (self._jumps is None):
@@ -735,38 +800,64 @@ class Patcher:
 
         for source, target in self._jumps:
             if (_enters(source, target, span)):
-                if (
-                    (not self._is_written(source)) and
-                    (not self._is_inside_instruction(source))
-                ):
-                    ret.append((source, target))
+                if (not self._is_written(source)):
+                    found:jumps.Found = self._known.found_at(source)
+
+                    if (found != jumps.Found.INSIDE):
+                        ret.append((source, target, found))
 
         for number, written in enumerate(self._state.written):
-            found:list[tuple[Address, Address]] = []
+            for candidate in self._jumps_written(number, written):
+                if (_enters(candidate[0], candidate[1], span)):
+                    ret.append(candidate)
 
-            if (written["kind"] == FUNCTION):
-                # Nothing can be written over a replaced function again.
-                if (number not in self._jumps_of):
-                    self._jumps_of[number] = self._isa.direct_targets(
-                        written["runs"],
-                        self._current.read,
-                    )
+        return ret
 
-                starts:set[Address] = _starts_in(written)
-                found = []
+    def _jumps_written(self, number:int, written:Written) -> list[Candidate]:
+        """
+        List what is or may be a jump in what one patch wrote.
 
-                for source, target in self._jumps_of[number]:
-                    if ((len(starts) == 0) or (source in starts)):
-                        found.append((source, target))
-            else:
-                found = self._isa.direct_targets(
-                    [self._words_of(written["span"])],
+        Args:
+            number: which write
+            written: the write
+
+        Returns:
+            each
+        """
+        ret:list[Candidate] = []
+
+        if (written["kind"] == FUNCTION):
+            # Nothing can be written over a replaced function again.
+            if (number not in self._jumps_of):
+                self._jumps_of[number] = self._isa.direct_targets(
+                    written["runs"],
                     self._current.read,
                 )
 
-            for source, target in found:
-                if (_enters(source, target, span)):
-                    ret.append((source, target))
+            ret = _jumps_in_body(written, self._jumps_of[number])
+        else:
+            ret = self._jumps_in_value(written["span"])
+
+        return ret
+
+    def _jumps_in_value(self, span:AddressRange) -> list[Candidate]:
+        """
+        List what is or may be a jump in and around a value as it now is.
+
+        Args:
+            span: the value
+
+        Returns:
+            each
+        """
+        ret:list[Candidate] = []
+
+        for source, target in self._isa.direct_targets(
+            [self._words_of(span)],
+            self._current.read,
+        ):
+            found:jumps.Found = self._known.found_in_value(source, span)
+            ret.append((source, target, found))
 
         return ret
 
@@ -846,110 +937,37 @@ class Patcher:
 
         return ret
 
-    def _is_inside_instruction(self, address:Address) -> bool:
+    def _check_jumps_out(self, candidates:Iterable[Candidate]) -> None:
         """
-        Say whether the map shows that no instruction starts at a place.
-
-        It does where the place is in a function that decodes whole, with
-        nothing said to enter it between two of its instructions. Where
-        that cannot be known, the place may be a jump.
+        Refuse what jumps, or may, into the middle of a replaced function.
 
         Args:
-            address: the place
-
-        Returns:
-            True when none does
-        """
-        ret:bool = False
-
-        varies:bool = (self._isa.longest > self._isa.alignment)
-
-        for function in self._project.functions:
-            extent:AddressRange|None = function["found"]
-
-            if (
-                (varies) and
-                (extent is not None) and
-                (extent.contains(address))
-            ):
-                if (extent not in self._starts_of):
-                    self._starts_of[extent] = self._decoded(extent)
-
-                starts:set[Address] = self._starts_of[extent]
-                ret = ((len(starts) > 0) and (address not in starts))
-
-        return ret
-
-    def _decoded(self, extent:AddressRange) -> set[Address]:
-        """
-        Find where instructions start in a function of the user's copy.
-
-        Args:
-            extent: the function
-
-        Returns:
-            each place, or none where that cannot be known
-        """
-        data:list[AddressRange] = []
-
-        for annotation in self._project.annotations:
-            if (annotation["kind"] in ("inline_data", "jump_table")):
-                if (extent.contains(annotation["span"].start)):
-                    data.append(annotation["span"])
-
-        reading:decoder.Decoder = decoder.Decoder(
-            self._isa,
-            self._original.read,
-        )
-        ret:set[Address] = set()
-
-        # One that does not decode just proves nothing.
-        try:
-            reading.decode(
-                "read",
-                extent,
-                inline_data=data,
-                said=self._project.entry_states,
-            )
-            ret = reading.starts
-        except (LookupError, ValueError):
-            ret = set()
-
-        for address, _ in self._entry_points():
-            if ((extent.contains(address)) and (address not in ret)):
-                ret = set()
-
-        return ret
-
-    def _check_jumps_out(
-        self,
-        runs:list[AddressRange],
-        read:Read,
-        starts:Collection[Address]=(),
-    ) -> None:
-        """
-        Refuse what jumps into the middle of a replaced function.
-
-        Args:
-            runs: what is being written
-            read: gives its bytes
-            starts: where its instructions start, or none where any
-                    candidate may be one
+            candidates: what is being written that is or may be a jump
 
         Raises:
-            ValueError: when it does
+            ValueError: when one does
         """
-        for source, target in self._isa.direct_targets(runs, read):
-            is_jump:bool = ((len(starts) == 0) or (source in starts))
+        possible:list[Candidate] = []
+
+        for candidate in candidates:
+            source, target, found = candidate
 
             for other in self._state.written:
-                if ((is_jump) and
-                    (other["kind"] == FUNCTION) and
+                if ((other["kind"] == FUNCTION) and
                     (_enters(source, target, other["span"]))):
-                    raise ValueError(
-                        f"the jump at {source} goes to {target}, inside " +
-                        f"what {other['patch']} replaced"
-                    )
+                    if (found == jumps.Found.JUMP):
+                        raise ValueError(
+                            f"the jump at {source} goes to {target}, " +
+                            f"inside what {other['patch']} replaced"
+                        )
+
+                    possible.append(candidate)
+
+        if (len(possible) > 0):
+            raise ValueError(
+                "what is written would lead inside what is replaced: " +
+                _possible_said(possible)
+            )
 
     def _place_of(self, span:AddressRange) -> image.Place:
         """
@@ -1157,20 +1175,56 @@ def _is_inside(address:Address, span:AddressRange) -> bool:
 
     return ret
 
-def _starts_in(record:Written) -> set[Address]:
+def _jumps_in_body(
+    record:Written,
+    scanned:Iterable[tuple[Address, Address]],
+) -> list[Candidate]:
     """
-    Say where a written function's instructions start.
+    Keep what layout says are the jumps of a body that glorp wrote.
 
     Args:
         record: what was written
+        scanned: what the scan found in it
 
     Returns:
-        each place, or none where alignment says them
+        each that starts an instruction, or all where alignment says
     """
-    ret:set[Address] = set()
+    starts:set[Address] = set()
+    ret:list[Candidate] = []
 
     for distance in record["starts"]:
-        ret.add(record["span"].start.plus(distance))
+        starts.add(record["span"].start.plus(distance))
+
+    for source, target in scanned:
+        if ((len(starts) == 0) or (source in starts)):
+            ret.append((source, target, jumps.Found.JUMP))
+
+    return ret
+
+def _possible_said(possible:list[Candidate]) -> str:
+    """
+    Say what may be jumps, for an error.
+
+    Args:
+        possible: them
+
+    Returns:
+        how many there are, and the first few
+    """
+    shown:list[str] = []
+
+    for source, target, _ in possible[:SHOWN_POSSIBLE]:
+        shown.append(f"{source} to {target}")
+
+    if (len(possible) > SHOWN_POSSIBLE):
+        shown.append("and so on")
+
+    ret:str = (
+        f"{len(possible)} of what may be jumps, if those bytes are code (" +
+        ", ".join(shown) +
+        "). Where one is data, say inline_data there. Where it is in a " +
+        "function, map that with its entry_state, and it can be known"
+    )
 
     return ret
 

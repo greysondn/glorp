@@ -438,6 +438,20 @@ class InstructionSet:
 
         return ret
 
+    def is_call(self, node:ASTInstruction) -> bool:
+        """
+        Say whether an instruction hands over and is expected back.
+
+        Args:
+            node: the instruction
+
+        Returns:
+            True for a call, brk or cop
+        """
+        ret:bool = (node.mnemonic in definitions.HANDED_OVER)
+
+        return ret
+
     def fill(self, length:int) -> bytes:
         """
         Give stps to fill a replaced extent with.
