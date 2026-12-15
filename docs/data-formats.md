@@ -1,8 +1,12 @@
 # Data formats
 
 What the data files hold and why. The reasons for the design are in
-[design.md](design.md); this page is about the files. Nothing here reads
-them yet: the format is decided, the loader is not written.
+[design.md](design.md); this page is about the files. `glorp.loader` and
+`glorp.project` read them. Of what is below, `workspaces`, `args`,
+`returns`, `convention`, `machine_specific` and the `entry_state`,
+`register` and `timing` annotations are accepted and not yet used, and
+`no_return` is only taken as an entry. `copy` is accepted and not built: a
+copied function has no name in source.
 
 Every file has the same shape, whichever layers are in it, and any of them
 can be a project.
@@ -46,8 +50,8 @@ meta:
                   start: 0x00000
                   end: 0x10000
             free:
-                - start: 0x10000
-                  end: 0x20000
+                - start: 0x60000
+                  end: 0x70000
                   grade: unreached
                   evidence: <how that is known>
     defaults:
@@ -88,16 +92,18 @@ An `address` is written as a disassembler or an emulator shows it (see
 design.md, "The one address type"). Nearly every entry needs nothing more.
 An entry may add `space` (or the map's older `domain`) when it is not on the
 main bus, and `bank` when it is in an overlay or a switched bank. Banks are
-declared once, in `meta`:
+declared once, in `meta`. An address where overlays load has to say its
+bank, as glorp will not guess:
 
 ```yaml
-banks:
-    -   name: title
-        start: 0x80100000
-        end: 0x80104000
-        loaded_from:
-            space: OVERLAY.BIN
-            start: 0x20000
+meta:
+    banks:
+        -   name: title
+            start: 0x80100000
+            end: 0x80104000
+            loaded_from:
+                space: OVERLAY.BIN
+                start: 0x20000
 ```
 
 ## Variables
@@ -190,6 +196,9 @@ kept for later and read by nothing.
 | Field | Meaning |
 |---|---|
 | `name`, `namespace` | the name, and where it belongs |
+| `symbol` | its name in source, if the one worked out will not do |
+| `space`, `bank`, `versions` | as on any entry with an address |
+| `description` | as on a variable |
 | `docstring` | what it does |
 | `address`, `length` | where it is and how long (a function the game owns) |
 | `isa` | its processor, if not the machine's main one |
@@ -306,7 +315,7 @@ annotations:
     -   address: 0x8123
         kind: jump_table
         count: 12
-        entry_size: 2
+        entry_size: 4              # may be left out; only an address's size is built
         owner: main::do_stuff      # goes when that function is replaced
     -   address: 0x8150
         kind: inner_entry          # entered from outside, inside a function

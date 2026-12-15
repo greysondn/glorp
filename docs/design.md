@@ -886,7 +886,14 @@ rebuilding a disc image is not part of proving the toolchain.
 ## Putting code into a game
 
 **Decided (2026-12-15: the checksum by the author, the rest delegated).
-Not built yet.** These were the holes in the way of M3. The spellings are in
+Built** (`glorp.project`, `glorp.patcher`, `glorp.output`, `glorp.cli` and
+`glorp.psx.live`), and how to use it is in [command.md](command.md).
+**Not built:** a transport to a running game, so the command cannot write
+to one, and conditions that look at memory. **Never run on an emulator or a
+console:** the author ruled emulators out for now, so running code is
+tested on a trace of a MIPS in `tests/glorp/mips_trace.py`, which has an
+instruction cache and no interrupts, DMA, timing or devices. These were the
+holes in the way of M3. The spellings are in
 [data-formats.md](data-formats.md).
 
 ### Which game this is
@@ -1392,9 +1399,10 @@ instruction set. Design it from the logical-address model above.
 ### The one address type
 
 **Decided (2026-12-15, the choice delegated). The type and its range are
-built** (`glorp.address`). **Not built:** what needs a machine's address
-space or the map: same place, pasted numbers, file conversion and which
-bank a bare number means (M3). An address is three facts and nothing else:
+built** (`glorp.address`), and on the PlayStation so are same place,
+pasted numbers and file conversion (`glorp.psx.platform`, `glorp.image`).
+**Not built:** which bank a bare number in code means. An address is three
+facts and nothing else:
 
 | Fact | Is | Examples |
 |---|---|---|
@@ -1490,14 +1498,16 @@ doubt the approach. They are where the annotations earn their keep.
 ## Annotations that are not functions
 
 **Proposed.** Function entries are not the only thing a person must
-sometimes assert about a game's bytes. Provisional kinds, to be settled when
-the loader is written (see [data-formats.md](data-formats.md#annotations-that-are-not-functions)):
+sometimes assert about a game's bytes. The kinds (see
+[data-formats.md](data-formats.md#annotations-that-are-not-functions)):
 
 | Kind | Says |
 |---|---|
 | entry state | the decoding facts that hold on entry to an address, to break an ambiguity |
 | jump table | where it is, how many entries, how wide each is |
 | inline data | bytes inside code that are not instructions, and how many |
+| inner entry | a place inside code that is entered from outside |
+| no return | a routine that is never come back from |
 | register | a hardware register and the device behind it |
 | timing | a function whose timing is part of its behaviour (see below) |
 
