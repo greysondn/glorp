@@ -538,14 +538,14 @@ class SnesSystemRam:
             self.rom.set_byte_handles(swp_start, swp)
 
         # ROM mirroring. Think we can do it in two very similar loops.
-        self._mirror_rom(0x8000, 0x00, 0x3F)
-        self._mirror_rom(0x0000, 0x40, 0x7D)
+        self._mirror_rom(0x8000, 0x00, 0x40)
+        self._mirror_rom(0x0000, 0x40, 0x7E)
 
     def _mirror_rom(
         self,
         first_address:int,
         first_bank:int,
-        last_bank:int,
+        bank_end:int,
     ) -> None:
         """
         Make banks mirror the same banks plus 0x80.
@@ -553,11 +553,11 @@ class SnesSystemRam:
         Args:
             first_address: the first address in each bank to mirror
             first_bank: the first bank to mirror
-            last_bank: the last bank to mirror
+            bank_end: one past the last bank to mirror
         """
         # Pair each byte with the same one 0x80 banks up, as ROM shows twice.
         for byte_address in range(first_address, 0xFFFF + 1):
-            for bank_offset in range(first_bank, last_bank + 1):
+            for bank_offset in range(first_bank, bank_end):
                 left_address:int = (BANK_SIZE * bank_offset) + byte_address
                 right_address:int = 0x800000 + left_address
 

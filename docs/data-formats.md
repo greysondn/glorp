@@ -49,14 +49,11 @@ meta:
   conventions, a middleware library's functions, a BIOS.
 - `workspaces` are the places memory lives in (RAM, ROM). `regions` split
   one into stretches. **`labeled`** regions are known to hold something and
-  **`free`** regions may be written over. An `end` must come after its
-  `start`.
+  **`free`** regions may be written over. An `end` is exclusive, one past
+  the last address, and must come after its `start`.
 - The map's own `domain` (for example `MainRAM`) and the header's workspace
   and region are one idea written two ways: a space, divided into regions.
   The two spellings should be made to agree.
-
-**Under review ([decision 9](plan-review.md#decisions-needed)):**
-`end` is exclusive here and inclusive in `machine.memory`.
 
 ## Variables
 

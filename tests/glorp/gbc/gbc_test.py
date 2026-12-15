@@ -141,6 +141,21 @@ def test_echo_ram_mirrors_work_ram() -> None:
     assert (memory.region_at(0xFF40)["kind"] == RegionKind.REGISTERS)
 
 
+def test_the_map_meets_end_to_start() -> None:
+    """
+    Checks that each region's end is the next one's start, and the last end
+    is the size of the address space.
+    """
+    position:int = 0
+
+    # Walk the map from address zero to its top.
+    for region in gbc.memory.MEMORY_MAP.regions:
+        assert (region["start"] == position)
+
+        position = region["end"]
+
+    assert (position == 0x10000)
+
 def test_memory_registers() -> None:
     """
     Checks some register addresses against the hardware's, and that the
@@ -198,7 +213,7 @@ def test_mbc5_switches_the_rom_bank_at_0x2000() -> None:
     windows:list[gbc.mappers.MapperRegister] = gbc.mappers.MBC5["registers"]
 
     assert (windows[1]["start"] == 0x2000)
-    assert (windows[1]["end"] == 0x2FFF)
+    assert (windows[1]["end"] == 0x3000)
     assert ("ROM bank" in windows[1]["meaning"])
 
 

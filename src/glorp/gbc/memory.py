@@ -18,7 +18,7 @@ REGIONS:list[MemoryRegion] = [
     {
         "name": "ROM bank 0",
         "start": 0x0000,
-        "end": 0x3FFF,
+        "end": 0x4000,
         "kind": RegionKind.ROM,
         "note": (
             "Always the first bank. The restart and interrupt vectors are " +
@@ -28,7 +28,7 @@ REGIONS:list[MemoryRegion] = [
     {
         "name": "ROM bank N",
         "start": 0x4000,
-        "end": 0x7FFF,
+        "end": 0x8000,
         "kind": RegionKind.ROM,
         "note": (
             "The bank the mapper has switched in. Writes here and to ROM " +
@@ -38,7 +38,7 @@ REGIONS:list[MemoryRegion] = [
     {
         "name": "video RAM",
         "start": 0x8000,
-        "end": 0x9FFF,
+        "end": 0xA000,
         "kind": RegionKind.VIDEO,
         "note": (
             "Tiles and two background maps. A Color has two banks, picked " +
@@ -49,27 +49,27 @@ REGIONS:list[MemoryRegion] = [
     {
         "name": "cartridge RAM",
         "start": 0xA000,
-        "end": 0xBFFF,
+        "end": 0xC000,
         "kind": RegionKind.RAM,
         "note": "Battery RAM or a mapper's clock, when the board has it.",
     },
     {
         "name": "work RAM bank 0",
         "start": 0xC000,
-        "end": 0xCFFF,
+        "end": 0xD000,
         "kind": RegionKind.RAM,
     },
     {
         "name": "work RAM bank N",
         "start": 0xD000,
-        "end": 0xDFFF,
+        "end": 0xE000,
         "kind": RegionKind.RAM,
         "note": "A Color picks banks 1 to 7 with SVBK. Others have one.",
     },
     {
         "name": "echo RAM",
         "start": 0xE000,
-        "end": 0xFDFF,
+        "end": 0xFE00,
         "kind": RegionKind.RAM,
         "mirror_of": 0xC000,
         "mirror_size": 0x2000,
@@ -78,7 +78,7 @@ REGIONS:list[MemoryRegion] = [
     {
         "name": "sprite attribute memory",
         "start": 0xFE00,
-        "end": 0xFE9F,
+        "end": 0xFEA0,
         "kind": RegionKind.VIDEO,
         "note": (
             "40 sprites of 4 bytes (y, x, tile, attributes). Filled by " +
@@ -88,19 +88,19 @@ REGIONS:list[MemoryRegion] = [
     {
         "name": "not usable",
         "start": 0xFEA0,
-        "end": 0xFEFF,
+        "end": 0xFF00,
         "kind": RegionKind.UNMAPPED,
     },
     {
         "name": "I/O registers",
         "start": 0xFF00,
-        "end": 0xFF7F,
+        "end": 0xFF80,
         "kind": RegionKind.REGISTERS,
     },
     {
         "name": "high RAM",
         "start": 0xFF80,
-        "end": 0xFFFE,
+        "end": 0xFFFF,
         "kind": RegionKind.RAM,
         "note": (
             "Fast RAM the CPU can reach while a DMA is running. The OAM " +
@@ -110,7 +110,7 @@ REGIONS:list[MemoryRegion] = [
     {
         "name": "interrupt enable",
         "start": 0xFFFF,
-        "end": 0xFFFF,
+        "end": 0x10000,
         "kind": RegionKind.REGISTERS,
     },
 ]

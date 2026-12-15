@@ -224,12 +224,12 @@ def _is_cartridge_ram(bank:int, offset:int, layout:MapLayout) -> bool:
     match layout:
         case MapLayout.LOROM:
             ret = (
-                ((0x70 <= (bank & 0x7F)) and ((bank & 0x7F) <= 0x7D)) and
+                ((0x70 <= (bank & 0x7F)) and ((bank & 0x7F) < 0x7E)) and
                 (offset < 0x8000)
             )
         case MapLayout.HIROM:
             ret = (
-                ((0x20 <= (bank & 0x7F)) and ((bank & 0x7F) <= 0x3F)) and
+                ((0x20 <= (bank & 0x7F)) and ((bank & 0x7F) < 0x40)) and
                 ((0x6000 <= offset) and (offset < 0x8000))
             )
         case _:

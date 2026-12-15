@@ -15,7 +15,7 @@ class MapperRegister(TypedDict):
 
     Keys:
         start: first address of the window
-        end: last address of the window, inclusive
+        end: one past the window's last address
         meaning: what a write there does
     """
 
@@ -50,22 +50,22 @@ MBC1:Mapper = {
     "registers": [
         {
             "start": 0x0000,
-            "end": 0x1FFF,
+            "end": 0x2000,
             "meaning": "RAM enable: 0x0A in the low nibble turns it on",
         },
         {
             "start": 0x2000,
-            "end": 0x3FFF,
+            "end": 0x4000,
             "meaning": "low 5 bits of the ROM bank. 0 reads as 1.",
         },
         {
             "start": 0x4000,
-            "end": 0x5FFF,
+            "end": 0x6000,
             "meaning": "RAM bank, or the 2 high bits of the ROM bank",
         },
         {
             "start": 0x6000,
-            "end": 0x7FFF,
+            "end": 0x8000,
             "meaning": "mode: whether the 2 bits above pick RAM or ROM",
         },
     ],
@@ -85,7 +85,7 @@ MBC2:Mapper = {
     "registers": [
         {
             "start": 0x0000,
-            "end": 0x3FFF,
+            "end": 0x4000,
             "meaning": (
                 "RAM enable when bit 8 of the address is clear, ROM bank " +
                 "when it is set"
@@ -105,22 +105,22 @@ MBC3:Mapper = {
     "registers": [
         {
             "start": 0x0000,
-            "end": 0x1FFF,
+            "end": 0x2000,
             "meaning": "RAM and clock enable",
         },
         {
             "start": 0x2000,
-            "end": 0x3FFF,
+            "end": 0x4000,
             "meaning": "ROM bank, 7 bits. 0 reads as 1.",
         },
         {
             "start": 0x4000,
-            "end": 0x5FFF,
+            "end": 0x6000,
             "meaning": "RAM bank 0 to 3, or a clock register 0x08 to 0x0C",
         },
         {
             "start": 0x6000,
-            "end": 0x7FFF,
+            "end": 0x8000,
             "meaning": "latch the clock: write 0 and then 1",
         },
     ],
@@ -137,22 +137,22 @@ MBC5:Mapper = {
     "registers": [
         {
             "start": 0x0000,
-            "end": 0x1FFF,
+            "end": 0x2000,
             "meaning": "RAM enable: 0x0A turns it on",
         },
         {
             "start": 0x2000,
-            "end": 0x2FFF,
+            "end": 0x3000,
             "meaning": "low 8 bits of the ROM bank. 0 is allowed.",
         },
         {
             "start": 0x3000,
-            "end": 0x3FFF,
+            "end": 0x4000,
             "meaning": "bit 8 of the ROM bank",
         },
         {
             "start": 0x4000,
-            "end": 0x5FFF,
+            "end": 0x6000,
             "meaning": "RAM bank. On rumble boards bit 3 drives the motor.",
         },
     ],

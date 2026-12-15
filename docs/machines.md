@@ -22,7 +22,8 @@ in `CONSOLE/0 - Console/`.
 | Tile format | `machine.tiles.NES_2BPP` | `SNES_2BPP`, `SNES_4BPP`, `SNES_8BPP` | `GB_2BPP` |
 | Colour | none (a fixed 64 colour set) | `machine.color` | `machine.color` |
 
-The shared pieces are in `glorp.machine`: `memory` (regions and mirrors),
+The shared pieces are in `glorp.machine`: `memory` (regions and mirrors, with
+exclusive ends),
 `tiles` (planar tile encode and decode) and `color` (15 bit colour).
 
 Opcode tables are `glorp.isa.base.InstructionSet` objects: look an opcode up

@@ -3,7 +3,7 @@ Memory maps: what lives at which address of a machine, and what mirrors
 what.
 
 A map here is a flat list of regions, which is enough for the NES and the
-Game Boy. The SNES's map depends on the cartridge and has banks, so it has
+Game Boy. A region's end is exclusive: one past its last address. The SNES's map depends on the cartridge and has banks, so it has
 its own translation functions in glorp.snes.memory.
 """
 
@@ -32,7 +32,7 @@ class MemoryRegion(TypedDict):
     Keys:
         name: what the region is called
         start: its first address
-        end: its last address, inclusive
+        end: one past its last address
         kind: what is behind it
         mirror_of: when the region is a mirror, the start of the run it
                    repeats
@@ -66,8 +66,8 @@ class MemoryMap:
             regions: the regions, in any order
 
         Raises:
-            ValueError: when two regions overlap, or a region ends before it
-                        starts
+            ValueError: when two regions overlap, or a region does not end
+                        after it starts
         """
         # Keep the regions in address order, which the overlap check needs.
         self.name:str = name
@@ -77,15 +77,15 @@ class MemoryMap:
         )
 
         # Refuse a map that could give one address two answers.
-        previous_end:int = -1
+        previous_end:int = 0
 
         for region in self.regions:
-            if (region["end"] < region["start"]):
+            if (region["end"] <= region["start"]):
                 raise ValueError(
-                    f"{name}: {region['name']} ends before it starts"
+                    f"{name}: {region['name']} does not end after it starts"
                 )
 
-            if (region["start"] <= previous_end):
+            if (region["start"] < previous_end):
                 raise ValueError(
                     f"{name}: {region['name']} overlaps another"
                 )
@@ -109,7 +109,7 @@ class MemoryMap:
 
         # Find the one region that holds the address.
         for region in self.regions:
-            if ((region["start"] <= address) and (address <= region["end"])):
+            if ((region["start"] <= address) and (address < region["end"])):
                 ret = region
 
         # An address outside every region is the caller's mistake.

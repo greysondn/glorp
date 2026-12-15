@@ -7,14 +7,6 @@ here. When this page is empty, delete the page.
 
 ## Decisions needed
 
-### 9. Are range ends inclusive or exclusive?
-
-`data-formats.md` is exclusive (one region ends at 0x10000 and the next
-starts there). `machine.memory.MemoryRegion` is inclusive, and is built.
-
-**Recommend:** exclusive in files and code, changing `MemoryRegion` in its
-own commit.
-
 ## Holes that need design, after those
 
 | Hole | Why it matters | Needed by |

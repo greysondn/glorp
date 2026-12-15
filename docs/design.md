@@ -1071,6 +1071,14 @@ level node, which is plain data in the tree. Its *definition* (how it
 encodes, what it does) stays in the processor's registry. So there is still
 no second language, and the middle still imports no machine.
 
+## Ranges end one past the end
+
+**Decided and built.** Every range, in code and in files, has an exclusive
+end: one past the last address. Its length is `end - start`, two that meet
+share a number, and one that reaches the top of a 16 bit space ends at
+0x10000. Prose and notes may still say "0x2000 to 0x3FFF", as the hardware
+manuals do. A field or parameter named `end` never means that.
+
 ## Addresses are logical, not file offsets
 
 **Decided as direction, not built.** A cartridge is banked, so the number in

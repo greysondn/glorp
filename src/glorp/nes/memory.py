@@ -16,7 +16,7 @@ CPU_REGIONS:list[MemoryRegion] = [
     {
         "name": "work RAM",
         "start": 0x0000,
-        "end": 0x07FF,
+        "end": 0x0800,
         "kind": RegionKind.RAM,
         "note": (
             "Page 1 (0x0100) is the stack; page 2 is commonly the " +
@@ -26,7 +26,7 @@ CPU_REGIONS:list[MemoryRegion] = [
     {
         "name": "work RAM mirrors",
         "start": 0x0800,
-        "end": 0x1FFF,
+        "end": 0x2000,
         "kind": RegionKind.RAM,
         "mirror_of": 0x0000,
         "mirror_size": 0x0800,
@@ -34,13 +34,13 @@ CPU_REGIONS:list[MemoryRegion] = [
     {
         "name": "PPU registers",
         "start": 0x2000,
-        "end": 0x2007,
+        "end": 0x2008,
         "kind": RegionKind.REGISTERS,
     },
     {
         "name": "PPU register mirrors",
         "start": 0x2008,
-        "end": 0x3FFF,
+        "end": 0x4000,
         "kind": RegionKind.REGISTERS,
         "mirror_of": 0x2000,
         "mirror_size": 0x0008,
@@ -48,19 +48,19 @@ CPU_REGIONS:list[MemoryRegion] = [
     {
         "name": "APU and I/O registers",
         "start": 0x4000,
-        "end": 0x4017,
+        "end": 0x4018,
         "kind": RegionKind.REGISTERS,
     },
     {
         "name": "disabled APU and I/O test registers",
         "start": 0x4018,
-        "end": 0x401F,
+        "end": 0x4020,
         "kind": RegionKind.UNMAPPED,
     },
     {
         "name": "cartridge expansion",
         "start": 0x4020,
-        "end": 0x5FFF,
+        "end": 0x6000,
         "kind": RegionKind.EXPANSION,
         "note": (
             "Mapper registers and extra audio live here on some " +
@@ -70,14 +70,14 @@ CPU_REGIONS:list[MemoryRegion] = [
     {
         "name": "program RAM",
         "start": 0x6000,
-        "end": 0x7FFF,
+        "end": 0x8000,
         "kind": RegionKind.RAM,
         "note": "On the cartridge, and battery backed on some boards.",
     },
     {
         "name": "program ROM",
         "start": 0x8000,
-        "end": 0xFFFF,
+        "end": 0x10000,
         "kind": RegionKind.ROM,
         "note": (
             "A 16 KB program appears twice, at 0x8000 and 0xC000. " +
@@ -93,14 +93,14 @@ PPU_REGIONS:list[MemoryRegion] = [
     {
         "name": "pattern tables",
         "start": 0x0000,
-        "end": 0x1FFF,
+        "end": 0x2000,
         "kind": RegionKind.VIDEO,
         "note": "Tile graphics, from the cartridge's character ROM or RAM.",
     },
     {
         "name": "nametables",
         "start": 0x2000,
-        "end": 0x2FFF,
+        "end": 0x3000,
         "kind": RegionKind.VIDEO,
         "note": (
             "Four screens of 960 tile numbers and 64 attribute bytes. " +
@@ -110,7 +110,7 @@ PPU_REGIONS:list[MemoryRegion] = [
     {
         "name": "nametable mirrors",
         "start": 0x3000,
-        "end": 0x3EFF,
+        "end": 0x3F00,
         "kind": RegionKind.VIDEO,
         "mirror_of": 0x2000,
         "mirror_size": 0x1000,
@@ -118,7 +118,7 @@ PPU_REGIONS:list[MemoryRegion] = [
     {
         "name": "palettes",
         "start": 0x3F00,
-        "end": 0x3F1F,
+        "end": 0x3F20,
         "kind": RegionKind.VIDEO,
         "note": (
             "0x3F10, 0x3F14, 0x3F18 and 0x3F1C mirror 0x3F00, 0x3F04, " +
@@ -128,7 +128,7 @@ PPU_REGIONS:list[MemoryRegion] = [
     {
         "name": "palette mirrors",
         "start": 0x3F20,
-        "end": 0x3FFF,
+        "end": 0x4000,
         "kind": RegionKind.VIDEO,
         "mirror_of": 0x3F00,
         "mirror_size": 0x0020,

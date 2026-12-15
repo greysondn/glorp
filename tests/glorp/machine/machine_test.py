@@ -21,7 +21,7 @@ def test_overlapping_regions_are_refused() -> None:
     """
     # Build two regions that share an address.
     regions:list[machine.memory.MemoryRegion] = [
-        {"name": "a", "start": 0, "end": 10, "kind": RegionKind.RAM},
+        {"name": "a", "start": 0, "end": 11, "kind": RegionKind.RAM},
         {"name": "b", "start": 10, "end": 20, "kind": RegionKind.RAM},
     ]
 
@@ -43,6 +43,61 @@ def test_a_region_cannot_end_before_it_starts() -> None:
     with pytest.raises(ValueError):
         MemoryMap("bad", regions)
 
+
+def test_an_empty_region_is_refused() -> None:
+    """
+    Checks that a region whose end is its start, which holds nothing,
+    cannot be built.
+    """
+    # Build one region with no addresses in it.
+    regions:list[machine.memory.MemoryRegion] = [
+        {"name": "a", "start": 10, "end": 10, "kind": RegionKind.RAM},
+    ]
+
+    # It has to be refused.
+    with pytest.raises(ValueError):
+        MemoryMap("bad", regions)
+
+def test_a_region_stops_just_short_of_its_end() -> None:
+    """
+    Checks that an end is exclusive: two regions may meet at one number,
+    and that number belongs to the second.
+    """
+    # Build two regions that meet.
+    regions:list[machine.memory.MemoryRegion] = [
+        {"name": "a", "start": 0, "end": 10, "kind": RegionKind.RAM},
+        {"name": "b", "start": 10, "end": 20, "kind": RegionKind.RAM},
+    ]
+    memory_map:MemoryMap = MemoryMap("good", regions)
+
+    # Each end is outside its own region.
+    assert (memory_map.region_at(9)["name"] == "a")
+    assert (memory_map.region_at(10)["name"] == "b")
+
+    with pytest.raises(ValueError):
+        memory_map.region_at(20)
+
+def test_nes_maps_meet_end_to_start() -> None:
+    """
+    Checks that in both NES maps each region's end is the next one's start,
+    and the last end is the size of the address space.
+    """
+    # Each map, with the size of its address space.
+    spaces:list[tuple[MemoryMap, int]] = [
+        (nes.memory.CPU_MAP, 0x10000),
+        (nes.memory.PPU_MAP, 0x4000),
+    ]
+
+    # Walk each map from address zero to its top.
+    for memory_map, size in spaces:
+        position:int = 0
+
+        for region in memory_map.regions:
+            assert (region["start"] == position)
+
+            position = region["end"]
+
+        assert (position == size)
 
 def test_nes_work_ram_mirrors() -> None:
     """
