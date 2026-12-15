@@ -7,8 +7,8 @@ wants it.
 
 Sections are marked **built**, **decided** (agreed, not written; "as
 direction" when only the shape is agreed), **proposed** (written down, not
-agreed) or **open** (still to be settled). **Under review** flags a decided
-part that conflicts with another, listed in [plan-review.md](plan-review.md).
+agreed) or **open** (still to be settled). The known holes and the order of
+work are in [plan-review.md](plan-review.md).
 Facts about particular games and consoles are not here: they live in the
 `claude_game_notes` repo, and the machines
 glorp already knows are on [machines.md](machines.md). The file layouts are
@@ -325,9 +325,8 @@ to run when asked. It does not stop code being emitted.
 
 **Decided.** An instruction's encoding and its behaviour live together, as
 long as the instruction itself stays the same. A set of plain "pure"
-instructions (an opcode and how its operand is laid out) is wrapped by
-classes that bring the instructions of one mnemonic together and deal with
-state.
+instructions (an opcode and how its operand is laid out) is the definition.
+One instruction class reads a definition and deals with state.
 
 - An instruction's definition is data, and is added to its processor's
   registry **explicitly**, by that processor's package. Nothing registers
@@ -339,12 +338,12 @@ state.
   65816. It belongs to the back end for that processor and does not cross into
   the middle.
 - What an instruction does that is specific to a mode is left undefined. Nobody
-  can foresee what every console will want, so for now classes hold opcodes
+  can foresee what every console will want, so for now definitions hold opcodes
   and the structure is kept loose enough that mode-specific behaviour can be
   added later.
 
-The instruction set tables in `glorp.isa` are the opcode data these classes
-will be built on. **Built:** the tables, the MIPS I operand definitions
+The instruction set tables in `glorp.isa` are the opcode data the
+definitions will be built on. **Built:** the tables, the MIPS I operand definitions
 (their `emit` is a stub) and some SNES assembler helpers. **Not built:**
 the registries.
 
@@ -499,11 +498,9 @@ with its own entries written in. The middle does not change, and no processor
 shares a table with another by accident. Each registry holds *both*
 directions from one table, so that encode and decode cannot drift apart.
 
-- Operations are ordinary classes. The contract the registry depends on is
-  small (encode, and decode back from bytes); whether a given operation is a
-  `dataclass` or a hand-written class is its own business. Plain `dataclass`
-  fits an operation whose fields are all there is to it, and a class that
-  needs construction logic or computed parts is simply written out.
+- An entry is a definition: data, read by the processor's instruction class,
+  or by a subclass for the few that behave differently. The contract the
+  registry depends on is small (encode, and decode back from bytes).
 - The registry is **per processor, never one global**.
 
 Which registry a definition joins is never inferred: the package that owns
@@ -1023,7 +1020,7 @@ it generalize" when the piece is needed.
 
 **Decided.** The first-class thing is a single **operation**, and code is
 moved in and out of the tree by decoding and encoding operations. An
-operation is a small pluggable unit (one per opcode, or per mnemonic) and not
+operation is a small pluggable unit (one definition per opcode) and not
 a method of one huge class per processor. This is the same population as the
 instruction classes above: the aim is that adding or fixing one instruction
 never means editing a file that holds all of them.
@@ -1276,7 +1273,7 @@ translated routine underneath stays opaque and is never tidied, because
 tidying it silently decides that an original quirk was a mistake.
 
 **Open:** whether register shims are kept as a registry keyed by
-(source, target) pair, like the operation classes, or are one-off code. And
+(source, target) pair, like the operations, or are one-off code. And
 whether one shim exists per game, or a small set of parameterised quirks. The
 first is faithful by construction. The second is neater but needs each game
 proved to fit. No decision; this is still being explored.
@@ -1312,7 +1309,8 @@ For now, and each can be added when something needs it:
 
 ## Still open
 
-- The numbered decisions in [plan-review.md](plan-review.md#decisions-needed).
+- The questions and holes in [plan-review.md](plan-review.md).
+- The least length of data that may have a shared checksum.
 - The parts of [intermediate-language.md](intermediate-language.md) marked
   proposed: node details, spelling and the verifier.
 - Whether an entry with no `fixed_entry` flag means fixed. (Intended: yes.)

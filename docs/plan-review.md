@@ -1,13 +1,20 @@
 # Review of the plan
 
 Made 2026-12-15 against `design.md`, `data-formats.md`, the code at f2f9d7a,
-the game notes and the translators in `snesai`. The recommendations are
-**proposed**. When one is decided, write it into design.md and delete it
-here. When this page is empty, delete the page.
+the game notes and the translators in `snesai`. The twelve decisions it first
+asked for were made the same day and are written into design.md. What is
+left is below. When something here is settled, write it into design.md and
+delete it here. When this page is empty, delete the page.
 
-## Decisions needed
+## Questions still open
 
-## Holes that need design, after those
+| Question | Leaning | Needed by |
+|---|---|---|
+| Over what span is timing surplus eaten? | between synchronising points, so fast functions can pay for slow ones | M7 |
+| What is the least length that may have a shared checksum? | none yet; measure on real functions | M3 |
+| Are the proposed node details, spelling and verifier right? | as written in [intermediate-language.md](intermediate-language.md) | M1 |
+
+## Holes that need design
 
 | Hole | Why it matters | Needed by |
 |---|---|---|
@@ -46,11 +53,19 @@ Each of these was run or computed, not only read.
 | `#`, digits and `.` | not lexed, so step 2 text cannot be read |
 | 65816 immediate width with `m` | backwards: 2 bytes where 3 are right, and the reverse |
 | `sep`, and the native-mode macro | do not update the tracked state |
+| `RAMSegment` | every address in a segment is one shared byte object: write 0x5A at 3 and 9 reads 0x5A |
+| `SnesSystemRam` | cannot be built: IndexError |
 | `builtin_init`, so `compile` | always raises: `lda` and `sta` are unwritten |
 | Reset vector $00:8000 | is file offset 0, and code is written at file offset 0x8000 ($01:8000) |
 
-Also seen by reading: `snes.compiler` has its own opcode table and mode enum
-beside `isa.w65816`, against "one table".
+Also seen by reading:
+
+- `snes.compiler` has its own opcode table and mode enum beside `isa.w65816`,
+  against "one table";
+- `snes.ram` mirrors bank 0x7E onto 0x7F, though they are two halves of the
+  128 KB, mirrors the low 8 KB into 0x7F, and mirrors 0x4200 to 0x5FFF where
+  it means the expansion window at 0x6000. The design already says this
+  byte-by-byte model is not the one to build on.
 
 ## Order of work
 

@@ -218,7 +218,7 @@ A semantic micro-operation language (as in Ghidra's P-code) would make N
 sources and M targets cost N+M instead of N times M. It is not proposed:
 
 - it is the second, lower language the design rules out;
-- there is one planned target, so N times M is N;
+- there is one planned translation target (the 65816), so N times M is N;
 - flags, decimal adjust and cycle counts are where such languages grow
   large, and are what matters most here.
 
