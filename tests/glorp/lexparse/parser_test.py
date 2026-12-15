@@ -181,3 +181,12 @@ def test_comments_are_not_statements() -> None:
     tree:ast.AST = parse("# a\ndef a():\n    b()  # b\n# c\n    c()")
 
     assert (outline(tree) == {"a": ["b", "c"]})
+
+def test_step_2_text_is_not_parsed_yet() -> None:
+    """
+    Checks that arguments and dotted names, which lex but have no nodes
+    yet, are errors and are never dropped.
+    """
+    for body in ("asm.rts()", "b(1)", "label(\"wait\")", "b(-24)"):
+        with pytest.raises((NotImplementedError, ValueError)):
+            parse(f"def a():\n    {body}\n")

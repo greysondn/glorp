@@ -2,6 +2,8 @@
 The glorp lexer: turns source text into a list of tokens.
 """
 
+import re
+
 from .token import (
     Token,
     TokenType,
@@ -12,6 +14,8 @@ AVOID_TYPES:list[TokenType] = [
     TokenType.EOF,
     TokenType.INDENT,
     TokenType.NEWLINE,
+    TokenType.NUMBER,
+    TokenType.STRING,
 ]
 """
 Token types a word must never become on its own. A word spelled like one of
@@ -24,6 +28,39 @@ NOTHING_ON_LINE:list[str] = [
 ]
 """
 Characters that, first on a line, mean the line holds nothing.
+"""
+
+WHOLE_NUMBER:re.Pattern[str] = re.compile(
+    r"""
+    0 (_?0)*                # zero
+    | [1-9] (_?[0-9])*      # decimal, which has no leading zero
+    | 0[xX] (_?[0-9a-fA-F])+
+    | 0[bB] (_?[01])+
+    | 0[oO] (_?[0-7])+
+    """,
+    re.VERBOSE,
+)
+"""
+Every spelling Python allows for a whole number, and no other.
+"""
+
+DOT_CANNOT_PRECEDE:str = ".0123456789"
+"""
+Characters that would make a dot part of an ellipsis or a float.
+"""
+
+EMPTY_STRING:str = "\"\""
+"""
+The source text of a string with nothing in it.
+"""
+
+STRING_STOPS:list[str] = [
+    "\"",
+    "\\",
+    "\n",
+]
+"""
+Characters that a string's contents cannot run past.
 """
 
 KEYWORDS:dict[str, TokenType] = {}
@@ -50,7 +87,9 @@ class Lexer:
       is the level it closes;
     - the stream ends with any DEDENT tokens still owed, then EOF.
 
-    Tabs are refused as indentation.
+    Tokens are spelled as in Python, but there are fewer of them. Numbers
+    are whole, and strings are double quoted, on one line and without
+    escapes or prefixes. Tabs are refused as indentation.
     """
 
     def __init__(self) -> None:
@@ -132,6 +171,21 @@ class Lexer:
         self.line_has_token = False
         self.stream = []
 
+    def _is_at(self, symbol:str) -> bool:
+        """
+        Say whether the lexer is looking at a given character.
+
+        Args:
+            symbol: the character to look for
+
+        Returns:
+            True if it is the current one, False if not or at the end
+        """
+        # Slicing gives nothing at the end, where indexing would raise.
+        ret:bool = (self.source[self.position:self.position + 1] == symbol)
+
+        return ret
+
     def _advance(self) -> None:
         """
         Move the file pointer forward one character.
@@ -176,8 +230,18 @@ class Lexer:
                 self._handle_close_bracket()
             case ":":
                 self._emit_single(TokenType.COLON)
+            case ",":
+                self._emit_single(TokenType.COMMA)
+            case ".":
+                self._handle_dot()
+            case "-":
+                self._emit_single(TokenType.MINUS)
+            case "\"":
+                self._handle_string()
             case _:
-                if ((symbol.isalpha()) or (symbol == "_")):
+                if ((symbol.isascii()) and (symbol.isdigit())):
+                    self._handle_number()
+                elif ((symbol.isalpha()) or (symbol == "_")):
                     self._handle_identifier()
                 else:
                     raise SyntaxError(
@@ -250,18 +314,8 @@ class Lexer:
         start_position:int = self.position
         start_column:int = self.column
 
-        # Find the end of the identifier, clumsily eating potentially valid
-        # symbols.
-        keep_eating:bool = True
-
-        while ((self.position < len(self.source)) and (keep_eating)):
-            if (
-                (self.current_symbol.isidentifier()) or
-                (self.current_symbol.isdigit())
-            ):
-                self._advance()
-            else:
-                keep_eating = False
+        # Find the end of it.
+        self._skip_word()
 
         # It should be there, so slice it out.
         word:str = self.source[start_position:self.position]
@@ -269,7 +323,15 @@ class Lexer:
         if (not word.isidentifier()):
             raise SyntaxError(
                 f"Unexpected symbol at line {self.line}, " +
-                f"column {start_position}"
+                f"column {start_column}"
+            )
+
+        # Touching a quote it would be a prefix, which changes what the
+        # string means.
+        if (self._is_at("\"")):
+            raise SyntaxError(
+                "A string cannot have a prefix! See: " +
+                f"line {self.line}, column {start_column}"
             )
 
         # A word that is a keyword gets that type, anything else is an
@@ -279,6 +341,95 @@ class Lexer:
             word,
             start_column,
         )
+
+    def _handle_dot(self) -> None:
+        """
+        Read a dot between names.
+
+        Raises:
+            SyntaxError: when the dot would start a float or an ellipsis
+        """
+        # Stash where it was, then look past it.
+        start_column:int = self.column
+        self._advance()
+
+        # Python reads both of these as one token, which is not a dot.
+        if (self.position < len(self.source)):
+            if (self.current_symbol in DOT_CANNOT_PRECEDE):
+                raise SyntaxError(
+                    "Floats and ellipses are not supported! See: " +
+                    f"line {self.line}, column {start_column}"
+                )
+
+        # It is only a dot.
+        self._emit(TokenType.DOT, TokenType.DOT.value, start_column)
+
+    def _handle_number(self) -> None:
+        """
+        Read a whole number that starts at the current character.
+
+        Raises:
+            SyntaxError: when what was read is not a whole number
+        """
+        # Stash where it starts.
+        start_position:int = self.position
+        start_column:int = self.column
+
+        # Take everything touching it, so "12ab" is not two good tokens.
+        self._skip_word()
+        text:str = self.source[start_position:self.position]
+
+        if (
+            (WHOLE_NUMBER.fullmatch(text) is None) or
+            (self._is_at("."))
+        ):
+            raise SyntaxError(
+                f"Not a whole number: {text!r} at " +
+                f"line {self.line}, column {start_column}"
+            )
+
+        # The spelling is kept, as it says which base to print in.
+        self._emit(TokenType.NUMBER, text, start_column)
+
+    def _handle_string(self) -> None:
+        """
+        Read a string that starts at the current character.
+
+        Raises:
+            SyntaxError: when it is not closed on its line, has a backslash,
+                         or opens with three quotes
+        """
+        # Stash where it starts, then step inside.
+        start_position:int = self.position
+        start_column:int = self.column
+        self._advance()
+
+        # Find whatever stops it.
+        while (
+            (self.position < len(self.source)) and
+            (self.current_symbol not in STRING_STOPS)
+        ):
+            self._advance()
+
+        # Only a quote may stop it.
+        if (not self._is_at("\"")):
+            raise SyntaxError(
+                "Expected a closing quote, with no escapes before it, at " +
+                f"line {self.line}, column {self.column}"
+            )
+
+        self._advance()
+        text:str = self.source[start_position:self.position]
+
+        # Python would read an empty string and a third quote as one.
+        if ((text == EMPTY_STRING) and (self._is_at("\""))):
+            raise SyntaxError(
+                "Triple quotes are not supported! See: " +
+                f"line {self.line}, column {start_column}"
+            )
+
+        # The quotes are source text too, so they stay.
+        self._emit(TokenType.STRING, text, start_column)
 
     def _handle_newline(self) -> None:
         """
@@ -428,6 +579,17 @@ class Lexer:
         while (
             (self.position < len(self.source)) and
             (self.current_symbol != "\n")
+        ):
+            self._advance()
+
+    def _skip_word(self) -> None:
+        """
+        Skip every character that could carry on a name.
+        """
+        # A character can carry a name on if it is valid after a first one.
+        while (
+            (self.position < len(self.source)) and
+            (f"_{self.current_symbol}".isidentifier())
         ):
             self._advance()
 

@@ -2,7 +2,9 @@
 Tests for the glorp lexer.
 """
 
+import io
 import keyword
+import tokenize
 
 import pytest
 
@@ -211,3 +213,167 @@ def test_a_lone_carriage_return_is_refused() -> None:
     """
     with pytest.raises(SyntaxError):
         types_of("def a():\n    b()  # comment\r    c()")
+
+def spellings_by_python(source:str) -> list[str]:
+    """
+    Lex some source with Python's own tokenizer, keeping what glorp keeps.
+
+    Args:
+        source: the program text
+
+    Returns:
+        each token's spelling, or the name of its type for layout
+    """
+    ret:list[str] = []
+
+    # Comments and breaks inside brackets are not tokens to glorp.
+    for token in tokenize.generate_tokens(io.StringIO(source).readline):
+        match token.type:
+            case tokenize.NEWLINE | tokenize.INDENT | tokenize.DEDENT:
+                ret.append(tokenize.tok_name[token.type])
+            case tokenize.ENDMARKER:
+                ret.append("EOF")
+            case tokenize.COMMENT | tokenize.NL:
+                pass
+            case _:
+                ret.append(token.string)
+
+    return ret
+
+def spellings_by_glorp(source:str) -> list[str]:
+    """
+    Lex some source with glorp, in the same shape as spellings_by_python.
+
+    Args:
+        source: the program text
+
+    Returns:
+        each token's spelling, or the name of its type for layout
+    """
+    ret:list[str] = []
+
+    # Layout has no spelling worth comparing, so it goes by name.
+    for token in Lexer().tokenize(source):
+        match token.type:
+            case (
+                TokenType.NEWLINE |
+                TokenType.INDENT |
+                TokenType.DEDENT |
+                TokenType.EOF
+            ):
+                ret.append(token.type.name)
+            case _:
+                ret.append(token.value)
+
+    return ret
+
+def test_mips_step_2_text_lexes_as_python_lexes_it() -> None:
+    """
+    Checks that machine level MIPS text, as intermediate-language.md writes
+    it, gives the tokens Python gives.
+    """
+    source:str = (
+        "def count_up():" + "\n" +
+        "    asm.lui(reg.t0, carried_high(game.counter))" + "\n" +
+        "    asm.lw(reg.t1, offset(low(game.counter), reg.t0))" + "\n" +
+        "    asm.sll(reg.zero, reg.zero, 0)" + "\n" +
+        "    asm.addiu(reg.sp, reg.sp, -24)  # make a frame" + "\n" +
+        "    asm.jr(reg.ra)" + "\n" +
+        "    asm.sw(" + "\n" +
+        "        reg.t1," + "\n" +
+        "        offset(low(game.counter), reg.t0)," + "\n" +
+        "    )" + "\n"
+    )
+
+    assert (spellings_by_glorp(source) == spellings_by_python(source))
+
+def test_65816_step_2_text_lexes_as_python_lexes_it() -> None:
+    """
+    Checks that machine level 65816 text, as intermediate-language.md
+    writes it, gives the tokens Python gives.
+    """
+    source:str = (
+        "def wait_for_pad():" + "\n" +
+        "    asm.sep(imm8(0x20))" + "\n" +
+        "    label(\"wait\")" + "\n" +
+        "    asm.lda(absolute(hardware.hvbjoy))" + "\n" +
+        "    asm.and_(imm8(0b0000_0001))" + "\n" +
+        "    asm.bne(relative(\"wait\"))" + "\n" +
+        "    asm.rts()" + "\n"
+    )
+
+    assert (spellings_by_glorp(source) == spellings_by_python(source))
+
+def test_whole_numbers() -> None:
+    """
+    Checks every way of writing a whole number, and that each keeps its
+    spelling, so that printing can give back the base it was written in.
+    """
+    for source in ("0", "00", "24", "1_000", "0x7E", "0X7e", "0b10", "0o17"):
+        result:list[Token] = Lexer().tokenize(source)
+
+        assert (result[0].type == TokenType.NUMBER)
+        assert (result[0].value == source)
+
+def test_what_is_not_a_whole_number_is_refused() -> None:
+    """
+    Checks that malformed numbers and floats are errors, and are never
+    split into tokens that are each fine alone.
+    """
+    for source in ("012", "0x", "12ab", "1__0", "1_", "1.5", "1.", ".5"):
+        with pytest.raises(SyntaxError):
+            types_of(source)
+
+def test_a_string_keeps_its_source_text() -> None:
+    """
+    Checks that a string is one token, quotes included, and that what looks
+    like a comment or bracket inside one is only text.
+    """
+    result:list[Token] = Lexer().tokenize("\"a # (b\"")
+
+    assert (result[0].type == TokenType.STRING)
+    assert (result[0].value == "\"a # (b\"")
+
+def test_strings_glorp_does_not_have_are_refused() -> None:
+    """
+    Checks that open strings, escapes, prefixes and triple quotes are
+    errors, where they could have been misread as simpler tokens.
+    """
+    # Open, open across a line, an escape, a prefix, a triple quote.
+    cases:list[str] = [
+        "\"open",
+        "\"open\nnext\"",
+        "\"a\\n\"",
+        "f\"text\"",
+        "\"\"\"doc\"\"\"",
+    ]
+
+    for source in cases:
+        with pytest.raises(SyntaxError):
+            types_of(source)
+
+def test_words_spelled_like_token_types_are_identifiers() -> None:
+    """
+    Checks that "number" and "string" are names, though token types are
+    called that.
+    """
+    for word in ("number", "string", "identifier"):
+        assert (types_of(word)[0] == TokenType.IDENTIFIER)
+
+def test_dots_in_a_row_are_refused() -> None:
+    """
+    Checks that dots in a row are an error, as Python reads three of them
+    as one token of another meaning.
+    """
+    for source in ("a..b", "..."):
+        with pytest.raises(SyntaxError):
+            types_of(source)
+
+def test_a_bad_name_reports_its_column() -> None:
+    """
+    Checks that a bad name is reported at its column, and not at its
+    position in the whole source.
+    """
+    # U+037A is a letter that cannot start a name.
+    with pytest.raises(SyntaxError, match="line 2, column 3"):
+        types_of("a\nb \u037a")
