@@ -77,6 +77,8 @@ class TokenType(Enum):
     # forbidden
     RAISE = "raise"
     # future
+    RETURN = "return"
+    # future
     TRUE = "True"
     # forbidden
     TRY = "try"

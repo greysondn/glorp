@@ -2,6 +2,8 @@
 Tests for the glorp lexer.
 """
 
+import keyword
+
 import pytest
 
 from ... import context
@@ -174,3 +176,11 @@ def test_tokens_know_their_line() -> None:
             lines[token.value] = token.line
 
     assert (lines == {"a": 1, "b": 3, "c": 5})
+
+def test_every_python_keyword_is_a_keyword() -> None:
+    """
+    Checks that no word Python reserves can pass as a name. "return" once
+    could, and so parsed as a call to a function of that name.
+    """
+    for word in keyword.kwlist:
+        assert (types_of(word)[0] != TokenType.IDENTIFIER)

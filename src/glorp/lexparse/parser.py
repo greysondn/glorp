@@ -20,7 +20,8 @@ class Parser:
     Turns tokens into a syntax tree.
 
     Only function definitions with no parameters, holding calls with no
-    arguments, are understood so far.
+    arguments, are understood so far. Anything else is an error, and is
+    never passed over.
     """
 
     def __init__(self) -> None:
@@ -40,6 +41,11 @@ class Parser:
 
         Returns:
             the tree
+
+        Raises:
+            NotImplementedError: on a statement a body cannot hold yet
+            ValueError: on anything outside a definition, or a definition
+                        or call that is not shaped as expected
         """
         # Start from a clean slate, so one parser can be used many times.
         self._reset()
@@ -54,8 +60,11 @@ class Parser:
                 # We can just throw that away, reckon.
                 self._expect(TokenType.EOF)
             else:
-                # Anything else is passed over.
-                self._advance()
+                # A module holds definitions and nothing else.
+                raise ValueError(
+                    "Only definitions may be at the top level, found " +
+                    self._describe_current()
+                )
 
         return self.ast
 
@@ -84,6 +93,21 @@ class Parser:
         Move on to the next token.
         """
         self.position += 1
+
+    def _describe_current(self) -> str:
+        """
+        Say what the current token is and where, for an error.
+
+        Returns:
+            the token's type, line and column as text
+        """
+        ret:str = (
+            f"{self.current_token.type.name} at " +
+            f"line {self.current_token.line}, " +
+            f"column {self.current_token.column}"
+        )
+
+        return ret
 
     def _expect(
         self,
@@ -169,7 +193,9 @@ class Parser:
                 )
                 is_inside = False
             else:
-                raise NotImplementedError("Unsupported Token!")
+                raise NotImplementedError(
+                    f"Not supported in a body yet: {self._describe_current()}"
+                )
 
         # We finally built this node, so send it out.
         self.ast.add_node(definition)

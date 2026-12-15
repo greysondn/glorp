@@ -133,3 +133,42 @@ def test_a_dedent_that_does_not_match_is_refused() -> None:
 
     with pytest.raises(ValueError):
         Parser().parse(tokens)
+
+def test_only_definitions_are_allowed_at_the_top() -> None:
+    """
+    Checks that anything outside a definition is refused, with its line.
+    Such things used to be dropped without a word.
+    """
+    # A call first, junk first, a call after, and a first line indented.
+    cases:dict[str, int] = {
+        "b()":                    1,
+        "( ) def a():\n    b()":  1,
+        "def a():\n    b()\nc()": 3,
+        "  def a():\n    b()":    1,
+        "pass":                   1,
+    }
+
+    # Each is an error that says where.
+    for source, line in cases.items():
+        with pytest.raises(ValueError, match=f"line {line},"):
+            parse(source)
+
+def test_return_is_not_a_name() -> None:
+    """
+    Checks that "return" can be neither called nor defined.
+    """
+    # As a call: not written yet, and it says so.
+    with pytest.raises(NotImplementedError):
+        parse("def a():\n    return()")
+
+    # As a name: never allowed.
+    with pytest.raises(ValueError):
+        parse("def return():\n    b()")
+
+def test_what_is_not_written_yet_says_what_and_where() -> None:
+    """
+    Checks that the error for an unsupported statement is the to-do list
+    the design wants: it names the token and the line.
+    """
+    with pytest.raises(NotImplementedError, match="WHILE at line 3,"):
+        parse("def a():\n    b()\n    while")
