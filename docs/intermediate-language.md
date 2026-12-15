@@ -1,9 +1,8 @@
 # The intermediate language
 
-**Proposed, all of it.** Nothing here is agreed or built. It keeps what
-[design.md](design.md) decided (the tree is the only intermediate form) and
-fills in what that sentence leaves unsaid. The questions it depends on are
-numbered in [plan-review.md](plan-review.md#decisions-needed).
+**Decided:** one tree, with a portable and a machine level, that maps cleanly
+in and out of the Pythonic text; and the first portable subset. **Proposed:**
+everything else on this page. Nothing here is built.
 
 ## The gap
 
@@ -19,6 +18,8 @@ These fit in one language only if that language has levels, and if each pass
 says which levels it takes and gives.
 
 ## One tree, two levels
+
+**Decided.**
 
 | Level | A node means | Tied to a processor | Comes from |
 |---|---|---|---|
@@ -80,7 +81,7 @@ Both levels:
 |---|---|
 | module | functions |
 | function | namespace, name, arguments, result, isa if machine-specific, body |
-| reference | the name as written, an addend, which part (all, low, high, bank) |
+| reference | the name as written, an addend, which part (all, low, high, carried high, bank) |
 | call | a reference and arguments |
 
 Portable level, added as bodies need them: constant, variable, assign,
@@ -95,21 +96,23 @@ question: an operation's *occurrence* is the step 2 node, and its
 
 A reference has a part and an addend because addresses get split: `lui` and
 `addiu` on MIPS, a bank and an offset on the 65816, `lda #<table` on the
-6502. Without them the split halves cannot follow a move.
+6502. Without them the split halves cannot follow a move. *Carried high* is
+not plain high: `addiu` and the loads sign-extend the low half, so when its
+top bit is set the high half must be one more. `ori` takes the plain one.
 
 ## Where each fact lives
 
 | Kind | Examples | Lives | Printed |
 |---|---|---|---|
-| Meaning | mnemonic, mode, operand width | in the node | always |
+| Meaning | isa, mnemonic, mode, operand width | in the node | always, except what the entry gives |
 | Binding | which function a name is | annotation | no, the name prints |
 | Origin | source address, node it was lowered from | annotation | as a comment |
 | Analysis | known registers, live flags | annotation, can be thrown away | no |
 | Placement | address, branch form chosen | layout's result | no |
 
 The test: **delete every annotation, print, parse, resolve, and the same
-bytes come out at the same addresses.** A fact that breaks this was meaning
-and belongs in the node.
+bytes come out at the same addresses**, given the same entries and layout
+inputs. A fact that breaks this was meaning and belongs in the node.
 
 That settles immediate width on the 65816. The width is meaning, so it is in
 the node and in the text. The `m` and `x` state carried through layout
@@ -118,7 +121,23 @@ silently picks one.
 
 ## How it is written
 
-Machine level, on the 65816:
+Machine level, on MIPS I:
+
+```python
+def count_up():
+    asm.lui(reg.t0, carried_high(game.counter))
+    asm.lw(reg.t1, offset(low(game.counter), reg.t0))
+    asm.sll(reg.zero, reg.zero, 0)
+    asm.addiu(reg.t1, reg.t1, 1)
+    asm.jr(reg.ra)
+    asm.sw(reg.t1, offset(low(game.counter), reg.t0))
+```
+
+The `sll` is the load delay, and the last `sw` is in the delay slot of the
+`jr`. Both are written where they execute, because nothing reorders for the
+author and decoding never prints a pseudo-instruction.
+
+On the 65816:
 
 ```python
 def wait_for_pad():
@@ -130,6 +149,14 @@ def wait_for_pad():
     asm.rts()
 ```
 
+- **What the text does not say, the parser is given.** `asm` means the
+  function's isa and a file's functions have a namespace. Both come from the
+  function's entry in the data (where a missing isa means the machine's main
+  processor), so parsing takes them as inputs. Printing and parsing round
+  trip given the same entry.
+- **Registers** are written `reg.sp`, as `$sp` is not Python.
+- **Fields the processor ignores** are kept, and printed when they are not
+  zero. Otherwise decoding would lose bits.
 - **Keywords.** `and`, `or` and `break` are mnemonics, and `asm.and(...)` is
   not Python. A mnemonic that is a keyword takes a trailing underscore.
 - **Namespaces.** `main::do_stuff` is not Python either. Data keeps `::` and
@@ -199,25 +226,38 @@ Look again if a second translation target becomes real.
 
 ## The portable level, first version
 
-Only enough to write a replacement body:
+**Decided.** Only enough to write a replacement body, and to prove the
+toolchain on MIPS I and then the 65816:
 
-- integers of stated width (`u8`, `s8`, `u16`, `s16`), which wrap;
-- no implicit widening, and no mixing of signed and unsigned;
+- integers of stated width: `u8`, `s8`, `u16`, `s16`, `u32`, `s32`. They
+  wrap. A processor with no lowering for a width refuses it, by name;
+- locals state their type when first assigned (`count:u16 = 0`), and a bare
+  literal takes the type of what it is used with, or is an error;
+- no implicit widening, and no mixing of signed and unsigned. A conversion
+  is a call named for the type (`u16(x)`);
 - named variables from the map, read and written with their stated width;
+- memory at a computed address only through named calls that state the
+  width (`load_u16(address)`, `store_u16(address, value)`);
 - arguments and one result, placed by the convention;
-- calls, assignment, add, subtract, bitwise, shifts, compare, `if`, `while`;
-- no recursion, so locals can be given fixed slots;
-- no heap, floats, strings, closures or classes;
+- calls, assignment, add, subtract, bitwise, shifts, compare, `if`, `elif`,
+  `else`, `while`, `return` and `pass`;
+- a comparison is only a condition, and `and`, `or` and `not` join only
+  conditions, short-circuiting as in Python;
+- no recursion and no re-entry from an interrupt, so locals can have fixed
+  slots where the stack is poor;
+- no heap, floats, strings, closures or classes, and no `for`, `break` or
+  `continue`;
 - multiply and divide are calls to named functions, so their cost shows.
 
-The object-oriented face in design.md is outside this version. The lexer
-forbids `class` today, so that wish needs a decision of its own.
+`return` is not yet a keyword in the lexer, and has to be added. The
+object-oriented face in design.md is outside this version: the lexer forbids
+`class`, so that wish needs a decision of its own.
 
 ## The verifier
 
 Run between passes. Each rule is an error that names the node and its origin.
 
-1. A function has one isa at machine level, or says where it changes.
+1. A function has one isa at machine level.
 2. Every label is defined once, and every local branch finds its label.
 3. Operand kinds and widths are ones the registry has.
 4. A written width agrees with the decoding state that reaches it.

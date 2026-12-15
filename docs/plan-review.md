@@ -7,17 +7,6 @@ here. When this page is empty, delete the page.
 
 ## Decisions needed
 
-The first three block the rest.
-
-### 1. What is the intermediate language?
-
-The design says one tree, and also needs lowering, exact instructions and
-translation between processors, which it never describes.
-
-**Recommend:** one tree with two levels, portable and machine, and
-translation by rules per processor pair. See
-[intermediate-language.md](intermediate-language.md).
-
 ### 2. Which back end is first?
 
 "What glorp is for", "The larger project" and "Left out on purpose" say
@@ -102,21 +91,6 @@ game's code and so meets the legal line. snesai has since built an NES
 driver from first principles, with no game data.
 
 **Recommend:** snesai's driver.
-
-### 11. How do instructions register?
-
-One section has each class register itself by `__init_subclass__`. The MIPS
-section makes most instructions data with no class, which cannot do that.
-
-**Recommend:** definitions are data, added to their processor's registry
-explicitly. A subclass only where behaviour differs.
-
-### 12. What is the first portable subset?
-
-There are no types, widths, overflow rules or storage for locals anywhere.
-
-**Recommend:** the list in
-[intermediate-language.md](intermediate-language.md#the-portable-level-first-version).
 
 ## Holes that need design, after those
 

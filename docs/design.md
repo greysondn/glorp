@@ -47,7 +47,17 @@ bytes are not) stays on the user's machine.
 
 **Decided.** The Pythonic subset in `glorp.lexparse` is the common language
 for every machine. The tree it parses into is the intermediate form: there
-is no second, lower language beneath it.
+is no second, lower language beneath it. The tree maps cleanly in and out of
+the text.
+
+**Decided.** The one tree has two levels. A **portable** node states an
+intent and is tied to no processor. A **machine** node is exactly one
+instruction, label or run of data for one processor. Their nodes and passes
+are in [intermediate-language.md](intermediate-language.md).
+
+The tree was chosen because it is pleasant to have, and it is not claimed to
+be the best possible design. If a pass cannot be written well on it, that is
+a reason to come back to this section, and not to add a second form quietly.
 
 The tree has two faces:
 
@@ -59,14 +69,12 @@ The tree has two faces:
 Resolving a name is **annotation, not translation.** A call to `init` begins
 as a bare name. Once looked up it also knows which function it means, where it
 lives and how to call it, and it still prints as `init`. Nothing is rewritten
-into a lower language.
+into a lower language. Lowering a portable node does not break this: it
+builds a new tree, in the same language, at the machine level.
 
 For this to work a reference to a function is a node of its own rather than a
 string. Tree nodes are defined in one place; the front end builds them, the
 resolver annotates them and the back ends read them.
-
-**Proposed:** what that form holds, its levels and its passes are in
-[intermediate-language.md](intermediate-language.md).
 
 **Built:** enough lexer and parser for one `def` holding one call with no
 arguments, and no newline at the end. **Not built:** a second statement or
@@ -276,10 +284,11 @@ instructions (an opcode and how its operand is laid out) is wrapped by
 classes that bring the instructions of one mnemonic together and deal with
 state.
 
-- Instruction classes register themselves when they are defined
-  (`__init_subclass__`). Registering takes place when the module is imported,
-  so each machine's package imports its instruction modules **explicitly**. A
-  module nobody imports registers nothing, and nothing says so.
+- An instruction's definition is data, and is added to its processor's
+  registry **explicitly**, by that processor's package. Nothing registers
+  itself by being defined or imported. A definition added twice is an error.
+- A subclass is written only for an instruction that behaves differently,
+  and it is added to the registry the same way.
 - A **context** (`ctx`) carries what an instruction needs to know about the
   processor, such as the flags that make an immediate one byte or two on the
   65816. It belongs to the back end for that processor and does not cross into
@@ -289,16 +298,13 @@ state.
   and the structure is kept loose enough that mode-specific behaviour can be
   added later.
 
-**Under review ([decision 11](plan-review.md#decisions-needed)):**
-self-registering classes conflict with instructions as data.
-
 The instruction set tables in `glorp.isa` are the opcode data these classes
 will be built on. **Built:** the tables, the MIPS I operand definitions
 (their `emit` is a stub) and some SNES assembler helpers. **Not built:**
-the registering classes.
+the registries.
 
 Keep the three populations apart: functions known to the registry (data),
-instruction classes (code that registers itself) and the machines
+instruction definitions (added by each processor's package) and the machines
 themselves (brought in by `load_extra` in the file's `meta`). They look alike
 and are not the same thing.
 
@@ -369,10 +375,9 @@ changes, and an instance, which is one occurrence in one place.
 - The instance also holds the facts a trace found for its place (see "What
   is known about memory"), so it encodes without analysing anything again.
 
-**Proposed.** "Instruction classes" above has each instruction class
-register itself. For MIPS most mnemonics would not be a class of their own
-under this, so what registers is a definition (or a class, for the few that
-need one). Which registry it lands in is still the open question below.
+For MIPS, then, most mnemonics are a definition and not a class of their
+own. Both kinds are added to the MIPS registry explicitly (see "Instruction
+classes").
 
 ### Operation codes
 
@@ -456,9 +461,8 @@ directions from one table, so that encode and decode cannot drift apart.
   needs construction logic or computed parts is simply written out.
 - The registry is **per processor, never one global**.
 
-**Open:** the instruction classes above register themselves when defined, and
-that has to land in *their own processor's* registry. How a class says which
-one (a class argument, the package it is defined in) is not settled.
+Which registry a definition joins is never inferred: the package that owns
+the registry adds it.
 
 ## What processors share, and what they do not
 
@@ -990,10 +994,10 @@ caller that disagrees. Specialising is automatic but grows the output and
 complicates repointing. A single truth is simpler and costs annotations. No
 preference yet.
 
-**Open:** how this sits with "the tree is the only intermediate form". The
-current reading is that an operation is the node produced at step 2 of the
-ladder, so there is still no second language. That should be confirmed when
-the first operation classes are written.
+**Decided**, with the two levels: an operation's *occurrence* is a machine
+level node, which is plain data in the tree. Its *definition* (how it
+encodes, what it does) stays in the processor's registry. So there is still
+no second language, and the middle still imports no machine.
 
 ## Addresses are logical, not file offsets
 
@@ -1209,8 +1213,8 @@ For now, and each can be added when something needs it:
 ## Still open
 
 - The numbered decisions in [plan-review.md](plan-review.md#decisions-needed).
-- What the intermediate language holds (proposed in
-  [intermediate-language.md](intermediate-language.md)).
+- The parts of [intermediate-language.md](intermediate-language.md) marked
+  proposed: node details, spelling and the verifier.
 - Whether an entry with no `fixed_entry` flag means fixed. (Intended: yes.)
 - Folding an address-building pair, or noting it. (Leaning: note.)
 - Whether guards in the map and conditions in patches are one grammar. They
@@ -1220,15 +1224,11 @@ For now, and each can be added when something needs it:
   needs them as much as glorp does.
 - Specialise or demand one stated truth when decoding state is ambiguous at a
   join. (No preference yet.)
-- Whether the operation is the step 2 tree node, so that there is still one
-  intermediate form.
 - Where the "no wider than 16 bits" line falls for 32-bit registers on a
   16-bit bus.
 - How timing padding is emitted, and how a checkpoint list is verified.
 - Register shims: a registry keyed by source and target, or one-off; one per
   game, or parameterised quirks.
-- Which registry a self-registering instruction class joins (see "One
-  processor, one package, one registry").
 - Whether MIPS is the first back end written, or still second to the SNES
   (see "First target: MIPS").
 - Where the author's typing order of a field's arguments is kept, since it
