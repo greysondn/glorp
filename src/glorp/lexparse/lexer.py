@@ -3,6 +3,7 @@ The glorp lexer: turns source text into a list of tokens.
 """
 
 import re
+import unicodedata
 
 from .token import (
     Token,
@@ -47,6 +48,11 @@ Every spelling Python allows for a whole number, and no other.
 DOT_CANNOT_PRECEDE:str = ".0123456789"
 """
 Characters that would make a dot part of an ellipsis or a float.
+"""
+
+NAME_FORM:str = "NFKC"
+"""
+The Unicode normal form Python reads names in.
 """
 
 EMPTY_STRING:str = "\"\""
@@ -131,6 +137,10 @@ class Lexer:
         # would hide whatever follows it.
         if ("\r" in self.source):
             raise SyntaxError("A carriage return without a newline!")
+
+        # Python takes no NUL anywhere, comments and strings included.
+        if ("\0" in self.source):
+            raise SyntaxError("A NUL in the source!")
 
         # The first line has indentation to read, like any other.
         self._start_line()
@@ -324,6 +334,13 @@ class Lexer:
             raise SyntaxError(
                 f"Unexpected symbol at line {self.line}, " +
                 f"column {start_column}"
+            )
+
+        # Python folds names to NFKC, so two spellings could be one name.
+        if (not unicodedata.is_normalized(NAME_FORM, word)):
+            raise SyntaxError(
+                f"The name {word!r} is not in {NAME_FORM} at " +
+                f"line {self.line}, column {start_column}"
             )
 
         # Touching a quote it would be a prefix, which changes what the

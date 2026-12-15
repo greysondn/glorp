@@ -377,3 +377,24 @@ def test_a_bad_name_reports_its_column() -> None:
     # U+037A is a letter that cannot start a name.
     with pytest.raises(SyntaxError, match="line 2, column 3"):
         types_of("a\nb \u037a")
+
+def test_a_null_is_refused() -> None:
+    """
+    Checks that a NUL is an error even in a comment or string, as it is to
+    Python.
+    """
+    for source in ("# a\x00b", "\"a\x00b\""):
+        with pytest.raises(SyntaxError):
+            types_of(source)
+
+def test_names_python_would_respell_are_refused() -> None:
+    """
+    Checks that a name which is not in NFKC is an error, as Python would
+    read it as another name.
+    """
+    # A ligature, a fullwidth keyword, a micro sign, a split accent.
+    for source in ("\ufb01ll", "\uff44ef", "\u00b5", "cafe\u0301"):
+        with pytest.raises(SyntaxError):
+            types_of(source)
+
+    assert (types_of("caf\u00e9")[0] == TokenType.IDENTIFIER)
