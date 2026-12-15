@@ -824,7 +824,8 @@ vary in length, each byte of the game could start one. The scan tries every
 byte, then leaves out what is proved to be inside an instruction: in a body
 glorp wrote, or in a function of the map that decodes whole. **Open:** what
 is left is refused, as it may be a jump. In a real 2.5 MB LoROM with no
-functions mapped that was 41% of 16 byte spans, 70% of 64 and 83% of 256.
+functions mapped that was 41% of 16 byte spans, 70% of 64 and 83% of 256,
+and 530 of the 589 places that two or more `jsl`s go to, at 128 bytes.
 How a person may take that risk on is not decided
 ([plan-review.md](plan-review.md)).
 

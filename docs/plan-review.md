@@ -52,7 +52,7 @@ ends in a test.
 | M2 | MIPS I registry, decode, encode, layout | **done**: a function rebuilds byte-identical, tested in `tests/glorp/layout_test.py` |
 | M3 | Map loader, resolver, `use`, `replace`, RAM transport | a hand-written body runs in a PS1 game. **Built but for the transport**, with the command and the parking stub, and tested on a trace. Waiting on: permission to run an emulator |
 | M4 | Portable level, lowering to MIPS I | **done**: an M3 body rewritten as portable behaves the same on the trace, tested in `tests/glorp/portable`. Not run on a console or an emulator |
-| M5 | The 65816 through the same interfaces | a body runs in a SNES game; `snes.compiler`'s table is gone. **Done on a made-up LoROM**, on a trace: tested in `tests/glorp/snes`. Not run in a real game, an emulator or a console, and most patches of a real game wait on the first question above |
+| M5 | The 65816 through the same interfaces | a body runs in a SNES game; `snes.compiler`'s table is gone. **Done on a made-up LoROM**, on a trace: tested in `tests/glorp/snes`. A lowered body was also put in a temporary copy of a real LoROM and called on the trace, with none of the game's code run. Not run with a real game, an emulator or a console, and most patches of a real game wait on the first question above |
 | M6 | Repoint | a moved function's recorded run shows no unexplained difference |
 | M7 | Translation and sound, 6502 and then SM83 | matches snesai's Excitebike, then Frogger |
 
