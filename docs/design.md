@@ -19,6 +19,19 @@ on [data-formats.md](data-formats.md).
 Glorp reads, rewrites and relocates the code and data of classic games. It
 was started for cartridge systems before the Switch.
 
+### Identify it once
+
+**Decided.** Once code is identified, a person should not have to think hard
+about the machine it runs on. That is the point of going to and from the
+Pythonic text, and it settles design choices that are otherwise even:
+
+- what a person pastes from a disassembler or an emulator is accepted as it
+  is, and glorp does the converting;
+- the text shows what is meant (a name, a whole address), and never a raw
+  field that has to be worked out by hand;
+- the machine's rules are glorp's to keep. It asks only when it would
+  otherwise have to guess, and then says what it needs.
+
 ### How the plan got here
 
 Glorp began as a toolkit for bringing games from various platforms to the
