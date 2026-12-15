@@ -488,9 +488,10 @@ has to be remembered to read or write an instruction:
   `inline_data` annotation that would cover it.
 
 These were checked with a throwaway codec: every shape at its extremes, and
-random words, through this text and back with no bit changed, and the whole
-code section of a retail executable rebuilt identical. That executable has
-over a hundred `break`s with a code that is not zero.
+random words, through this text and back with no bit changed. A retail
+executable's code section rebuilt identical, apart from two words that are no
+instruction: those were refused and copied through as they were. That
+executable has over a hundred `break`s with a code that is not zero.
 
 ### Registers
 
@@ -674,7 +675,7 @@ Who keeps the rules:
 - **The game's own code is right as found.** A finding is an error only if
   the function in the user's copy does not already have it: the same rule
   over the same run of mnemonics and registers, counted. So decoding and
-  rebuilding never fails on a hazard, moving does not, and an edit is
+  rebuilding never fails on a hazard, nor does moving, and an edit is
   checked for just what it added. This needs no annotation, so it survives
   print and parse. With no original to compare, every rule holds.
 
@@ -707,12 +708,18 @@ during a command.
 The sources are the MIPS IV Instruction Set manual, revision 3.2, which
 marks what applies to MIPS I, and
 [psx-spx](https://psx-spx.consoledev.net/cpuspecifications/). "Cautiously"
-means psx-spx itself is unsure and the longer wait was taken. The rules
-were tried on a retail executable's 91,765 instructions: the only findings
-were six GTE writes one no-op short of the cautious count, which is what
-"right as found" is for. The manual's rules were also tried on a model
-processor over random programs with an interrupt at every point. None has
-been tried on a console.
+means psx-spx itself is unsure and the longer wait was taken.
+
+How far they were tested, all with throwaway code:
+
+- Every row was run over one retail executable's code. The last had a single
+  place to look. The only findings were a few GTE writes one instruction
+  short of the cautious count, which is what "right as found" is for.
+- The first three rows were also run on a model processor over random
+  programs, with an interrupt at every point. The model was built from the
+  manual, so it shows that the rules follow from the manual and no more.
+- Splices and lowering were not tested, and nothing was run on a console or
+  an emulator.
 
 ### Checking an encoder without hardware
 
