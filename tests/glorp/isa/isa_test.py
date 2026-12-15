@@ -51,7 +51,10 @@ def test_6502_known_opcodes() -> None:
     assert ((jmp["opcode"], jmp["length"], jmp["cycles"]) == (0x6C, 3, 5))
     assert (lda_x["opcode"] == 0xBD)
     assert (lda_x["adds_page_cycle"])
-    assert ((bne["opcode"], bne["cycles"], bne["cycles_taken"]) == (0xD0, 2, 3))
+    assert (
+        (bne["opcode"], bne["cycles"], bne["cycles_taken"]) ==
+        (0xD0, 2, 3)
+    )
     assert (MOS6502.operation(0x00)["mnemonic"] == "brk")
 
 
