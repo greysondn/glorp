@@ -108,8 +108,6 @@ class Platform:
             NotImplementedError: for a space that is not built
             ValueError: when it is no address
         """
-        offset:int = number
-
         if (space is not None):
             if (space.lower() not in SPACE_WORDS):
                 raise NotImplementedError(
@@ -118,6 +116,23 @@ class Platform:
 
         if ((number < 0) or (number >= BUS_END)):
             raise ValueError(f"{number:#x} is not on a 32 bit bus")
+
+        ret:Address = Address(NAME, bank, self.place(number).offset)
+
+        return ret
+
+    @staticmethod
+    def place(number:int) -> Address:
+        """
+        Write a number as the place it is, mirrors as one spelling.
+
+        Args:
+            number: an address on the main bus
+
+        Returns:
+            the place, in no bank
+        """
+        offset:int = number
 
         # The end of RAM is an exclusive end, so it has to be one too.
         for segment in RAM_SEGMENTS:
@@ -131,7 +146,7 @@ class Platform:
             ):
                 offset = SCRATCHPAD_SEGMENTS[0] + (number - segment)
 
-        ret:Address = Address(NAME, bank, offset)
+        ret:Address = Address(NAME, None, offset)
 
         return ret
 

@@ -223,6 +223,42 @@ class InstructionSet(Protocol):
         ...
 
 
+class Transport(Protocol):
+    """
+    Anything that can read and write bytes at an address as a game runs.
+    """
+
+    is_atomic:bool
+    """
+    Whether it can write only if some bytes still hold a value, as one step.
+    """
+
+    def read(self, span:AddressRange) -> bytes|None:
+        """
+        Read the running game.
+
+        Args:
+            span: the range
+
+        Returns:
+            its bytes, or None
+        """
+        ...
+
+    def write(self, address:Address, data:bytes) -> None:
+        """
+        Write the running game.
+
+        Args:
+            address: where the first byte goes
+            data: the bytes
+
+        Raises:
+            OSError: when they could not all be written
+        """
+        ...
+
+
 class Platform(Protocol):
     """
     One machine, as the middle sees it.

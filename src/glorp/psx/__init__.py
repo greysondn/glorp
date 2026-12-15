@@ -2,8 +2,12 @@
 The Sony PlayStation.
 """
 
-from . import platform
+from . import (
+    live,
+    platform,
+)
 
 __all__ = [
+    "live",
     "platform",
 ]
