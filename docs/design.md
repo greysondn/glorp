@@ -542,8 +542,8 @@ encode an operation at an address, decode the bytes at an address, add an
 entry. Nothing outside the package looks inside the registry. How it is keyed
 and searched is the processor's business, and it differs a good deal:
 
-- MIPS: the primary opcode, plus the function field for the group that
-  shares opcode zero. Every instruction is four bytes.
+- MIPS: the primary opcode, then whatever tells its group apart (see
+  "Operation codes"). Every instruction is four bytes.
 - 6502 and 65816: one byte, with the mode part of what the byte means.
 - Z80 and SM83: one byte, or a prefix byte first (`CB`, and on the Z80 the
   `DD`, `ED` and `FD` prefixes too).
@@ -881,7 +881,8 @@ reverse-engineering record, and live memory is a sparse snapshot.
 
 ### The map and the trace
 
-There is one address space over RAM, ROM, VRAM, registers and the rest, as
+There is one map over RAM, ROM, VRAM, registers and the rest, each in its
+address space (see "The one address type"), as
 regions with their own properties (writable, reachable at run time, where it
 is mapped). Bits become bytes, bytes become types, types become structures,
 and a location is tagged with what it is for, whether it is occupied and
