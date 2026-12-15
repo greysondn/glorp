@@ -411,10 +411,18 @@ class Patcher:
             self._current.read,
         )
         placed:layout.Placement = laid.add(
-            self._project.bodies[patch["body"]],
+            self._project.lowered.machine_body(patch["body"], function),
             extent.start,
             extent,
         )
+
+        if (placed.span.length == 0):
+            raise ValueError(
+                f"{self._titled(patch)}: {patch['body']} has no code, so " +
+                "whoever called it would run into the fill. A function " +
+                "that does nothing is pass"
+            )
+
         self._check_room(patch, extent, placed.span.length)
 
         code:bytes = laid.build()[0]["code"]

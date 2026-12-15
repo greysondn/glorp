@@ -19,6 +19,7 @@ from glorp import (
     free_space,
     image,
     lexparse,
+    lowering,
     names,
     values,
 )
@@ -156,6 +157,15 @@ class Project:
         self._take_symbols()
         self._take_patches(loader.entries["patches"])
         self._bind_bodies()
+        self.lowered:lowering.Lowering = lowering.Lowering(
+            platform.instruction_set,
+            self.symbols,
+            self.variables,
+            self.functions,
+            self.bodies,
+            self._replacements(),
+            loader.defaults,
+        )
 
         self.original:image.Image = image.Image(originals, self.segments)
         self._warn_of_code_as_values()
@@ -822,6 +832,26 @@ class Project:
                     )
 
                 self.symbols[body] = start
+
+    def _replacements(self) -> list[lowering.Replacement]:
+        """
+        List which bodies go over which functions.
+
+        Returns:
+            each, with where it was asked
+        """
+        ret:list[lowering.Replacement] = []
+
+        for patch in self.patches:
+            if ((patch["body"] is not None) and
+                (patch["function"] is not None)):
+                ret.append(lowering.Replacement(
+                    body=patch["body"],
+                    function=patch["function"],
+                    where=patch["where"],
+                ))
+
+        return ret
 
     def _warn_of_code_as_values(self) -> None:
         """

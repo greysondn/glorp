@@ -127,6 +127,9 @@ class Function(TypedDict):
         fixed_entry: whether its entry must stay put
         action: use, copy or replace
         body: the body that replaces it, in source's dots, or None
+        args: its arguments as written, or None if it does not say
+        returns: what it gives back as written, or None if it does not say
+        convention: its calling convention, or None for the usual one
         where: where it was written
     """
 
@@ -136,6 +139,9 @@ class Function(TypedDict):
     fixed_entry:bool
     action:str
     body:str|None
+    args:list[Any]|None
+    returns:Any
+    convention:str|None
     where:str
 
 
@@ -339,6 +345,15 @@ class Reader:
             name:str = fields.text(fields.needed(block, "name", where), where)
             found:AddressRange|None = None
             fixed_entry:bool = True
+            listed:list[Any]|None = None
+            convention:str|None = None
+
+            # What each of them holds is read when a body needs its types.
+            if (block.get("args") is not None):
+                listed = fields.listing(block["args"], f"{where}, args")
+
+            if (block.get("convention") is not None):
+                convention = fields.text(block["convention"], where)
 
             if ("address" in block):
                 found = self._sized(
@@ -367,6 +382,9 @@ class Reader:
                 fixed_entry=fixed_entry,
                 action=action,
                 body=body,
+                args=listed,
+                returns=block.get("returns"),
+                convention=convention,
                 where=where,
             )
 
