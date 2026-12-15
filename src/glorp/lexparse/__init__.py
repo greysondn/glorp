@@ -10,10 +10,19 @@ from . import (
 )
 from .ast import (
     AST,
+    ASTData,
     ASTFunctionCall,
     ASTFunctionDef,
+    ASTInstruction,
+    ASTLabel,
+    ASTLabelReference,
     ASTNode,
     ASTNodeWithBody,
+    ASTNumber,
+    ASTOperand,
+    ASTReference,
+    ASTRegister,
+    Part,
 )
 from .lexer import Lexer
 from .parser import Parser
@@ -24,12 +33,21 @@ from .token import (
 
 __all__ = [
     "AST",
+    "ASTData",
     "ASTFunctionCall",
     "ASTFunctionDef",
+    "ASTInstruction",
+    "ASTLabel",
+    "ASTLabelReference",
     "ASTNode",
     "ASTNodeWithBody",
+    "ASTNumber",
+    "ASTOperand",
+    "ASTReference",
+    "ASTRegister",
     "Lexer",
     "Parser",
+    "Part",
     "Token",
     "TokenType",
     "ast",

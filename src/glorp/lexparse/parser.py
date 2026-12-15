@@ -8,6 +8,7 @@ from .ast import (
     AST,
     ASTFunctionCall,
     ASTFunctionDef,
+    ASTReference,
 )
 from .token import (
     Token,
@@ -154,9 +155,6 @@ class Parser:
             NotImplementedError: on a token the body cannot hold yet
             ValueError: when the definition is not shaped as expected
         """
-        # Set up the function definition.
-        definition:ASTFunctionDef = ASTFunctionDef()
-
         # We expect the def to be where we're at, so ingest it.
         self._expect(TokenType.DEF)
 
@@ -165,7 +163,7 @@ class Parser:
         self._expect(TokenType.IDENTIFIER)
 
         # That leaves us with the identifier, if the expect didn't fail.
-        definition.name = name_token.value
+        definition:ASTFunctionDef = ASTFunctionDef(name_token.value)
 
         # We don't do args, so we just expect three symbols and a newline.
         # TODO: Do args, duh.
@@ -177,7 +175,7 @@ class Parser:
         # An indent comes here, so we pull it into our function.
         indent_token:Token = self.current_token
         self._expect(TokenType.INDENT)
-        definition.body_indent = int(indent_token.value)
+        body_indent:str = indent_token.value
 
         # Read the body until its dedent.
         is_inside:bool = True
@@ -189,7 +187,7 @@ class Parser:
                 # It has to be the dedent that closes this body.
                 self._expect(
                     TokenType.DEDENT,
-                    value=str(definition.body_indent),
+                    value=body_indent,
                 )
                 is_inside = False
             else:
@@ -211,10 +209,8 @@ class Parser:
         Args:
             parent: the definition whose body holds the call
         """
-        swp:ASTFunctionCall = ASTFunctionCall()
-
-        # We can just set the name and advance.
-        swp.name = self.current_token.value
+        # The name is all there is to keep.
+        name:str = self.current_token.value
         self._expect(TokenType.IDENTIFIER)
 
         # No args, so we expect two symbols here.
@@ -226,4 +222,4 @@ class Parser:
         self._expect(TokenType.NEWLINE)
 
         # Inject into the body.
-        parent.add_node(swp)
+        parent.add_node(ASTFunctionCall(ASTReference(name)))

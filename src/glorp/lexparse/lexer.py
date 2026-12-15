@@ -66,6 +66,14 @@ EMPTY_STRING:str = "\"\""
 The source text of a string with nothing in it.
 """
 
+REFUSED_SYMBOLS:list[str] = [
+    "\r",
+    "\0",
+]
+"""
+Characters that may be nowhere in the source.
+"""
+
 STRING_STOPS:list[str] = [
     "\"",
     "\\",
