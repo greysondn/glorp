@@ -1,129 +1,198 @@
-from .token import (
-    Token,
-    TokenType,
-)
+"""
+The glorp parser: turns a list of tokens into a syntax tree.
+"""
+
+from typing import Optional
 
 from .ast import (
     AST,
     ASTFunctionCall,
     ASTFunctionDef,
-    ASTNode,
-    ASTNodeWithBody,
+)
+from .token import (
+    Token,
+    TokenType,
 )
 
-class Parser():
-    def __init__(self):
+
+class Parser:
+    """
+    Turns tokens into a syntax tree.
+
+    Only function definitions with no parameters, holding calls with no
+    arguments, are understood so far.
+    """
+
+    def __init__(self) -> None:
+        """
+        Make a parser with nothing to read yet.
+        """
         self.source:list[Token] = []
         self.position:int = 0
         self.ast:AST = AST()
-    
-    def _reset(self):
+
+    def parse(self, source:list[Token]) -> AST:
+        """
+        Turn a list of tokens into a syntax tree.
+
+        Args:
+            source: the tokens, as the lexer made them
+
+        Returns:
+            the tree
+        """
+        # Start from a clean slate, so one parser can be used many times.
+        self._reset()
+        self.source = source
+
+        # Start eating tokens.
+        while (self.position < len(self.source)):
+            if (self.current_token.type == TokenType.DEF):
+                self._handle_def()
+            elif (self.current_token.type == TokenType.EOF):
+                # We can just throw that away, reckon.
+                self._expect(TokenType.EOF)
+
+            # Advance. (A definition leaves the position on the token after
+            # its dedent, and this steps over that one too.)
+            self._advance()
+
+        return self.ast
+
+    @property
+    def current_token(self) -> Token:
+        """
+        The token the parser is looking at.
+
+        Returns:
+            the token at the current position
+        """
+        ret:Token = self.source[self.position]
+
+        return ret
+
+    def _reset(self) -> None:
+        """
+        Put every instance variable back to its starting value.
+        """
         self.source = []
         self.position = 0
         self.ast = AST()
-    
-    @property
-    def current_token(self) -> Token:
-        return self.source[self.position]
-    
+
     def _advance(self) -> None:
+        """
+        Move on to the next token.
+        """
         self.position += 1
-    
-    def _expect(self, type_:TokenType, value:str|None = None) -> None:
-        # so we're just going to try to invalidate this, right?
-        correct_token:bool = True
-        
-        # wrong type
+
+    def _expect(
+        self,
+        type_:TokenType,
+        value:Optional[str]=None,
+    ) -> None:
+        """
+        Eat the current token if it is the one asked for.
+
+        Args:
+            type_: the type the current token must have
+            value: the value the current token must have, or None to accept
+                   any value
+
+        Raises:
+            ValueError: when the current token is not the one asked for
+        """
+        # We are going to try to invalidate this.
+        is_correct_token:bool = True
+
+        # Wrong type.
         if (self.current_token.type != type_):
-            correct_token = False
-        
-        # value
+            is_correct_token = False
+
+        # Wrong value.
         if (value is not None):
             if (self.current_token.value != value):
-                correct_token = False
-        
-        if (correct_token):
+                is_correct_token = False
+
+        if (is_correct_token):
             self._advance()
         else:
-            raise ValueError(f"Expected symbol of type [{type_.name}] with value [{value}] at {self.current_token.line}:{self.current_token.column}")
-    
+            raise ValueError(
+                f"Expected symbol of type [{type_.name}] with value " +
+                f"[{value}] at {self.current_token.line}:" +
+                f"{self.current_token.column}"
+            )
+
     def _handle_def(self) -> None:
-        # set up function def
+        """
+        Read a function definition and add it to the tree.
+
+        Raises:
+            NotImplementedError: on a token the body cannot hold yet
+            ValueError: when the definition is not shaped as expected
+        """
+        # Set up the function definition.
         swp:ASTFunctionDef = ASTFunctionDef()
-        
-        # okay, we expect the def to be where we're at, so ingest it
+
+        # We expect the def to be where we're at, so ingest it.
         self._expect(TokenType.DEF)
-        
-        # now the tricky wicket
+
+        # The name is next.
         swp_token:Token = self.current_token
         self._expect(TokenType.IDENTIFIER)
-        
-        # that would leave us with the identifier if the expect didn't fail
+
+        # That leaves us with the identifier, if the expect didn't fail.
         swp.name = swp_token.value
-        
-        # we don't do args, so we just expect three symbols and a newline
+
+        # We don't do args, so we just expect three symbols and a newline.
         # TODO: Do args, duh.
         self._expect(TokenType.LPAREN)
         self._expect(TokenType.RPAREN)
         self._expect(TokenType.COLON)
         self._expect(TokenType.NEWLINE)
-        
-        # indent here, so we pull it into our function
+
+        # An indent comes here, so we pull it into our function.
         swp_token = self.current_token
         self._expect(TokenType.INDENT)
         swp.body_indent = int(swp_token.value)
-        
-        # still inside setup
-        still_inside:bool = True
-        
-        while (still_inside):
-            # and now we start expecting declarations that aren't top level.
+
+        # Read the body until its dedent.
+        is_inside:bool = True
+
+        while (is_inside):
             if (self.current_token.type == TokenType.IDENTIFIER):
-                # we don't know if it's a function or a var yet
-                # but
-                # assume it's function because that's all we're doing for now
-                # TODO: handle vars, classes, whatever here
-                swp_inner:ASTFunctionCall = ASTFunctionCall()
-                
-                # we can just set the name and advance
-                swp_inner.name = self.current_token.value
-                self._expect(TokenType.IDENTIFIER)
-                
-                # no args, so we expect two symbols here I think?
-                # TODO: Handle args
-                self._expect(TokenType.LPAREN)
-                self._expect(TokenType.RPAREN)
-                
-                # inject into body
-                swp.add_node(swp_inner)
+                self._handle_call(swp)
             elif (self.current_token.type == TokenType.DEDENT):
-                # we need that to be the correct type to move on
+                # It needs to be the matching dedent to move on.
                 if (int(self.current_token.value) == swp.body_indent):
-                    # escape!
                     self._expect(TokenType.DEDENT)
-                    still_inside = False
+                    is_inside = False
             else:
                 raise NotImplementedError("Unsupported Token!")
 
-        # finally built this node, send it out
+        # We finally built this node, so send it out.
         self.ast.add_node(swp)
-    
-    def parse(self, source:list[Token]) -> AST:
-        # reinit
-        self._reset()
-        self.source = source
-        
-        # start eating tokens
-        while (self.position < len(self.source)):
-            # def
-            if (self.current_token.type == TokenType.DEF):
-                self._handle_def()
-            elif (self.current_token.type == TokenType.EOF):
-                # we can just throw that away, reckon
-                self._expect(TokenType.EOF)
-            
-            # advance?
-            self._advance()
-        
-        # return
-        return self.ast
+
+    def _handle_call(self, parent:ASTFunctionDef) -> None:
+        """
+        Read a function call inside a body and add it to its parent.
+
+        We don't know if it's a function or a var yet, but we assume it's a
+        function because that's all we're doing for now.
+        TODO: handle vars, classes, whatever here.
+
+        Args:
+            parent: the definition whose body holds the call
+        """
+        swp:ASTFunctionCall = ASTFunctionCall()
+
+        # We can just set the name and advance.
+        swp.name = self.current_token.value
+        self._expect(TokenType.IDENTIFIER)
+
+        # No args, so we expect two symbols here.
+        # TODO: Handle args.
+        self._expect(TokenType.LPAREN)
+        self._expect(TokenType.RPAREN)
+
+        # Inject into the body.
+        parent.add_node(swp)
