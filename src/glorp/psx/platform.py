@@ -1,0 +1,176 @@
+"""
+The PlayStation as the middle of the program sees it (see glorp.contract).
+
+The memory map and the executable's header are psx-spx's, "Memory Map" and
+"CDROM File Formats".
+"""
+
+import struct
+from typing import Optional
+
+from glorp.address import (
+    Address,
+    AddressRange,
+)
+from glorp.isa.mips_i.asm.operand import WORD_BYTES
+from glorp.isa.mips_i.instruction_set import InstructionSet
+
+NAME:str = "psx"
+"""
+The platform's name, which is also its main bus's.
+"""
+
+SPACE_WORDS:frozenset[str] = frozenset((NAME, "mainram", "scratchpad"))
+"""
+What data may call the main bus, in lowercase.
+"""
+
+RAM_BYTES:int = 0x200000
+"""
+How much main RAM there is.
+"""
+
+RAM_SEGMENTS:tuple[int, ...] = (0x00000000, 0x80000000, 0xA0000000)
+"""
+Where main RAM shows: KUSEG, KSEG0 and KSEG1.
+"""
+
+CACHED_RAM:int = 0x80000000
+"""
+The segment a data file's RAM address becomes.
+"""
+
+SCRATCHPAD_SEGMENTS:tuple[int, ...] = (0x1F800000, 0x9F800000)
+"""
+Where the scratchpad shows.
+"""
+
+SCRATCHPAD_BYTES:int = 0x400
+"""
+How big the scratchpad is.
+"""
+
+BUS_END:int = 1 << 32
+"""
+One past the last address.
+"""
+
+MAGIC:bytes = b"PS-X EXE"
+"""
+How an executable starts.
+"""
+
+HEADER_BYTES:int = 0x800
+"""
+How long an executable's header is.
+"""
+
+LOAD_FIELD:int = 0x18
+"""
+Where the header has the load address, which the size follows.
+"""
+
+
+class Platform:
+    """
+    The PlayStation: its processor, its addresses and its files.
+    """
+
+    def __init__(self) -> None:
+        """
+        Make one, with a processor of its own.
+        """
+        self.name:str = NAME
+        self.pointer_bytes:int = WORD_BYTES
+        self.instruction_set:InstructionSet = InstructionSet()
+
+    def address(
+        self,
+        number:int,
+        space:Optional[str]=None,
+        bank:Optional[str]=None,
+    ) -> Address:
+        """
+        Read an address as a data file writes it.
+
+        Mirrors become one spelling, so that overlap is about the place.
+        This is never done to a number in code.
+
+        Args:
+            number: the number, as pasted
+            space: what it says it is in, or None for the main bus
+            bank: the overlay it is in, or None
+
+        Returns:
+            the address
+
+        Raises:
+            NotImplementedError: for a space that is not built
+            ValueError: when it is no address
+        """
+        offset:int = number
+
+        if (space is not None):
+            if (space.lower() not in SPACE_WORDS):
+                raise NotImplementedError(
+                    f"The PlayStation's space {space!r} is not built yet"
+                )
+
+        if ((number < 0) or (number >= BUS_END)):
+            raise ValueError(f"{number:#x} is not on a 32 bit bus")
+
+        # The end of RAM is an exclusive end, so it has to be one too.
+        for segment in RAM_SEGMENTS:
+            if ((number >= segment) and (number <= segment + RAM_BYTES)):
+                offset = CACHED_RAM + (number - segment)
+
+        for segment in SCRATCHPAD_SEGMENTS:
+            if (
+                (number >= segment) and
+                (number <= segment + SCRATCHPAD_BYTES)
+            ):
+                offset = SCRATCHPAD_SEGMENTS[0] + (number - segment)
+
+        ret:Address = Address(NAME, bank, offset)
+
+        return ret
+
+    def loaded(self, data:bytes) -> list[tuple[int, AddressRange]]:
+        """
+        Find what a file says about where it loads.
+
+        Args:
+            data: all of the file
+
+        Returns:
+            each run's position in the file and its range, or none when
+            the file does not say
+
+        Raises:
+            ValueError: when it is an executable that does not hold up
+        """
+        ret:list[tuple[int, AddressRange]] = []
+
+        if (data.startswith(MAGIC)):
+            if (len(data) < HEADER_BYTES):
+                raise ValueError("The PS-X EXE ends inside its header")
+
+            load, size = struct.unpack_from("<II", data, LOAD_FIELD)
+            start:Address = self.address(load)
+            end:int = start.offset + size
+
+            if (HEADER_BYTES + size > len(data)):
+                raise ValueError(
+                    f"The PS-X EXE says it has {size:#x} bytes and is " +
+                    "shorter than that"
+                )
+
+            if (
+                (start.offset < CACHED_RAM) or
+                (end > CACHED_RAM + RAM_BYTES)
+            ):
+                raise ValueError("The PS-X EXE does not load into main RAM")
+
+            ret.append((HEADER_BYTES, AddressRange(start, end)))
+
+        return ret

@@ -28,7 +28,10 @@ from glorp.isa.mips_i.asm.definition import (
     LINK,
 )
 from glorp.isa.mips_i.asm.instruction import Instruction
-from glorp.isa.mips_i.asm.operand import WORD_BYTES
+from glorp.isa.mips_i.asm.operand import (
+    SpecialCode,
+    WORD_BYTES,
+)
 from glorp.isa.mips_i.context.context import Context
 from glorp.lexparse.ast import ASTInstruction
 
@@ -40,6 +43,12 @@ The isa of MIPS I's instructions.
 BYTE_ORDERS:tuple[str, ...] = ("little", "big")
 """
 The ends a word can start from. The PlayStation's is little.
+"""
+
+STOP:int = SpecialCode.BREAK
+"""
+The word that fills what was replaced: break(0). A zero would be a no-op,
+and would slide into whatever follows.
 """
 
 
@@ -231,6 +240,98 @@ class InstructionSet:
         ):
             jump:Instruction = instruction_class.lower(definition, node)
             ret = (LINK not in jump.registers_read())
+
+        return ret
+
+    def fill(self, length:int) -> bytes:
+        """
+        Give breaks to fill a replaced extent with.
+
+        Args:
+            length: how many bytes
+
+        Returns:
+            that many
+
+        Raises:
+            ValueError: when that is not whole words
+        """
+        if ((length % WORD_BYTES) != 0):
+            raise ValueError(f"{length} bytes cannot be filled with words")
+
+        word:bytes = int(STOP).to_bytes(WORD_BYTES, self.byte_order)
+        ret:bytes = word * (length // WORD_BYTES)
+
+        return ret
+
+    def direct_targets(
+        self,
+        code:list[AddressRange],
+        read:Read,
+    ) -> list[tuple[Address, Address]]:
+        """
+        Find the jumps, calls and branches that have their target in them.
+
+        Args:
+            code: the runs to look through
+            read: gives their bytes
+
+        Returns:
+            each one's address, and where it goes
+        """
+        ret:list[tuple[Address, Address]] = []
+
+        for run in code:
+            held:bytes|None = read(run)
+            skip:int = (-run.start.offset) % WORD_BYTES
+
+            # Unreadable code is code glorp was not given.
+            if (held is not None):
+                last:int = len(held) - WORD_BYTES
+
+                for place in range(skip, last + 1, WORD_BYTES):
+                    address:Address = run.start.plus(place)
+                    target:Address|None = self._target_at(
+                        int.from_bytes(
+                            held[place:place + WORD_BYTES],
+                            self.byte_order,
+                        ),
+                        address,
+                    )
+
+                    if (target is not None):
+                        ret.append((address, target))
+
+        return ret
+
+    def _target_at(self, word:int, address:Address) -> Address|None:
+        """
+        Find where one word jumps, if it is a jump that says.
+
+        Args:
+            word: the word
+            address: where it is
+
+        Returns:
+            the target, or None
+        """
+        ret:Address|None = None
+        entry:registry.Entry|None = self.registry.find(word)
+
+        if (entry is not None):
+            definition, instruction_class = entry
+
+            # Decoding every word of a game would be slow.
+            if (
+                (definition.flow == Flow.BRANCH) or
+                ("target" in definition.arguments)
+            ):
+                context:Context = Context(address)
+                ret = instruction_class.decode(
+                    definition,
+                    word,
+                    context,
+                ).target(context)
 
         return ret
 

@@ -1,0 +1,884 @@
+"""
+A project, read for one release of a game: what exists and what to do.
+
+Everything that can be known wrong before a byte is written is found here.
+See docs/design.md, "Putting code into a game".
+"""
+
+from collections.abc import Mapping
+from typing import (
+    Any,
+    Optional,
+    TypedDict,
+)
+
+from glorp import (
+    condition,
+    entries,
+    fields,
+    free_space,
+    image,
+    lexparse,
+    names,
+    values,
+)
+from glorp.address import (
+    Address,
+    AddressRange,
+)
+from glorp.contract import Platform
+from glorp.lexparse.ast import ASTFunctionDef
+from glorp.loader import (
+    ENCODING,
+    Entry,
+    Loader,
+)
+
+PATCH_KEYS:tuple[str, ...] = (
+    "accept",
+    "description",
+    "name",
+    "to",
+    "what",
+    "when",
+)
+"""
+A patch's keys.
+"""
+
+BANK_KEYS:tuple[str, ...] = (
+    "end",
+    "loaded_from",
+    "name",
+    "space",
+    "start",
+    "versions",
+)
+"""
+A bank's keys.
+"""
+
+OLD_PATCH:str = (
+    "this is the older shape of patch. Write what: <a name in the map>, " +
+    "to: <its value>, and when: <a condition>"
+)
+"""
+What to say to a patch with a value or a guard.
+"""
+
+ALWAYS_WHEN:dict[str, str] = {"type": condition.ALWAYS}
+"""
+The condition of a patch that gives none.
+"""
+
+
+class Patch(TypedDict):
+    """
+    What to do, resolved against the map.
+
+    Keys:
+        name: the patch's name
+        variable: the variable it sets, or None
+        function: the function it replaces, or None
+        value: the bytes to set, or None for the user's own copy's
+        body: the body's full name in source, or None
+        when: the condition
+        needs: the weakest free space that will do
+        where: where it was written
+    """
+
+    name:str
+    variable:values.Variable|None
+    function:entries.Function|None
+    value:bytes|None
+    body:str|None
+    when:dict[Any, Any]
+    needs:free_space.Grade
+    where:str
+
+
+class Project:
+    """
+    A project for one release, given the user's own copy of it.
+    """
+
+    def __init__(
+        self,
+        loader:Loader,
+        platform:Platform,
+        release:str,
+        originals:Mapping[str, bytes],
+    ) -> None:
+        """
+        Read a project for a release.
+
+        Args:
+            loader: the project's files
+            platform: the machine
+            release: the release
+            originals: the files given, as they came, by checksum
+
+        Raises:
+            LookupError: when it names what is not there
+            NotImplementedError: when it needs what is not built
+            ValueError: when it does not hold up
+        """
+        self.platform:Platform = platform
+        self.release:str = release
+        self.title:str = loader.path.stem
+        self.warnings:list[str] = []
+        self.variables:list[values.Variable] = []
+        self.functions:list[entries.Function] = []
+        self.annotations:list[entries.Annotation] = []
+        self.free:list[free_space.Free] = []
+        self.labeled:list[entries.Stretch] = []
+        self.bodies:dict[str, ASTFunctionDef] = {}
+        self.patches:list[Patch] = []
+        self.symbols:dict[str, Address] = {}
+        self.banks:dict[str, AddressRange] = {}
+        self.segments:list[image.Segment] = []
+        self._symbol_owner:dict[str, str] = {}
+        self._reader:entries.Reader = entries.Reader(
+            platform,
+            release,
+            tuple(loader.releases),
+            loader.defaults,
+        )
+        self._files:dict[str, str] = loader.releases[release]
+
+        self._check_extras(loader.load_extra)
+        self._take_loaded(originals)
+        self._take_banks(loader.banks)
+        self._take_entries(loader)
+        self._check_places()
+        self._check_free()
+        self._take_bodies(loader)
+        self._take_symbols()
+        self._take_patches(loader.entries["patches"])
+        self._bind_bodies()
+
+        self.original:image.Image = image.Image(originals, self.segments)
+        self._warn_of_code_as_values()
+
+    def function_named(self, word:str) -> entries.Function:
+        """
+        Find a function by its name in the map or in source.
+
+        Args:
+            word: the name
+
+        Returns:
+            its entry
+
+        Raises:
+            LookupError: when there is not just one
+        """
+        found:list[entries.Function] = []
+
+        for function in self.functions:
+            if (
+                (word == function["name"]) or
+                (names.as_source(word) == function["symbol"])
+            ):
+                found.append(function)
+
+        if (len(found) != 1):
+            raise LookupError(
+                f"{word!r} is the name of {len(found)} functions in " +
+                f"{self.release}, and one is needed"
+            )
+
+        ret:entries.Function = found[0]
+
+        return ret
+
+    def names_by_address(self) -> dict[Address, str]:
+        """
+        List what is known to be where, for the decoder to write.
+
+        Returns:
+            each address's name in source, functions' first
+        """
+        ret:dict[Address, str] = {}
+
+        for variable in self.variables:
+            ret.setdefault(variable["span"].start, variable["symbol"])
+
+        for annotation in self.annotations:
+            if (annotation["symbol"] is not None):
+                ret[annotation["span"].start] = annotation["symbol"]
+
+        for function in self.functions:
+            if (function["found"] is not None):
+                ret[function["found"].start] = function["symbol"]
+
+        return ret
+
+    def _check_extras(self, extras:list[Entry]) -> None:
+        """
+        Refuse further definitions that glorp has not got.
+
+        Args:
+            extras: meta's load_extra
+
+        Raises:
+            NotImplementedError: when one is more than the processor
+        """
+        main:str = self.platform.instruction_set.name
+
+        for entry in extras:
+            if (entry["value"] != main):
+                raise NotImplementedError(
+                    f"{entry['where']}: glorp has no definitions called " +
+                    f"{fields.shown(entry['value'])} yet"
+                )
+
+    def _take_loaded(self, originals:Mapping[str, bytes]) -> None:
+        """
+        Place the files that say where they load.
+
+        Args:
+            originals: the files given
+        """
+        loaded:list[image.Segment] = []
+
+        for sha1 in self._files.values():
+            if (sha1 in originals):
+                for position, span in self.platform.loaded(originals[sha1]):
+                    loaded.append(image.Segment(
+                        sha1=sha1,
+                        position=position,
+                        span=span,
+                    ))
+
+        image.add_segments(self.segments, loaded)
+
+    def _take_banks(self, banks:list[Entry]) -> None:
+        """
+        Read the overlays, and place those that come from a file.
+
+        Args:
+            banks: meta's banks
+
+        Raises:
+            ValueError: when one is misshapen or is there twice
+        """
+        for entry in banks:
+            block:dict[Any, Any]|None = self._reader.for_release(entry)
+            where:str = entry["where"]
+
+            if (block is not None):
+                fields.known_keys(block, BANK_KEYS, where)
+                name:str = fields.text(
+                    fields.needed(block, "name", where),
+                    where,
+                )
+
+                if (name in self.banks):
+                    raise ValueError(f"{where}: the bank {name} is there twice")
+
+                self.banks[name] = self._reader.bounded(block, where, name)
+
+                if (block.get("loaded_from") is not None):
+                    self._place_bank(
+                        self.banks[name],
+                        block["loaded_from"],
+                        f"{where}, loaded_from",
+                    )
+
+    def _place_bank(self, span:AddressRange, value:Any, where:str) -> None:
+        """
+        Place an overlay in the file it is loaded from.
+
+        Args:
+            span: the overlay
+            value: what was written
+            where: where it was written
+
+        Raises:
+            ValueError: when the release has no such file
+        """
+        block:dict[Any, Any] = fields.mapping(value, where)
+        fields.known_keys(block, ("space", "start"), where)
+        key:str = fields.text(fields.needed(block, "space", where), where)
+        position:int = fields.number(
+            fields.needed(block, "start", where),
+            where,
+        )
+
+        if (key not in self._files):
+            raise ValueError(
+                f"{where}: {self.release} has no file {key!r} in meta's " +
+                "versions"
+            )
+
+        if (position < 0):
+            raise ValueError(f"{where}: a file has nothing before its start")
+
+        image.add_segments(self.segments, [image.Segment(
+            sha1=self._files[key],
+            position=position,
+            span=span,
+        )])
+
+    def _take_entries(self, loader:Loader) -> None:
+        """
+        Read everything that is in the map.
+
+        Args:
+            loader: the project's files
+        """
+        for entry in loader.entries["variables"]:
+            self._warn_of_keys(entry)
+            variable:values.Variable|None = self._reader.variable(entry)
+
+            if (variable is not None):
+                self.variables.append(variable)
+
+        for entry in loader.entries["functions"]:
+            function:entries.Function|None = self._reader.function(entry)
+
+            if (function is not None):
+                self.functions.append(function)
+
+        for entry in loader.entries["annotations"]:
+            annotation:entries.Annotation|None = self._reader.annotation(entry)
+
+            if (annotation is not None):
+                self.annotations.append(annotation)
+
+        for entry in loader.labeled:
+            labeled:entries.Stretch|None = self._reader.labeled(entry)
+
+            if (labeled is not None):
+                self.labeled.append(labeled)
+
+        for entry in loader.free:
+            stretch:free_space.Free|None = self._reader.free(entry)
+
+            if (stretch is not None):
+                self.free.append(stretch)
+
+    def _warn_of_keys(self, entry:Entry) -> None:
+        """
+        Say which of a variable's keys mean nothing to glorp.
+
+        Args:
+            entry: the variable
+        """
+        if (isinstance(entry["value"], dict)):
+            for key in entry["value"]:
+                if (key not in entries.VARIABLE_KEYS):
+                    self.warnings.append(
+                        f"{entry['where']}: {key!r} is not read by glorp"
+                    )
+
+    def _known_places(self) -> list[tuple[AddressRange, str]]:
+        """
+        List every place the map knows to be something.
+
+        Returns:
+            each range and where it was written
+        """
+        ret:list[tuple[AddressRange, str]] = self._known_entries()
+
+        for stretch in self.labeled:
+            ret.append((stretch["span"], stretch["where"]))
+
+        return ret
+
+    def _known_entries(self) -> list[tuple[AddressRange, str]]:
+        """
+        List what the map's entries are about.
+
+        Returns:
+            each range and where it was written
+        """
+        ret:list[tuple[AddressRange, str]] = []
+
+        for variable in self.variables:
+            ret.append((variable["span"], variable["where"]))
+
+        for function in self.functions:
+            if (function["found"] is not None):
+                ret.append((function["found"], function["where"]))
+
+        for annotation in self.annotations:
+            ret.append((annotation["span"], annotation["where"]))
+
+        return ret
+
+    def _check_places(self) -> None:
+        """
+        Refuse what is in no bank it names, or in one it does not.
+
+        Raises:
+            ValueError: when something is
+        """
+        places:list[tuple[AddressRange, str]] = self._known_entries()
+
+        for stretch in self.free:
+            places.append((stretch["span"], stretch["where"]))
+
+        # A label may be as broad as a whole machine, so it is not asked.
+        for span, where in places:
+            if (span.start.bank is None):
+                self._check_unbanked(span, where)
+            else:
+                self._check_banked(span, where)
+
+    def _check_unbanked(self, span:AddressRange, where:str) -> None:
+        """
+        Refuse to guess which overlay an address is in.
+
+        Args:
+            span: the range, which names no bank
+            where: where it was written
+
+        Raises:
+            ValueError: when an overlay is loaded there
+        """
+        for name, held in self.banks.items():
+            same:AddressRange = AddressRange(
+                Address(held.start.space, None, held.start.offset),
+                held.end,
+            )
+
+            if (span.overlaps(same)):
+                raise ValueError(
+                    f"{where}: {span} is where overlays load ({name} is " +
+                    "one), so it has to say its bank"
+                )
+
+    def _check_banked(self, span:AddressRange, where:str) -> None:
+        """
+        Refuse what is not inside the bank it names.
+
+        Args:
+            span: the range
+            where: where it was written
+
+        Raises:
+            ValueError: when it is not
+        """
+        bank:str = str(span.start.bank)
+
+        if (bank not in self.banks):
+            raise ValueError(f"{where}: there is no bank {bank!r} in meta")
+
+        held:AddressRange = self.banks[bank]
+
+        if ((not held.contains(span.start)) or (span.end > held.end)):
+            raise ValueError(f"{where}: {span} is not inside {held}")
+
+    def _check_free(self) -> None:
+        """
+        Refuse free space that the map knows to be something.
+
+        Raises:
+            ValueError: when some is
+        """
+        known:list[tuple[AddressRange, str]] = self._known_places()
+
+        for stretch in self.free:
+            for span, where in known:
+                if (stretch["span"].overlaps(span)):
+                    raise ValueError(
+                        f"{stretch['where']}: {stretch['span']} cannot be " +
+                        f"free, as {where} says {span} is something"
+                    )
+
+    def _take_bodies(self, loader:Loader) -> None:
+        """
+        Parse the files of bodies.
+
+        Args:
+            loader: the project's files
+
+        Raises:
+            ValueError: when one does not parse, or a body is there twice
+        """
+        for body_file in loader.bodies:
+            path:str = body_file["path"].name
+            text:str = body_file["path"].read_text(encoding=ENCODING)
+
+            # The front end does not know which file it was given.
+            try:
+                tree:lexparse.ast.AST = lexparse.Parser().parse(
+                    lexparse.Lexer().tokenize(text),
+                    namespace=body_file["namespace"],
+                    main_isa=self.platform.instruction_set.name,
+                )
+            except (SyntaxError, ValueError) as error:
+                raise ValueError(f"{path}: {error}") from error
+
+            for function in tree.body:
+                name:str = names.qualified(function.namespace, function.name)
+
+                if (name in self.bodies):
+                    raise ValueError(f"{path}: {name} has a body already")
+
+                self.bodies[name] = function
+
+    def _take_symbols(self) -> None:
+        """
+        Give every placed entry its name in source.
+
+        Raises:
+            ValueError: when two come out the same
+        """
+        for variable in self.variables:
+            self._claim(
+                variable["symbol"],
+                variable["span"].start,
+                variable["where"],
+            )
+
+        for annotation in self.annotations:
+            if (annotation["symbol"] is not None):
+                self._claim(
+                    annotation["symbol"],
+                    annotation["span"].start,
+                    annotation["where"],
+                )
+
+        # One that is copied is not where the game has it, so it is not bound.
+        for function in self.functions:
+            if ((function["found"] is not None) and
+                (function["action"] != "copy")):
+                self._claim(
+                    function["symbol"],
+                    function["found"].start,
+                    function["where"],
+                )
+
+    def _claim(self, symbol:str, address:Address, where:str) -> None:
+        """
+        Bind a name in source.
+
+        Args:
+            symbol: the name
+            address: where it is
+            where: who claims it
+
+        Raises:
+            ValueError: when another has it
+        """
+        if (symbol in self._symbol_owner):
+            raise ValueError(
+                f"{where} and {self._symbol_owner[symbol]} are both " +
+                f"{symbol} in source. Give one of them a symbol"
+            )
+
+        self._symbol_owner[symbol] = where
+        self.symbols[symbol] = address
+
+    def _take_patches(self, written:list[Entry]) -> None:
+        """
+        List what to do: functions' own actions, then the patches.
+
+        Args:
+            written: the patches
+
+        Raises:
+            ValueError: when a name is there twice
+        """
+        listed:list[Patch] = []
+        patched:list[entries.Function] = []
+        seen:set[str] = set()
+
+        for entry in written:
+            patch:Patch = self._patch(entry)
+            listed.append(patch)
+
+            if (patch["function"] is not None):
+                patched.append(patch["function"])
+
+        for function in self.functions:
+            if ((function["action"] == "replace") and
+                (function not in patched)):
+                self.patches.append(Patch(
+                    name=function["name"],
+                    variable=None,
+                    function=function,
+                    value=None,
+                    body=self._body_for(function, None, function["where"]),
+                    when=dict(ALWAYS_WHEN),
+                    needs=free_space.CODE_NEEDS,
+                    where=function["where"],
+                ))
+
+        self.patches.extend(listed)
+
+        for patch in self.patches:
+            if (patch["name"] in seen):
+                raise ValueError(
+                    f"{patch['where']}: there are two patches called " +
+                    patch["name"]
+                )
+
+            seen.add(patch["name"])
+
+        for variable in self.variables:
+            for guard in variable["guards"]:
+                self._check_condition(guard, f"{variable['where']}, guards")
+
+    def _patch(self, entry:Entry) -> Patch:
+        """
+        Resolve one patch.
+
+        Args:
+            entry: the patch
+
+        Returns:
+            it
+
+        Raises:
+            LookupError: when it names what is not there
+            ValueError: when it is misshapen
+        """
+        block:dict[Any, Any] = fields.mapping(entry["value"], entry["where"])
+        where:str = entry["where"]
+
+        if (("value" in block) or ("guard" in block)):
+            raise ValueError(f"{where}: {OLD_PATCH}")
+
+        fields.known_keys(block, PATCH_KEYS, where)
+        name:str = fields.text(fields.needed(block, "name", where), where)
+        what:str = fields.text(fields.needed(block, "what", where), where)
+        variable, function = self._target(what, where)
+        value:bytes|None = None
+        body:str|None = None
+        when:dict[Any, Any] = dict(ALWAYS_WHEN)
+        needs:free_space.Grade = free_space.CODE_NEEDS
+
+        if (variable is not None):
+            if ("accept" in block):
+                raise ValueError(f"{where}: only code goes in free space")
+
+            value = values.wanted(
+                variable,
+                fields.needed(block, "to", where),
+                where,
+            )
+        else:
+            body = self._body_for(function, block.get("to"), where)
+
+            if ("accept" in block):
+                needs = free_space.grade_named(
+                    fields.text(block["accept"], where),
+                    where,
+                )
+
+        if ("when" in block):
+            when = block["when"]
+            self._check_condition(when, f"{where}, when")
+
+        ret:Patch = Patch(
+            name=name,
+            variable=variable,
+            function=function,
+            value=value,
+            body=body,
+            when=when,
+            needs=needs,
+            where=where,
+        )
+
+        return ret
+
+    def _target(
+        self,
+        what:str,
+        where:str,
+    ) -> tuple[values.Variable|None, entries.Function|None]:
+        """
+        Find the one thing a name in a patch means.
+
+        Args:
+            what: the name
+            where: where it was written
+
+        Returns:
+            the variable or the function
+
+        Raises:
+            LookupError: when there is none, or more than one
+        """
+        variables:list[values.Variable] = []
+        functions:list[entries.Function] = []
+        source:str = names.as_source(what)
+
+        for variable in self.variables:
+            if ((what == variable["name"]) or (source == variable["symbol"])):
+                variables.append(variable)
+
+        for function in self.functions:
+            if ((what == function["name"]) or (source == function["symbol"])):
+                functions.append(function)
+
+        if (len(variables) + len(functions) != 1):
+            raise LookupError(
+                f"{where}: {what!r} is {len(variables) + len(functions)} " +
+                f"things in the map of {self.release}, and one is needed"
+            )
+
+        ret:tuple[values.Variable|None, entries.Function|None] = (None, None)
+
+        if (len(variables) == 1):
+            ret = (variables[0], None)
+        else:
+            ret = (None, functions[0])
+
+        return ret
+
+    def _body_for(
+        self,
+        function:entries.Function,
+        written:Optional[Any],
+        where:str,
+    ) -> str:
+        """
+        Find the body that is to replace a function.
+
+        Args:
+            function: the function
+            written: what the patch says, or None
+            where: where that was written
+
+        Returns:
+            the body's full name in source
+
+        Raises:
+            LookupError: when there is no such body
+            ValueError: when none is named or it cannot be replaced
+        """
+        body:str|None = function["body"]
+
+        if (function["found"] is None):
+            raise ValueError(
+                f"{where}: {function['name']} has no address to replace"
+            )
+
+        if (written is not None):
+            body = names.as_source(fields.text(written, where))
+
+        if (body is None):
+            raise ValueError(f"{where}: it has to say the body, with to")
+
+        if (body not in self.bodies):
+            raise LookupError(
+                f"{where}: no file of bodies has {body}. They have " +
+                (", ".join(self.bodies) or "none")
+            )
+
+        ret:str = body
+
+        return ret
+
+    def _check_condition(self, shape:Any, where:str) -> None:
+        """
+        Refuse a condition that does not resolve.
+
+        Args:
+            shape: the condition
+            where: where it was written
+
+        Raises:
+            LookupError: when it looks at what is not there
+            ValueError: when it is misshapen
+        """
+        for name, value in condition.check(shape, where):
+            variable, _ = self._target(name, where)
+
+            if (variable is None):
+                raise ValueError(f"{where}: {name} is not a variable")
+
+            # True and False ask whether it is set at all.
+            if (not isinstance(value, bool)):
+                values.wanted(variable, value, where)
+
+    def _bind_bodies(self) -> None:
+        """
+        Let a body be called by its own name, where that means one place.
+        """
+        places:dict[str, set[Address]] = {}
+
+        for patch in self.patches:
+            if ((patch["body"] is not None) and
+                (patch["function"] is not None)):
+                places.setdefault(patch["body"], set()).add(
+                    patch["function"]["found"].start
+                )
+
+        for body, starts in places.items():
+            if (len(starts) == 1):
+                start:Address = next(iter(starts))
+
+                if (self.symbols.get(body, start) != start):
+                    raise ValueError(
+                        f"The body {body} has the name of what " +
+                        f"{self._symbol_owner[body]} puts somewhere else"
+                    )
+
+                self.symbols[body] = start
+
+    def _warn_of_code_as_values(self) -> None:
+        """
+        Say which variables with values are inside functions.
+        """
+        for variable in self.variables:
+            if (len(variable["values"]) > 0):
+                for function in self.functions:
+                    found:AddressRange|None = function["found"]
+
+                    if (found is not None):
+                        if (variable["span"].overlaps(found)):
+                            self.warnings.append(
+                                f"{variable['where']}: this is inside " +
+                                f"{function['name']}, so it is code. If it " +
+                                "grows, make it a function"
+                            )
+
+def release_of(
+    loader:Loader,
+    given:set[str],
+    wanted:Optional[str]=None,
+) -> str:
+    """
+    Find which release some files are.
+
+    Args:
+        loader: the project's files
+        given: the files' checksums
+        wanted: the release asked for, or None
+
+    Returns:
+        the release
+
+    Raises:
+        LookupError: when they are none, or could be more than one
+    """
+    found:list[str] = []
+
+    for release, files in loader.releases.items():
+        if ((len(given) > 0) and (given <= set(files.values()))):
+            if (wanted in (None, release)):
+                found.append(release)
+
+    if (len(found) == 0):
+        raise LookupError(
+            f"{loader.path.name} is not for these files. Their SHA-1s " +
+            f"are {', '.join(sorted(given)) or 'none, as none were given'}" +
+            ", and it knows the releases " + ", ".join(loader.releases)
+        )
+
+    if (len(found) > 1):
+        raise LookupError(
+            f"These files could be {' or '.join(found)}. Say which with " +
+            "--release"
+        )
+
+    ret:str = found[0]
+
+    return ret

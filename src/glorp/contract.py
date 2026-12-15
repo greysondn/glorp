@@ -172,6 +172,37 @@ class InstructionSet(Protocol):
         """
         ...
 
+    def fill(self, length:int) -> bytes:
+        """
+        Give what fills a replaced extent: it stops loudly if it is run.
+
+        Args:
+            length: how many bytes
+
+        Returns:
+            that many
+        """
+        ...
+
+    def direct_targets(
+        self,
+        code:list[AddressRange],
+        read:Read,
+    ) -> list[tuple[Address, Address]]:
+        """
+        Find where code says outright that it jumps, branches or calls.
+
+        What does not decode is passed over, as code and data are mixed.
+
+        Args:
+            code: the runs to look through
+            read: gives their bytes
+
+        Returns:
+            each jump's address, and where it goes
+        """
+        ...
+
     def check(
         self,
         code:list[AddressRange],
@@ -188,5 +219,57 @@ class InstructionSet(Protocol):
 
         Returns:
             each rule broken
+        """
+        ...
+
+
+class Platform(Protocol):
+    """
+    One machine, as the middle sees it.
+    """
+
+    name:str
+    """
+    What meta's platform calls it.
+    """
+
+    instruction_set:InstructionSet
+    """
+    Its main processor.
+    """
+
+    pointer_bytes:int
+    """
+    How many bytes an address in a jump table is.
+    """
+
+    def address(
+        self,
+        number:int,
+        space:str|None=None,
+        bank:str|None=None,
+    ) -> Address:
+        """
+        Read an address as a data file writes it, mirrors as one spelling.
+
+        Args:
+            number: the number, as pasted
+            space: what it says it is in, or None for the main bus
+            bank: what it says is switched in, or None
+
+        Returns:
+            the address
+        """
+        ...
+
+    def loaded(self, data:bytes) -> list[tuple[int, AddressRange]]:
+        """
+        Find what a file says about where it loads.
+
+        Args:
+            data: all of the file
+
+        Returns:
+            each run's position in the file and its range
         """
         ...

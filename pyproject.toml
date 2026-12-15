@@ -16,6 +16,7 @@ dynamic = [
     "version",
 ]
 dependencies = [
+    "ruamel.yaml >= 0.19.1",
 ]
 classifiers=[
     "Development Status :: 1 - Planning",

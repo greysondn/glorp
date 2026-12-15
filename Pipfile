@@ -4,6 +4,7 @@ verify_ssl = true
 name = "pypi"
 
 [packages]
+"ruamel.yaml" = ">=0.19.1"
 
 [dev-packages]
 tox = "4.34.1"
