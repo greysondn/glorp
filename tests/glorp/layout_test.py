@@ -326,6 +326,58 @@ def test_a_branch_to_outside_follows_a_move() -> None:
     assert (here[0] - later[0] == 8)
     assert (here[1:] == later[1:])
 
+def test_a_jump_inside_follows_a_move() -> None:
+    """
+    Checks that a jump within a function, which holds a whole address, is
+    re-aimed at where the function now is.
+    """
+    source:str = (
+        "def loops():" + "\n" +
+        "    asm.sll(reg.zero, reg.zero, 0)" + "\n" +
+        "    label(\"again\")" + "\n" +
+        "    asm.j(\"again\")" + "\n" +
+        "    asm.sll(reg.zero, reg.zero, 0)" + "\n"
+    )
+    raw:bytes = built(parsed(source), {})
+    copy:dict[glorp.address.Address, bytes] = {START: raw}
+    found:glorp.address.AddressRange = AddressRange(START, START.offset + 12)
+    function:ast.ASTFunctionDef = through_text(
+        decoder_of(copy).decode("loops", found, "game")
+    )
+
+    assert (words_of(raw)[1] == 0x08040001)
+    assert (words_of(built(function, copy, MOVED, found))[1] == 0x08060001)
+
+def test_memory_is_what_is_written_over_the_copy() -> None:
+    """
+    Checks what is seen inside, beside and partly across what is written.
+    """
+    copy:dict[glorp.address.Address, bytes] = {START: bytes(range(32))}
+    memory:glorp.layout.Memory = glorp.layout.Memory(
+        [
+            glorp.layout.Emitted(address=START.plus(8), code=b"abcd"),
+            glorp.layout.Emitted(address=START.plus(16), code=b"efgh"),
+        ],
+        functools.partial(copy_read, copy),
+    )
+    seen:dict[int, bytes|None] = {}
+
+    for distance in (4, 6, 8, 10, 12, 16, 20):
+        seen[distance] = memory.read(AddressRange(
+            START.plus(distance),
+            START.offset + distance + 4,
+        ))
+
+    assert (seen == {
+        4:  bytes(range(4, 8)),
+        6:  None,
+        8:  b"abcd",
+        10: None,
+        12: bytes(range(12, 16)),
+        16: b"efgh",
+        20: bytes(range(20, 24)),
+    })
+
 def test_the_known_bytes_of_the_design_example() -> None:
     """
     Checks count_up, as intermediate-language.md writes it, against words

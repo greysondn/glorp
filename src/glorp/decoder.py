@@ -141,7 +141,8 @@ class Decoder:
                 places.append(str(address))
 
             raise ValueError(
-                f"{name} jumps inside a statement, at {', '.join(sorted(places))}"
+                f"{name} jumps inside a statement, at " +
+                ", ".join(sorted(places))
             )
 
         return ret

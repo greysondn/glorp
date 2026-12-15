@@ -104,11 +104,6 @@ GTE_OPS:frozenset[int] = frozenset((
 The opcodes of every GTE instruction.
 """
 
-OP_SHIFT:int = 26
-"""
-Where the primary opcode starts.
-"""
-
 Path = tuple[Address|None, ...]
 """
 Instructions in the order they run. None is one that is out of sight.
@@ -360,18 +355,20 @@ class Checker:
             address: where the instruction is
             loading: the instruction
         """
-        if (loading.has(Trait.DELAYED)):
-            register:str = loading.register("rt")
+        register:str = ZERO
 
-            # Nothing waits on a register that is always zero.
-            if (register != ZERO):
-                for path in self._paths(address, LOAD_WINDOW):
-                    if (self._reads_late(self._at(path[-1]), register)):
-                        self._report(
-                            Rule.LOAD_DELAY,
-                            path,
-                            self._wait(path, LOAD_WINDOW),
-                        )
+        if (loading.has(Trait.DELAYED)):
+            register = loading.register("rt")
+
+        # Nothing waits on a register that is always zero.
+        if (register != ZERO):
+            for path in self._paths(address, LOAD_WINDOW):
+                if (self._reads_late(self._at(path[-1]), register)):
+                    self._report(
+                        Rule.LOAD_DELAY,
+                        path,
+                        self._wait(path, LOAD_WINDOW),
+                    )
 
     def _reads_late(self, reader:Instruction|None, register:str) -> bool:
         """
@@ -726,7 +723,7 @@ def _is_gte(instruction:Instruction|None) -> bool:
     ret:bool = False
 
     if (instruction is not None):
-        ret = ((instruction.definition.match >> OP_SHIFT) in GTE_OPS)
+        ret = ((instruction.definition.match >> registry.OP_SHIFT) in GTE_OPS)
 
     return ret
 

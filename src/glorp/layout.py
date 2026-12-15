@@ -6,6 +6,7 @@ only by glorp.contract. See docs/design.md, "Segments, layout and the
 assembler".
 """
 
+import bisect
 import collections
 import functools
 from collections.abc import (
@@ -233,12 +234,26 @@ class Placement:
             ret.append(self.found)
 
             # Data would be read as instructions it never was.
-            for placed in self.statements:
-                node:ASTNode = placed["node"]
+            for data in self._copied_data():
+                ret = _without(ret, self.source_of(data))
 
-                if (isinstance(node, ASTData)):
-                    if (node.source is not None):
-                        ret = _without(ret, self.source_of(node))
+        return ret
+
+    def _copied_data(self) -> list[ASTData]:
+        """
+        List the data that comes from the user's copy.
+
+        Returns:
+            each piece of it
+        """
+        ret:list[ASTData] = []
+
+        for placed in self.statements:
+            node:ASTNode = placed["node"]
+
+            if (isinstance(node, ASTData)):
+                if (node.source is not None):
+                    ret.append(node)
 
         return ret
 
@@ -290,12 +305,82 @@ class Placement:
         self.labels[name] = address
 
 
+class Memory:
+    """
+    Memory as it will be once some bytes are written over the user's copy.
+    """
+
+    def __init__(
+        self,
+        built:list[Emitted],
+        read_source:Read|None,
+    ) -> None:
+        """
+        Make a view of it.
+
+        Args:
+            built: what will be written, none of it overlapping
+            read_source: reads the user's copy, or None
+        """
+        self._read_source:Read|None = read_source
+        self._starts:dict[tuple[str, str|None], list[int]] = {}
+        self._code:dict[Address, bytes] = {}
+
+        # It is read for every instruction, so it is searched by halving.
+        for emitted in built:
+            if (len(emitted["code"]) > 0):
+                start:Address = emitted["address"]
+                numbering:tuple[str, str|None] = (start.space, start.bank)
+                starts:list[int] = self._starts.setdefault(numbering, [])
+
+                bisect.insort(starts, start.offset)
+                self._code[start] = emitted["code"]
+
+    def read(self, span:AddressRange) -> bytes|None:
+        """
+        Read memory.
+
+        Args:
+            span: what to read
+
+        Returns:
+            the bytes, or None if they are not to be had
+        """
+        ret:bytes|None = None
+        start:Address = span.start
+        starts:list[int] = self._starts.get((start.space, start.bank), [])
+        place:int = bisect.bisect_left(starts, span.end) - 1
+        is_written:bool = False
+
+        # The last run to start before the span's end is all that can meet it.
+        if (place >= 0):
+            first:Address = Address(start.space, start.bank, starts[place])
+            code:bytes = self._code[first]
+            skip:int = start.offset - first.offset
+
+            # What is partly written over is no longer what the copy says.
+            is_written = (skip < len(code))
+
+            if ((skip >= 0) and (skip + span.length <= len(code))):
+                ret = code[skip:skip + span.length]
+
+        if ((not is_written) and (self._read_source is not None)):
+            ret = self._read_source(span)
+
+        return ret
+
+
 class Layout:
     """
     Lays out a pool of functions, then turns all of them to bytes or none.
 
     Every address is known before anything is encoded, so nothing is
     patched afterwards.
+
+    Placing a function somewhere else is not yet repointing it (M6). What
+    it writes as a label or a name follows it. An address that it holds as
+    numbers, or that a jump table holds, does not, and nor does anything
+    that refers to it from outside.
     """
 
     def __init__(
@@ -401,7 +486,7 @@ class Layout:
             ))
 
         # All are encoded first, as each is seen by its neighbours' checks.
-        read:Read = functools.partial(self._read_built, ret)
+        read:Read = Memory(ret, self._read_source).read
         faults:list[str] = []
 
         for placement in self.placements:
@@ -611,44 +696,6 @@ class Layout:
         # A function placed here is at its new address.
         if (name in self._by_name):
             ret = self._by_name[name].start
-
-        return ret
-
-    def _read_built(
-        self,
-        built:list[Emitted],
-        span:AddressRange,
-    ) -> bytes|None:
-        """
-        Read memory as it will be once the bytes are written.
-
-        Args:
-            built: what will be written
-            span: what to read
-
-        Returns:
-            the bytes, or None if they are not to be had
-        """
-        ret:bytes|None = None
-        is_written:bool = False
-
-        for emitted in built:
-            start:Address = emitted["address"]
-            written:AddressRange = AddressRange(
-                start,
-                start.offset + len(emitted["code"]),
-            )
-
-            # What is partly written over is no longer what the copy says.
-            if (written.overlaps(span)):
-                is_written = True
-                first:int = span.start.offset - start.offset
-
-                if ((first >= 0) and (span.end <= written.end)):
-                    ret = emitted["code"][first:first + span.length]
-
-        if ((not is_written) and (self._read_source is not None)):
-            ret = self._read_source(span)
 
         return ret
 
