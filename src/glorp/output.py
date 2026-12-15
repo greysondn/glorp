@@ -1,0 +1,598 @@
+"""
+Output: patched copies in a folder of their own, and their receipt.
+
+The receipt says what was done and where. It never holds a byte of the
+game. The copies do, so both stay on the user's machine. An original is
+never written to. See docs/design.md, "What comes out".
+"""
+
+import io
+import pathlib
+from collections.abc import Iterable
+from typing import (
+    Any,
+    TypedDict,
+)
+
+from ruamel.yaml import (
+    YAML,
+    YAMLError,
+)
+
+from glorp import (
+    fields,
+    image,
+    patcher,
+)
+from glorp.address import (
+    Address,
+    AddressRange,
+)
+
+RECEIPT:str = "glorp.receipt.yaml"
+"""
+What a receipt's file is called.
+"""
+
+RECEIPT_FORMAT:int = 1
+"""
+The receipt's format, so that a later one can tell.
+"""
+
+RECEIPT_NOTE:str = (
+    "The files beside this hold the game's own code. They are for this " +
+    "machine only: share the project, not these."
+)
+"""
+What every receipt says at its top.
+"""
+
+ENCODING:str = "utf-8"
+"""
+How a receipt is written.
+"""
+
+UNFINISHED:str = ".glorp-new"
+"""
+What a file's name ends with while it is being written.
+"""
+
+
+class GameFile(TypedDict):
+    """
+    One of the game's files.
+
+    Keys:
+        name: what its copy is called
+        source: where the original is
+        sha1: the original's checksum
+    """
+
+    name:str
+    source:pathlib.Path
+    sha1:str
+
+
+class Build:
+    """
+    A folder of patched copies, or one that is to be.
+    """
+
+    def __init__(
+        self,
+        files:list[GameFile],
+        state:patcher.State,
+        is_new:bool,
+    ) -> None:
+        """
+        Describe a build.
+
+        Args:
+            files: the game's files
+            state: them as patched so far
+            is_new: whether its folder has no receipt yet
+        """
+        self.files:list[GameFile] = files
+        self.state:patcher.State = state
+        self.is_new:bool = is_new
+
+    def save(self, folder:pathlib.Path) -> None:
+        """
+        Write the copies and the receipt, the receipt last.
+
+        Args:
+            folder: where to
+
+        Raises:
+            FileExistsError: when a file there is not this build's
+            OSError: when they cannot be written
+        """
+        targets:list[tuple[pathlib.Path, bytes]] = []
+
+        for game_file in self.files:
+            targets.append((
+                folder / game_file["name"],
+                bytes(self.state.current[game_file["sha1"]]),
+            ))
+
+        targets.append((folder / RECEIPT, self._receipt()))
+
+        if (self.is_new):
+            for path, _ in targets:
+                if (path.exists()):
+                    raise FileExistsError(
+                        f"{path} is there already and is not from this " +
+                        "build, so nothing was written. Give an empty folder"
+                    )
+
+        folder.mkdir(parents=True, exist_ok=True)
+        _write_all(targets)
+        self.is_new = False
+
+    def _receipt(self) -> bytes:
+        """
+        Write out the receipt.
+
+        Returns:
+            its bytes
+        """
+        files:list[dict[str, Any]] = []
+        segments:list[dict[str, Any]] = []
+        written:list[dict[str, Any]] = []
+        steps:list[dict[str, Any]] = []
+
+        for game_file in self.files:
+            files.append({
+                "name": game_file["name"],
+                "source": str(game_file["source"]),
+                "original": game_file["sha1"],
+                "patched": image.checksum(
+                    self.state.current[game_file["sha1"]]
+                ),
+            })
+
+        for segment in self.state.segments:
+            segments.append({
+                "file": segment["sha1"],
+                "position": hex(segment["position"]),
+                "span": _range_out(segment["span"]),
+            })
+
+        for record in self.state.written:
+            written.append(_written_out(record))
+
+        for step in self.state.steps:
+            if (step["outcome"] != patcher.UNCHANGED):
+                steps.append(dict(step))
+
+        stream:io.BytesIO = io.BytesIO()
+        YAML().dump(
+            {
+                "glorp_receipt": RECEIPT_FORMAT,
+                "note": RECEIPT_NOTE,
+                "files": files,
+                "steps": steps,
+                "written": written,
+                "segments": segments,
+            },
+            stream,
+        )
+        ret:bytes = stream.getvalue()
+
+        return ret
+
+def started(paths:Iterable[pathlib.Path]) -> Build:
+    """
+    Start a build from the user's own files.
+
+    Args:
+        paths: the files
+
+    Returns:
+        the build, with nothing patched
+
+    Raises:
+        OSError: when one cannot be read
+        ValueError: when two are one file or would have one name
+    """
+    files:list[GameFile] = []
+    originals:dict[str, bytes] = {}
+    taken:set[str] = {RECEIPT.casefold()}
+
+    for path in paths:
+        sha1, data = image.read_file(path)
+
+        if (sha1 in originals):
+            raise ValueError(f"{path} is the same as another file given")
+
+        if (path.name.casefold() in taken):
+            raise ValueError(f"{path.name} would be two files in the output")
+
+        taken.add(path.name.casefold())
+        originals[sha1] = data
+        files.append(GameFile(
+            name=path.name,
+            source=path.resolve(),
+            sha1=sha1,
+        ))
+
+    ret:Build = Build(files, patcher.State(originals), True)
+
+    return ret
+
+def resumed(
+    folder:pathlib.Path,
+    paths:Iterable[pathlib.Path]=(),
+) -> Build:
+    """
+    Carry on from a folder that has a receipt.
+
+    Args:
+        folder: the folder
+        paths: where the originals are now, if they have moved
+
+    Returns:
+        the build as it was left
+
+    Raises:
+        LookupError: when an original cannot be found
+        OSError: when a file cannot be read
+        ValueError: when something has changed since it was left
+    """
+    receipt:dict[Any, Any] = read_receipt(folder)
+    where:str = RECEIPT
+    given:dict[str, pathlib.Path] = {}
+
+    for path in paths:
+        given[image.read_file(path)[0]] = path
+
+    files:list[GameFile] = []
+    originals:dict[str, bytes] = {}
+    current:dict[str, bytes] = {}
+
+    for value in fields.listing(fields.needed(receipt, "files", where), where):
+        block:dict[Any, Any] = fields.mapping(value, where)
+        sha1:str = fields.text(fields.needed(block, "original", where), where)
+        game_file:GameFile = GameFile(
+            name=_plain_name(fields.needed(block, "name", where)),
+            source=given.pop(
+                sha1,
+                pathlib.Path(
+                    fields.text(fields.needed(block, "source", where), where)
+                ),
+            ),
+            sha1=sha1,
+        )
+
+        originals[sha1] = _original_of(game_file)
+        current[sha1] = _patched_of(
+            folder / game_file["name"],
+            fields.needed(block, "patched", where),
+        )
+        files.append(game_file)
+
+    if (len(given) > 0):
+        raise ValueError(
+            f"{folder} was not built from " +
+            ", ".join(str(path) for path in given.values()) +
+            ". A build starts with all of the files it is to have"
+        )
+
+    state:patcher.State = patcher.State(originals, current)
+    _take_history(receipt, state)
+
+    ret:Build = Build(files, state, False)
+
+    return ret
+
+def has_receipt(folder:pathlib.Path) -> bool:
+    """
+    Say whether a folder is a build already.
+
+    Args:
+        folder: the folder
+
+    Returns:
+        True when it has a receipt
+    """
+    ret:bool = (folder / RECEIPT).is_file()
+
+    return ret
+
+def read_receipt(folder:pathlib.Path) -> dict[Any, Any]:
+    """
+    Read a folder's receipt.
+
+    Args:
+        folder: the folder
+
+    Returns:
+        it
+
+    Raises:
+        OSError: when it cannot be read
+        ValueError: when it is not a receipt
+    """
+    path:pathlib.Path = folder / RECEIPT
+    value:Any = None
+
+    # The library's errors are not ValueErrors.
+    try:
+        value = YAML(typ="safe", pure=True).load(
+            path.read_text(encoding=ENCODING)
+        )
+    except YAMLError as error:
+        raise ValueError(f"{path}: {error}") from error
+
+    ret:dict[Any, Any] = fields.mapping(value, str(path))
+
+    if (ret.get("glorp_receipt") != RECEIPT_FORMAT):
+        raise ValueError(f"{path} is not a receipt this glorp can read")
+
+    return ret
+
+def _write_all(targets:list[tuple[pathlib.Path, bytes]]) -> None:
+    """
+    Write every file aside, then put each in place in order.
+
+    Args:
+        targets: the files and their bytes
+
+    Raises:
+        OSError: when one cannot be written
+    """
+    waiting:list[tuple[pathlib.Path, pathlib.Path]] = []
+
+    # A replace never writes into what a hard link shares.
+    try:
+        for path, data in targets:
+            aside:pathlib.Path = path.with_name(path.name + UNFINISHED)
+
+            with aside.open("xb") as stream:
+                waiting.append((aside, path))
+                stream.write(data)
+
+        for aside, path in waiting:
+            aside.replace(path)
+    finally:
+        for aside, _ in waiting:
+            aside.unlink(missing_ok=True)
+
+def _plain_name(value:Any) -> str:
+    """
+    Take a file's name from a receipt, which cannot be a path.
+
+    Args:
+        value: what was written
+
+    Returns:
+        the name
+
+    Raises:
+        ValueError: when it would lead out of the folder
+    """
+    ret:str = fields.text(value, RECEIPT)
+
+    if (
+        (ret in (".", "..")) or
+        (ret.casefold() == RECEIPT.casefold()) or
+        (pathlib.PureWindowsPath(ret).name != ret) or
+        (pathlib.PurePosixPath(ret).name != ret)
+    ):
+        raise ValueError(f"{RECEIPT}: {ret!r} is not a plain file name")
+
+    return ret
+
+def _original_of(game_file:GameFile) -> bytes:
+    """
+    Read an original, which has to be the one it was.
+
+    Args:
+        game_file: the file
+
+    Returns:
+        its bytes
+
+    Raises:
+        LookupError: when it is not there or is not that one
+    """
+    path:pathlib.Path = game_file["source"]
+
+    if (not path.is_file()):
+        raise LookupError(
+            f"The original of {game_file['name']} is not at {path}. Give " +
+            "it with --game"
+        )
+
+    sha1, data = image.read_file(path)
+
+    if (sha1 != game_file["sha1"]):
+        raise LookupError(
+            f"{path} is no longer the original of {game_file['name']}. " +
+            "Give that with --game"
+        )
+
+    ret:bytes = data
+
+    return ret
+
+def _patched_of(path:pathlib.Path, expected:Any) -> bytes:
+    """
+    Read a patched copy, which has to be as it was left.
+
+    Args:
+        path: the copy
+        expected: its checksum then
+
+    Returns:
+        its bytes
+
+    Raises:
+        ValueError: when something else has changed it
+    """
+    sha1, data = image.read_file(path)
+
+    if (sha1 != expected):
+        raise ValueError(
+            f"{path} has changed since glorp wrote it, so its receipt no " +
+            "longer says what it is. Build again into an empty folder"
+        )
+
+    ret:bytes = data
+
+    return ret
+
+def _take_history(receipt:dict[Any, Any], state:patcher.State) -> None:
+    """
+    Read what was done into a state.
+
+    Args:
+        receipt: the receipt
+        state: the state, which is changed
+    """
+    where:str = RECEIPT
+
+    for value in fields.listing(receipt.get("segments"), where):
+        block:dict[Any, Any] = fields.mapping(value, where)
+        state.segments.append(image.Segment(
+            sha1=fields.text(fields.needed(block, "file", where), where),
+            position=fields.number(
+                fields.needed(block, "position", where),
+                where,
+            ),
+            span=_range_in(fields.needed(block, "span", where)),
+        ))
+
+    for value in fields.listing(receipt.get("written"), where):
+        state.written.append(_written_in(fields.mapping(value, where)))
+
+    for value in fields.listing(receipt.get("steps"), where):
+        step:dict[Any, Any] = fields.mapping(value, where)
+        state.steps.append(patcher.Step(
+            patch=fields.needed(step, "patch", where),
+            release=fields.needed(step, "release", where),
+            outcome=fields.needed(step, "outcome", where),
+            grade=step.get("grade"),
+        ))
+
+def _range_out(span:AddressRange) -> list[Any]:
+    """
+    Write a range for a receipt.
+
+    Args:
+        span: the range
+
+    Returns:
+        its space, bank, start and end
+    """
+    start:Address = span.start
+    ret:list[Any] = [start.space, start.bank, hex(start.offset), hex(span.end)]
+
+    return ret
+
+def _range_in(value:Any) -> AddressRange:
+    """
+    Read a range from a receipt.
+
+    Args:
+        value: what was written
+
+    Returns:
+        the range
+
+    Raises:
+        ValueError: when it is not one
+    """
+    parts:list[Any] = fields.listing(value, RECEIPT)
+
+    if (len(parts) != 4):
+        raise ValueError(f"{RECEIPT}: a range has four parts")
+
+    space, bank, start, end = parts
+    ret:AddressRange = AddressRange(
+        Address(space, bank, fields.number(start, RECEIPT)),
+        fields.number(end, RECEIPT),
+    )
+
+    return ret
+
+def _written_out(record:patcher.Written) -> dict[str, Any]:
+    """
+    Write what one patch wrote, which is where and never what.
+
+    Args:
+        record: the record
+
+    Returns:
+        it, as plain values
+    """
+    place:image.Place = record["place"]
+    ret:dict[str, Any] = {
+        "patch": record["patch"],
+        "kind": record["kind"],
+        "span": _range_out(record["span"]),
+        "file": place["sha1"],
+        "bytes": [hex(place["start"]), hex(place["end"])],
+    }
+
+    # A variable has no code to check again.
+    if (record["kind"] == patcher.FUNCTION):
+        entered:list[AddressRange] = []
+
+        for address in record["entered"]:
+            entered.append(AddressRange(address, address.offset))
+
+        ret["runs"] = [_range_out(run) for run in record["runs"]]
+        ret["entered"] = [_range_out(point) for point in entered]
+        ret["was"] = [_range_out(run) for run in record["was"]]
+
+    return ret
+
+def _written_in(block:dict[Any, Any]) -> patcher.Written:
+    """
+    Read what one patch wrote.
+
+    Args:
+        block: what was written
+
+    Returns:
+        the record
+
+    Raises:
+        ValueError: when it is not one
+    """
+    where:str = RECEIPT
+    kind:str = fields.text(fields.needed(block, "kind", where), where)
+    place:list[Any] = fields.listing(
+        fields.needed(block, "bytes", where),
+        where,
+    )
+    lists:dict[str, list[AddressRange]] = {}
+
+    if (kind not in (patcher.VARIABLE, patcher.FUNCTION)):
+        raise ValueError(f"{where}: {kind!r} is no kind of write")
+
+    if (len(place) != 2):
+        raise ValueError(f"{where}: a write has a start and an end")
+
+    for key in ("runs", "entered", "was"):
+        lists[key] = []
+
+        for value in fields.listing(block.get(key), where):
+            lists[key].append(_range_in(value))
+
+    ret:patcher.Written = patcher.Written(
+        patch=fields.needed(block, "patch", where),
+        kind=kind,
+        span=_range_in(fields.needed(block, "span", where)),
+        place=image.Place(
+            sha1=fields.needed(block, "file", where),
+            start=fields.number(place[0], where),
+            end=fields.number(place[1], where),
+        ),
+        runs=lists["runs"],
+        entered=[point.start for point in lists["entered"]],
+        was=lists["was"],
+    )
+
+    return ret

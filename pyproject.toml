@@ -40,6 +40,9 @@ maintainers = [
     {name = 'J. "Dorian Greyson" L.', email = "greysondn@gmail.com"},
 ]
 
+[project.scripts]
+glorp = "glorp.cli:main"
+
 [tool.setuptools.dynamic]
 version = {attr = "glorp.__version__"}
 
