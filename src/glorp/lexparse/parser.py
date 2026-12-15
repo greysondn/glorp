@@ -52,6 +52,9 @@ class Parser:
             elif (self.current_token.type == TokenType.EOF):
                 # We can just throw that away, reckon.
                 self._expect(TokenType.EOF)
+            else:
+                # Anything else is passed over.
+                pass
 
             # Advance. (A definition leaves the position on the token after
             # its dedent, and this steps over that one too.)
@@ -131,17 +134,17 @@ class Parser:
             ValueError: when the definition is not shaped as expected
         """
         # Set up the function definition.
-        swp:ASTFunctionDef = ASTFunctionDef()
+        definition:ASTFunctionDef = ASTFunctionDef()
 
         # We expect the def to be where we're at, so ingest it.
         self._expect(TokenType.DEF)
 
         # The name is next.
-        swp_token:Token = self.current_token
+        name_token:Token = self.current_token
         self._expect(TokenType.IDENTIFIER)
 
         # That leaves us with the identifier, if the expect didn't fail.
-        swp.name = swp_token.value
+        definition.name = name_token.value
 
         # We don't do args, so we just expect three symbols and a newline.
         # TODO: Do args, duh.
@@ -151,26 +154,26 @@ class Parser:
         self._expect(TokenType.NEWLINE)
 
         # An indent comes here, so we pull it into our function.
-        swp_token = self.current_token
+        indent_token:Token = self.current_token
         self._expect(TokenType.INDENT)
-        swp.body_indent = int(swp_token.value)
+        definition.body_indent = int(indent_token.value)
 
         # Read the body until its dedent.
         is_inside:bool = True
 
         while (is_inside):
             if (self.current_token.type == TokenType.IDENTIFIER):
-                self._handle_call(swp)
+                self._handle_call(definition)
             elif (self.current_token.type == TokenType.DEDENT):
                 # It needs to be the matching dedent to move on.
-                if (int(self.current_token.value) == swp.body_indent):
+                if (int(self.current_token.value) == definition.body_indent):
                     self._expect(TokenType.DEDENT)
                     is_inside = False
             else:
                 raise NotImplementedError("Unsupported Token!")
 
         # We finally built this node, so send it out.
-        self.ast.add_node(swp)
+        self.ast.add_node(definition)
 
     def _handle_call(self, parent:ASTFunctionDef) -> None:
         """

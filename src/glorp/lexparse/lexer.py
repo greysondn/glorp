@@ -119,6 +119,7 @@ class Lexer:
         """
         Put every instance variable back to its starting value.
         """
+        # Forget the last source and everything learned from it.
         self.source = ""
         self.position = 0
         self.line = 1
@@ -156,6 +157,7 @@ class Lexer:
         """
         symbol:str = self.current_symbol
 
+        # The first character says what kind of token this is.
         match symbol:
             case "(":
                 self._emit_single(TokenType.LPAREN)
@@ -179,6 +181,7 @@ class Lexer:
         Args:
             type_: the token's type, whose value is its spelling
         """
+        # The token's spelling is its type's value.
         self.stream.append(
             Token(
                 type_,
@@ -331,5 +334,6 @@ class Lexer:
         """
         Skip spaces that are not indentation.
         """
+        # Only spaces are skipped, as a tab is an error.
         while (self.current_symbol == " "):
             self._advance()
