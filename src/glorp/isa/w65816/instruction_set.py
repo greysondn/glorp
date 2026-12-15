@@ -1,0 +1,555 @@
+"""
+The 65816 as the middle of the program sees it (see glorp.contract).
+"""
+
+from collections.abc import (
+    Collection,
+    Mapping,
+)
+from typing import (
+    Any,
+    Optional,
+)
+
+from glorp.address import (
+    Address,
+    AddressRange,
+)
+from glorp.contract import (
+    Lookup,
+    Problem,
+    Read,
+    Refer,
+)
+from glorp.isa.w65816 import (
+    compiler,
+    definitions,
+    operand,
+    state as states,
+)
+from glorp.isa.w65816.definitions import (
+    Definition,
+    Flow,
+    Takes,
+)
+from glorp.lexparse.ast import (
+    ASTFunctionDef,
+    ASTInstruction,
+    ASTLabelReference,
+    ASTNumber,
+)
+from glorp.portable.checker import Checked
+
+NAME:str = "w65816"
+"""
+The isa of the 65816's instructions.
+"""
+
+POINTER_TYPE:str = "u32"
+"""
+The portable type that holds an address, as none is three bytes.
+"""
+
+LONGEST:int = 4
+"""
+The longest instruction, in bytes.
+"""
+
+STOP:int = 0xDB
+"""
+What fills: stp, which halts the processor. A brk would only go to a
+handler, and most of those return.
+"""
+
+SCANNED:tuple[Takes, ...] = (Takes.LONG, Takes.PROGRAM, Takes.RELATIVE)
+"""
+What a jump's operand is where the jump says its target.
+"""
+
+
+class InstructionSet:
+    """
+    One 65816 back end, with a registry of its own.
+    """
+
+    def __init__(
+        self,
+        registered:Optional[definitions.Registry]=None,
+        place:Optional[operand.Place]=None,
+    ) -> None:
+        """
+        Make a back end.
+
+        Args:
+            registered: the opcodes it knows, or None for all that glorp
+                        defines
+            place: gives a number's one spelling on the machine it is in,
+                   or None where every number is a place of its own
+        """
+        self.name:str = NAME
+        self.alignment:int = 1
+        self.longest:int = LONGEST
+        self.byte_order:str = "little"
+        self.pointer_type:str = POINTER_TYPE
+        self.registry:definitions.Registry = definitions.make_registry()
+        self._place:operand.Place = _as_it_is
+
+        if (registered is not None):
+            self.registry = registered
+
+        if (place is not None):
+            self._place = place
+
+        self._jumps:dict[int, Definition] = {}
+
+        for opcode in range(0x100):
+            definition:Definition|None = self.registry.find(opcode)
+
+            if (definition is not None):
+                if (
+                    (definition.flow in (
+                        Flow.BRANCH,
+                        Flow.JUMP,
+                        Flow.CALL,
+                    )) and
+                    (definition.takes in SCANNED) and
+                    (definition.kind not in definitions.INDIRECT_KINDS)
+                ):
+                    self._jumps[opcode] = definition
+
+    def initial_state(
+        self,
+        facts:Optional[Mapping[str, Any]]=None,
+    ) -> Any:
+        """
+        Give the state a function is entered in.
+
+        Args:
+            facts: what the data says of it, or None
+
+        Returns:
+            the state
+
+        Raises:
+            ValueError: when a fact is no fact
+        """
+        ret:states.State = states.UNKNOWN
+
+        if (facts is not None):
+            ret = states.from_facts(facts)
+
+        return ret
+
+    def joined_state(self, first:Any, second:Any) -> Any:
+        """
+        Keep what two ways in agree on.
+
+        Args:
+            first: one way's state
+            second: the other's
+
+        Returns:
+            what is so of both
+        """
+        ret:states.State = states.joined(first, second)
+
+        return ret
+
+    def lower(
+        self,
+        checked:Checked,
+        entries:Optional[Mapping[Address, Mapping[str, Any]]]=None,
+    ) -> ASTFunctionDef:
+        """
+        Lower a checked portable body to the 65816.
+
+        Args:
+            checked: the body, which is left as it was
+            entries: what is known on entry to what it may call
+
+        Returns:
+            a new function, all at the machine level
+
+        Raises:
+            NotImplementedError: when it needs what is not built
+            ValueError: when it cannot be the 65816
+        """
+        known:dict[Address, states.State] = {}
+
+        if (entries is not None):
+            for address, facts in entries.items():
+                known[address] = states.from_facts(facts)
+
+        ret:ASTFunctionDef = compiler.Compiler(
+            checked,
+            self.name,
+            known,
+        ).lower()
+
+        return ret
+
+    def length(self, node:ASTInstruction, state:Any) -> int:
+        """
+        Say how long an instruction is, which its written width settles.
+
+        Args:
+            node: the instruction
+            state: the state, which is checked as it is encoded
+
+        Returns:
+            its length in bytes
+        """
+        definition:Definition = self._defined(node)
+        ret:int = 1 + operand.written_bytes(node, definition)
+
+        return ret
+
+    def next_state(self, node:ASTInstruction, state:Any) -> Any:
+        """
+        Say what state an instruction leaves.
+
+        Args:
+            node: the instruction
+            state: the state it is in
+
+        Returns:
+            the state after it
+        """
+        mask:int|None = None
+        definition:Definition = self._defined(node)
+
+        if (definition.takes in (Takes.VALUE, Takes.BANKS)):
+            values:list[Any] = node.operands[0].values
+
+            # The bank that a block move writes to is the second.
+            if ((len(values) > 0) and (isinstance(values[-1], ASTNumber))):
+                mask = values[-1].value
+
+        ret:states.State = states.after(state, node.mnemonic, mask)
+
+        return ret
+
+    def following(self, node:ASTInstruction) -> tuple[bool, list[str]]:
+        """
+        Say where in its function the state goes on to from an instruction.
+
+        Args:
+            node: the instruction
+
+        Returns:
+            whether to the one after it, and which labels besides
+        """
+        definition:Definition = self._defined(node)
+        labels:list[str] = []
+
+        if (definition.flow in (Flow.BRANCH, Flow.JUMP, Flow.CALL)):
+            for written in node.operands:
+                for value in written.values:
+                    if (isinstance(value, ASTLabelReference)):
+                        if (value.addend == 0):
+                            labels.append(value.name)
+
+        goes_on:bool = (
+            definition.flow in (Flow.NEXT, Flow.BRANCH, Flow.CALL)
+        )
+        ret:tuple[bool, list[str]] = (goes_on, labels)
+
+        return ret
+
+    def encode(
+        self,
+        node:ASTInstruction,
+        address:Address,
+        state:Any,
+        lookup:Lookup,
+    ) -> bytes:
+        """
+        Turn an instruction into bytes.
+
+        Args:
+            node: the instruction
+            address: where it is
+            state: what is known there
+            lookup: answers where a reference is
+
+        Returns:
+            its bytes
+
+        Raises:
+            LookupError: when it is not registered, or a name is not bound
+            ValueError: when it is misshapen, does not fit, crosses a bank
+                        or has a width the state does not agree with
+        """
+        if (node.isa != self.name):
+            raise ValueError(f"{node.mnemonic} is {node.isa}, not {self.name}")
+
+        definition:Definition = self._defined(node)
+        width:int = operand.written_bytes(node, definition)
+
+        operand.check_width(definition, width, state)
+        _check_in_bank(address, 1 + width)
+
+        reader:operand.Reader = operand.Reader(
+            definition,
+            address,
+            state,
+            self._place,
+        )
+        ret:bytes = (
+            bytes((definition.opcode,)) +
+            reader.encoded(node, width, lookup)
+        )
+
+        return ret
+
+    def decode(
+        self,
+        code:bytes,
+        address:Address,
+        state:Any,
+        refer:Refer,
+    ) -> tuple[ASTInstruction, int]:
+        """
+        Turn the bytes at an address into an instruction.
+
+        Args:
+            code: bytes that begin with it
+            address: where they are
+            state: what is known there
+            refer: answers what to write for an address it names
+
+        Returns:
+            the instruction and its length in bytes
+
+        Raises:
+            LookupError: when no entry is registered for it, or its width
+                         is not known
+            ValueError: when it runs past what there is, or past its bank
+        """
+        if (len(code) == 0):
+            raise ValueError(f"There is nothing at {address}")
+
+        definition:Definition|None = self.registry.find(code[0])
+
+        if (definition is None):
+            raise LookupError(
+                f"w65816 has nothing registered for {code[0]:#04x}, at " +
+                f"{address}"
+            )
+
+        width:int = definition.width
+
+        if (definition.flag is not None):
+            flag:int|None = getattr(state, definition.flag)
+
+            # A guess would move all that follows.
+            if (flag is None):
+                raise LookupError(
+                    f"{definition.mnemonic} at {address} is as wide as " +
+                    f"{definition.flag} says, which is not known there. " +
+                    f"Say it: {{address: {address.offset:#x}, kind: " +
+                    f"entry_state, state: {{{definition.flag}: 0}}}}, or 1"
+                )
+
+            width = 2 - flag
+
+        if (len(code) < 1 + width):
+            raise ValueError(f"{definition.mnemonic} at {address} is cut off")
+
+        _check_in_bank(address, 1 + width)
+
+        reader:operand.Reader = operand.Reader(
+            definition,
+            address,
+            state,
+            self._place,
+        )
+        node:ASTInstruction = ASTInstruction(
+            self.name,
+            definition.mnemonic,
+            reader.decoded(code[1:1 + width], refer),
+        )
+        ret:tuple[ASTInstruction, int] = (node, 1 + width)
+
+        return ret
+
+    def is_indirect_jump(self, node:ASTInstruction) -> bool:
+        """
+        Say whether an instruction jumps to what memory holds.
+
+        Args:
+            node: the instruction
+
+        Returns:
+            True when it does, other than to call or return
+        """
+        ret:bool = (self._defined(node).flow == Flow.INDIRECT)
+
+        return ret
+
+    def fill(self, length:int) -> bytes:
+        """
+        Give stps to fill a replaced extent with.
+
+        Args:
+            length: how many bytes
+
+        Returns:
+            that many
+        """
+        ret:bytes = bytes((STOP,)) * length
+
+        return ret
+
+    def direct_targets(
+        self,
+        code:list[AddressRange],
+        read:Read,
+    ) -> list[tuple[Address, Address]]:
+        """
+        Find what could be a jump, call or branch that says its target.
+
+        Every byte is tried, as where instructions start is not known. So
+        it finds some that are not there, and misses none that are.
+
+        Args:
+            code: the runs to look through
+            read: gives their bytes
+
+        Returns:
+            each one's address, and where it goes
+        """
+        ret:list[tuple[Address, Address]] = []
+
+        for run in code:
+            held:bytes|None = read(run)
+
+            if (held is not None):
+                for place, opcode in enumerate(held):
+                    definition:Definition|None = self._jumps.get(opcode)
+
+                    if (definition is not None):
+                        end:int = place + 1 + definition.width
+                        address:Address = run.start.plus(place)
+
+                        if (end <= len(held)):
+                            ret.append((address, self._target(
+                                definition,
+                                address,
+                                held[place + 1:end],
+                            )))
+
+        return ret
+
+    def check(
+        self,
+        code:list[AddressRange],
+        entered:Collection[Address],
+        read:Read,
+    ) -> list[Problem]:
+        """
+        Find broken rules that only bytes show, of which the 65816 has none.
+
+        It waits for every result. Widths and banks are refused as each
+        instruction is encoded, where the state that reaches it is known.
+
+        Args:
+            code: the runs of instructions
+            entered: places in them known to be jumped to
+            read: gives their bytes
+
+        Returns:
+            nothing
+        """
+        ret:list[Problem] = []
+
+        return ret
+
+    def _target(
+        self,
+        definition:Definition,
+        address:Address,
+        held:bytes,
+    ) -> Address:
+        """
+        Find where a jump's bytes go.
+
+        Args:
+            definition: the jump
+            address: where it is
+            held: its operand's bytes
+
+        Returns:
+            the target, as one spelling
+        """
+        number:int = int.from_bytes(held, "little")
+
+        match definition.takes:
+            case Takes.RELATIVE:
+                number = operand.Reader(
+                    definition,
+                    address,
+                    states.UNKNOWN,
+                    self._place,
+                ).relative_target(held)
+            case Takes.PROGRAM:
+                number |= (address.offset & ~operand.IN_BANK)
+            case _:
+                # A long one is whole already.
+                pass
+
+        ret:Address = Address(
+            address.space,
+            address.bank,
+            self._place(number),
+        )
+
+        return ret
+
+    def _defined(self, node:ASTInstruction) -> Definition:
+        """
+        Find what an instruction as written is.
+
+        Args:
+            node: the instruction
+
+        Returns:
+            its definition
+        """
+        ret:Definition = self.registry.named(
+            node.mnemonic,
+            operand.kind_of(node),
+        )
+
+        return ret
+
+def _as_it_is(number:int) -> int:
+    """
+    Take every number as a place of its own.
+
+    Args:
+        number: the number
+
+    Returns:
+        it
+    """
+    ret:int = number
+
+    return ret
+
+def _check_in_bank(address:Address, length:int) -> None:
+    """
+    Refuse code that runs past its bank, as the program counter wraps.
+
+    Args:
+        address: where it starts
+        length: how long it is
+
+    Raises:
+        ValueError: when it does
+    """
+    if (
+        (address.offset + length > operand.BUS_END) or
+        ((address.offset & operand.IN_BANK) + length > operand.IN_BANK + 1)
+    ):
+        raise ValueError(f"Code at {address} runs past the end of its bank")

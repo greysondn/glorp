@@ -11,8 +11,8 @@ BRK and COP is a signature byte the handler can read, and WDM is reserved
 with a skipped byte.
 """
 
-from .base import InstructionSet
-from .m65xx import parse_table
+from glorp.isa.base import InstructionSet
+from glorp.isa.m65xx import parse_table
 
 TABLE:str = """
 00 brk imm
