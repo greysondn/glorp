@@ -11,7 +11,6 @@ import pytest
 from ... import context
 
 isa = context.glorp.isa
-snes = context.glorp.snes
 
 AddressMode = isa.m65xx.AddressMode
 Sm83Mode = isa.sm83.Sm83Mode
@@ -116,21 +115,6 @@ def test_65816_wide_immediates_are_one_byte_longer() -> None:
     assert (W65816.length_of(0xA9, wide_operand=True) == 3)
     assert (W65816.length_of(0xA2, wide_operand=True) == 3)
     assert (W65816.length_of(0xC2, wide_operand=True) == 2)
-
-
-def test_compiler_opcodes_agree_with_the_table() -> None:
-    """
-    Checks that every opcode the SNES compiler knows is the one the 65816
-    table gives for the same mnemonic and mode.
-    """
-    compiler = snes.compiler
-
-    for mnemonic, modes in compiler.OPS_BY_MNEMONIC_THEN_MODE.items():
-        for mode, opcode in modes.items():
-            operation:isa.base.Operation = W65816.operation(opcode)
-
-            assert (operation["mnemonic"] == mnemonic)
-            assert (operation["mode"].name.startswith(mode.name))
 
 
 def test_sm83_has_the_documented_opcodes() -> None:

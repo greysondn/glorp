@@ -315,3 +315,17 @@ def test_no_two_registers_share_an_address() -> None:
         addresses.extend(table.values())
 
     assert (len(addresses) == len(set(addresses)))
+
+
+def test_status_register_round_trips() -> None:
+    """
+    Checks that every flag survives being set from a byte and read back.
+    """
+    status:snes.ram.SnesProcessStatusRegister = (
+        snes.ram.SnesProcessStatusRegister()
+    )
+
+    for value in (0x00, 0xFF, 0x20, 0x10, 0xA5):
+        status.set(value)
+
+        assert (status.get() == value)

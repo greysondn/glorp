@@ -25,6 +25,7 @@ from glorp import (
     patcher,
     project,
     psx,
+    snes,
 )
 from glorp.address import AddressRange
 from glorp.contract import Platform
@@ -38,6 +39,7 @@ Where warnings and errors go.
 
 PLATFORMS:dict[str, type[Platform]] = {
     psx.platform.NAME: psx.platform.Platform,
+    snes.platform.NAME: snes.platform.Platform,
 }
 """
 Each machine there is, by what meta's platform calls it.
@@ -135,9 +137,13 @@ def identify_command(options:argparse.Namespace) -> None:
         key:str = path.name
 
         for platform_class in PLATFORMS.values():
-            for _, span in platform_class().loaded(data):
-                key = MAIN_FILE
-                loading.append(f"# {path.name} loads at {span}")
+            try:
+                for _, span in platform_class().loaded(data):
+                    key = MAIN_FILE
+                    loading.append(f"# {path.name} loads at {span}")
+            except NotImplementedError as error:
+                # Its checksum is still what was asked.
+                loading.append(f"# {path.name}: {error}")
 
         # JSON's quoting is YAML's too, and takes any file name.
         print(f"            {_quoted(key)}: \"{sha1}\"")
@@ -247,7 +253,7 @@ def decode_command(options:argparse.Namespace) -> None:
         found.platform.instruction_set,
         found.original.read,
         found.names_by_address(),
-    ).decode(name, extent, namespace, data)
+    ).decode(name, extent, namespace, data, found.entry_states)
     tree:lexparse.ast.AST = lexparse.ast.AST()
     tree.add_node(body)
     text:str = lexparse.Printer().print_tree(tree)
