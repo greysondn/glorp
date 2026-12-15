@@ -1,0 +1,1037 @@
+"""
+The check of a portable body: types, names, and the ways through it.
+
+It knows no processor. What it finds is kept beside the tree, which it
+leaves as it was, so that each back end lowers without asking again. See
+docs/intermediate-language.md, "The portable level, first version".
+"""
+
+from enum import Enum
+from typing import TypedDict
+
+from glorp import (
+    condition,
+    names,
+    values,
+)
+from glorp.address import Address
+from glorp.lexparse.ast import (
+    ASTAssignment,
+    ASTBinaryOperation,
+    ASTData,
+    ASTFunctionCall,
+    ASTFunctionDef,
+    ASTIf,
+    ASTInstruction,
+    ASTLabel,
+    ASTLabelReference,
+    ASTNode,
+    ASTNumber,
+    ASTOperand,
+    ASTReference,
+    ASTReturn,
+    ASTUnaryOperation,
+    ASTWhile,
+    COMPARISONS,
+    INTEGER_TYPES,
+    LINE,
+    Operator,
+    expression_nodes,
+    expressions_of,
+    statements_in,
+)
+from glorp.portable import integers
+from glorp.portable.scope import (
+    Declared,
+    Scope,
+    Signature,
+)
+
+ADDRESS_OF:str = "address_of"
+"""
+The named call that gives where something is.
+"""
+
+LOAD_START:str = "load_"
+"""
+How the named calls that read at a computed address start.
+"""
+
+STORE_START:str = "store_"
+"""
+How the named calls that write at a computed address start.
+"""
+
+CONDITION_OPERATORS:frozenset[Operator] = frozenset((
+    Operator.AND,
+    Operator.OR,
+    Operator.NOT,
+    *COMPARISONS,
+))
+"""
+The operators that make a condition and not a value.
+"""
+
+SHIFTS:frozenset[Operator] = frozenset((
+    Operator.SHIFT_LEFT,
+    Operator.SHIFT_RIGHT,
+))
+"""
+The operators whose right is a count and has a type of its own.
+"""
+
+
+class Kind(Enum):
+    """
+    What a call in a portable body is.
+    """
+
+    CALL = "a call"
+    CONVERT = "a conversion"
+    LOAD = "a load"
+    STORE = "a store"
+    ADDRESS_OF = "an address"
+
+
+class Callee(TypedDict):
+    """
+    What one call means.
+
+    Keys:
+        kind: which kind it is
+        type: the type given back, converted to, loaded or stored
+        parameters: the types of what it is given
+        convention: the callee's convention, or None for the usual one
+        address: where the callee is, or None where it is no call
+    """
+
+    kind:Kind
+    type:str|None
+    parameters:list[str]
+    convention:str|None
+    address:Address|None
+
+
+class Checked:
+    """
+    A body with all that was found out about it.
+    """
+
+    def __init__(
+        self,
+        function:ASTFunctionDef,
+        signature:Signature,
+        convention:str|None,
+    ) -> None:
+        """
+        Make one with only its signature known.
+
+        Args:
+            function: the body, which is never changed
+            signature: its signature
+            convention: its convention, or None for the usual one
+        """
+        self.function:ASTFunctionDef = function
+        self.convention:str|None = convention
+        self.parameters:list[tuple[str, str]] = []
+        self.result:str|None = signature["result"]
+        self.locals:dict[str, str] = {}
+        self.types:dict[ASTNode, str] = {}
+        self.variables:dict[ASTNode, values.Variable] = {}
+        self.calls:dict[ASTNode, Callee] = {}
+        self.falls_through:bool = True
+
+        for place, parameter in enumerate(function.parameters):
+            type_:str = signature["parameters"][place]
+
+            self.parameters.append((parameter.name, type_))
+            self.locals[parameter.name] = type_
+
+    @property
+    def name(self) -> str:
+        """
+        The body's full name in source.
+
+        Returns:
+            its namespace and name, with dots
+        """
+        ret:str = names.qualified(self.function.namespace, self.function.name)
+
+        return ret
+
+    def called(self) -> list[Address]:
+        """
+        List where it calls.
+
+        Returns:
+            each address, once for each call
+        """
+        ret:list[Address] = []
+
+        for callee in self.calls.values():
+            if (callee["address"] is not None):
+                ret.append(callee["address"])
+
+        return ret
+
+    def has_call(self, node:ASTNode) -> bool:
+        """
+        Say whether working an expression out calls a function.
+
+        Args:
+            node: the expression
+
+        Returns:
+            True when it does
+        """
+        ret:bool = False
+
+        for inner in expression_nodes(node):
+            if (inner in self.calls):
+                if (self.calls[inner]["kind"] == Kind.CALL):
+                    ret = True
+
+        return ret
+
+
+class Checker:
+    """
+    Checks one body for one place it is to go, once.
+    """
+
+    def __init__(
+        self,
+        function:ASTFunctionDef,
+        scope:Scope,
+        pointer_type:str,
+        declared:Declared|None=None,
+    ) -> None:
+        """
+        Get ready to check a body.
+
+        Args:
+            function: the body
+            scope: what it can see
+            pointer_type: the type of an address on its processor
+            declared: what is said of the function it stands for, or None
+
+        Raises:
+            ValueError: when its signature does not hold up
+        """
+        self._function:ASTFunctionDef = function
+        self._scope:Scope = scope
+        self._pointer:str = pointer_type
+        self._natural_types:dict[ASTNode, str|None] = {}
+
+        convention:str|None = None
+
+        if (declared is not None):
+            convention = declared["convention"]
+
+        self._checked:Checked = Checked(
+            function,
+            scope.signature_of_body(function, declared),
+            convention,
+        )
+
+    def check(self) -> Checked:
+        """
+        Check the body.
+
+        Returns:
+            what was found
+
+        Raises:
+            LookupError: when a name is not bound
+            NotImplementedError: when it needs what is not built
+            ValueError: when it breaks one of the portable level's rules
+        """
+        self._declare_locals()
+
+        assigned:set[str] = set()
+
+        for name, _ in self._checked.parameters:
+            assigned.add(name)
+
+        after:set[str]|None = self._block(self._function.body, assigned)
+        self._checked.falls_through = (after is not None)
+
+        if (
+            (self._checked.falls_through) and
+            (self._checked.result is not None)
+        ):
+            raise ValueError(
+                f"{self._checked.name} gives back a " +
+                f"{self._checked.result}, and can end without a return"
+            )
+
+        ret:Checked = self._checked
+
+        return ret
+
+    def _declare_locals(self) -> None:
+        """
+        Find every local first, as a name is one for all of the body.
+
+        Raises:
+            ValueError: when one is declared as two types
+        """
+        for node in statements_in(self._function.body):
+            if (isinstance(node, ASTAssignment)):
+                if (node.type is not None):
+                    self._declare(node)
+
+    def _declare(self, node:ASTAssignment) -> None:
+        """
+        Take one declaration.
+
+        Args:
+            node: the declaration
+
+        Raises:
+            ValueError: when the local is another type already
+        """
+        name:str = node.target.name
+        known:str = self._checked.locals.setdefault(name, node.type)
+
+        if (known != node.type):
+            raise ValueError(
+                f"{self._place(node)}{name} is {known} already, and " +
+                f"cannot be {node.type} as well"
+            )
+
+    def _place(self, node:ASTNode) -> str:
+        """
+        Say where a statement is, for an error.
+
+        Args:
+            node: the statement
+
+        Returns:
+            the body's name, and the line where that is known
+        """
+        ret:str = f"{self._checked.name}: "
+
+        if (LINE in node.annotations):
+            ret = f"{self._checked.name}, line {node.annotations[LINE]}: "
+
+        return ret
+
+    def _block(
+        self,
+        body:list[ASTNode],
+        assigned:set[str],
+    ) -> set[str]|None:
+        """
+        Check a block.
+
+        Args:
+            body: its statements
+            assigned: the locals that surely have values on the way in
+
+        Returns:
+            those on the way out, or None when there is no way out
+        """
+        ret:set[str]|None = set(assigned)
+
+        for node in body:
+            reaching:set[str] = set(self._checked.locals)
+
+            # What cannot be reached is still checked, for all but order.
+            if (ret is not None):
+                reaching = ret
+
+            after:set[str]|None = self._statement(node, reaching)
+
+            if (ret is not None):
+                ret = after
+
+        return ret
+
+    def _statement(self, node:ASTNode, assigned:set[str]) -> set[str]|None:
+        """
+        Check one statement and the blocks it has.
+
+        Args:
+            node: the statement
+            assigned: the locals that surely have values on the way in
+
+        Returns:
+            those on the way out, or None when there is no way out
+
+        Raises:
+            LookupError: when a name is not bound, saying which line
+            NotImplementedError: when it is not built, saying which line
+            ValueError: when it breaks a rule, saying which line
+        """
+        ret:set[str]|None = set(assigned)
+
+        # Only the line's own errors get its line: a block's have theirs.
+        try:
+            self._check_names(node, assigned)
+            self._check_line(node, assigned)
+        except LookupError as error:
+            raise LookupError(f"{self._place(node)}{error}") from error
+        except NotImplementedError as error:
+            raise NotImplementedError(
+                f"{self._place(node)}{error}"
+            ) from error
+        except ValueError as error:
+            raise ValueError(f"{self._place(node)}{error}") from error
+
+        match node:
+            case ASTAssignment():
+                if (node.target.name in self._checked.locals):
+                    ret.add(node.target.name)
+            case ASTReturn():
+                ret = None
+            case ASTIf():
+                held:set[str]|None = self._block(node.body, assigned)
+                not_held:set[str]|None = self._block(node.otherwise, assigned)
+                ret = _joined(held, not_held)
+            case ASTWhile():
+                # It may run no times, so what it assigns is not sure.
+                self._block(node.body, assigned)
+            case _:
+                # Nothing else assigns or leaves.
+                pass
+
+        return ret
+
+    def _check_names(self, node:ASTNode, assigned:set[str]) -> None:
+        """
+        Refuse a local that is used before it surely has a value.
+
+        Args:
+            node: the statement
+            assigned: the locals that surely have one
+
+        Raises:
+            ValueError: when one is
+        """
+        for root in expressions_of(node):
+            for inner in expression_nodes(root):
+                if (
+                    (isinstance(inner, ASTReference)) and
+                    (inner.name in self._checked.locals) and
+                    (inner.name not in assigned)
+                ):
+                    raise ValueError(
+                        f"{inner.name} is a local here and may not " +
+                        "have a value yet"
+                    )
+
+    def _check_line(self, node:ASTNode, assigned:set[str]) -> None:
+        """
+        Check what one statement says itself.
+
+        Args:
+            node: the statement
+            assigned: the locals that surely have values
+
+        Raises:
+            NotImplementedError: for a label or data among portable code
+            ValueError: when it breaks a rule
+        """
+        match node:
+            case ASTAssignment():
+                self._assignment(node, assigned)
+            case ASTReturn():
+                self._return(node)
+            case ASTIf() | ASTWhile():
+                self._condition(node.condition)
+            case ASTFunctionCall():
+                self._call_statement(node)
+            case ASTInstruction():
+                self._instruction(node)
+            case ASTLabel() | ASTData():
+                raise NotImplementedError(
+                    "A label or data among portable statements is not " +
+                    "built: put it in a body that is all asm, and call that"
+                )
+            case _:
+                raise ValueError(f"{type(node).__name__} is not a statement")
+
+    def _assignment(self, node:ASTAssignment, assigned:set[str]) -> None:
+        """
+        Check an assignment.
+
+        Args:
+            node: the assignment
+            assigned: the locals that surely have values
+
+        Raises:
+            ValueError: when it breaks a rule
+        """
+        name:str = node.target.name
+        type_:str = ""
+
+        if (name in self._checked.locals):
+            type_ = self._checked.locals[name]
+
+            if ((node.type is None) and (name not in assigned)):
+                raise ValueError(
+                    f"{name} states its type where it is first assigned " +
+                    f"on every way to here: {name}:{type_} = ..."
+                )
+        else:
+            variable:values.Variable = self._variable(node.target)
+            self._check_writable(variable)
+            type_ = self._scope.type_of_variable(variable)
+
+        self._checked.types[node] = type_
+        self._value(node.value, type_)
+
+    def _check_writable(self, variable:values.Variable) -> None:
+        """
+        Refuse to write what a guard does not surely allow.
+
+        Args:
+            variable: the variable
+
+        Raises:
+            NotImplementedError: for a guard that looks at memory
+            ValueError: when a guard says it is never written
+        """
+        for guard in variable["guards"]:
+            allowed:bool|None = condition.holds(guard, condition.unknown)
+
+            if (allowed is None):
+                raise NotImplementedError(
+                    f"{variable['name']}'s guard looks at memory, and " +
+                    "code that checks a guard before it writes is not built"
+                )
+
+            if (not allowed):
+                raise ValueError(
+                    f"{variable['name']}'s guard says it is never written"
+                )
+
+    def _return(self, node:ASTReturn) -> None:
+        """
+        Check a return.
+
+        Args:
+            node: the return
+
+        Raises:
+            ValueError: when it does not agree with the signature
+        """
+        result:str|None = self._checked.result
+
+        if ((node.value is None) and (result is not None)):
+            raise ValueError(f"It has to give back a {result}")
+
+        if (node.value is not None):
+            if (result is None):
+                raise ValueError(
+                    f"{self._function.name} gives nothing back: write " +
+                    "-> and the type after its brackets, or returns in " +
+                    "its entry"
+                )
+
+            self._value(node.value, result)
+
+    def _instruction(self, node:ASTInstruction) -> None:
+        """
+        Check the names an instruction among portable code uses.
+
+        Args:
+            node: the instruction
+
+        Raises:
+            NotImplementedError: when it uses a label
+            ValueError: when it uses a local by name
+        """
+        waiting:list[ASTNode] = list(node.operands)
+
+        while (len(waiting) > 0):
+            operand:ASTNode = waiting.pop()
+
+            if (isinstance(operand, ASTOperand)):
+                waiting.extend(operand.values)
+            elif (isinstance(operand, ASTLabelReference)):
+                raise NotImplementedError(
+                    "asm among portable statements cannot use labels"
+                )
+            elif (isinstance(operand, ASTReference)):
+                # It would bind to whatever else has the name.
+                if (operand.name in self._checked.locals):
+                    raise ValueError(
+                        f"asm cannot use the local {operand.name} by name"
+                    )
+            else:
+                # Numbers and registers name nothing.
+                pass
+
+    def _call_statement(self, node:ASTFunctionCall) -> None:
+        """
+        Check a call that stands by itself.
+
+        Args:
+            node: the call
+
+        Raises:
+            ValueError: when it would do nothing
+        """
+        callee:Callee = self._callee(node)
+
+        if (callee["kind"] in (Kind.CONVERT, Kind.ADDRESS_OF)):
+            raise ValueError(f"{node.name}(...) by itself does nothing")
+
+        # A result that nobody wants is dropped.
+        self._arguments(node, callee)
+
+        if (callee["type"] is not None):
+            self._checked.types[node] = callee["type"]
+
+    def _condition(self, node:ASTNode) -> None:
+        """
+        Check a condition.
+
+        Args:
+            node: the condition
+
+        Raises:
+            ValueError: when it is a value, or breaks a rule
+        """
+        operator:Operator|None = None
+
+        if (isinstance(node, (ASTBinaryOperation, ASTUnaryOperation))):
+            operator = node.operator
+
+        if (operator == Operator.NOT):
+            self._condition(node.operand)
+        elif (operator in (Operator.AND, Operator.OR)):
+            self._condition(node.left)
+            self._condition(node.right)
+        elif (operator in COMPARISONS):
+            type_:str|None = self._natural(node.left)
+
+            if (type_ is None):
+                type_ = self._natural(node.right)
+
+            if (type_ is None):
+                raise ValueError(
+                    "Two bare numbers have no type to compare as: convert " +
+                    "one, as in u32(1)"
+                )
+
+            self._value(node.left, type_)
+            self._value(node.right, type_)
+        else:
+            raise ValueError(
+                "A condition is a comparison, or and, or, not of them: " +
+                "write != 0 for a value that is not zero"
+            )
+
+    def _value(self, node:ASTNode, wanted:str) -> None:
+        """
+        Check a value that has to be of a type.
+
+        Args:
+            node: the expression
+            wanted: the type
+
+        Raises:
+            ValueError: when it is not, or breaks a rule
+        """
+        found:str|None = self._natural(node)
+
+        if ((found is not None) and (found != wanted)):
+            raise ValueError(
+                f"{found} where {wanted} is wanted: nothing converts by " +
+                f"itself, so write {wanted}(...)"
+            )
+
+        match node:
+            case ASTNumber():
+                if (not integers.fits(node.value, wanted)):
+                    raise ValueError(
+                        f"{node.value:#x} does not fit in {wanted}"
+                    )
+            case ASTReference():
+                # A bare name says its own type, which was compared.
+                pass
+            case ASTUnaryOperation():
+                self._check_not_condition(node.operator)
+                self._value(node.operand, wanted)
+            case ASTBinaryOperation():
+                self._check_not_condition(node.operator)
+                self._value(node.left, wanted)
+
+                if (node.operator in SHIFTS):
+                    self._count(node.right, wanted)
+                else:
+                    self._value(node.right, wanted)
+            case ASTFunctionCall():
+                self._arguments(node, self._callee(node))
+            case _:
+                raise ValueError(f"{type(node).__name__} is not a value")
+
+        # A tree built by hand can have one node in two places.
+        if (self._checked.types.setdefault(node, wanted) != wanted):
+            raise ValueError("One node cannot be values of two types")
+
+    def _check_not_condition(self, operator:Operator) -> None:
+        """
+        Refuse a condition where a value is wanted.
+
+        Args:
+            operator: the operator
+
+        Raises:
+            ValueError: when it makes a condition
+        """
+        if (operator in CONDITION_OPERATORS):
+            raise ValueError(
+                f"{operator.value} makes a condition, which is no value: " +
+                "use if"
+            )
+
+    def _count(self, node:ASTNode, shifted:str) -> None:
+        """
+        Check how far something is shifted.
+
+        Args:
+            node: the count
+            shifted: the type of what is shifted
+
+        Raises:
+            ValueError: when it has a sign, or is a number out of range
+        """
+        found:str|None = self._natural(node)
+
+        if (isinstance(node, ASTNumber)):
+            if ((node.value < 0) or (node.value >= integers.bits(shifted))):
+                raise ValueError(
+                    f"A {shifted} shifts by 0 to " +
+                    f"{integers.bits(shifted) - 1}, not {node.value}"
+                )
+
+            self._checked.types[node] = shifted
+        elif (found is None):
+            raise ValueError("A count of only numbers is written as one")
+        elif (integers.is_signed(found)):
+            raise ValueError(
+                f"A count has no sign, and this is {found}: convert it"
+            )
+        else:
+            self._value(node, found)
+
+    def _natural(self, node:ASTNode) -> str|None:
+        """
+        Find the type an expression has by itself.
+
+        Args:
+            node: the expression
+
+        Returns:
+            the type, or None where it is only numbers
+
+        Raises:
+            ValueError: when a call in it gives nothing back
+        """
+        if (node not in self._natural_types):
+            self._natural_types[node] = self._found_type(node)
+
+        ret:str|None = self._natural_types[node]
+
+        return ret
+
+    def _found_type(self, node:ASTNode) -> str|None:
+        """
+        Work out the type an expression has by itself.
+
+        Args:
+            node: the expression
+
+        Returns:
+            the type, or None where it is only numbers
+
+        Raises:
+            ValueError: when a call in it gives nothing back
+        """
+        ret:str|None = None
+
+        match node:
+            case ASTReference():
+                if (node.name in self._checked.locals):
+                    ret = self._checked.locals[node.name]
+                else:
+                    ret = self._scope.type_of_variable(self._variable(node))
+            case ASTUnaryOperation():
+                ret = self._natural(node.operand)
+            case ASTBinaryOperation():
+                ret = self._natural(node.left)
+
+                if ((ret is None) and (node.operator not in SHIFTS)):
+                    ret = self._natural(node.right)
+            case ASTFunctionCall():
+                callee:Callee = self._callee(node)
+                ret = callee["type"]
+
+                if ((callee["kind"] == Kind.STORE) or (ret is None)):
+                    raise ValueError(
+                        f"{node.name} gives nothing back that is known, " +
+                        "so it is no value. A function's result is " +
+                        "returns in its entry"
+                    )
+            case _:
+                ret = None
+
+        return ret
+
+    def _variable(self, reference:ASTReference) -> values.Variable:
+        """
+        Bind a name to one of the map's variables.
+
+        Args:
+            reference: the name
+
+        Returns:
+            the variable
+
+        Raises:
+            LookupError: when it is none
+        """
+        found:str|None = self._scope.resolve(
+            self._function.namespace,
+            reference.name,
+        )
+
+        if (found is None):
+            raise LookupError(
+                f"{reference.name!r} is no local and no variable in the " +
+                f"map. A local is declared as {reference.name}:u32 = ..."
+            )
+
+        if (found not in self._scope.variables):
+            raise LookupError(
+                f"{found} is not a variable: call it, or use " +
+                f"{ADDRESS_OF}({reference.name})"
+            )
+
+        ret:values.Variable = self._scope.variables[found]
+        self._checked.variables[reference] = ret
+
+        return ret
+
+    def _callee(self, node:ASTFunctionCall) -> Callee:
+        """
+        Bind a call to what it means.
+
+        Args:
+            node: the call
+
+        Returns:
+            what it means
+
+        Raises:
+            LookupError: when nothing has the name
+            ValueError: when what has it cannot be called like that
+        """
+        if (node not in self._checked.calls):
+            self._checked.calls[node] = self._bound_call(node)
+
+        ret:Callee = self._checked.calls[node]
+
+        return ret
+
+    def _bound_call(self, node:ASTFunctionCall) -> Callee:
+        """
+        Work out what a call means.
+
+        Args:
+            node: the call
+
+        Returns:
+            what it means
+
+        Raises:
+            LookupError: when nothing has the name
+            ValueError: when what has it cannot be called like that
+        """
+        word:str = node.name
+        ret:Callee = Callee(
+            kind=Kind.CONVERT,
+            type=word,
+            parameters=[],
+            convention=None,
+            address=None,
+        )
+        loaded:str = word.removeprefix(LOAD_START)
+        stored:str = word.removeprefix(STORE_START)
+
+        if (word in INTEGER_TYPES):
+            # What is converted may be of any type, so it states none.
+            _check_count(node, 1)
+        elif (word == ADDRESS_OF):
+            _check_count(node, 1)
+            self._check_addressed(node.arguments[0])
+            ret["kind"] = Kind.ADDRESS_OF
+            ret["type"] = self._pointer
+        elif ((word.startswith(LOAD_START)) and (loaded in INTEGER_TYPES)):
+            _check_count(node, 1)
+            ret["kind"] = Kind.LOAD
+            ret["type"] = loaded
+            ret["parameters"] = [self._pointer]
+        elif ((word.startswith(STORE_START)) and (stored in INTEGER_TYPES)):
+            _check_count(node, 2)
+            ret["kind"] = Kind.STORE
+            ret["type"] = stored
+            ret["parameters"] = [self._pointer, stored]
+        else:
+            ret = self._function_called(node)
+
+        return ret
+
+    def _check_addressed(self, node:ASTNode) -> None:
+        """
+        Refuse what has no address to take.
+
+        Args:
+            node: what was in address_of's brackets
+
+        Raises:
+            LookupError: when nothing has the name
+            ValueError: when it is no name, or is a local
+        """
+        if (not isinstance(node, ASTReference)):
+            raise ValueError(f"{ADDRESS_OF} takes a name and nothing else")
+
+        if (node.name in self._checked.locals):
+            raise ValueError(
+                f"{node.name} is a local, and may be only in a register"
+            )
+
+        if (self._scope.resolve(self._function.namespace, node.name) is None):
+            raise LookupError(f"{node.name!r} is not bound to an address")
+
+    def _function_called(self, node:ASTFunctionCall) -> Callee:
+        """
+        Bind a call to a function.
+
+        Args:
+            node: the call
+
+        Returns:
+            what it means
+
+        Raises:
+            LookupError: when nothing has the name
+            ValueError: when it is no function, or is given what it is not
+                        known to take
+        """
+        if (node.name in self._checked.locals):
+            raise ValueError(f"{node.name} is a local, and cannot be called")
+
+        found:str|None = self._scope.resolve(
+            self._function.namespace,
+            node.name,
+        )
+
+        if (found is None):
+            raise LookupError(f"{node.name!r} is not bound to an address")
+
+        if (found in self._scope.variables):
+            raise ValueError(f"{found} is a variable, and cannot be called")
+
+        declared:Declared|None = self._scope.functions.get(found)
+        signature:Signature = self._scope.signature_of_callee(declared)
+        parameters:list[str]|None = signature["parameters"]
+        convention:str|None = None
+
+        if (parameters is None):
+            if (len(node.arguments) > 0):
+                raise ValueError(
+                    f"What {found} takes is not known, so it cannot be " +
+                    "given anything: list args in its entry"
+                )
+
+            parameters = []
+
+        if (len(node.arguments) != len(parameters)):
+            raise ValueError(
+                f"{found} takes {len(parameters)} and is given " +
+                f"{len(node.arguments)}"
+            )
+
+        if (declared is not None):
+            convention = declared["convention"]
+
+        ret:Callee = Callee(
+            kind=Kind.CALL,
+            type=signature["result"],
+            parameters=parameters,
+            convention=convention,
+            address=self._scope.symbols[found],
+        )
+
+        return ret
+
+    def _arguments(self, node:ASTFunctionCall, callee:Callee) -> None:
+        """
+        Check what a call is given.
+
+        Args:
+            node: the call
+            callee: what it means
+
+        Raises:
+            ValueError: when one is not the type wanted
+        """
+        if (callee["kind"] == Kind.CONVERT):
+            converted:ASTNode = node.arguments[0]
+            found:str|None = self._natural(converted)
+
+            # Only numbers are of the type they are converted to.
+            if (found is None):
+                found = callee["type"]
+
+            self._value(converted, found)
+        else:
+            # An address_of states no parameters, as its name is not read.
+            for place, wanted in enumerate(callee["parameters"]):
+                self._value(node.arguments[place], wanted)
+
+def _check_count(node:ASTFunctionCall, count:int) -> None:
+    """
+    Refuse the wrong number of arguments.
+
+    Args:
+        node: the call
+        count: how many it takes
+
+    Raises:
+        ValueError: when it is given another number
+    """
+    if (len(node.arguments) != count):
+        raise ValueError(
+            f"{node.name} takes {count} and is given {len(node.arguments)}"
+        )
+
+def _joined(
+    first:set[str]|None,
+    second:set[str]|None,
+) -> set[str]|None:
+    """
+    Join what is sure at the end of two ways.
+
+    Args:
+        first: one way's, or None if it has no end
+        second: the other's
+
+    Returns:
+        what is sure after both, or None if neither has an end
+    """
+    ret:set[str]|None = None
+
+    if (first is None):
+        ret = second
+    elif (second is None):
+        ret = first
+    else:
+        ret = (first & second)
+
+    return ret

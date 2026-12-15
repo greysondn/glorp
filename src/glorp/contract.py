@@ -22,9 +22,11 @@ from glorp.address import (
     AddressRange,
 )
 from glorp.lexparse.ast import (
+    ASTFunctionDef,
     ASTInstruction,
     ASTReference,
 )
+from glorp.portable.checker import Checked
 
 Lookup = Callable[[ASTReference], Address]
 """
@@ -79,6 +81,23 @@ class InstructionSet(Protocol):
     """
     What an instruction's address is a multiple of.
     """
+
+    pointer_type:str
+    """
+    The portable type that holds an address.
+    """
+
+    def lower(self, checked:Checked) -> ASTFunctionDef:
+        """
+        Lower a checked portable body to a tree at the machine level.
+
+        Args:
+            checked: the body, which is left as it was
+
+        Returns:
+            a new function
+        """
+        ...
 
     def initial_state(self) -> Any:
         """

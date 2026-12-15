@@ -19,6 +19,7 @@ from glorp.contract import (
     Refer,
 )
 from glorp.isa.mips_i import (
+    compiler,
     definitions,
     hazards,
     registry,
@@ -33,7 +34,11 @@ from glorp.isa.mips_i.asm.operand import (
     WORD_BYTES,
 )
 from glorp.isa.mips_i.context.context import Context
-from glorp.lexparse.ast import ASTInstruction
+from glorp.lexparse.ast import (
+    ASTFunctionDef,
+    ASTInstruction,
+)
+from glorp.portable.checker import Checked
 
 NAME:str = "mips_i"
 """
@@ -43,6 +48,11 @@ The isa of MIPS I's instructions.
 BYTE_ORDERS:tuple[str, ...] = ("little", "big")
 """
 The ends a word can start from. The PlayStation's is little.
+"""
+
+POINTER_TYPE:str = "u32"
+"""
+The portable type that holds an address.
 """
 
 STOP:int = SpecialCode.BREAK
@@ -79,6 +89,7 @@ class InstructionSet:
         self.name:str = NAME
         self.alignment:int = WORD_BYTES
         self.byte_order:str = byte_order
+        self.pointer_type:str = POINTER_TYPE
 
         # Each back end's registry is its own to add to.
         self.registry:registry.Registry = definitions.make_registry()
@@ -94,6 +105,28 @@ class InstructionSet:
             None
         """
         ret:None = None
+
+        return ret
+
+    def lower(self, checked:Checked) -> ASTFunctionDef:
+        """
+        Lower a checked portable body to MIPS I.
+
+        Args:
+            checked: the body, which is left as it was
+
+        Returns:
+            a new function, all at the machine level
+
+        Raises:
+            NotImplementedError: when it needs what is not built
+            ValueError: when it cannot be MIPS I
+        """
+        ret:ASTFunctionDef = compiler.Compiler(
+            checked,
+            self.registry,
+            self.name,
+        ).lower()
 
         return ret
 

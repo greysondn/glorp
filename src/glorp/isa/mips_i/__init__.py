@@ -2,10 +2,11 @@
 The MIPS I instruction set: its registry, and the back end built on it.
 
 Built: addresses to and from fields, the registered instructions, encode,
-decode and the hazard check. Not built: lowering (compiler.py).
+decode, the hazard check and lowering from the portable level.
 """
 
 from . import (
+    compiler,
     definitions,
     hazards,
     instruction_set,
@@ -17,6 +18,7 @@ from .registry import Registry
 __all__ = [
     "InstructionSet",
     "Registry",
+    "compiler",
     "definitions",
     "hazards",
     "instruction_set",
