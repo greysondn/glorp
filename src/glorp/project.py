@@ -860,9 +860,16 @@ def release_of(
         LookupError: when they are none, or could be more than one
     """
     found:list[str] = []
+    known:set[str] = set()
+
+    for files in loader.releases.values():
+        known.update(files.values())
+
+    # Another project's files may be in the same build.
+    ours:set[str] = given & known
 
     for release, files in loader.releases.items():
-        if ((len(given) > 0) and (given <= set(files.values()))):
+        if ((len(ours) > 0) and (ours <= set(files.values()))):
             if (wanted in (None, release)):
                 found.append(release)
 

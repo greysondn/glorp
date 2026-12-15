@@ -1,0 +1,956 @@
+"""
+The patcher: one fold of patches over a game's files, in memory.
+
+Nothing here writes a file. A list of patches comes out the same given at
+once or one at a time, as each is checked against what is there when its
+turn comes. See docs/design.md, "How it is run".
+"""
+
+from collections.abc import (
+    Iterable,
+    Mapping,
+)
+from typing import (
+    Optional,
+    TypedDict,
+)
+
+from glorp import (
+    condition,
+    entries,
+    free_space,
+    image,
+    layout,
+    values,
+)
+from glorp.address import (
+    Address,
+    AddressRange,
+)
+from glorp.contract import InstructionSet
+from glorp.project import (
+    Patch,
+    Project,
+)
+
+VARIABLE:str = "variable"
+"""
+The kind of a write that sets a variable.
+"""
+
+FUNCTION:str = "function"
+"""
+The kind of a write that replaces a function.
+"""
+
+APPLIED:str = "applied"
+"""
+What became of a patch that wrote.
+"""
+
+UNCHANGED:str = "unchanged"
+"""
+What became of a patch that was already so.
+"""
+
+SKIPPED:str = "skipped"
+"""
+What became of a patch whose condition is never.
+"""
+
+
+class Written(TypedDict):
+    """
+    What one patch wrote: where, and never the bytes.
+
+    Keys:
+        patch: the project's name and the patch's
+        kind: a variable or a function
+        span: the addresses
+        place: the same in the files
+        runs: a function's runs of instructions
+        entered: its labels' addresses
+        was: what was code there in the user's copy
+    """
+
+    patch:str
+    kind:str
+    span:AddressRange
+    place:image.Place
+    runs:list[AddressRange]
+    entered:list[Address]
+    was:list[AddressRange]
+
+
+class Step(TypedDict):
+    """
+    What became of one patch.
+
+    Keys:
+        patch: the project's name and the patch's
+        release: the release it was read for
+        outcome: applied, unchanged or skipped
+        grade: the weakest free space its code was given, or None
+    """
+
+    patch:str
+    release:str
+    outcome:str
+    grade:str|None
+
+
+class State:
+    """
+    A game's files partway through being patched.
+    """
+
+    def __init__(
+        self,
+        originals:Mapping[str, bytes],
+        current:Optional[Mapping[str, bytes|bytearray]]=None,
+    ) -> None:
+        """
+        Start from some files.
+
+        Args:
+            originals: the files as they came, by checksum
+            current: the same as patched so far, or None if they are not
+        """
+        self.originals:Mapping[str, bytes] = originals
+        self.current:dict[str, bytearray] = {}
+        self.segments:list[image.Segment] = []
+        self.written:list[Written] = []
+        self.steps:list[Step] = []
+
+        for sha1, data in originals.items():
+            self.current[sha1] = bytearray(data)
+
+        if (current is not None):
+            for sha1, data in current.items():
+                self.current[sha1] = bytearray(data)
+
+    def copy(self) -> "State":
+        """
+        Make one that can be changed without changing this.
+
+        Returns:
+            the copy
+        """
+        ret:State = State(self.originals, self.current)
+        ret.segments.extend(self.segments)
+        ret.written.extend(self.written)
+        ret.steps.extend(self.steps)
+
+        return ret
+
+
+class Patcher:
+    """
+    Applies one project's patches to a state, all or none.
+    """
+
+    def __init__(self, project:Project, state:State) -> None:
+        """
+        Get ready to apply a project.
+
+        Args:
+            project: the project
+            state: what it goes over, which is not changed
+
+        Raises:
+            ValueError: when the two disagree about what is where
+        """
+        self._project:Project = project
+        self._isa:InstructionSet = project.platform.instruction_set
+        self._state:State = state.copy()
+
+        image.add_segments(self._state.segments, project.segments)
+
+        self._original:image.Image = image.Image(
+            self._state.originals,
+            self._state.segments,
+        )
+        self._current:image.Image = image.Image(
+            self._state.current,
+            self._state.segments,
+        )
+        self._jumps:list[tuple[Address, Address]]|None = None
+
+        self._check_known_entries()
+
+    def apply(self, chosen:Optional[Iterable[str]]=None) -> State:
+        """
+        Apply patches, in order.
+
+        Args:
+            chosen: their names in the order wanted, or None for all
+
+        Returns:
+            the new state. The one given is as it was.
+
+        Raises:
+            LookupError: when something needed is not to be had
+            NotImplementedError: when it needs what is not built
+            ValueError: when one cannot be applied, so that none is
+        """
+        for patch in self._chosen(chosen):
+            # What fails inside does not know which patch it was for.
+            try:
+                self._apply_one(patch)
+            except LookupError as error:
+                raise LookupError(f"{self._titled(patch)}: {error}") from error
+            except ValueError as error:
+                raise ValueError(f"{self._titled(patch)}: {error}") from error
+
+        ret:State = self._state
+
+        return ret
+
+    def _chosen(self, chosen:Iterable[str]|None) -> list[Patch]:
+        """
+        Find the patches asked for.
+
+        Args:
+            chosen: their names, or None for all
+
+        Returns:
+            the patches, in the order asked
+
+        Raises:
+            LookupError: when a name is not one
+        """
+        ret:list[Patch] = []
+        by_name:dict[str, Patch] = {}
+
+        for patch in self._project.patches:
+            by_name[patch["name"]] = patch
+
+        if (chosen is None):
+            ret.extend(self._project.patches)
+        else:
+            for name in chosen:
+                if (name not in by_name):
+                    raise LookupError(
+                        f"{self._project.title} has no patch {name!r}. It " +
+                        f"has {', '.join(by_name) or 'none'}"
+                    )
+
+                ret.append(by_name[name])
+
+        return ret
+
+    def _titled(self, patch:Patch) -> str:
+        """
+        Write a patch's name with its project's.
+
+        Args:
+            patch: the patch
+
+        Returns:
+            the two
+        """
+        ret:str = f"{self._project.title}: {patch['name']}"
+
+        return ret
+
+    def _apply_one(self, patch:Patch) -> None:
+        """
+        Apply one patch to the state.
+
+        Args:
+            patch: the patch
+
+        Raises:
+            ValueError: when its condition cannot be known from files
+        """
+        outcome:str = SKIPPED
+        grade:str|None = None
+        when:bool|None = condition.holds(patch["when"], condition.unknown)
+
+        if (when is None):
+            raise ValueError(
+                "its condition looks at memory, so it needs a running " +
+                "game and cannot be built into files"
+            )
+
+        if (when):
+            if (patch["variable"] is not None):
+                outcome = self._set_variable(patch, patch["variable"])
+            else:
+                outcome, grade = self._replace(patch, patch["function"])
+
+        if (outcome == APPLIED):
+            self._check_code()
+
+        self._state.steps.append(Step(
+            patch=self._titled(patch),
+            release=self._project.release,
+            outcome=outcome,
+            grade=grade,
+        ))
+
+    def _set_variable(self, patch:Patch, variable:values.Variable) -> str:
+        """
+        Set a variable.
+
+        Args:
+            patch: the patch
+            variable: the variable
+
+        Returns:
+            what became of it
+
+        Raises:
+            ValueError: when a guard does not hold or code is there
+        """
+        for guard in variable["guards"]:
+            allowed:bool|None = condition.holds(guard, condition.unknown)
+
+            if (allowed is None):
+                raise ValueError(
+                    f"{variable['name']}'s guard looks at memory, so it " +
+                    "needs a running game and cannot be built into files"
+                )
+
+            if (not allowed):
+                raise ValueError(
+                    f"{variable['name']}'s guard says it is never written"
+                )
+
+        span:AddressRange = variable["span"]
+        place:image.Place = self._place_of(span)
+
+        for other in self._state.written:
+            if ((other["kind"] == FUNCTION) and
+                (image.overlaps(place, other["place"]))):
+                raise ValueError(
+                    f"{span} is inside what {other['patch']} replaced"
+                )
+
+        code:bytes = self._value_of(patch, span)
+        record:Written = Written(
+            patch=self._titled(patch),
+            kind=VARIABLE,
+            span=span,
+            place=place,
+            runs=[],
+            entered=[],
+            was=[],
+        )
+        ret:str = self._write(record, code)
+
+        return ret
+
+    def _value_of(self, patch:Patch, span:AddressRange) -> bytes:
+        """
+        Find the bytes a variable is to be.
+
+        Args:
+            patch: the patch
+            span: the variable
+
+        Returns:
+            the bytes, from the user's copy for "original"
+
+        Raises:
+            LookupError: when the copy cannot be read there
+        """
+        found:bytes|None = patch["value"]
+
+        if (found is None):
+            found = self._original.read(span)
+
+        if (found is None):
+            raise LookupError(f"{span} of the user's copy cannot be read")
+
+        ret:bytes = found
+
+        return ret
+
+    def _replace(
+        self,
+        patch:Patch,
+        function:entries.Function,
+    ) -> tuple[str, str|None]:
+        """
+        Put a body over a function and fill what is left of it.
+
+        Args:
+            patch: the patch
+            function: the function
+
+        Returns:
+            what became of it, and the grade of any free space used
+
+        Raises:
+            ValueError: when it does not fit or cannot go there
+        """
+        extent:AddressRange = function["found"]
+        laid:layout.Layout = layout.Layout(
+            [self._isa],
+            self._project.symbols,
+            self._original.read,
+            self._current.read,
+        )
+        placed:layout.Placement = laid.add(
+            self._project.bodies[patch["body"]],
+            extent.start,
+            extent,
+        )
+        self._check_room(patch, extent, placed.span.length)
+
+        code:bytes = laid.build()[0]["code"]
+
+        if (len(code) < extent.length):
+            code += self._isa.fill(extent.length - len(code))
+
+        span:AddressRange = AddressRange(
+            extent.start,
+            extent.start.offset + len(code),
+        )
+        record:Written = Written(
+            patch=self._titled(patch),
+            kind=FUNCTION,
+            span=span,
+            place=self._place_of(span),
+            runs=placed.code_runs(),
+            entered=sorted(placed.labels.values(), key=_offset_of),
+            was=placed.found_code(),
+        )
+        outcome:str = UNCHANGED
+
+        if (not self._is_already(record, code)):
+            self._check_unwritten(record)
+            self._check_not_entered(function, span)
+            self._check_jumps_out(record, code)
+            outcome = self._write(record, code)
+
+        grade:str|None = None
+
+        if (span.end > extent.end):
+            used:free_space.Grade|None = free_space.weakest_used(
+                self._project.free,
+                AddressRange(extent.start.plus(extent.length), span.end),
+                patch["needs"],
+            )
+
+            if (used is not None):
+                grade = used.name.lower()
+
+        ret:tuple[str, str|None] = (outcome, grade)
+
+        return ret
+
+    def _check_room(
+        self,
+        patch:Patch,
+        extent:AddressRange,
+        length:int,
+    ) -> None:
+        """
+        Refuse a body that does not fit.
+
+        Args:
+            patch: the patch
+            extent: what it replaces
+            length: how long it is
+
+        Raises:
+            ValueError: when it does not, saying by how much
+        """
+        after:Address = extent.start.plus(extent.length)
+        needs:free_space.Grade = patch["needs"]
+        stretches:list[free_space.Free] = self._project.free
+        room:int = extent.length + free_space.room_after(
+            stretches,
+            after,
+            needs,
+        )
+
+        if (length > room):
+            message:str = (
+                f"{patch['body']} is {length} bytes and there is room for " +
+                f"{room}, so it is {length - room} bytes short. Room is the " +
+                "function and what is free directly after it, graded " +
+                f"{needs.name.lower()} or surer"
+            )
+
+            for weaker in sorted(free_space.Grade, reverse=True):
+                if (weaker < needs):
+                    more:int = free_space.room_after(stretches, after, weaker)
+
+                    if (extent.length + more >= length):
+                        message += (
+                            f". It would fit with accept: {weaker.name.lower()}"
+                        )
+                        break
+
+            raise ValueError(message)
+
+    def _is_already(self, record:Written, code:bytes) -> bool:
+        """
+        Say whether a function is replaced by just this already.
+
+        Args:
+            record: what would be written
+            code: its bytes
+
+        Returns:
+            True when it is
+        """
+        ret:bool = False
+
+        for other in self._state.written:
+            if ((other["kind"] == FUNCTION) and
+                (other["place"] == record["place"])):
+                ret = (self._current.read(record["span"]) == code)
+
+        return ret
+
+    def _check_unwritten(self, record:Written) -> None:
+        """
+        Refuse to replace what another patch wrote.
+
+        Args:
+            record: what would be written
+
+        Raises:
+            ValueError: when another is there
+        """
+        for other in self._state.written:
+            if (image.overlaps(record["place"], other["place"])):
+                raise ValueError(
+                    f"{record['span']} is already written by " +
+                    f"{other['patch']}. To change that, build again from " +
+                    "the originals without it"
+                )
+
+    def _check_known_entries(self) -> None:
+        """
+        Refuse a map that enters the middle of what is replaced already.
+
+        Raises:
+            ValueError: when it does
+        """
+        for written in self._state.written:
+            if (written["kind"] == FUNCTION):
+                for address, where in self._entry_points():
+                    if (_is_inside(address, written["span"])):
+                        raise ValueError(
+                            f"{where} is entered at {address}, inside " +
+                            f"what {written['patch']} replaced"
+                        )
+
+    def _entry_points(self) -> list[tuple[Address, str]]:
+        """
+        List the places the map says are entered.
+
+        Returns:
+            each and where that is written
+        """
+        ret:list[tuple[Address, str]] = []
+
+        for function in self._project.functions:
+            if (function["found"] is not None):
+                ret.append((function["found"].start, function["where"]))
+
+        for annotation in self._project.annotations:
+            if (annotation["kind"] in ("inner_entry", "no_return")):
+                ret.append((annotation["span"].start, annotation["where"]))
+
+        return ret
+
+    def _check_not_entered(
+        self,
+        function:entries.Function,
+        span:AddressRange,
+    ) -> None:
+        """
+        Refuse to write over a place that is entered from outside.
+
+        Args:
+            function: the function being replaced
+            span: all that would be written
+
+        Raises:
+            ValueError: when there is one, saying how it is known
+        """
+        faults:list[str] = []
+        known:list[tuple[Address, str]] = self._entry_points()
+        known.extend(self._table_targets(function, span))
+
+        for address, where in known:
+            if (_is_inside(address, span)):
+                faults.append(f"{where} enters at {address}")
+
+        for source, target in self._jumps_into(span):
+            if (not self._is_data(source)):
+                faults.append(
+                    f"the jump or branch at {source} enters at {target} " +
+                    "(if that is data, say inline_data there)"
+                )
+
+        if (len(faults) > 0):
+            raise ValueError(
+                f"{span} is entered in the middle, so it cannot be " +
+                "replaced whole: " + "; ".join(faults)
+            )
+
+    def _table_targets(
+        self,
+        function:entries.Function,
+        span:AddressRange,
+    ) -> list[tuple[Address, str]]:
+        """
+        Read where the jump tables that outlive a function point.
+
+        Args:
+            function: the function being replaced
+            span: all that would be written
+
+        Returns:
+            each target and which table's it is
+
+        Raises:
+            LookupError: when a table cannot be read
+        """
+        ret:list[tuple[Address, str]] = []
+        width:int = self._project.platform.pointer_bytes
+
+        for table in self._project.annotations:
+            place:AddressRange = table["span"]
+
+            if (
+                (table["kind"] == "jump_table") and
+                (table["owner"] != function["symbol"]) and
+                (not place.overlaps(span))
+            ):
+                held:bytes|None = self._current.read(place)
+
+                if (held is None):
+                    raise LookupError(
+                        f"{table['where']} cannot be read, and may point " +
+                        "into what is being replaced"
+                    )
+
+                for start in range(0, len(held), width):
+                    number:int = int.from_bytes(
+                        held[start:start + width],
+                        self._isa.byte_order,
+                    )
+                    ret.append((
+                        Address(place.start.space, None, number),
+                        table["where"],
+                    ))
+
+        return ret
+
+    def _jumps_into(
+        self,
+        span:AddressRange,
+    ) -> list[tuple[Address, Address]]:
+        """
+        List the direct jumps into a range from outside it, as it now is.
+
+        Args:
+            span: the range
+
+        Returns:
+            each one's address and target
+        """
+        runs:list[AddressRange] = []
+        ret:list[tuple[Address, Address]] = []
+
+        # The whole game is looked through once, then only what changed.
+        if (self._jumps is None):
+            spans:list[AddressRange] = []
+
+            for segment in self._state.segments:
+                spans.append(segment["span"])
+
+            self._jumps = self._isa.direct_targets(spans, self._original.read)
+
+        for written in self._state.written:
+            if (written["kind"] == FUNCTION):
+                runs.extend(written["runs"])
+            else:
+                runs.append(self._words_of(written["span"]))
+
+        for source, target in self._jumps:
+            if (_enters(source, target, span)):
+                if (not self._is_written(source)):
+                    ret.append((source, target))
+
+        for source, target in self._isa.direct_targets(
+            runs,
+            self._current.read,
+        ):
+            if (_enters(source, target, span)):
+                ret.append((source, target))
+
+        return ret
+
+    def _words_of(self, span:AddressRange) -> AddressRange:
+        """
+        Widen a range to whole instructions.
+
+        Args:
+            span: the range
+
+        Returns:
+            the widened one
+        """
+        size:int = self._isa.alignment
+        start:Address = span.start.plus(-(span.start.offset % size))
+        end:int = span.end + ((-span.end) % size)
+        ret:AddressRange = AddressRange(start, end)
+
+        return ret
+
+    def _is_written(self, address:Address) -> bool:
+        """
+        Say whether a word has been patched.
+
+        Args:
+            address: the word
+
+        Returns:
+            True when some of it has
+        """
+        ret:bool = False
+        word:AddressRange = AddressRange(
+            address,
+            address.offset + self._isa.alignment,
+        )
+        place:image.Place|None = self._original.place_of(word)
+
+        if (place is not None):
+            for written in self._state.written:
+                if (image.overlaps(place, written["place"])):
+                    ret = True
+
+        return ret
+
+    def _is_data(self, address:Address) -> bool:
+        """
+        Say whether the map says a word is not an instruction.
+
+        Args:
+            address: the word
+
+        Returns:
+            True when it does
+        """
+        ret:bool = False
+
+        for annotation in self._project.annotations:
+            if (annotation["kind"] in ("inline_data", "jump_table")):
+                if (annotation["span"].contains(address)):
+                    ret = True
+
+        return ret
+
+    def _check_jumps_out(self, record:Written, code:bytes) -> None:
+        """
+        Refuse a body that jumps into the middle of another replaced one.
+
+        Args:
+            record: the body
+            code: its bytes
+
+        Raises:
+            ValueError: when it does
+        """
+        built:layout.Memory = layout.Memory(
+            [layout.Emitted(address=record["span"].start, code=code)],
+            None,
+        )
+
+        for source, target in self._isa.direct_targets(
+            record["runs"],
+            built.read,
+        ):
+            for other in self._state.written:
+                if ((other["kind"] == FUNCTION) and
+                    (_is_inside(target, other["span"]))):
+                    raise ValueError(
+                        f"the jump at {source} goes to {target}, inside " +
+                        f"what {other['patch']} replaced"
+                    )
+
+    def _place_of(self, span:AddressRange) -> image.Place:
+        """
+        Find where a range is in the files given.
+
+        Args:
+            span: the range
+
+        Returns:
+            its place
+
+        Raises:
+            LookupError: when it is not in them
+        """
+        found:image.Place|None = self._current.place_of(span)
+
+        if (found is None):
+            raise LookupError(
+                f"{span} is in no file, as RAM the game fills when it runs " +
+                "is not, so it cannot be built into files"
+            )
+
+        if (found["sha1"] not in self._state.current):
+            raise LookupError(
+                f"{span} is in the file with SHA-1 {found['sha1']}, which " +
+                "was not given"
+            )
+
+        if (found["end"] > len(self._state.current[found["sha1"]])):
+            raise LookupError(f"{span} runs off the end of its file")
+
+        ret:image.Place = found
+
+        return ret
+
+    def _write(self, record:Written, code:bytes) -> str:
+        """
+        Write into the state's copy and note who did.
+
+        Args:
+            record: what is written
+            code: the bytes
+
+        Returns:
+            what became of it
+        """
+        place:image.Place = record["place"]
+        data:bytearray = self._state.current[place["sha1"]]
+        held:bytes = bytes(data[place["start"]:place["end"]])
+        ret:str = APPLIED
+
+        if ((record in self._state.written) and (held == code)):
+            ret = UNCHANGED
+        else:
+            data[place["start"]:place["end"]] = code
+
+            if (record not in self._state.written):
+                self._state.written.append(record)
+
+        return ret
+
+    def _check_code(self) -> None:
+        """
+        Check all that was replaced against memory as it now is.
+
+        Raises:
+            ValueError: when a processor's rule is broken
+        """
+        faults:list[str] = []
+
+        for written in self._state.written:
+            if (written["kind"] == FUNCTION):
+                for problem in layout.new_problems(
+                    self._isa,
+                    written["runs"],
+                    written["entered"],
+                    self._current.read,
+                    written["was"],
+                    self._original.read,
+                ):
+                    faults.append(f"{written['patch']}: {problem['message']}")
+
+        if (len(faults) > 0):
+            raise ValueError("\n".join(faults))
+
+def _offset_of(address:Address) -> int:
+    """
+    Give what addresses are sorted by.
+
+    Args:
+        address: the address
+
+    Returns:
+        its number
+    """
+    ret:int = address.offset
+
+    return ret
+
+def _shares_bank(first:Address, second:Address) -> bool:
+    """
+    Say whether two could be loaded as one, so that a number means both.
+
+    Args:
+        first: one address
+        second: the other
+
+    Returns:
+        True unless they are in two different banks
+    """
+    ret:bool = (
+        (first.bank is None) or
+        (second.bank is None) or
+        (first.bank == second.bank)
+    )
+
+    return ret
+
+def _is_within(address:Address, span:AddressRange) -> bool:
+    """
+    Say whether a number is in a range.
+
+    Args:
+        address: the address
+        span: the range
+
+    Returns:
+        True when it is
+    """
+    ret:bool = (
+        (address.offset >= span.start.offset) and
+        (address.offset < span.end)
+    )
+
+    return ret
+
+def _is_inside(address:Address, span:AddressRange) -> bool:
+    """
+    Say whether an address may be past a range's first byte and in it.
+
+    Code in no bank can jump into one, so a bank left out matches any.
+
+    Args:
+        address: the address
+        span: the range
+
+    Returns:
+        True when it may be
+    """
+    ret:bool = (
+        (address.space == span.start.space) and
+        (_shares_bank(address, span.start)) and
+        (_is_within(address, span)) and
+        (address.offset != span.start.offset)
+    )
+
+    return ret
+
+def _enters(source:Address, target:Address, span:AddressRange) -> bool:
+    """
+    Say whether a jump goes into the middle of a range from outside it.
+
+    Args:
+        source: the jump
+        target: where it goes
+        span: the range
+
+    Returns:
+        True when it does
+    """
+    from_outside:bool = (
+        (not _shares_bank(source, span.start)) or
+        (not _is_within(source, span))
+    )
+    ret:bool = ((from_outside) and (_is_inside(target, span)))
+
+    return ret

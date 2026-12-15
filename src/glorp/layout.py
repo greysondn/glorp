@@ -10,6 +10,7 @@ import bisect
 import collections
 import functools
 from collections.abc import (
+    Collection,
     Hashable,
     Iterable,
     Mapping,
@@ -388,6 +389,7 @@ class Layout:
         instruction_sets:Iterable[InstructionSet],
         symbols:Optional[Mapping[str, Address]]=None,
         read_source:Optional[Read]=None,
+        read_current:Optional[Read]=None,
     ) -> None:
         """
         Make an empty layout.
@@ -396,10 +398,17 @@ class Layout:
             instruction_sets: the processors functions may be for
             symbols: where names already are, as source writes them
             read_source: reads the user's own copy
+            read_current: reads what the functions land in, where that
+                          has been patched since, or None for that copy
         """
         self.placements:list[Placement] = []
         self._symbols:dict[str, Address] = {}
         self._read_source:Read|None = read_source
+        self._read_current:Read|None = read_current
+
+        if (read_current is None):
+            self._read_current = read_source
+
         self._by_name:dict[str, Placement] = {}
         self._instruction_sets:dict[str, InstructionSet] = {}
 
@@ -490,7 +499,7 @@ class Layout:
             ))
 
         # All are encoded first, as each is seen by its neighbours' checks.
-        read:Read = Memory(ret, self._read_source).read
+        read:Read = Memory(ret, self._read_current).read
         faults:list[str] = []
 
         for placement in self.placements:
@@ -718,57 +727,100 @@ class Layout:
         Returns:
             the problems that are ours
         """
-        ret:list[Problem] = []
-        problems:list[Problem] = placement.instruction_set.check(
+        ret:list[Problem] = new_problems(
+            placement.instruction_set,
             placement.code_runs(),
             list(placement.labels.values()),
             read,
-        )
-        excused:collections.Counter[Hashable] = collections.Counter()
-
-        # The game's own code is right as found. It is only read if needed.
-        if ((len(problems) > 0) and (placement.found is not None)):
-            excused = self._as_found(placement)
-
-        for problem in problems:
-            if (excused[problem["key"]] > 0):
-                excused[problem["key"]] -= 1
-            else:
-                ret.append(problem)
-
-        return ret
-
-    def _as_found(
-        self,
-        placement:Placement,
-    ) -> collections.Counter[Hashable]:
-        """
-        Count the rules that the user's copy of a function already breaks.
-
-        Args:
-            placement: the function, which says where it was found
-
-        Returns:
-            how many times each is broken
-
-        Raises:
-            LookupError: when the copy cannot be read there
-        """
-        ret:collections.Counter[Hashable] = collections.Counter()
-
-        # Without it every excuse would be lost, so say so.
-        self._copy_of(placement.found)
-
-        original:list[Problem] = placement.instruction_set.check(
             placement.found_code(),
-            (),
             self._read_source,
         )
 
-        for problem in original:
-            ret[problem["key"]] += 1
-
         return ret
+
+def new_problems(
+    instruction_set:InstructionSet,
+    code:list[AddressRange],
+    entered:Collection[Address],
+    read:Read,
+    was:list[AddressRange],
+    read_source:Read|None,
+) -> list[Problem]:
+    """
+    Find the broken rules that the user's copy does not already break.
+
+    Args:
+        instruction_set: the processor
+        code: the runs of instructions
+        entered: places in them known to be jumped to
+        read: reads memory as it will be
+        was: what was code there in the user's copy, if anything was
+        read_source: reads that copy, or None
+
+    Returns:
+        the problems that are ours
+
+    Raises:
+        LookupError: when the copy is needed and cannot be read
+    """
+    ret:list[Problem] = []
+    problems:list[Problem] = instruction_set.check(code, entered, read)
+    excused:collections.Counter[Hashable] = collections.Counter()
+
+    # The game's own code is right as found. It is only read if needed.
+    if ((len(problems) > 0) and (len(was) > 0)):
+        excused = _as_found(instruction_set, was, read_source)
+
+    for problem in problems:
+        if (excused[problem["key"]] > 0):
+            excused[problem["key"]] -= 1
+        else:
+            ret.append(problem)
+
+    return ret
+
+def _as_found(
+    instruction_set:InstructionSet,
+    was:list[AddressRange],
+    read_source:Read|None,
+) -> collections.Counter[Hashable]:
+    """
+    Count the rules that the user's copy already breaks.
+
+    Args:
+        instruction_set: the processor
+        was: what is code in that copy
+        read_source: reads it
+
+    Returns:
+        how many times each is broken
+
+    Raises:
+        LookupError: when it cannot be read there
+    """
+    ret:collections.Counter[Hashable] = collections.Counter()
+
+    # Without it every excuse would be lost, so say so.
+    for run in was:
+        found:bytes|None = None
+
+        if (read_source is not None):
+            found = read_source(run)
+
+        if (found is None):
+            raise LookupError(
+                f"{run} of the user's own copy is needed and cannot be read"
+            )
+
+        if (len(found) != run.length):
+            raise LookupError(f"Only {len(found)} bytes of {run} were read")
+
+    original:list[Problem] = instruction_set.check(was, (), read_source)
+
+    for problem in original:
+        ret[problem["key"]] += 1
+
+    return ret
 
 def _check_movable(placement:Placement) -> None:
     """
