@@ -13,5 +13,7 @@ The intermediate language, which is built for MIPS I and the 65816 (decode,
 print, parse, lower, lay out and encode), is in
 [docs/intermediate-language.md](docs/intermediate-language.md), and what is
 still to be decided is in [docs/plan-review.md](docs/plan-review.md).
+Where the work stands, the known bugs and what comes next are in
+[docs/handoff.md](docs/handoff.md).
 
 Glorp - becasue "wRECked" was taken and I'm into digestive onomatopoeia.
