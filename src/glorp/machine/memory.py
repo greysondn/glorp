@@ -3,8 +3,9 @@ Memory maps: what lives at which address of a machine, and what mirrors
 what.
 
 A map here is a flat list of regions, which is enough for the NES and the
-Game Boy. A region's end is exclusive: one past its last address. The SNES's map depends on the cartridge and has banks, so it has
-its own translation functions in glorp.snes.memory.
+Game Boy. A region's end is exclusive: one past its last address. The
+SNES's map depends on the cartridge and has banks, so it has its own
+translation functions in glorp.snes.memory.
 """
 
 from enum import Enum

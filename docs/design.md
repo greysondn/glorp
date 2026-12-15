@@ -43,8 +43,8 @@ what keeps the code small:
   a symbol table. It does not need to understand the code it points at.
 
 The compiler that was started is the first job. The README's "repointing" is
-the second. The shared part, the descriptors and the lookup that binds a name to
-one, is the centre of gravity, and it is what is least built.
+the second. The shared part, the descriptors and the lookup that binds a name
+to one, is the centre of gravity, and it is what is least built.
 
 ### The legal line
 
@@ -343,9 +343,9 @@ One instruction class reads a definition and deals with state.
   added later.
 
 The instruction set tables in `glorp.isa` are the opcode data the
-definitions will be built on. **Built:** the tables, the MIPS I operand definitions
-(their `emit` is a stub) and some SNES assembler helpers. **Not built:**
-the registries.
+definitions will be built on. **Built:** the tables, the MIPS I operand
+definitions (their `emit` is a stub) and some SNES assembler helpers.
+**Not built:** the registries.
 
 Keep the three populations apart: functions known to the registry (data),
 instruction definitions (added by each processor's package) and the machines
