@@ -17,9 +17,21 @@ on [data-formats.md](data-formats.md).
 ## What glorp is for
 
 Glorp reads, rewrites and relocates the code and data of classic games. It
-was started for cartridge systems before the Switch, and the first target is
-the SNES. The PlayStation is the first deliberately awkward case: there the
-first job is only to change what is currently in RAM on a running machine.
+was started for cartridge systems before the Switch.
+
+### How the plan got here
+
+Glorp began as a toolkit for bringing games from various platforms to the
+SNES, so the first plan was SNES first. Then PlayStation code needed editing,
+MIPS was rolled in, and the work moved to it. These notes were gathered over
+five sessions across that change, so where an older passage reads as SNES
+first, this is the order that holds:
+
+**Decided.** **MIPS I is the first back end, and the 65816 is the second.**
+Both are wanted and both will be used. MIPS goes first because it is simpler
+and proves the basic toolchain. The 65816 then proves the parts MIPS leaves
+dark. On the PlayStation the first output is a change to what is in RAM on a
+running machine.
 
 It does two jobs that share a core, and keeping them apart in the mind is
 what keeps the code small:
@@ -466,9 +478,6 @@ the registry adds it.
 
 ## What processors share, and what they do not
 
-**Under review ([decision 2](plan-review.md#decisions-needed)):**
-this argues from MIPS being first, which is not agreed.
-
 **Decided.** One back end is built, completely and concretely, before
 anything is lifted out of it. A shared base written from one example has the
 wrong shape, and the second processor is what shows where the seam is.
@@ -519,11 +528,8 @@ address needs an index; anything reached by name needs a map.
 
 ## First target: MIPS
 
-**Proposed.** The design above leads with the SNES. This section records a
-narrower scoping that was worked out for modding a MIPS game, so it can be
-confirmed or dropped: it is not agreed that MIPS comes first, and it
-overlaps what is said under the PlayStation above ("the code that emits MIPS
-can come second").
+**Decided:** MIPS I is first (see "How the plan got here"). **Proposed:**
+the scoping below, which was worked out for modding a MIPS game.
 
 If MIPS is the only target at first, most of the machinery is not needed yet:
 
@@ -711,8 +717,9 @@ then a write, and something may change in between. A transport says which of
 the two it is, and callers that care ask.
 
 The PlayStation is a special case in another way. It runs code out of RAM, so
-writing code is possible, but the first need is to alter what is already in
-RAM. The code that emits MIPS can come second.
+writing code is possible, and the first need is to alter what is already in
+RAM. So the first MIPS back end writes into RAM through a transport, and
+rebuilding a disc image is not part of proving the toolchain.
 
 ## What is known about memory
 
@@ -923,7 +930,8 @@ There are two kinds of work and they cost very different amounts:
 
 - **SNES to SNES.** No change of processor, picture hardware or sound
   hardware. How hard it is depends almost entirely on how well the game's
-  data is understood. This is the first target.
+  data is understood. Of the two kinds this is done first, once the 65816
+  back end exists.
 - **Another machine to SNES.** Translating the code gets the game's *logic*
   and nothing else. Pictures and sound are rewritten whatever the processor,
   because every machine has its own tile format, palette depth, sprite limits
@@ -937,15 +945,41 @@ that line falls for processors with 32-bit registers on a 16-bit bus (the
 whether the translator is limited by register width or by bus width, and a
 small trial on a real routine will answer it better than argument.
 
-**Under review ([decision 10](plan-review.md#decisions-needed)):**
-the driver named below is a game's code.
-
 **Sound is the main limit,** more than graphics. The SNES sound system is
 a sequencer-style sample player, so another machine's sound chip has to be
-imitated by code running on the SPC700. The plan is to reuse the existing NES
-sound-chip imitation (the one in *Super Mario All-Stars*) for NES and Game
-Boy games, and to write the Game Boy's wave channel as new work. The details
-belong in the game notes, once measured.
+imitated by code running on the SPC700.
+
+**Decided:** use `snesai`'s drivers, as a cross-platform porting tool for
+NES and Game Boy / Game Boy Color games. They are generated from first
+principles and hold no game's code or data. As they stand:
+
+- there are two SPC700 programs, one per source console, over one design.
+  The transport, upload, sample encoder, table writer and main loop shape
+  are shared. Register decoding, the sequencer and the Game Boy's wave
+  channel are each console's own;
+- each has been proved on one game (Excitebike, Frogger);
+- NES sample playback (DMC) is not built, channel status cannot be read
+  back on either, and the mixers are approximations;
+- they are assembled with asar, and the builders import `snesai`'s NES image
+  builder, which has to be cut away when they are ported.
+
+### What comes from snesai
+
+**Decided.** `snesai` has working translators and the tools around them. A
+piece is brought into glorp **when it generalizes**. Otherwise it stays
+where it is and is used as a reference. Nothing is ported ahead of need.
+
+| Piece | Standing |
+|---|---|
+| Sound drivers, their transport and comparison tools | keep |
+| 65816 cycle-counting interpreter | likely keep, as a test oracle |
+| 65816 assembler's branch relaxation | reference: it is one bank, with fixed widths |
+| SM83 flag liveness, register mapping, differential tests | likely keep, behind the translation rules |
+| NES patch-the-sites method | reference, as translation's identity rule |
+| Per-game site tables and shims | reference |
+
+Everything but the first row is a first reading, to be checked against "does
+it generalize" when the piece is needed.
 
 ## Reading code: operations and decoding state
 
@@ -1208,7 +1242,8 @@ For now, and each can be added when something needs it:
   Step 2, assembly wrapped in Python, is wanted first;
 - more than one calling convention per processor beyond naming the field;
 - a mirror model that holds every byte as an object;
-- generating code for any machine other than the SNES.
+- generating code for any processor other than MIPS I and the 65816 (and
+  the SPC700 code of the sound driver).
 
 ## Still open
 
@@ -1229,8 +1264,6 @@ For now, and each can be added when something needs it:
 - How timing padding is emitted, and how a checkpoint list is verified.
 - Register shims: a registry keyed by source and target, or one-off; one per
   game, or parameterised quirks.
-- Whether MIPS is the first back end written, or still second to the SNES
-  (see "First target: MIPS").
 - Where the author's typing order of a field's arguments is kept, since it
   differs from the order in the word (see "How a MIPS I instruction is put
   together").

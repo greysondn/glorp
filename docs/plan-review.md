@@ -7,27 +7,6 @@ here. When this page is empty, delete the page.
 
 ## Decisions needed
 
-### 2. Which back end is first?
-
-"What glorp is for", "The larger project" and "Left out on purpose" say
-SNES. "What processors share" is marked decided and argues from MIPS being
-first. "First target: MIPS" says that is not agreed.
-
-**Recommend:** the 65816. The stated first product is SNES to SNES, and MIPS
-by design leaves dark the things most likely to break the language (variable
-length, mode state, banks, relaxation). The MIPS decisions stay valid for
-when it comes. Choose MIPS if the Spyro work is what will really be used
-first.
-
-### 3. What happens to snesai's translators?
-
-They are not mentioned in the plan, and they already have a 65816 assembler
-with relaxation, a cycle-counting interpreter, disassemblers, liveness, an
-SM83 translator with differential tests, and sound drivers.
-
-**Recommend:** glorp becomes their home. Port a piece when a milestone needs
-it, restyled and behind the language, and use snesai's output as the oracle.
-
 ### 4. What does the timing contract promise?
 
 "An unaudited function is safe" by eating cycles does not hold in general:
@@ -84,29 +63,22 @@ starts there). `machine.memory.MemoryRegion` is inclusive, and is built.
 **Recommend:** exclusive in files and code, changing `MemoryRegion` in its
 own commit.
 
-### 10. Where does NES sound come from?
-
-The design reuses the driver inside *Super Mario All-Stars*, which is a
-game's code and so meets the legal line. snesai has since built an NES
-driver from first principles, with no game data.
-
-**Recommend:** snesai's driver.
-
 ## Holes that need design, after those
 
 | Hole | Why it matters | Needed by |
 |---|---|---|
 | Identity of the input image | every address is wrong on another revision; functions have no `versions` | M3 |
-| One address type (space, bank, offset) | files use bare integers; translation has two machines at once | M2 |
+| One address type (space, bank, offset) | files use bare integers, PS1 addresses have three segments (KUSEG, KSEG0, KSEG1), translation has two machines at once | M2 |
 | Output | no patch format, checksum fix-up, ROM growth or bank allocation | M3 |
 | How a person runs it | no project file, command or order of loading | M3 |
-| Data references | moving code misses pointers held in data, which the graph never sees | M4 |
+| Data references | moving code misses pointers held in data, which the graph never sees | M6 |
 | Free-space grades in the file | the design requires grades and the format has only `free` | M3 |
-| Annotations: no return, inner entry | inline-table jump engines never return after the call | M2 |
+| Annotations: no return, inner entry | inline-table jump engines never return after the call; `replace` must know inner entries | M3 |
 | Interrupts | who may clobber what, re-entry, widths on entry | M5 |
-| Feasibility gate | "can outrun the original" is false for measured double-speed GBC games; load decides | M5 |
-| MIPS load delay and HI/LO hazards | only branch delay slots are in the plan | MIPS |
-| MIPS code fields | SYSCALL, BREAK and COPz have fields outside the "closed" vocabulary, so decoding them loses bits | MIPS |
+| Writing live PS1 code | the instruction cache can hold the old code, the write can land mid-execution, and overlays reuse addresses | M3 |
+| Feasibility gate | "can outrun the original" is false for measured double-speed GBC games; load decides | M7 |
+| MIPS load delay and HI/LO hazards | only branch delay slots are in the plan | M2 |
+| MIPS code fields | SYSCALL, BREAK and COPz have fields outside the "closed" vocabulary, so decoding them loses bits | M2 |
 | Patch shape | the example names no variable, and calls its condition a guard | M3 |
 
 ## Where the code differs from the plan
@@ -130,16 +102,18 @@ beside `isa.w65816`, against "one table".
 
 ## Order of work
 
-**Proposed**, assuming the recommendations. Each milestone ends in a test.
+**Decided:** MIPS I, then the 65816. **Proposed:** the milestones. Each one
+ends in a test.
 
 | | Milestone | Done when |
 |---|---|---|
 | M0 | Repair the front end | every front-end row above has a passing test |
 | M1 | Nodes, printer, parser for the machine level | print and parse round-trips |
-| M2 | 65816 registry, decode, encode, layout | a function rebuilds byte-identical; `snes.compiler`'s table is gone |
-| M3 | Map loader, resolver, `use` and `replace` | a hand-written body runs in a SNES game in place |
-| M4 | Repoint | a moved function's recorded run stays in step |
-| M5 | Translation, 6502 and then SM83 | matches snesai's Excitebike, then Frogger |
-| M6 | Portable level, lowering | an M3 body rewritten as portable behaves the same |
+| M2 | MIPS I registry, decode, encode, layout | a function rebuilds byte-identical |
+| M3 | Map loader, resolver, `use`, `replace`, RAM transport | a hand-written body runs in a PS1 game |
+| M4 | Portable level, lowering to MIPS I | an M3 body rewritten as portable behaves the same |
+| M5 | The 65816 through the same interfaces | a body runs in a SNES game; `snes.compiler`'s table is gone |
+| M6 | Repoint | a moved function's recorded run stays in step |
+| M7 | Translation and sound, 6502 and then SM83 | matches snesai's Excitebike, then Frogger |
 
-The compiler rows above are not repaired in M0: M2 replaces that code.
+The SNES rows above are not repaired in M0: M5 replaces that code.
