@@ -1,0 +1,485 @@
+"""
+Tests of bodies patched into a made-up SNES game with the command.
+
+M5 is done when a body runs in a SNES game. It runs here on the tests' own
+trace. Every address, name and instruction is invented.
+"""
+
+import pathlib
+from typing import Any
+
+import pytest
+
+from ... import context
+from .. import (
+    cli_test,
+    w65816_trace,
+)
+
+glorp = context.glorp
+
+MAIN:int = 0x808000
+"""
+Where the game's first function is.
+"""
+
+DOUBLED:int = 0x808200
+"""
+Where the one called by jsr is.
+"""
+
+BUMPED:int = 0x808400
+"""
+Where the one called by jsl is.
+"""
+
+AFTER_PLP:int = 0x808019
+"""
+Where main's widths are only known by being said.
+"""
+
+SEEN:int = 0x7E0010
+"""
+Where the game's variable is.
+"""
+
+RETURN_TO:int = 0x80F004
+"""
+Where a trace's caller is.
+"""
+
+SPAN:int = 0x100
+"""
+How long each function is, with what pads it.
+"""
+
+ORIGINAL:str = """
+def main():
+    asm.php()
+    asm.rep(imm8(0x30))
+    asm.lda(imm16(0x1234))
+    asm.jsr(absolute(doubled))
+    asm.sep(imm8(0x20))
+    asm.jsl(long(bumped))
+    asm.rep(imm8(0x20))
+    asm.and_(imm16(0xFF))
+    asm.sta(long(seen))
+    asm.plp()
+    asm.assume(m(1))
+    asm.lda(imm8(5))
+    asm.rts()
+
+def doubled():
+    asm.asl(reg.a)
+    asm.rts()
+
+def bumped():
+    asm.clc()
+    asm.adc(imm8(1))
+    asm.rtl()
+"""
+"""
+The whole game.
+"""
+
+BODIES:str = """
+def twice(value:u16) -> u16:
+    return value + value
+
+def by_more():
+    asm.clc()
+    asm.adc(imm8(2))
+    asm.rtl()
+
+def rewritten():
+    total:u16 = doubled(0x1234)
+    seen = u16(bumped(u8(total)))
+"""
+"""
+What is put in it: portable, machine, and portable that calls both.
+"""
+
+MAP:str = """
+meta:
+    game: made up
+    platform: snes
+    versions:
+        usa:
+            files:
+                main: {sha1}
+variables:
+    -   name: seen
+        namespace: main
+        address: 0x7E0010
+        length: 2
+functions:
+    -   name: main
+        namespace: main
+        address: 0x808000
+        length: 0x100
+        convention: jsr
+    -   name: doubled
+        namespace: main
+        address: 0x008200
+        length: 0x100
+        convention: jsr
+        args:
+            - {{name: value, length: 2}}
+        returns: {{length: 2}}
+    -   name: bumped
+        namespace: main
+        address: 0x808400
+        length: 0x100
+        convention: jsl
+        args:
+            - {{name: value, length: 1}}
+        returns: {{length: 1}}
+annotations:
+{said}
+"""
+"""
+Its map, with a mirror as a person would paste one.
+"""
+
+SAID:str = """
+    - {address: 0x808019, kind: entry_state, state: {m: 1}}
+    - {address: 0x808200, kind: entry_state, state: {m: 0, x: 0}}
+    - {address: 0x808400, kind: entry_state, state: {m: 1, x: 0}}
+"""
+"""
+What is said of the widths.
+"""
+
+PORTABLE_PATCH:str = (
+    "    - {name: twice, what: 'main::doubled', to: 'main::twice'}\n"
+)
+"""
+A portable body over the function called by jsr.
+"""
+
+MACHINE_PATCH:str = (
+    "    - {name: more, what: 'main::bumped', to: 'main::by_more'}\n"
+)
+"""
+A machine body over the function called by jsl.
+"""
+
+CALLING_PATCH:str = (
+    "    - {name: again, what: 'main::main', to: 'main::rewritten'}\n"
+)
+"""
+A portable body over the function that calls both.
+"""
+
+
+def cartridge(map_mode:int=0x20) -> bytes:
+    """
+    Make the game's image.
+
+    Args:
+        map_mode: what its header says of how it is wired
+
+    Returns:
+        one bank of LoROM
+    """
+    tree:Any = glorp.lexparse.Parser().parse(
+        glorp.lexparse.Lexer().tokenize(ORIGINAL),
+        namespace="main",
+        main_isa="w65816",
+    )
+    isa:Any = glorp.snes.platform.Platform().instruction_set
+    symbols:dict[str, Any] = {
+        "main.seen": glorp.address.Address("snes", None, SEEN),
+        "main.doubled": glorp.address.Address("snes", None, DOUBLED),
+        "main.bumped": glorp.address.Address("snes", None, BUMPED),
+    }
+    image:bytearray = bytearray(b"\xdb" * 0x8000)
+    entries:tuple[tuple[int, dict[str, int]|None], ...] = (
+        (MAIN, None),
+        (DOUBLED, {"m": 0, "x": 0}),
+        (BUMPED, {"m": 1, "x": 0}),
+    )
+
+    for body, (start, facts) in zip(tree.body, entries):
+        layout:Any = glorp.layout.Layout([isa], symbols)
+
+        layout.add(
+            body,
+            glorp.address.Address("snes", None, start),
+            entry=facts,
+        )
+
+        code:bytes = layout.build()[0]["code"]
+        offset:int = start - MAIN
+        image[offset:offset + len(code)] = code
+
+    header:int = 0x7FC0
+    image[header:header + 0x40] = bytes(0x40)
+    image[header:header + 21] = b"MADE UP".ljust(21)
+    image[header + 0x15] = map_mode
+    image[header + 0x17] = 5
+
+    glorp.snes.header.write_checksum(
+        image,
+        glorp.snes.header.MapLayout.LOROM,
+    )
+    ret:bytes = bytes(image)
+
+    return ret
+
+def written(
+    folder:pathlib.Path,
+    patches:str,
+    said:str=SAID,
+    bodies:str=BODIES,
+) -> tuple[pathlib.Path, pathlib.Path]:
+    """
+    Write the game, its map, the bodies and a project.
+
+    Args:
+        folder: the folder
+        patches: the list of patches
+        said: what is said of the widths
+        bodies: the bodies
+
+    Returns:
+        the project and the game
+    """
+    data:bytes = cartridge()
+    game:pathlib.Path = folder / "game.sfc"
+
+    game.write_bytes(data)
+    (folder / "game.yaml").write_text(
+        MAP.format(sha1=glorp.image.checksum(data), said=said),
+        encoding="utf-8",
+    )
+    (folder / "better.glorp").write_text(bodies, encoding="utf-8")
+
+    project:pathlib.Path = folder / "patch.yaml"
+
+    project.write_text(
+        "include: [game.yaml]\n" +
+        "bodies:\n" +
+        "    - file: better.glorp\n" +
+        "      namespace: main\n" +
+        f"patches:\n{patches}",
+        encoding="utf-8",
+    )
+    ret:tuple[pathlib.Path, pathlib.Path] = (project, game)
+
+    return ret
+
+def applied(folder:pathlib.Path, patches:str, bodies:str=BODIES) -> bytes:
+    """
+    Apply patches with the command.
+
+    Args:
+        folder: where to work
+        patches: the list of them
+        bodies: the bodies
+
+    Returns:
+        the patched image
+    """
+    project, game = written(folder, patches, bodies=bodies)
+    out:pathlib.Path = folder / "out"
+
+    assert cli_test.run(
+        "apply", project, "--game", game, "--out", out,
+    ) == 0
+
+    ret:bytes = (out / "game.sfc").read_bytes()
+
+    return ret
+
+def outcome(image:bytes) -> list[int]:
+    """
+    Run the game's first function and say what can be told of it.
+
+    Args:
+        image: the game
+
+    Returns:
+        what it stores, and all that a caller counts on
+    """
+    trace:w65816_trace.Trace = w65816_trace.Trace(MAIN, 0x1FF0)
+
+    trace.poke(MAIN, image)
+    trace.x = 0x2345
+    trace.y = 0x6789
+    trace.db = 0x83
+    trace.d = 0x300
+    trace.set_status(w65816_trace.M)
+    trace.push((RETURN_TO - 1) & 0xFFFF, 2)
+    trace.run(RETURN_TO)
+
+    ret:list[int] = [
+        trace.peek(SEEN, 2),
+        trace.x,
+        trace.y,
+        trace.s,
+        trace.db,
+        trace.d,
+        trace.p & (w65816_trace.M | w65816_trace.X),
+    ]
+
+    return ret
+
+def test_original_runs_on_the_trace() -> None:
+    """
+    The made-up game is one that works, and the mark is after its plp.
+    """
+    image:bytes = cartridge()
+
+    assert image[AFTER_PLP - MAIN - 1] == 0x28
+    assert outcome(image)[0] == 0x69
+
+def test_portable_body_runs_in_the_game(tmp_path:pathlib.Path) -> None:
+    """
+    It cannot be told from the original, by the game that calls it.
+    """
+    image:bytes = applied(tmp_path, PORTABLE_PATCH)
+
+    assert image != cartridge()
+    assert outcome(image) == outcome(cartridge())
+
+def test_machine_body_runs_in_the_game(tmp_path:pathlib.Path) -> None:
+    """
+    Its widths are checked by what the map says of the function.
+    """
+    image:bytes = applied(tmp_path, MACHINE_PATCH)
+
+    assert outcome(image)[0] == 0x6A
+
+def test_portable_body_calls_into_the_game(tmp_path:pathlib.Path) -> None:
+    """
+    It calls by jsr and by jsl, each in the widths that it was told.
+    """
+    image:bytes = applied(tmp_path, CALLING_PATCH)
+
+    assert outcome(image) == outcome(cartridge())
+
+def test_all_three_run_together(tmp_path:pathlib.Path) -> None:
+    """
+    What is lowered can call what else is lowered, and what is asm.
+    """
+    image:bytes = applied(
+        tmp_path,
+        PORTABLE_PATCH + MACHINE_PATCH + CALLING_PATCH,
+    )
+
+    assert outcome(image)[0] == 0x6A
+
+def test_one_at_a_time_matches_all_at_once(tmp_path:pathlib.Path) -> None:
+    """
+    Applying is one fold on the SNES too.
+    """
+    project, game = written(tmp_path, PORTABLE_PATCH + MACHINE_PATCH)
+    once:pathlib.Path = tmp_path / "once"
+    serial:pathlib.Path = tmp_path / "serial"
+
+    assert cli_test.run("apply", project, "-g", game, "-o", once) == 0
+    assert cli_test.run(
+        "apply", project, "-g", game, "-o", serial, "-p", "twice",
+    ) == 0
+    assert cli_test.run("apply", project, "-o", serial, "-p", "more") == 0
+
+    assert (
+        (once / "game.sfc").read_bytes() ==
+        (serial / "game.sfc").read_bytes()
+    )
+
+def test_width_is_never_guessed(
+    tmp_path:pathlib.Path,
+    capsys:pytest.CaptureFixture[str],
+) -> None:
+    """
+    With nothing said of m, the body is refused and nothing is written.
+    """
+    project, game = written(
+        tmp_path,
+        MACHINE_PATCH,
+        said="    - {address: 0x808200, kind: entry_state, state: {m: 0}}",
+    )
+    out:pathlib.Path = tmp_path / "out"
+
+    assert cli_test.run("apply", project, "-g", game, "-o", out) == 1
+    assert "m is not known" in capsys.readouterr().err
+    assert not out.exists()
+
+@pytest.mark.parametrize("function", ("main", "doubled", "bumped"))
+def test_decoded_function_goes_back_the_same(
+    tmp_path:pathlib.Path,
+    function:str,
+) -> None:
+    """
+    Decode, print, parse and layout give the game's own bytes back.
+
+    Args:
+        tmp_path: a folder
+        function: which is decoded
+    """
+    project, game = written(tmp_path, PORTABLE_PATCH)
+    decoded:pathlib.Path = tmp_path / "decoded.glorp"
+
+    assert cli_test.run(
+        "decode",
+        project,
+        f"main::{function}",
+        "-g",
+        game,
+        "-o",
+        decoded,
+    ) == 0
+
+    text:str = decoded.read_text(encoding="utf-8")
+    again:pathlib.Path = tmp_path / "again"
+    renamed:str = text.replace(f"def {function}(", "def as_it_was(")
+    patches:str = (
+        f"    - {{name: same, what: 'main::{function}', "
+        "to: 'main::as_it_was'}\n"
+    )
+
+    again.mkdir()
+
+    assert applied(again, patches, renamed) == cartridge()
+
+def test_layouts_not_built_are_refused() -> None:
+    """
+    HiROM is not read as if it were LoROM, and a file that is no game is
+    no error.
+    """
+    platform:Any = glorp.snes.platform.Platform()
+    image:bytearray = bytearray(0x10000)
+
+    image[0xFFC0 + 0x15] = 0x21
+    glorp.snes.header.write_checksum(
+        image,
+        glorp.snes.header.MapLayout.HIROM,
+    )
+
+    with pytest.raises(NotImplementedError, match="LoROM"):
+        platform.loaded(bytes(image))
+
+    assert platform.loaded(b"not a game") == []
+
+@pytest.mark.parametrize("number, place", [
+    (0x008123, 0x808123),
+    (0x808123, 0x808123),
+    (0x000010, 0x7E0010),
+    (0xBF1FFF, 0x7E1FFF),
+    (0x812100, 0x002100),
+    (0x7F8000, 0x7F8000),
+    (0xF00123, 0x700123),
+])
+def test_mirrors_are_one_place(number:int, place:int) -> None:
+    """
+    An address is read as one spelling of where it is.
+
+    Args:
+        number: as pasted
+        place: what it is
+    """
+    platform:Any = glorp.snes.platform.Platform()
+
+    assert platform.address(number).offset == place
