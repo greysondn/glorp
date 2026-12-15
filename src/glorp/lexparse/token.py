@@ -98,6 +98,7 @@ class TokenType(Enum):
     DOT = "."
     MINUS = "-"
     NUMBER = "number"
+    PLUS = "+"
     STRING = "string"
     INDENT = "indent"
     DEDENT = "dedent"

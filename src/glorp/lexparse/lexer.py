@@ -50,6 +50,12 @@ DOT_CANNOT_PRECEDE:str = ".0123456789"
 Characters that would make a dot part of an ellipsis or a float.
 """
 
+DEEPEST_BRACKETS:int = 100
+"""
+How deep brackets may nest. The parser and the printer go a few calls
+deeper for each level, and Python's own stack is about a thousand calls.
+"""
+
 NAME_FORM:str = "NFKC"
 """
 The Unicode normal form Python reads names in.
@@ -222,7 +228,8 @@ class Lexer:
 
         Raises:
             SyntaxError: on a character or token the language does not use,
-                         or a bracket closed that was never opened
+                         a bracket closed that was never opened, or
+                         brackets nested too deep
         """
         symbol:str = self.current_symbol
 
@@ -235,8 +242,7 @@ class Lexer:
             case "#":
                 self._skip_comment()
             case "(":
-                self._emit_single(TokenType.LPAREN)
-                self.bracket_depth += 1
+                self._handle_open_bracket()
             case ")":
                 self._handle_close_bracket()
             case ":":
@@ -247,6 +253,8 @@ class Lexer:
                 self._handle_dot()
             case "-":
                 self._emit_single(TokenType.MINUS)
+            case "+":
+                self._emit_single(TokenType.PLUS)
             case "\"":
                 self._handle_string()
             case _:
@@ -313,6 +321,24 @@ class Lexer:
         # Close it.
         self._emit_single(TokenType.RPAREN)
         self.bracket_depth -= 1
+
+    def _handle_open_bracket(self) -> None:
+        """
+        Read an opening bracket.
+
+        Raises:
+            SyntaxError: when it would nest too deep
+        """
+        # A tree as deep as this could not be walked.
+        if (self.bracket_depth >= DEEPEST_BRACKETS):
+            raise SyntaxError(
+                f"More than {DEEPEST_BRACKETS} brackets deep at " +
+                f"line {self.line}, column {self.column}"
+            )
+
+        # Open it.
+        self._emit_single(TokenType.LPAREN)
+        self.bracket_depth += 1
 
     def _handle_identifier(self) -> None:
         """
@@ -622,3 +648,25 @@ class Lexer:
             (self.current_symbol == " ")
         ):
             self._advance()
+
+def is_name(word:str) -> bool:
+    """
+    Say whether a word would lex as one identifier, as it stands.
+
+    Anything that builds a tree without text uses this, so that whatever is
+    printed from the tree can be read again.
+
+    Args:
+        word: the word
+
+    Returns:
+        True if it is a name, False if it is not or is a keyword
+    """
+    ret:bool = (
+        (word.isidentifier()) and
+        ((word[:1].isalpha()) or (word[:1] == "_")) and
+        (unicodedata.is_normalized(NAME_FORM, word)) and
+        (KEYWORDS.get(word, TokenType.IDENTIFIER) == TokenType.IDENTIFIER)
+    )
+
+    return ret

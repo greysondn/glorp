@@ -398,3 +398,21 @@ def test_names_python_would_respell_are_refused() -> None:
             types_of(source)
 
     assert (types_of("caf\u00e9")[0] == TokenType.IDENTIFIER)
+
+def test_plus_is_a_token() -> None:
+    """
+    Checks that "+" lexes, as an addend is written with it.
+    """
+    assert (types_of("a + 4")[1] == TokenType.PLUS)
+
+def test_brackets_nest_only_so_far() -> None:
+    """
+    Checks that nesting has a limit, so that whatever walks a tree one call
+    per level cannot run out of stack.
+    """
+    deepest:int = lexparse.lexer.DEEPEST_BRACKETS
+
+    assert (len(types_of(("(" * deepest) + (")" * deepest))) > 0)
+
+    with pytest.raises(SyntaxError):
+        types_of(("(" * (deepest + 1)) + (")" * (deepest + 1)))
