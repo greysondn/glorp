@@ -420,6 +420,14 @@ def _print_step(step:patcher.Step) -> None:
     if (step["grade"] is not None):
         note = f", in free space graded {step['grade']}"
 
+    if (step["possible_jumps"] == 1):
+        note += ", accepting 1 possible jump"
+    elif (step["possible_jumps"] > 1):
+        note += f", accepting {step['possible_jumps']} possible jumps"
+    else:
+        # It had none to accept.
+        pass
+
     print(f"{step['outcome']}: {step['patch']} ({step['release']}){note}")
 
 def _add_apply(commands:argparse._SubParsersAction) -> None:

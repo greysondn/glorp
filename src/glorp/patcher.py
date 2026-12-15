@@ -64,6 +64,14 @@ What became of a patch whose condition is never.
 """
 
 
+ACCEPT_POSSIBLE:str = (
+    ". If you know that none is code, say accept_possible_jumps: true on " +
+    "this patch"
+)
+"""
+What an error adds where that would be enough.
+"""
+
 SHOWN_POSSIBLE:int = 6
 """
 How many of what may be jumps an error lists.
@@ -115,12 +123,14 @@ class Step(TypedDict):
         release: the release it was read for
         outcome: applied, unchanged or skipped
         grade: the weakest free space its code was given, or None
+        possible_jumps: how many of what may be jumps it accepted
     """
 
     patch:str
     release:str
     outcome:str
     grade:str|None
+    possible_jumps:int
 
 
 class State:
@@ -204,6 +214,7 @@ class Patcher:
         # What each check read, so that only what could change is done again.
         self._readers:dict[Word, set[int]] = {}
         self._checked:set[int] = set()
+        self._accepted:set[tuple[Address, Address]] = set()
 
         self._known:jumps.KnownCode = jumps.KnownCode(
             self._isa,
@@ -304,6 +315,7 @@ class Patcher:
         outcome:str = SKIPPED
         grade:str|None = None
         when:bool|None = condition.holds(patch["when"], condition.unknown)
+        self._accepted = set()
 
         if (when is None):
             raise ValueError(
@@ -325,6 +337,7 @@ class Patcher:
             release=self._project.release,
             outcome=outcome,
             grade=grade,
+            possible_jumps=len(self._accepted),
         ))
 
     def _set_variable(self, patch:Patch, variable:values.Variable) -> str:
@@ -379,7 +392,7 @@ class Patcher:
         ret:str = self._write(record, code)
 
         # A value that is an instruction can be a jump.
-        self._check_jumps_out(self._jumps_in_value(span))
+        self._check_jumps_out(patch, self._jumps_in_value(span))
 
         return ret
 
@@ -473,8 +486,8 @@ class Patcher:
 
         if (not self._is_already(record, code)):
             self._check_unwritten(record)
-            self._check_not_entered(function, span)
-            self._check_jumps_out(_jumps_in_body(
+            self._check_not_entered(patch, function, span)
+            self._check_jumps_out(patch, _jumps_in_body(
                 record,
                 self._isa.direct_targets(
                     record["runs"],
@@ -612,6 +625,9 @@ class Patcher:
         """
         Refuse a map that enters the middle of what is replaced already.
 
+        An earlier patch may have accepted as possible what this map knows
+        to be a jump. Its word does not cover that.
+
         Raises:
             ValueError: when it does
         """
@@ -623,6 +639,27 @@ class Patcher:
                             f"{where} is entered at {address}, inside " +
                             f"what {written['patch']} replaced"
                         )
+
+                # With one length, none was ever only possible.
+                if (self._known.varies):
+                    self._check_known_jumps(written)
+
+    def _check_known_jumps(self, written:Written) -> None:
+        """
+        Refuse a map that knows of a jump into what is replaced already.
+
+        Args:
+            written: what is replaced
+
+        Raises:
+            ValueError: when it does
+        """
+        for source, target, found in self._jumps_into(written["span"]):
+            if ((found == jumps.Found.JUMP) and (not self._is_data(source))):
+                raise ValueError(
+                    f"the map makes what is at {source} a known jump to " +
+                    f"{target}, inside what {written['patch']} replaced"
+                )
 
     def _entry_points(self) -> list[tuple[Address, str]]:
         """
@@ -689,6 +726,7 @@ class Patcher:
 
     def _check_not_entered(
         self,
+        patch:Patch,
         function:entries.Function,
         span:AddressRange,
     ) -> None:
@@ -696,6 +734,7 @@ class Patcher:
         Refuse to write over a place that is entered from outside.
 
         Args:
+            patch: the patch
             function: the function being replaced
             span: all that would be written
 
@@ -726,8 +765,19 @@ class Patcher:
             else:
                 possible.append(candidate)
 
-        if (len(possible) > 0):
-            faults.append(_possible_said(possible))
+        if (patch["accepts_possible"]):
+            self._accept(possible)
+        elif (len(possible) > 0):
+            said:str = _possible_said(possible)
+
+            # Offered only where it would be enough.
+            if (len(faults) == 0):
+                said += ACCEPT_POSSIBLE
+
+            faults.append(said)
+        else:
+            # There is nothing to answer for.
+            pass
 
         if (len(faults) > 0):
             raise ValueError(
@@ -937,15 +987,21 @@ class Patcher:
 
         return ret
 
-    def _check_jumps_out(self, candidates:Iterable[Candidate]) -> None:
+    def _check_jumps_out(
+        self,
+        patch:Patch,
+        candidates:Iterable[Candidate],
+    ) -> None:
         """
         Refuse what jumps, or may, into the middle of a replaced function.
 
         Args:
-            candidates: what is being written that is or may be a jump
+            patch: the patch
+            candidates: what it writes that is or may be a jump
 
         Raises:
-            ValueError: when one does
+            ValueError: when one does, or may and the patch does not
+                        accept that
         """
         possible:list[Candidate] = []
 
@@ -963,11 +1019,27 @@ class Patcher:
 
                     possible.append(candidate)
 
-        if (len(possible) > 0):
+        if (patch["accepts_possible"]):
+            self._accept(possible)
+        elif (len(possible) > 0):
             raise ValueError(
                 "what is written would lead inside what is replaced: " +
-                _possible_said(possible)
+                _possible_said(possible) +
+                ACCEPT_POSSIBLE
             )
+        else:
+            # There is nothing to answer for.
+            pass
+
+    def _accept(self, possible:Iterable[Candidate]) -> None:
+        """
+        Keep what the patch being applied accepts, for its step.
+
+        Args:
+            possible: what may be jumps
+        """
+        for source, target, _ in possible:
+            self._accepted.add((source, target))
 
     def _place_of(self, span:AddressRange) -> image.Place:
         """

@@ -18,6 +18,7 @@ from glorp import (
     fields,
     free_space,
     image,
+    jumps,
     lexparse,
     lowering,
     names,
@@ -27,7 +28,10 @@ from glorp.address import (
     Address,
     AddressRange,
 )
-from glorp.contract import Platform
+from glorp.contract import (
+    InstructionSet,
+    Platform,
+)
 from glorp.lexparse.ast import ASTFunctionDef
 from glorp.loader import (
     ENCODING,
@@ -35,8 +39,14 @@ from glorp.loader import (
     Loader,
 )
 
+POSSIBLE_KEY:str = "accept_possible_jumps"
+"""
+The key by which one patch accepts what only may be jumps.
+"""
+
 PATCH_KEYS:tuple[str, ...] = (
     "accept",
+    POSSIBLE_KEY,
     "description",
     "name",
     "to",
@@ -85,6 +95,7 @@ class Patch(TypedDict):
         body: the body's full name in source, or None
         when: the condition
         needs: the weakest free space that will do
+        accepts_possible: whether what may be jumps do not stop it
         where: where it was written
     """
 
@@ -95,6 +106,7 @@ class Patch(TypedDict):
     body:str|None
     when:dict[Any, Any]
     needs:free_space.Grade
+    accepts_possible:bool
     where:str
 
 
@@ -618,6 +630,7 @@ class Project:
                     body=self._body_for(function, None, function["where"]),
                     when=dict(ALWAYS_WHEN),
                     needs=free_space.CODE_NEEDS,
+                    accepts_possible=False,
                     where=function["where"],
                 ))
 
@@ -695,8 +708,42 @@ class Project:
             body=body,
             when=when,
             needs=needs,
+            accepts_possible=self._accepts_possible(block, where),
             where=where,
         )
+
+        return ret
+
+    def _accepts_possible(self, block:dict[Any, Any], where:str) -> bool:
+        """
+        Read a patch's word on what may be jumps.
+
+        Args:
+            block: the patch
+            where: where it was written
+
+        Returns:
+            whether it accepts them, which unsaid it does not
+
+        Raises:
+            ValueError: when it is neither true nor false, or none here
+                        could be only possible
+        """
+        ret:bool = False
+
+        if (POSSIBLE_KEY in block):
+            isa:InstructionSet = self.platform.instruction_set
+
+            if (not jumps.lengths_vary(isa)):
+                raise ValueError(
+                    f"{where}: {POSSIBLE_KEY} means nothing on {isa.name}, " +
+                    "where every jump that is found is known to be one"
+                )
+
+            ret = fields.flag(
+                block[POSSIBLE_KEY],
+                f"{where}, {POSSIBLE_KEY}",
+            )
 
         return ret
 

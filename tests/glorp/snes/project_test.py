@@ -175,7 +175,6 @@ CALLING_PATCH:str = (
 A portable body over the function that calls both.
 """
 
-
 QUIET:str = """
 def quiet():
     pass

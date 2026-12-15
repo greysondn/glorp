@@ -68,6 +68,20 @@ class Reached(NamedTuple):
     sure:frozenset[Address]
 
 
+def lengths_vary(instruction_set:InstructionSet) -> bool:
+    """
+    Say whether where an instruction starts takes more than alignment.
+
+    Args:
+        instruction_set: the processor
+
+    Returns:
+        True when it does, so that some jumps are only possible
+    """
+    ret:bool = (instruction_set.longest > instruction_set.alignment)
+
+    return ret
+
 class KnownCode:
     """
     What one map shows of the user's copy's code.
@@ -93,9 +107,7 @@ class KnownCode:
             entry_states: the facts said of places
             entered: every place the map says is entered
         """
-        self.varies:bool = (
-            instruction_set.longest > instruction_set.alignment
-        )
+        self.varies:bool = lengths_vary(instruction_set)
         self._isa:InstructionSet = instruction_set
         self._read:Read = read_source
         self._functions:Sequence[entries.Function] = functions

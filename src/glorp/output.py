@@ -173,7 +173,13 @@ class Build:
 
         for step in self.state.steps:
             if (step["outcome"] != patcher.UNCHANGED):
-                steps.append(dict(step))
+                kept:dict[str, Any] = dict(step)
+
+                # Only written where a patch had some to accept.
+                if (step["possible_jumps"] == 0):
+                    del kept["possible_jumps"]
+
+                steps.append(kept)
 
         stream:io.BytesIO = io.BytesIO()
         YAML().dump(
@@ -503,6 +509,10 @@ def _take_history(receipt:dict[Any, Any], state:patcher.State) -> None:
             release=fields.needed(step, "release", where),
             outcome=fields.needed(step, "outcome", where),
             grade=step.get("grade"),
+            possible_jumps=fields.number(
+                step.get("possible_jumps", 0),
+                f"{where}, possible_jumps",
+            ),
         ))
 
 def _range_out(span:AddressRange) -> list[Any]:
