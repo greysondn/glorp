@@ -264,7 +264,8 @@ Run between passes. Each rule is an error that names the node and its origin.
 5. Every path to a join agrees on that state, or an annotation states it.
 6. Delay slots are filled, and nothing branches into one unless marked.
 7. Before encoding, every reference is bound to something that will exist:
-   a declared segment, or a unit that is itself being emitted.
+   a declared segment, or a unit that is itself emittable (see design.md,
+   "When a missing function is a problem").
 8. No node holding a game's bytes reaches a file meant for sharing.
 
 ## How to know it works

@@ -164,9 +164,18 @@ actions and the set is closed:
 - **copy**: take the function's bytes out as a function of our own, bound to
   a name. Copying does nothing else. It does not move the function, fix
   anything inside it or repoint callers.
-- **replace**: zero the function's extent and put our own body there. If the
-  new body is not smaller than that space plus the empty space after it, this
-  is an error, and the message says how many bytes short it was.
+- **replace**: put our own body at the function's entry, and fill what is
+  left of its extent. The room is the extent plus any bytes directly after it
+  that are marked **free**. Bytes that merely look empty are not room. A body
+  that exactly fits, fits. A longer one is an error, and the message says how
+  many bytes short it was.
+  - The fill is the processor's to say, and is something that stops loudly
+    if it is run (on MIPS a `break`, as zero there is a no-op and would
+    slide silently into whatever follows). Only the extent is filled. Free
+    bytes that the body does not use are left alone.
+  - A known entry into the middle of the extent is an error, because what
+    entered there would land in the new body or in the fill.
+  - If the body cannot be emitted, nothing at all is written.
 
 A copy is the start of other things, which are *transforms on a copied
 body* and not actions of their own:
@@ -184,9 +193,6 @@ bare reference to bytes that nothing looks inside; the work of the project is
 the glue and the functions being replaced. Decompiling is a tool for later,
 chiefly for filling in descriptors.
 
-**Under review ([decision 6](plan-review.md#decisions-needed)):**
-what room `replace` may use, and whether an exact fit is allowed.
-
 ### Why replace stays strictly in place
 
 **Decided, for now.** A replacement that does not fit is an error rather than
@@ -202,7 +208,7 @@ Each level may do more than the one before:
 
 | Level | What it does | Needs |
 |---|---|---|
-| In place | Zero and write, or fail. Moves nothing. | The length of the space |
+| In place | Write and fill, or fail. Moves nothing. | The length of the space |
 | Chaining | A long body is spread over free regions joined by jumps. The entry stays put. | A map of free space |
 | Repoint | Entries move and everything that points at them is fixed. | Who calls what |
 
@@ -258,12 +264,19 @@ program refusing to start.
    live connection reaches a name that is not bound. The error says which
    name, what was expected, and that the start-up warning had it already.
 
-A **compilation unit is all or nothing.** It is emitted if every name in it is
-bound and not at all otherwise. That removes any need to track which
-function is "contaminated" by calling a missing one.
+**Decided.** A **compilation unit**, which is one function's body, is **all
+or nothing**. It is emittable when every reference in it is bound, either to
+a declared segment or to another unit that is itself emittable. This is
+worked out before layout:
 
-**Under review ([decision 7](plan-review.md#decisions-needed)):**
-the rule above does not by itself remove contamination tracking.
+1. take every unit whose names are all bound;
+2. take out each one that refers to a unit not in the set;
+3. repeat until nothing is taken out.
+
+It starts from everything and removes, so that two functions that call each
+other can both be emitted. Being bound is not enough by itself: without step
+2 a caller could be emitted with nothing at the other end of its call. A unit
+left out is reported with the chain down to the name that was missing.
 
 ### Standing in for a function
 
@@ -1072,9 +1085,6 @@ instruction set. Design it from the logical-address model above.
 
 ## Jumps whose target is not in the instruction
 
-**Under review ([decision 8](plan-review.md#decisions-needed)):**
-error here, a normal unknown under "The map and the trace".
-
 **Proposed.** Direct jumps are the easy case (above). An indirect jump or call
 takes its target from memory or a register, and in general that cannot be
 known without running the code. The rule is to *prove what can be proved, and
@@ -1093,10 +1103,24 @@ say so when it cannot*, in this order:
    hard cases. It can fail to finish, so it is never the main tool. Not
    planned now.
 
-**Report loudly.** An indirect jump that cannot be resolved is an error that
-names the address and shows the partial trace it managed, so the annotation
-can often be written from the report alone. A silent gap in the graph is worse
-than a failure.
+**Decided: whether unknown is an error depends on what is being done.**
+Analysis never guesses. It answers *unknown*, and the operation asking
+decides what that costs:
+
+| Operation | An unresolved indirect jump is |
+|---|---|
+| reading, printing, tracing | unknown, and reported |
+| rebuilding at the same address | fine: every target is where it was |
+| proving space is never reached | no proof for whatever it might reach |
+| repointing | an error, unless an annotation gives its targets |
+| translating | an error, unless annotated or sent through a run-time dispatch table that fails loudly on a miss |
+
+A return by the processor's convention (`jr $ra`, `rts`) is not an indirect
+jump in this sense.
+
+**Report loudly.** Either way the report names the address and shows the
+partial trace it managed, so the annotation can often be written from the
+report alone. A silent gap in the graph is worse than a failure.
 
 Things that defeat this kind of analysis on 8 and 16 bit machines, and so
 need annotations rather than cleverness: self-modifying code; data placed
