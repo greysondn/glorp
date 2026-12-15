@@ -32,9 +32,16 @@ class Lexer:
     """
     Turns source text into tokens.
 
-    Indentation is significant, as in Python: the lexer emits INDENT and
-    DEDENT tokens, tabs are refused, and the stream always ends with any
-    DEDENT tokens still owed and then EOF.
+    Layout follows Python's rules:
+
+    - every line that holds something ends in a NEWLINE, the last one too;
+    - a line that holds nothing makes no tokens and moves no indentation;
+    - inside brackets, line breaks and indentation mean nothing;
+    - each level of indentation left gets a DEDENT of its own, whose value
+      is the level it closes;
+    - the stream ends with any DEDENT tokens still owed, then EOF.
+
+    Tabs are refused as indentation.
     """
 
     def __init__(self) -> None:
@@ -47,7 +54,8 @@ class Lexer:
         self.column:int = 1
         self.indent_stack:list[int] = [0]
         self.current_indent:int = 0
-        self.pending_newline:bool = False
+        self.bracket_depth:int = 0
+        self.line_has_token:bool = False
         self.stream:list[Token] = []
 
     def tokenize(self, source:str) -> list[Token]:
@@ -55,51 +63,31 @@ class Lexer:
         Turn source text into a list of tokens.
 
         Args:
-            source: the program text
+            source: the program text, with LF or CRLF line endings
 
         Returns:
             the tokens, ending with EOF
 
         Raises:
-            SyntaxError: on a character the language does not use, or a tab
+            SyntaxError: on a character the language does not use, a tab as
+                         indentation, or brackets that do not balance
             ValueError: when a dedent matches no earlier indent
         """
         # Start from a clean slate, so one lexer can be used many times.
         self._reset()
-        self.source = source
+
+        # Windows ends lines in CRLF, which means just what LF does.
+        self.source = source.replace("\r\n", "\n")
+
+        # The first line has indentation to read, like any other.
+        self._start_line()
 
         # Eat the source a symbol at a time.
         while (self.position < len(self.source)):
-            # Newlines carry the indent and dedent handling.
-            if (self.current_symbol == "\n"):
-                self._handle_newline()
-
-            # Eat whitespace for days.
-            self._skip_whitespace()
-
             self._handle_symbol()
 
-        # Staple on the dedents still owed, so the parser has less to do.
-        while (len(self.indent_stack) > 1):
-            self.stream.append(
-                Token(
-                    TokenType.DEDENT,
-                    value=str(self.indent_stack[-1]),
-                    line=self.line,
-                    column=self.column,
-                )
-            )
-            self.indent_stack.pop()
-
-        # Staple on the end of file. We had to have reached it.
-        self.stream.append(
-            Token(
-                TokenType.EOF,
-                value="EOF",
-                line=self.line,
-                column=self.column,
-            )
-        )
+        # Staple on what is owed, so the parser has less to do.
+        self._finish()
 
         return self.stream
 
@@ -126,7 +114,8 @@ class Lexer:
         self.column = 1
         self.indent_stack = [0]
         self.current_indent = 0
-        self.pending_newline = False
+        self.bracket_depth = 0
+        self.line_has_token = False
         self.stream = []
 
     def _advance(self) -> None:
@@ -150,19 +139,25 @@ class Lexer:
 
     def _handle_symbol(self) -> None:
         """
-        Read one token that starts at the current character.
+        Read whatever starts at the current character.
 
         Raises:
-            SyntaxError: on a character the language does not use
+            SyntaxError: on a character the language does not use, or a
+                         bracket closed that was never opened
         """
         symbol:str = self.current_symbol
 
-        # The first character says what kind of token this is.
+        # The first character says what kind of thing this is.
         match symbol:
+            case "\n":
+                self._handle_newline()
+            case " ":
+                self._skip_whitespace()
             case "(":
                 self._emit_single(TokenType.LPAREN)
+                self.bracket_depth += 1
             case ")":
-                self._emit_single(TokenType.RPAREN)
+                self._handle_close_bracket()
             case ":":
                 self._emit_single(TokenType.COLON)
             case _:
@@ -170,9 +165,34 @@ class Lexer:
                     self._handle_identifier()
                 else:
                     raise SyntaxError(
-                        f"Unexpected character {symbol} at " +
+                        f"Unexpected character {symbol!r} at " +
                         f"line {self.line}, column {self.column}"
                     )
+
+    def _emit(
+        self,
+        type_:TokenType,
+        value:str,
+        column:int,
+    ) -> None:
+        """
+        Add a token that is on the current line, and is not layout.
+
+        Args:
+            type_: the token's type
+            value: the source text it was read from
+            column: the column it starts at
+        """
+        # A line with a token on it is a line that will need a NEWLINE.
+        self.stream.append(
+            Token(
+                type_,
+                value=value,
+                line=self.line,
+                column=column,
+            )
+        )
+        self.line_has_token = True
 
     def _emit_single(self, type_:TokenType) -> None:
         """
@@ -182,15 +202,26 @@ class Lexer:
             type_: the token's type, whose value is its spelling
         """
         # The token's spelling is its type's value.
-        self.stream.append(
-            Token(
-                type_,
-                value=type_.value,
-                line=self.line,
-                column=self.column,
-            )
-        )
+        self._emit(type_, type_.value, self.column)
         self._advance()
+
+    def _handle_close_bracket(self) -> None:
+        """
+        Read a closing bracket.
+
+        Raises:
+            SyntaxError: when no bracket is open
+        """
+        # A bracket that was never opened would unbalance the line joining.
+        if (self.bracket_depth == 0):
+            raise SyntaxError(
+                "Closed a bracket that was never opened at " +
+                f"line {self.line}, column {self.column}"
+            )
+
+        # Close it.
+        self._emit_single(TokenType.RPAREN)
+        self.bracket_depth -= 1
 
     def _handle_identifier(self) -> None:
         """
@@ -227,33 +258,35 @@ class Lexer:
 
         # A word that is a keyword gets that type, anything else is an
         # identifier.
-        swp:Token = Token(
+        self._emit(
             KEYWORDS.get(word, TokenType.IDENTIFIER),
-            value=word,
-            line=self.line,
-            column=start_column,
+            word,
+            start_column,
         )
-        self.stream.append(swp)
 
     def _handle_newline(self) -> None:
         """
-        Read a newline and the indentation after it.
+        Read a line break.
 
         Raises:
-            RuntimeError: when called while not on a newline
-            SyntaxError: when the indentation uses a tab
+            SyntaxError: when the next line is indented with a tab
+            ValueError: when the next line dedents to no earlier indent
         """
-        # Only a newline may be handled here.
-        if (self.current_symbol != "\n"):
-            raise RuntimeError(
-                "Asked to handle newline on non-newline symbol!"
-            )
-
-        # A newline that follows a blank line was already counted, so it
-        # does not get a token of its own.
-        if (self.pending_newline):
-            self.pending_newline = False
+        # Inside brackets a break is only space. Anywhere else it ends the
+        # line, and the next one's indentation counts.
+        if (self.bracket_depth > 0):
+            self._advance()
         else:
+            self._end_line()
+            self._advance()
+            self._start_line()
+
+    def _end_line(self) -> None:
+        """
+        Emit the NEWLINE that ends a line, if the line held anything.
+        """
+        # A line that held nothing is not a line, as far as a parser cares.
+        if (self.line_has_token):
             self.stream.append(
                 Token(
                     TokenType.NEWLINE,
@@ -262,35 +295,42 @@ class Lexer:
                     column=self.column,
                 )
             )
+            self.line_has_token = False
 
-        # Step past the newline and count the whitespace after it.
-        self._advance()
+    def _start_line(self) -> None:
+        """
+        Read the indentation that starts a line, and act on it unless the
+        line turns out to hold nothing.
+
+        Raises:
+            SyntaxError: when the indentation uses a tab
+            ValueError: when a dedent matches no earlier indent
+        """
+        # Count the spaces the line starts with.
         self.current_indent = 0
 
-        keep_eating_whitespace:bool = True
+        while (
+            (self.position < len(self.source)) and
+            (self.current_symbol == " ")
+        ):
+            self.current_indent += 1
+            self._advance()
 
-        while (keep_eating_whitespace):
+        # Only a line with something on it can indent or dedent.
+        if (self.position < len(self.source)):
             if (self.current_symbol == "\t"):
                 raise SyntaxError(
                     "Tabs are not allowed! See: " +
                     f"ln {self.line}, col {self.column}"
                 )
-            elif (self.current_symbol == "\n"):
-                # Another newline: a blank line.
-                self.pending_newline = True
-                self._handle_newline()
-            elif (self.current_symbol == " "):
-                self.current_indent += 1
-                self._advance()
-            else:
-                # Reached the end of the line's whitespace.
-                keep_eating_whitespace = False
+
+            if (self.current_symbol != "\n"):
                 self._handle_indent()
 
     def _handle_indent(self) -> None:
         """
         Compare this line's indentation to the open ones, and emit INDENT
-        or DEDENT.
+        or a DEDENT for each level left.
 
         Raises:
             ValueError: when a dedent matches no earlier indent
@@ -307,33 +347,70 @@ class Lexer:
             )
             self.indent_stack.append(self.current_indent)
 
-        # Less in is hard.
-        if (self.current_indent < self.indent_stack[-1]):
-            # Pop them off until we're not less any more.
-            while (self.current_indent < self.indent_stack[-1]):
-                self.indent_stack.pop()
+        # Less in closes levels until it is not less any more.
+        while (self.current_indent < self.indent_stack[-1]):
+            self._close_level(column=1)
 
-            # Now two things are possible. It can be equal: yay, a match!
-            if (self.current_indent == self.indent_stack[-1]):
-                self.stream.append(
-                    Token(
-                        TokenType.DEDENT,
-                        value=str(self.current_indent),
-                        line=self.line,
-                        column=1,
-                    )
-                )
-            else:
-                # Or it's greater than, which matches nothing.
-                raise ValueError(
-                    "Dedent did not match any previous indent at " +
-                    f"line {self.line}!"
-                )
+        # It now has to equal a level that was open, or it matches nothing.
+        if (self.current_indent != self.indent_stack[-1]):
+            raise ValueError(
+                "Dedent did not match any previous indent at " +
+                f"line {self.line}!"
+            )
+
+    def _close_level(self, column:int) -> None:
+        """
+        Close the innermost level of indentation with a DEDENT.
+
+        Args:
+            column: the column to report the DEDENT at
+        """
+        # The value is the level closed, so a body can know its own end.
+        self.stream.append(
+            Token(
+                TokenType.DEDENT,
+                value=str(self.indent_stack.pop()),
+                line=self.line,
+                column=column,
+            )
+        )
+
+    def _finish(self) -> None:
+        """
+        Emit what the end of the source owes.
+
+        Raises:
+            SyntaxError: when a bracket is still open
+        """
+        # An open bracket means the last line never ended.
+        if (self.bracket_depth > 0):
+            raise SyntaxError(
+                f"A bracket is still open at the end, line {self.line}"
+            )
+
+        # End the last line, then every level still open.
+        self._end_line()
+
+        while (len(self.indent_stack) > 1):
+            self._close_level(column=self.column)
+
+        # Staple on the end of file. We had to have reached it.
+        self.stream.append(
+            Token(
+                TokenType.EOF,
+                value="EOF",
+                line=self.line,
+                column=self.column,
+            )
+        )
 
     def _skip_whitespace(self) -> None:
         """
         Skip spaces that are not indentation.
         """
         # Only spaces are skipped, as a tab is an error.
-        while (self.current_symbol == " "):
+        while (
+            (self.position < len(self.source)) and
+            (self.current_symbol == " ")
+        ):
             self._advance()

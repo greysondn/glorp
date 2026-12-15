@@ -48,17 +48,14 @@ class Parser:
         # Start eating tokens.
         while (self.position < len(self.source)):
             if (self.current_token.type == TokenType.DEF):
+                # This leaves the position just after the definition.
                 self._handle_def()
             elif (self.current_token.type == TokenType.EOF):
                 # We can just throw that away, reckon.
                 self._expect(TokenType.EOF)
             else:
                 # Anything else is passed over.
-                pass
-
-            # Advance. (A definition leaves the position on the token after
-            # its dedent, and this steps over that one too.)
-            self._advance()
+                self._advance()
 
         return self.ast
 
@@ -165,10 +162,12 @@ class Parser:
             if (self.current_token.type == TokenType.IDENTIFIER):
                 self._handle_call(definition)
             elif (self.current_token.type == TokenType.DEDENT):
-                # It needs to be the matching dedent to move on.
-                if (int(self.current_token.value) == definition.body_indent):
-                    self._expect(TokenType.DEDENT)
-                    is_inside = False
+                # It has to be the dedent that closes this body.
+                self._expect(
+                    TokenType.DEDENT,
+                    value=str(definition.body_indent),
+                )
+                is_inside = False
             else:
                 raise NotImplementedError("Unsupported Token!")
 
@@ -196,6 +195,9 @@ class Parser:
         # TODO: Handle args.
         self._expect(TokenType.LPAREN)
         self._expect(TokenType.RPAREN)
+
+        # A call is a statement, so it ends its line.
+        self._expect(TokenType.NEWLINE)
 
         # Inject into the body.
         parent.add_node(swp)

@@ -2,6 +2,8 @@
 Tests for the glorp lexer.
 """
 
+import pytest
+
 from ... import context
 
 lexparse = context.glorp.lexparse
@@ -10,6 +12,20 @@ Lexer = lexparse.lexer.Lexer
 
 Token = lexparse.token.Token
 TokenType = lexparse.token.TokenType
+
+def types_of(source:str) -> list[TokenType]:
+    """
+    Lex some source and give just the types of its tokens.
+
+    Args:
+        source: the program text
+
+    Returns:
+        the types, in order
+    """
+    ret:list[TokenType] = [token.type for token in Lexer().tokenize(source)]
+
+    return ret
 
 
 def test_bare_minimum_lexer() -> None:
@@ -35,6 +51,7 @@ def test_bare_minimum_lexer() -> None:
         Token(TokenType.IDENTIFIER, "init"),
         Token(TokenType.LPAREN, "("),
         Token(TokenType.RPAREN, ")"),
+        Token(TokenType.NEWLINE, "\n"),
         Token(TokenType.DEDENT, "4"),
         Token(TokenType.EOF, "EOF"),
     ]
@@ -61,3 +78,99 @@ def test_word_spelled_like_a_layout_token_is_an_identifier() -> None:
 
     assert (result[0].type == TokenType.IDENTIFIER)
     assert (result[0].value == "indent")
+
+def test_the_end_of_a_file_does_not_change_its_tokens() -> None:
+    """
+    Checks that a last line ends the same with a newline, spaces, blank
+    lines or nothing after it.
+    """
+    # The plain form, with nothing after the last line.
+    plain:str = "def a():\n    b()"
+    expected:list[TokenType] = types_of(plain)
+
+    # Every way of ending it.
+    for ending in ("\n", " ", "  \n", "\n\n", "\n    ", "\n  \n "):
+        assert (types_of(plain + ending) == expected)
+
+def test_a_file_of_nothing_but_space_is_only_the_end() -> None:
+    """
+    Checks that blank source lexes to EOF alone.
+    """
+    for source in ("", " ", "\n", "  \n\n  "):
+        assert (types_of(source) == [TokenType.EOF])
+
+def test_each_level_left_gets_its_own_dedent() -> None:
+    """
+    Checks that leaving two levels at once gives two DEDENT tokens, each
+    holding the level it closes.
+    """
+    # Go two levels in, then all the way out.
+    result:list[Token] = Lexer().tokenize("a\n  b\n    c\nd")
+    closed:list[str] = []
+
+    # Collect what each dedent closed.
+    for token in result:
+        if (token.type == TokenType.DEDENT):
+            closed.append(token.value)
+
+    assert (closed == ["4", "2"])
+
+def test_a_dedent_to_no_open_level_is_refused() -> None:
+    """
+    Checks that coming out to a column nothing opened is an error.
+    """
+    with pytest.raises(ValueError):
+        types_of("a\n    b\n  c")
+
+def test_blank_lines_change_nothing() -> None:
+    """
+    Checks that blank lines, however many and however indented, add no
+    tokens.
+    """
+    # More blank lines than Python will nest calls.
+    blank:str = "\n" * 5000
+
+    assert (
+        types_of(f"\ndef a():\n{blank}  \n    b()") ==
+        types_of("def a():\n    b()")
+    )
+
+def test_windows_line_endings() -> None:
+    """
+    Checks that CRLF source lexes as LF source does.
+    """
+    assert (
+        types_of("def a():\r\n    b()\r\n") ==
+        types_of("def a():\n    b()\n")
+    )
+
+def test_lines_join_inside_brackets() -> None:
+    """
+    Checks that a line break inside brackets is not layout, as in Python.
+    """
+    assert (
+        types_of("def a():\n    b(\n\n  )\n") ==
+        types_of("def a():\n    b()\n")
+    )
+
+def test_brackets_have_to_balance() -> None:
+    """
+    Checks that a bracket left open, or closed twice, is an error.
+    """
+    for source in ("a(", "a(\n", "a())"):
+        with pytest.raises(SyntaxError):
+            types_of(source)
+
+def test_tokens_know_their_line() -> None:
+    """
+    Checks that lines are still counted across blank and joined lines.
+    """
+    result:list[Token] = Lexer().tokenize("a\n\nb(\n)\nc")
+    lines:dict[str, int] = {}
+
+    # Note where each name was found.
+    for token in result:
+        if (token.type == TokenType.IDENTIFIER):
+            lines[token.value] = token.line
+
+    assert (lines == {"a": 1, "b": 3, "c": 5})
