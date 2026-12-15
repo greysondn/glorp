@@ -1,0 +1,631 @@
+"""
+A trace of a 65816, for tests, in place of an emulator.
+
+It runs some instructions and stops on any other, and has its own opcodes,
+so that it does not agree with glorp's table by construction. It has what
+lowered code and these tests' assembly turn on: the widths, the stack, the
+banks, and calls out to Python for functions a test makes up. It is not a
+SNES: no interrupts, DMA, timing or devices, and no emulation mode.
+"""
+
+from collections.abc import Callable
+from typing import Any
+
+N:int = 0x80
+"""
+The negative flag.
+"""
+
+V:int = 0x40
+"""
+The overflow flag.
+"""
+
+M:int = 0x20
+"""
+The flag that makes A a byte.
+"""
+
+X:int = 0x10
+"""
+The flag that makes the index registers bytes.
+"""
+
+DECIMAL:int = 0x08
+"""
+The decimal flag.
+"""
+
+Z:int = 0x02
+"""
+The zero flag.
+"""
+
+C:int = 0x01
+"""
+The carry.
+"""
+
+BRANCHES:dict[int, tuple[int, bool]] = {
+    0x90: (C, False),
+    0xB0: (C, True),
+    0xD0: (Z, False),
+    0xF0: (Z, True),
+    0x10: (N, False),
+    0x30: (N, True),
+    0x50: (V, False),
+    0x70: (V, True),
+}
+"""
+Each conditional branch, with the flag and what it has to be.
+"""
+
+ON_A:dict[int, tuple[str, str]] = {
+    0xA9: ("lda", "immediate"),
+    0xA3: ("lda", "stack"),
+    0xAF: ("lda", "long"),
+    0xBD: ("lda", "absolute_x"),
+    0xAD: ("lda", "absolute"),
+    0x83: ("sta", "stack"),
+    0x8F: ("sta", "long"),
+    0x9D: ("sta", "absolute_x"),
+    0x8D: ("sta", "absolute"),
+    0x69: ("adc", "immediate"),
+    0x63: ("adc", "stack"),
+    0xE9: ("sbc", "immediate"),
+    0xE3: ("sbc", "stack"),
+    0x29: ("and", "immediate"),
+    0x23: ("and", "stack"),
+    0x09: ("ora", "immediate"),
+    0x03: ("ora", "stack"),
+    0x49: ("eor", "immediate"),
+    0x43: ("eor", "stack"),
+    0xC9: ("cmp", "immediate"),
+    0xC3: ("cmp", "stack"),
+}
+"""
+What works on A and an operand, and where the operand is.
+"""
+
+SHIFTS:dict[int, str] = {
+    0x0A: "asl",
+    0x2A: "rol",
+    0x4A: "lsr",
+    0x6A: "ror",
+}
+"""
+What shifts A.
+"""
+
+
+def spot(address:int) -> int:
+    """
+    Give the one number for a place on a LoROM bus.
+
+    Args:
+        address: any number that reaches it
+
+    Returns:
+        the number
+    """
+    bank:int = (address >> 16) & 0xFF
+    inside:int = address & 0xFFFF
+    ret:int = address & 0xFFFFFF
+
+    if (bank in (0x7E, 0x7F)):
+        pass
+    elif (inside >= 0x8000):
+        ret |= 0x800000
+    elif ((bank & 0x7F) < 0x40):
+        ret = inside
+
+        if (inside < 0x2000):
+            ret |= 0x7E0000
+    else:
+        ret &= 0x7FFFFF
+
+    return ret
+
+
+class Trace:
+    """
+    One processor and what it can see.
+    """
+
+    def __init__(self, pc:int, stack:int) -> None:
+        """
+        Make one in native mode, with words everywhere.
+
+        Args:
+            pc: where it starts, with its bank
+            stack: its stack pointer
+        """
+        self.pc:int = pc
+        self.a:int = 0
+        self.x:int = 0
+        self.y:int = 0
+        self.s:int = stack
+        self.d:int = 0
+        self.db:int = 0
+        self.p:int = 0
+        self.memory:dict[int, int] = {}
+        self.natives:dict[int, Callable[["Trace"], None]] = {}
+        self.seen:list[tuple[Any, ...]] = []
+
+        # As an interrupt would, at any instruction.
+        self.spoils_below_stack:bool = False
+
+    def poke(self, address:int, held:bytes) -> None:
+        """
+        Put bytes in memory, which is not seen.
+
+        Args:
+            address: where
+            held: the bytes
+        """
+        for place, byte in enumerate(held):
+            self.memory[spot(address + place)] = byte
+
+    def peek(self, address:int, size:int) -> int:
+        """
+        Read memory, which is not seen.
+
+        Args:
+            address: where
+            size: how many bytes
+
+        Returns:
+            them as one number
+
+        Raises:
+            AssertionError: where nothing was put
+        """
+        ret:int = 0
+
+        for place in range(size):
+            at:int = spot(address + place)
+
+            assert at in self.memory, f"nothing at {at:#x}, pc {self.pc:#x}"
+            ret |= self.memory[at] << (place * 8)
+
+        return ret
+
+    def has(self, flag:int) -> bool:
+        """
+        Say whether a flag is set.
+
+        Args:
+            flag: the flag
+
+        Returns:
+            True when it is
+        """
+        ret:bool = ((self.p & flag) != 0)
+
+        return ret
+
+    def set_flag(self, flag:int, is_set:bool) -> None:
+        """
+        Set or clear a flag.
+
+        Args:
+            flag: the flag
+            is_set: which
+        """
+        self.p &= ~flag
+
+        if (is_set):
+            self.p |= flag
+
+    def set_status(self, value:int) -> None:
+        """
+        Set every flag, with what that does to X and Y.
+
+        Args:
+            value: the flags
+        """
+        self.p = value & 0xFF
+
+        if (self.has(X)):
+            self.x &= 0xFF
+            self.y &= 0xFF
+
+    def push(self, value:int, size:int) -> None:
+        """
+        Push, the high byte first.
+
+        Args:
+            value: what
+            size: how many bytes
+        """
+        for place in reversed(range(size)):
+            self.poke(self.s, bytes(((value >> (place * 8)) & 0xFF,)))
+            self.s = (self.s - 1) & 0xFFFF
+
+    def pull(self, size:int) -> int:
+        """
+        Pull.
+
+        Args:
+            size: how many bytes
+
+        Returns:
+            them as one number
+        """
+        ret:int = self.peek(self.s + 1, size)
+        self.s = (self.s + size) & 0xFFFF
+
+        return ret
+
+    def back(self, is_far:bool) -> None:
+        """
+        Return from a function.
+
+        Args:
+            is_far: whether by rtl
+        """
+        bank:int = self.pc >> 16
+        inside:int = self.pull(2)
+
+        if (is_far):
+            bank = self.pull(1)
+
+        self.pc = (bank << 16) | ((inside + 1) & 0xFFFF)
+
+    def run(self, end:int, most:int=300000) -> None:
+        """
+        Run until it gets somewhere.
+
+        Args:
+            end: where
+            most: how many steps that may take
+        """
+        for _ in range(most):
+            if (self.pc == end):
+                break
+
+            self.step()
+
+        assert self.pc == end, f"it did not end: pc {self.pc:#x}"
+
+    def step(self) -> None:
+        """
+        Run one instruction, or one made-up function.
+        """
+        if (self.spoils_below_stack):
+            for below in range(8):
+                self.poke(self.s - below, b"\xa5")
+
+        if (spot(self.pc) in self.natives):
+            self.natives[spot(self.pc)](self)
+        else:
+            opcode:int = self._fetch(1)
+
+            if (opcode in BRANCHES):
+                self._branch(opcode)
+            elif (opcode in ON_A):
+                self._on_a(*ON_A[opcode])
+            elif (opcode in SHIFTS):
+                self._shift(SHIFTS[opcode])
+            elif (not self._moved(opcode)):
+                self._other(opcode)
+            else:
+                # It moved a register or the stack, which is all.
+                pass
+
+    def _fetch(self, size:int) -> int:
+        """
+        Read what is at the program counter and pass it.
+
+        Args:
+            size: how many bytes
+
+        Returns:
+            them as one number
+        """
+        ret:int = self.peek(self.pc, size)
+        inside:int = (self.pc + size) & 0xFFFF
+        self.pc = (self.pc & 0xFF0000) | inside
+
+        return ret
+
+    def _width(self, flag:int) -> int:
+        """
+        Say how many bytes a register is.
+
+        Args:
+            flag: M or X
+
+        Returns:
+            1 or 2
+        """
+        ret:int = 2
+
+        if (self.has(flag)):
+            ret = 1
+
+        return ret
+
+    def _note(self, value:int, size:int) -> None:
+        """
+        Set N and Z.
+
+        Args:
+            value: what of
+            size: its bytes
+        """
+        bits:int = size * 8
+
+        self.set_flag(Z, ((value & ((1 << bits) - 1)) == 0))
+        self.set_flag(N, (((value >> (bits - 1)) & 1) == 1))
+
+    def _set_a(self, value:int, size:int) -> None:
+        """
+        Set A, or its low byte, and N and Z.
+
+        Args:
+            value: the value
+            size: how much of A
+        """
+        mask:int = (1 << (size * 8)) - 1
+
+        self.a = (self.a & ~mask & 0xFFFF) | (value & mask)
+        self._note(value, size)
+
+    def _jump_by(self, size:int) -> None:
+        """
+        Take a relative branch.
+
+        Args:
+            size: the distance's bytes
+        """
+        distance:int = self._fetch(size)
+
+        if (distance >= (1 << ((size * 8) - 1))):
+            distance -= (1 << (size * 8))
+
+        inside:int = (self.pc + distance) & 0xFFFF
+        self.pc = (self.pc & 0xFF0000) | inside
+
+    def _branch(self, opcode:int) -> None:
+        """
+        Run a conditional branch.
+
+        Args:
+            opcode: which
+        """
+        flag, wanted = BRANCHES[opcode]
+
+        if (self.has(flag) == wanted):
+            self._jump_by(1)
+        else:
+            self._fetch(1)
+
+    def _on_a(self, name:str, mode:str) -> None:
+        """
+        Run what works on A and an operand.
+
+        Args:
+            name: what it does
+            mode: where the operand is
+        """
+        size:int = self._width(M)
+        address:int|None = None
+        value:int = 0
+
+        match mode:
+            case "immediate":
+                value = self._fetch(size)
+            case "stack":
+                address = (self.s + self._fetch(1)) & 0xFFFF
+            case "long":
+                address = self._fetch(3)
+            case "absolute":
+                address = (self.db << 16) | self._fetch(2)
+            case _:
+                address = ((self.db << 16) + self._fetch(2) + self.x)
+                address &= 0xFFFFFF
+
+        mask:int = (1 << (size * 8)) - 1
+
+        if (address is not None):
+            if (name == "sta"):
+                value = self.a & mask
+                self.poke(address, value.to_bytes(size, "little"))
+            else:
+                value = self.peek(address, size)
+
+            if (mode != "stack"):
+                kind:str = "read"
+
+                if (name == "sta"):
+                    kind = "write"
+
+                self.seen.append((kind, spot(address), size, value))
+
+        self._combine(name, value, size)
+
+    def _combine(self, name:str, value:int, size:int) -> None:
+        """
+        Combine an operand with A.
+
+        Args:
+            name: how
+            value: the operand
+            size: its bytes
+        """
+        held:int = self.a & ((1 << (size * 8)) - 1)
+
+        match name:
+            case "lda":
+                self._set_a(value, size)
+            case "and":
+                self._set_a(held & value, size)
+            case "ora":
+                self._set_a(held | value, size)
+            case "eor":
+                self._set_a(held ^ value, size)
+            case "cmp":
+                self.set_flag(C, (held >= value))
+                self._note(held - value, size)
+            case "adc":
+                self._add(held, value, size)
+            case "sbc":
+                self._add(held, value ^ ((1 << (size * 8)) - 1), size)
+            case _:
+                # A store changes nothing here.
+                pass
+
+    def _add(self, held:int, value:int, size:int) -> None:
+        """
+        Add with the carry.
+
+        Args:
+            held: A
+            value: what to add
+            size: their bytes
+        """
+        assert not self.has(DECIMAL), "decimal"
+
+        total:int = held + value + (self.p & C)
+        bits:int = size * 8
+        overflowed:int = (held ^ total) & (value ^ total)
+
+        self.set_flag(C, (total >= (1 << bits)))
+        self.set_flag(V, (((overflowed >> (bits - 1)) & 1) == 1))
+        self._set_a(total, size)
+
+    def _shift(self, name:str) -> None:
+        """
+        Shift A.
+
+        Args:
+            name: how
+        """
+        size:int = self._width(M)
+        bits:int = size * 8
+        held:int = self.a & ((1 << bits) - 1)
+        carry:int = self.p & C
+        value:int = 0
+        out:int = held & 1
+
+        match name:
+            case "asl":
+                value = held << 1
+                out = held >> (bits - 1)
+            case "rol":
+                value = (held << 1) | carry
+                out = held >> (bits - 1)
+            case "lsr":
+                value = held >> 1
+            case _:
+                value = (held >> 1) | (carry << (bits - 1))
+
+        self.set_flag(C, (out == 1))
+        self._set_a(value, size)
+
+    def _moved(self, opcode:int) -> bool:
+        """
+        Run it if it only moves registers or uses the stack.
+
+        Args:
+            opcode: which
+
+        Returns:
+            whether it was one
+        """
+        ret:bool = True
+
+        match opcode:
+            case 0x08:
+                self.push(self.p, 1)
+            case 0x28:
+                self.set_status(self.pull(1))
+            case 0x48:
+                self.push(self.a, self._width(M))
+            case 0x68:
+                width:int = self._width(M)
+                self._set_a(self.pull(width), width)
+            case 0xDA:
+                self.push(self.x, self._width(X))
+            case 0xFA:
+                self.x = self.pull(self._width(X))
+                self._note(self.x, self._width(X))
+            case 0x5A:
+                self.push(self.y, self._width(X))
+            case 0x7A:
+                self.y = self.pull(self._width(X))
+                self._note(self.y, self._width(X))
+            case 0x8B:
+                self.push(self.db, 1)
+            case 0xAB:
+                self.db = self.pull(1)
+                self._note(self.db, 1)
+            case 0x0B:
+                self.push(self.d, 2)
+            case 0x2B:
+                self.d = self.pull(2)
+                self._note(self.d, 2)
+            case 0xF4:
+                self.push(self._fetch(2), 2)
+            case 0x3B:
+                self._set_a(self.s, 2)
+            case 0x1B:
+                self.s = self.a
+            case 0xAA:
+                size:int = self._width(X)
+                self.x = self.a & ((1 << (size * 8)) - 1)
+                self._note(self.x, size)
+            case 0xA8:
+                size = self._width(X)
+                self.y = self.a & ((1 << (size * 8)) - 1)
+                self._note(self.y, size)
+            case 0x8A:
+                self._set_a(self.x, self._width(M))
+            case 0xCA:
+                size = self._width(X)
+                self.x = (self.x - 1) & ((1 << (size * 8)) - 1)
+                self._note(self.x, size)
+            case _:
+                ret = False
+
+        return ret
+
+    def _other(self, opcode:int) -> None:
+        """
+        Run what is left: flags, jumps, calls and returns.
+
+        Args:
+            opcode: which
+
+        Raises:
+            AssertionError: for what it does not have
+        """
+        match opcode:
+            case 0x18 | 0x38:
+                self.set_flag(C, (opcode == 0x38))
+            case 0xC2:
+                self.set_status(self.p & ~self._fetch(1))
+            case 0xE2:
+                self.set_status(self.p | self._fetch(1))
+            case 0x80:
+                self._jump_by(1)
+            case 0x82:
+                self._jump_by(2)
+            case 0x20:
+                inside:int = self._fetch(2)
+                self.push((self.pc - 1) & 0xFFFF, 2)
+                self.pc = (self.pc & 0xFF0000) | inside
+            case 0x22:
+                target:int = self._fetch(3)
+                after:int = (self.pc - 1) & 0xFFFF
+                self.push((self.pc & 0xFF0000) | after, 3)
+                self.pc = target
+            case 0x60:
+                self.back(False)
+            case 0x6B:
+                self.back(True)
+            case _:
+                raise AssertionError(
+                    f"{opcode:#04x} before {self.pc:#x} is not in the trace"
+                )

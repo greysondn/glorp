@@ -1,0 +1,707 @@
+"""
+Tests that code lowered to the 65816 does what its portable body means.
+
+It runs on the trace, beside Python's working out of the same program.
+Every access, call, result and kept register has to match, however it is
+entered, with what is below the stack spoiled before every instruction.
+"""
+
+import random
+from typing import Any
+
+import pytest
+
+from ... import context
+from .. import w65816_trace
+from . import random_program
+
+from glorp import portable
+
+glorp = context.glorp
+Address = glorp.address.Address
+AddressRange = glorp.address.AddressRange
+
+START:int = 0x80C000
+"""
+Where each body goes.
+"""
+
+END:int = 0x80A004
+"""
+Where it returns to.
+"""
+
+STACK:int = 0x1FF0
+"""
+The caller's stack pointer, which work RAM's mirror holds.
+"""
+
+STACK_REACH:int = 0x400
+"""
+How far below that a frame can be.
+"""
+
+SEEDS:int = 400
+"""
+How many programs are tried.
+"""
+
+WORLD:random_program.World = random_program.World(
+    variables={
+        "seen_u8":  ("u8", 0x7E1234),
+        "seen_s8":  ("s8", 0x7FFFFF),
+        "seen_u16": ("u16", 0x7E3FFF),
+        "seen_s16": ("s16", 0x0021F0),
+        "seen_u32": ("u32", 0x7E2FFE),
+        "seen_s32": ("s32", 0x700123),
+    },
+    buffer=0x7F0008,
+    callees={
+        "none_given":  (0x808000, (), "u32"),
+        "one_given":   (0x808010, ("s8",), "u8"),
+        "three_given": (0x808020, ("u16", "s8", "u8"), "s16"),
+        "wide_first":  (0x818030, ("u32", "s16"), "s32"),
+        "wide_last":   (0x9F8040, ("u16", "u32"), "u16"),
+        "gives_none":  (0x808050, ("s32",), None),
+    },
+    asm_lines=(),
+    most_words=3,
+)
+"""
+What programs see on the SNES, at the edges of banks where it can be.
+"""
+
+FAR_CALLEES:tuple[str, ...] = ("wide_first", "wide_last")
+"""
+The callees that are called by jsl.
+"""
+
+ENTERED:dict[str, dict[str, int]|None] = {
+    "none_given":  {"m": 1, "x": 0},
+    "one_given":   {"m": 1, "x": 1, "dp": 0x300},
+    "three_given": {"m": 0, "x": 1},
+    "wide_first":  {"m": 0, "x": 0},
+    "wide_last":   {"m": 1, "x": 0, "db": 0x9F},
+    "gives_none":  None,
+}
+"""
+How each callee is entered, where None is one that is lowered too.
+"""
+
+
+def value_block(type_:str) -> dict[str, Any]:
+    """
+    Write a type as data does.
+
+    Args:
+        type_: the type
+
+    Returns:
+        its block
+    """
+    format_:str = "uint"
+
+    if (type_.startswith("s")):
+        format_ = "int"
+
+    ret:dict[str, Any] = {
+        "format": format_,
+        "length": random_program.bits(type_) // 8,
+    }
+
+    return ret
+
+def scope() -> portable.Scope:
+    """
+    Make what the programs can see.
+
+    Returns:
+        it
+    """
+    symbols:dict[str, Address] = {
+        "main.buffer": Address("snes", None, WORLD.buffer),
+    }
+    variables:dict[str, Any] = {}
+    functions:dict[str, portable.Declared] = {}
+
+    for name, (type_, address) in WORLD.variables.items():
+        start:Address = Address("snes", None, address)
+        symbols[f"main.{name}"] = start
+        variables[f"main.{name}"] = glorp.values.Variable(
+            name=name,
+            symbol=f"main.{name}",
+            span=AddressRange(
+                start,
+                address + (random_program.bits(type_) // 8),
+            ),
+            format=value_block(type_)["format"],
+            byte_order="little",
+            values={},
+            guards=[],
+            where="the made-up map",
+        )
+
+    for name, (address, takes, gives) in WORLD.callees.items():
+        listed:list[dict[str, Any]] = []
+        returns:dict[str, Any]|None = None
+        convention:str = "jsr"
+
+        for type_ in takes:
+            listed.append(value_block(type_))
+
+        if (gives is not None):
+            returns = value_block(gives)
+
+        if (name in FAR_CALLEES):
+            convention = "jsl"
+
+        symbols[f"main.{name}"] = Address("snes", None, address)
+        functions[f"main.{name}"] = portable.Declared(
+            args=listed,
+            returns=returns,
+            convention=convention,
+            defaults={},
+            body=None,
+            where=name,
+        )
+
+    ret:portable.Scope = portable.Scope(
+        symbols,
+        variables,
+        functions,
+        "little",
+    )
+
+    return ret
+
+def make_isa() -> Any:
+    """
+    Make the back end, as the SNES's platform does.
+
+    Returns:
+        it
+    """
+    ret:Any = glorp.snes.platform.Platform().instruction_set
+
+    return ret
+
+def parsed(source:str) -> Any:
+    """
+    Parse one body.
+
+    Args:
+        source: its source
+
+    Returns:
+        it
+    """
+    tree:Any = glorp.lexparse.Parser().parse(
+        glorp.lexparse.Lexer().tokenize(source),
+        namespace="main",
+        main_isa="w65816",
+    )
+    ret:Any = tree.body[0]
+
+    return ret
+
+def lowered(
+    source:str,
+    convention:str|None="jsr",
+    entered:dict[str, int]|None=None,
+    entries:dict[str, dict[str, int]|None]=ENTERED,
+) -> Any:
+    """
+    Check and lower one body.
+
+    Args:
+        source: its source
+        convention: how it is called
+        entered: what is said of how it is entered
+        entries: what is said of how its callees are
+
+    Returns:
+        it at the machine level
+    """
+    body:Any = parsed(source)
+    isa:Any = make_isa()
+    checked:portable.Checked = portable.Checker(
+        body,
+        scope(),
+        isa.pointer_type,
+        portable.Declared(
+            args=None,
+            returns=None,
+            convention=convention,
+            defaults={},
+            body=body,
+            where="tried",
+        ),
+    ).check()
+    known:dict[Address, Any] = {}
+
+    for name, facts in entries.items():
+        known[Address("snes", None, WORLD.callees[name][0])] = facts
+
+    ret:Any = isa.lower(checked, known, entered)
+
+    return ret
+
+def built(function:Any) -> bytes:
+    """
+    Lay a body out, which checks every width by the flow.
+
+    Args:
+        function: the body, at the machine level
+
+    Returns:
+        its bytes
+    """
+    layout:Any = glorp.layout.Layout([make_isa()], scope().symbols)
+
+    layout.add(function, Address("snes", None, START))
+    ret:bytes = layout.build()[0]["code"]
+
+    return ret
+
+def printed(function:Any) -> str:
+    """
+    Print one body.
+
+    Args:
+        function: the body
+
+    Returns:
+        its source
+    """
+    tree:Any = glorp.lexparse.ast.AST()
+    tree.add_node(function)
+    ret:str = glorp.lexparse.Printer().print_tree(tree)
+
+    return ret
+
+def words_of(value:int, type_:str) -> list[int]:
+    """
+    Split a value into the words it is held in.
+
+    Args:
+        value: the value
+        type_: its type
+
+    Returns:
+        them, the low first
+    """
+    ret:list[int] = [value & 0xFFFF]
+
+    if (random_program.bits(type_) == 32):
+        ret.append((value >> 16) & 0xFFFF)
+
+    return ret
+
+
+class Callee:
+    """
+    One made-up function, which spoils all that a callee may.
+    """
+
+    def __init__(self, name:str, dice:random.Random, db:int, dp:int) -> None:
+        """
+        Make it.
+
+        Args:
+            name: which
+            dice: picks what it spoils things with
+            db: the data bank that the caller was entered in
+            dp: the direct page that it was
+        """
+        self._name:str = name
+        self._dice:random.Random = dice
+        self._db:int = db
+        self._dp:int = dp
+
+    def __call__(self, trace:w65816_trace.Trace) -> None:
+        """
+        Be called.
+
+        Args:
+            trace: what called it
+        """
+        address, takes, gives = WORLD.callees[self._name]
+        wanted:dict[str, int] = {"m": 0, "x": 0}
+        wanted.update(ENTERED[self._name] or {})
+
+        assert trace.has(w65816_trace.M) == (wanted["m"] == 1), self._name
+        assert trace.has(w65816_trace.X) == (wanted["x"] == 1), self._name
+        assert not trace.has(w65816_trace.DECIMAL)
+        assert trace.db == wanted.get("db", self._db), self._name
+        assert trace.d == wanted.get("dp", self._dp), self._name
+        assert trace.pc == address
+
+        given:list[int] = []
+        held:list[int] = [trace.a, trace.x, trace.y]
+
+        for type_ in takes:
+            value:int = held.pop(0)
+
+            if (random_program.bits(type_) == 32):
+                value |= held.pop(0) << 16
+
+            given.append(random_program.wrapped(value, type_))
+
+        counted:int = WORLD.variables[random_program.COUNTED][1]
+        count:int = trace.peek(counted, 4)
+
+        trace.seen.append(("call", self._name, tuple(given)))
+        trace.poke(counted, ((count + 1) % (1 << 32)).to_bytes(4, "little"))
+        trace.poke(trace.s - 0x7F, b"\x5a" * 0x80)
+        self._spoil(trace, gives, tuple(given), count)
+        trace.back(self._name in FAR_CALLEES)
+
+    def _spoil(
+        self,
+        trace:w65816_trace.Trace,
+        gives:str|None,
+        given:tuple[int, ...],
+        count:int,
+    ) -> None:
+        """
+        Leave junk everywhere but in the result.
+
+        Args:
+            trace: what called it
+            gives: the result's type, or None
+            given: what it was given
+            count: the counted variable as it found it
+        """
+        status:int = self._dice.getrandbits(8)
+        trace.a = self._dice.getrandbits(16)
+        trace.x = self._dice.getrandbits(16)
+        trace.y = self._dice.getrandbits(16)
+
+        if (gives is not None):
+            result:int = random_program.callee_result(
+                self._name,
+                given,
+                count,
+                WORLD,
+            )
+            width:int = random_program.bits(gives)
+
+            if (width == 32):
+                # Its high word needs all of X.
+                status &= ~w65816_trace.X
+                trace.x = (result >> 16) & 0xFFFF
+
+            kept:int = result & ((1 << min(width, 16)) - 1)
+            trace.a = (kept | (trace.a << width)) & 0xFFFF
+
+        trace.set_status(status)
+
+
+def reachable() -> list[int]:
+    """
+    List every byte a program can reach.
+
+    Returns:
+        their places
+    """
+    ret:list[int] = list(range(
+        WORLD.buffer - random_program.BEFORE_BUFFER,
+        WORLD.buffer + random_program.AFTER_BUFFER,
+    ))
+
+    for type_, address in WORLD.variables.values():
+        ret.extend(range(address, address + (random_program.bits(type_) // 8)))
+
+    return ret
+
+def ran(
+    code:bytes,
+    registers:list[int],
+    memory:dict[int, int],
+    status:int,
+    is_far:bool,
+    seed:int,
+) -> tuple[w65816_trace.Trace, list[int]]:
+    """
+    Run a body until it returns.
+
+    Args:
+        code: the body
+        registers: what A, X and Y hold as it is entered
+        memory: what is in memory to start with
+        status: the flags as it is entered
+        is_far: whether it was called by jsl
+        seed: picks everything else
+
+    Returns:
+        the trace, and what had to be kept as it started
+    """
+    dice:random.Random = random.Random(seed)
+    trace:w65816_trace.Trace = w65816_trace.Trace(START, STACK)
+
+    trace.a, trace.x, trace.y = registers
+    trace.set_status(status)
+    trace.db = dice.getrandbits(8)
+    trace.d = dice.getrandbits(16)
+    trace.poke(STACK - STACK_REACH, b"\xc3" * STACK_REACH)
+    trace.poke(START, code)
+
+    for address, held in memory.items():
+        trace.poke(address, bytes((held,)))
+
+    if (is_far):
+        trace.push(END - 1, 3)
+    else:
+        trace.push((END - 1) & 0xFFFF, 2)
+
+    for name, (address, _, _) in WORLD.callees.items():
+        trace.natives[address] = Callee(name, dice, trace.db, trace.d)
+
+    before:list[int] = [
+        trace.a, trace.x, trace.y, trace.p, trace.db, trace.d,
+    ]
+
+    trace.spoils_below_stack = True
+    trace.run(END)
+
+    assert trace.s == STACK
+
+    ret:tuple[w65816_trace.Trace, list[int]] = (trace, before)
+
+    return ret
+
+def accesses_meant(seen:list[tuple[Any, ...]]) -> list[tuple[Any, ...]]:
+    """
+    Write what is meant as the 65816 can do it, 32 bits as two halves.
+
+    Args:
+        seen: the calls, reads and writes that are meant
+
+    Returns:
+        them
+    """
+    ret:list[tuple[Any, ...]] = []
+
+    for access in seen:
+        if (access[0] == "call"):
+            ret.append(access)
+        else:
+            kind, address, size, value = access
+
+            for offset in range(0, size, 2):
+                width:int = min(size, 2)
+                part:int = value >> (offset * 8)
+
+                ret.append((
+                    kind,
+                    w65816_trace.spot(address + offset),
+                    width,
+                    part & ((1 << (width * 8)) - 1),
+                ))
+
+    return ret
+
+def check_kept(
+    trace:w65816_trace.Trace,
+    before:list[int],
+    result:int|None,
+    type_:str|None,
+) -> None:
+    """
+    Check the result, and that all else is as it was found.
+
+    Args:
+        trace: the run
+        before: what it started with
+        result: what it should give back
+        type_: that value's type
+    """
+    wanted:list[int] = list(before)
+
+    if (result is not None):
+        for place, word in enumerate(words_of(result, type_)):
+            wanted[place] = word
+
+        if ((before[3] & w65816_trace.X) != 0):
+            wanted[1] &= 0xFF
+
+    assert wanted == [trace.a, trace.x, trace.y, trace.p, trace.db, trace.d]
+
+def check_program(seed:int) -> None:
+    """
+    Make, lower, run and compare one program, entered in every width.
+
+    Args:
+        seed: which program
+    """
+    made:random_program.Generator = random_program.Generator(seed, WORLD)
+    source:str = random_program.source_of(made)
+    is_far:bool = ((seed % 3) == 0)
+    convention:str = "jsr"
+
+    if (is_far):
+        convention = "jsl"
+
+    code:bytes = built(lowered(source, convention))
+    dice:random.Random = random.Random(seed)
+
+    for widths in (0, w65816_trace.M, w65816_trace.X, 0x30):
+        registers:list[int] = []
+        memory:dict[int, int] = {}
+
+        for _ in range(3):
+            registers.append(dice.getrandbits(16))
+
+        status:int = (dice.getrandbits(8) & ~0x30) | widths
+
+        if ((status & w65816_trace.X) != 0):
+            registers[1] &= 0xFF
+            registers[2] &= 0xFF
+
+        for address in reachable():
+            memory[address] = dice.getrandbits(8)
+
+        given:list[int] = []
+        left:list[int] = list(registers)
+
+        for _, type_ in made.parameters:
+            value:int = left.pop(0)
+
+            if (random_program.bits(type_) == 32):
+                value |= left.pop(0) << 16
+
+            given.append(value)
+
+        trace, before = ran(code, registers, memory, status, is_far, seed)
+        meant:random_program.Meaning = random_program.Meaning(
+            made,
+            dict(memory),
+        )
+        meant.run(given)
+
+        assert trace.seen == accesses_meant(meant.seen), source
+
+        for address, held in meant.memory.items():
+            assert trace.peek(address, 1) == held, source
+
+        check_kept(trace, before, meant.result, made.result)
+
+@pytest.mark.parametrize("seed", range(SEEDS))
+def test_lowered_does_what_portable_means(seed:int) -> None:
+    """
+    Every access, call, result and kept register is as the meaning says.
+
+    Args:
+        seed: which program
+    """
+    check_program(seed)
+
+@pytest.mark.parametrize("seed", range(0, SEEDS, 8))
+def test_lowered_tree_prints_and_builds_the_same(seed:int) -> None:
+    """
+    What is lowered is an ordinary tree, whose annotations change nothing.
+
+    Args:
+        seed: which program
+    """
+    source:str = random_program.source_of(
+        random_program.Generator(seed, WORLD),
+    )
+    machine:Any = lowered(source)
+    code:bytes = built(machine)
+
+    assert built(parsed(printed(machine))) == code
+    assert built(lowered(source)) == code
+
+    machine.annotations.clear()
+
+    for node in machine.body:
+        node.annotations.clear()
+
+    assert built(machine) == code
+
+def test_every_shift_count_is_one_bit_at_a_time() -> None:
+    """
+    A count from memory shifts as far as it says, past the width too.
+    """
+    counts:tuple[int, ...] = (0, 1, 7, 8, 15, 16, 17, 31, 32, 33, 0xFFFF)
+
+    for type_ in random_program.TYPES:
+        for operator in ("<<", ">>"):
+            source:str = (
+                f"def tried(given:{type_}) -> {type_}:\n" +
+                f"    return given {operator} seen_u16\n"
+            )
+            code:bytes = built(lowered(source))
+
+            for count in counts:
+                memory:dict[int, int] = dict.fromkeys(reachable(), 0)
+                where:int = WORLD.variables["seen_u16"][1]
+                memory[where] = count & 0xFF
+                memory[where + 1] = count >> 8
+                value:int = random_program.wrapped(0x8001C3A5, type_)
+                words:list[int] = words_of(value, type_) + [0, 0]
+                trace, before = ran(code, words[:3], memory, 0, False, 1)
+                meant:int = value >> min(count, 32)
+
+                if (operator == "<<"):
+                    meant = value << min(count, 32)
+
+                check_kept(
+                    trace,
+                    before,
+                    random_program.wrapped(meant, type_),
+                    type_,
+                )
+
+def test_convention_is_never_guessed() -> None:
+    """
+    With none said it is refused, as rts and rtl are not the same.
+    """
+    with pytest.raises(ValueError, match="convention"):
+        lowered("def tried():\n    seen_u8 = 1\n", None)
+
+    with pytest.raises(NotImplementedError, match="stdcall"):
+        lowered("def tried():\n    seen_u8 = 1\n", "stdcall")
+
+def test_callee_widths_are_never_guessed() -> None:
+    """
+    A callee with no entry_state is refused, saying what to write.
+    """
+    with pytest.raises(ValueError, match="entry_state"):
+        lowered("def tried():\n    none_given()\n", entries={})
+
+def test_word_is_not_passed_in_a_byte_of_x() -> None:
+    """
+    A function entered with x 1 cannot take or give a word in X.
+    """
+    with pytest.raises(ValueError, match="x 1"):
+        lowered(
+            "def tried() -> u32:\n    return seen_u32\n",
+            entered={"m": 1, "x": 1},
+        )
+
+def test_four_words_are_refused() -> None:
+    """
+    A, X and Y hold three.
+    """
+    with pytest.raises(NotImplementedError, match="4 words"):
+        lowered("def tried(first:u32, second:u32):\n    seen_u32 = first\n")
+
+def test_too_deep_a_frame_is_refused() -> None:
+    """
+    An instruction reaches 255 bytes of stack, and no further.
+    """
+    lines:list[str] = ["def tried():"]
+
+    for number in range(70):
+        lines.append(f"    held{number}:u32 = seen_u32")
+
+    with pytest.raises(ValueError, match="255"):
+        built(lowered("\n".join(lines) + "\n"))
+
+def test_empty_body_only_returns() -> None:
+    """
+    It has nothing to keep, so it is the one byte.
+    """
+    assert built(lowered("def tried():\n    pass\n", "jsl")) == b"\x6b"

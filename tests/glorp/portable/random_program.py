@@ -7,7 +7,10 @@ are. All of it is made up.
 """
 
 import random
-from typing import Any
+from typing import (
+    Any,
+    NamedTuple,
+)
 
 Node = tuple[Any, ...]
 """
@@ -94,6 +97,31 @@ One level in source.
 """
 
 
+class World(NamedTuple):
+    """
+    What a program can see on one machine.
+
+    Attributes:
+        variables: each variable's type and address
+        buffer: the middle of the stretch that is loaded and stored
+        callees: each function's address, what it takes and what it gives
+        asm_lines: assembly that changes nothing a program means
+        most_words: the most 16-bit words it is given, or None for no limit
+    """
+
+    variables:dict[str, tuple[str, int]]
+    buffer:int
+    callees:dict[str, tuple[int, tuple[str, ...], str|None]]
+    asm_lines:tuple[str, ...]
+    most_words:int|None
+
+
+WORLD:World = World(VARIABLES, BUFFER, CALLEES, ASM_LINES, None)
+"""
+What programs see on the PS1.
+"""
+
+
 def bits(type_:str) -> int:
     """
     Say how wide a type is.
@@ -131,6 +159,7 @@ def callee_result(
     name:str,
     given:tuple[int, ...],
     count:int,
+    world:World=WORLD,
 ) -> int:
     """
     Work out what a made-up callee gives back, before it is wrapped.
@@ -139,11 +168,12 @@ def callee_result(
         name: the callee
         given: its arguments
         count: the counted variable as it found it
+        world: what it is in
 
     Returns:
         a number that all of those change
     """
-    ret:int = CALLEES[name][0] + (count * 31)
+    ret:int = world.callees[name][0] + (count * 31)
 
     for place, value in enumerate(given):
         ret += value * ((place * 2) + 3)
@@ -156,13 +186,15 @@ class Generator:
     Makes one random program.
     """
 
-    def __init__(self, seed:int) -> None:
+    def __init__(self, seed:int, world:World=WORLD) -> None:
         """
         Make a program.
 
         Args:
             seed: which
+            world: what it can see
         """
+        self.world:World = world
         self._random:random.Random = random.Random(seed)
         self._has_calls:bool = (self._random.random() < 0.65)
         self._has_asm:bool = (self._random.random() < 0.2)
@@ -171,8 +203,14 @@ class Generator:
         self.locals:list[tuple[str, str]] = []
         self.result:str|None = None
 
+        words:int = 0
+
         for place in range(self._random.randint(0, 8)):
-            self.parameters.append((f"given{place}", self._type()))
+            picked:str = self._type()
+            words += max(1, bits(picked) // 16)
+
+            if ((world.most_words is None) or (words <= world.most_words)):
+                self.parameters.append((f"given{place}", picked))
 
         self.locals.extend(self.parameters)
 
@@ -246,7 +284,7 @@ class Generator:
             if (held == type_):
                 choices.extend((("local", type_, name),) * 2)
 
-        for name, (held, _) in VARIABLES.items():
+        for name, (held, _) in self.world.variables.items():
             if (held == type_):
                 choices.append(("variable", type_, name))
 
@@ -362,7 +400,7 @@ class Generator:
             )
             ret = ("binary", "u32", "+", middle, within)
         elif (chance < 0.6):
-            ret = ("number", "u32", BUFFER + offset)
+            ret = ("number", "u32", self.world.buffer + offset)
         else:
             # A constant on the end is what can go in the instruction.
             pass
@@ -385,7 +423,7 @@ class Generator:
         if (self._has_calls):
             giving:list[str] = []
 
-            for name, (_, _, result) in CALLEES.items():
+            for name, (_, _, result) in self.world.callees.items():
                 if (result is not None):
                     giving.append(name)
 
@@ -408,7 +446,7 @@ class Generator:
         Returns:
             it
         """
-        _, takes, result = CALLEES[name]
+        _, takes, result = self.world.callees[name]
         given:list[Node] = []
 
         for type_ in takes:
@@ -487,17 +525,22 @@ class Generator:
             name, held = self._random.choice(self.locals)
             ret.append(("set", name, self._value(held, 3), None))
         elif (chance < 0.45):
-            name, (type_, _) = self._random.choice(list(VARIABLES.items()))
+            variables:list[Any] = list(self.world.variables.items())
+            name, (type_, _) = self._random.choice(variables)
             ret.append(("write", name, self._value(type_, 3), type_))
         elif (chance < 0.55):
             stored:str = self._type()
             at:Node = self._address(stored, 2)
             ret.append(("store", stored, at, self._value(stored, 2)))
         elif ((chance < 0.65) and (self._has_calls)):
-            callee:str = self._random.choice(list(CALLEES))
+            callee:str = self._random.choice(list(self.world.callees))
             ret.append(("discard", self._call_of(callee, 2)))
-        elif ((chance < 0.7) and (self._has_asm)):
-            ret.append(("asm", self._random.choice(ASM_LINES)))
+        elif (
+            (chance < 0.7) and
+            (self._has_asm) and
+            (len(self.world.asm_lines) > 0)
+        ):
+            ret.append(("asm", self._random.choice(self.world.asm_lines)))
         elif (depth > 0):
             ret.extend(self._branching(depth - 1))
         else:
@@ -721,6 +764,7 @@ class Meaning:
             memory: each byte it can reach, which is changed as it runs
         """
         self._made:Generator = made
+        self.world:World = made.world
         self._held:dict[str, int] = {}
         self.memory:dict[int, int] = memory
         self.seen:list[tuple[Any, ...]] = []
@@ -764,7 +808,7 @@ class Meaning:
                 self._held[node[1]] = self._value(node[2])
             case "write":
                 value:int = self._value(node[2])
-                self._write(VARIABLES[node[1]][1], node[3], value)
+                self._write(self.world.variables[node[1]][1], node[3], value)
             case "store":
                 address:int = self._value(node[2])
                 stored:int = self._value(node[3])
@@ -848,9 +892,9 @@ class Meaning:
             case "local":
                 ret = self._held[node[2]]
             case "variable":
-                ret = self._read(VARIABLES[node[2]][1], node[1])
+                ret = self._read(self.world.variables[node[2]][1], node[1])
             case "address":
-                ret = BUFFER
+                ret = self.world.buffer
             case "unary":
                 operand:int = self._value(node[3])
                 ret = ~operand
@@ -887,7 +931,7 @@ class Meaning:
         for argument in node[3]:
             given.append(self._value(argument))
 
-        address:int = VARIABLES[COUNTED][1]
+        address:int = self.world.variables[COUNTED][1]
         count:int = 0
 
         for place in range(4):
@@ -900,7 +944,7 @@ class Meaning:
         for place in range(4):
             self.memory[address + place] = (changed >> (place * 8)) & 0xFF
 
-        ret:int = callee_result(node[2], tuple(given), count)
+        ret:int = callee_result(node[2], tuple(given), count, self.world)
 
         return ret
 
