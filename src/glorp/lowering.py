@@ -59,6 +59,7 @@ class Lowering:
         bodies:Mapping[str, ASTFunctionDef],
         replacements:Sequence[Replacement],
         defaults:Mapping[str, Any],
+        entry_states:Mapping[Address, Mapping[str, Any]],
     ) -> None:
         """
         Check and lower every replacement that needs it.
@@ -71,6 +72,7 @@ class Lowering:
             bodies: every body, by its full name in source
             replacements: what goes over what
             defaults: meta's defaults
+            entry_states: the facts said of places
 
         Raises:
             LookupError: when a body uses what is not there
@@ -84,6 +86,14 @@ class Lowering:
         self._declared:dict[str, Declared] = self._declarations(functions)
         self._lowered:dict[tuple[str, str], ASTFunctionDef] = {}
         self._checked:dict[tuple[str, str], Checked] = {}
+        self._entries:dict[Address, Mapping[str, Any]|None] = dict(
+            entry_states,
+        )
+
+        for replacement in replacements:
+            if (bodies[replacement["body"]].needs_lowering):
+                # What is lowered sets up the state it wants for itself.
+                self._entries[replacement["function"]["found"].start] = None
 
         by_symbol:dict[str, values.Variable] = {}
 
@@ -220,7 +230,7 @@ class Lowering:
                     self._declared[function["symbol"]],
                 ).check()
 
-                self._lowered[key] = self._isa.lower(checked)
+                self._lowered[key] = self._isa.lower(checked, self._entries)
                 self._checked[key] = checked
             except LookupError as error:
                 raise LookupError(f"{where}: {error}") from error

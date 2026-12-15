@@ -10,6 +10,7 @@ from collections.abc import (
     Callable,
     Collection,
     Hashable,
+    Mapping,
 )
 from typing import (
     Any,
@@ -87,24 +88,75 @@ class InstructionSet(Protocol):
     The portable type that holds an address.
     """
 
-    def lower(self, checked:Checked) -> ASTFunctionDef:
+    longest:int
+    """
+    The most bytes one instruction takes.
+    """
+
+    def lower(
+        self,
+        checked:Checked,
+        entries:Mapping[Address, Mapping[str, Any]|None]|None=None,
+    ) -> ASTFunctionDef:
         """
         Lower a checked portable body to a tree at the machine level.
 
         Args:
             checked: the body, which is left as it was
+            entries: the facts on entry to what it may call, or None for
+                     what is lowered too and so takes any
 
         Returns:
             a new function
         """
         ...
 
-    def initial_state(self) -> Any:
+    def initial_state(self, facts:Mapping[str, Any]|None=None) -> Any:
         """
-        Give the state that layout starts a function in.
+        Give the state that a function is entered in.
+
+        Args:
+            facts: what an entry_state says of it, or None for nothing said
 
         Returns:
             the state, which only the processor looks inside
+        """
+        ...
+
+    def joined_state(self, first:Any, second:Any) -> Any:
+        """
+        Keep what two ways in agree on.
+
+        Args:
+            first: one way's state
+            second: the other's
+
+        Returns:
+            what is so of both
+        """
+        ...
+
+    def following(self, node:ASTInstruction) -> tuple[bool, list[str]]:
+        """
+        Say where in its function the state goes on to from an instruction.
+
+        Args:
+            node: the instruction
+
+        Returns:
+            whether to the one after it, and which labels besides
+        """
+        ...
+
+    def assumed(self, facts:Mapping[str, Any]) -> ASTInstruction:
+        """
+        Write down a person's word for the state at a place, as text.
+
+        Args:
+            facts: what an entry_state says
+
+        Returns:
+            an instruction of no length that says it
         """
         ...
 

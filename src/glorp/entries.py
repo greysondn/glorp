@@ -155,6 +155,7 @@ class Annotation(TypedDict):
         symbol: its name in source, or None
         owner: the function a jump table belongs to, or None
         count: how many entries a jump table has, or 0
+        state: the facts an entry_state gives, or None
         where: where it was written
     """
 
@@ -163,6 +164,7 @@ class Annotation(TypedDict):
     symbol:str|None
     owner:str|None
     count:int
+    state:dict[Any, Any]|None
     where:str
 
 
@@ -425,6 +427,13 @@ class Reader:
             symbol:str|None = None
             owner:str|None = None
             count:int = 0
+            state:dict[Any, Any]|None = None
+
+            if (kind == "entry_state"):
+                state = fields.mapping(
+                    fields.needed(block, "state", where),
+                    f"{where}, state",
+                )
 
             if ("name" in block):
                 symbol = _symbol(
@@ -449,6 +458,7 @@ class Reader:
                 symbol=symbol,
                 owner=owner,
                 count=count,
+                state=state,
                 where=where,
             )
 

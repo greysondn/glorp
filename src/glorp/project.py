@@ -157,6 +157,8 @@ class Project:
         self._take_symbols()
         self._take_patches(loader.entries["patches"])
         self._bind_bodies()
+        self.entry_states:dict[Address, dict[Any, Any]] = {}
+        self._take_entry_states()
         self.lowered:lowering.Lowering = lowering.Lowering(
             platform.instruction_set,
             self.symbols,
@@ -165,6 +167,7 @@ class Project:
             self.bodies,
             self._replacements(),
             loader.defaults,
+            self.entry_states,
         )
 
         self.original:image.Image = image.Image(originals, self.segments)
@@ -832,6 +835,25 @@ class Project:
                     )
 
                 self.symbols[body] = start
+
+    def _take_entry_states(self) -> None:
+        """
+        Gather what is said of the state at each place.
+
+        Raises:
+            ValueError: when two say it of one place
+        """
+        for annotation in self.annotations:
+            if (annotation["state"] is not None):
+                start:Address = annotation["span"].start
+
+                if (start in self.entry_states):
+                    raise ValueError(
+                        f"{annotation['where']}: {start} has an entry_state " +
+                        "already"
+                    )
+
+                self.entry_states[start] = annotation["state"]
 
     def _replacements(self) -> list[lowering.Replacement]:
         """

@@ -414,6 +414,7 @@ class Patcher:
             self._project.lowered.machine_body(patch["body"], function),
             extent.start,
             extent,
+            self._project.entry_states.get(extent.start),
         )
 
         if (placed.span.length == 0):
@@ -763,8 +764,24 @@ class Patcher:
             the widened one
         """
         size:int = self._isa.alignment
-        start:Address = span.start.plus(-(span.start.offset % size))
-        end:int = span.end + ((-span.end) % size)
+
+        # One can begin before what was written and end after it.
+        around:int = self._isa.longest - size
+        back:int = min(around, span.start.offset)
+        first:Address = span.start.plus(-back)
+        start:Address = first.plus(-(first.offset % size))
+        end:int = span.end + around
+        end += (-end) % size
+
+        for segment in self._state.segments:
+            held:AddressRange = segment["span"]
+
+            # Past a segment's edge there is nothing to be read.
+            if ((held.contains(span.start)) and (span.end <= held.end)):
+                if (start.offset < held.start.offset):
+                    start = held.start
+
+                end = min(end, held.end)
         ret:AddressRange = AddressRange(start, end)
 
         return ret

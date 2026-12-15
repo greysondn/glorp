@@ -37,6 +37,7 @@ from glorp.lexparse.ast import (
     ASTInstruction,
     ASTLabelReference,
     ASTNumber,
+    ASTOperand,
 )
 from glorp.portable.checker import Checked
 
@@ -155,6 +156,29 @@ class InstructionSet:
 
         return ret
 
+    def assumed(self, facts:Mapping[str, Any]) -> ASTInstruction:
+        """
+        Write down a person's word for the state at a place, as text.
+
+        Args:
+            facts: what an entry_state says
+
+        Returns:
+            an assume, which takes no bytes
+
+        Raises:
+            ValueError: when a fact is no fact
+        """
+        states.from_facts(facts)
+        said:list[ASTOperand] = []
+
+        for name, value in facts.items():
+            said.append(ASTOperand(name, [ASTNumber(value)]))
+
+        ret:ASTInstruction = ASTInstruction(self.name, states.ASSUME, said)
+
+        return ret
+
     def lower(
         self,
         checked:Checked,
@@ -174,11 +198,14 @@ class InstructionSet:
             NotImplementedError: when it needs what is not built
             ValueError: when it cannot be the 65816
         """
-        known:dict[Address, states.State] = {}
+        known:dict[Address, states.State|None] = {}
 
         if (entries is not None):
             for address, facts in entries.items():
-                known[address] = states.from_facts(facts)
+                known[address] = None
+
+                if (facts is not None):
+                    known[address] = states.from_facts(facts)
 
         ret:ASTFunctionDef = compiler.Compiler(
             checked,
@@ -199,8 +226,11 @@ class InstructionSet:
         Returns:
             its length in bytes
         """
-        definition:Definition = self._defined(node)
-        ret:int = 1 + operand.written_bytes(node, definition)
+        ret:int = 0
+
+        if (node.mnemonic != states.ASSUME):
+            definition:Definition = self._defined(node)
+            ret = 1 + operand.written_bytes(node, definition)
 
         return ret
 
@@ -215,17 +245,25 @@ class InstructionSet:
         Returns:
             the state after it
         """
-        mask:int|None = None
-        definition:Definition = self._defined(node)
+        ret:states.State = state
 
-        if (definition.takes in (Takes.VALUE, Takes.BANKS)):
-            values:list[Any] = node.operands[0].values
+        if (node.mnemonic == states.ASSUME):
+            ret = states.assuming(state, _facts_of(node))
+        else:
+            mask:int|None = None
+            definition:Definition = self._defined(node)
 
-            # The bank that a block move writes to is the second.
-            if ((len(values) > 0) and (isinstance(values[-1], ASTNumber))):
-                mask = values[-1].value
+            if (definition.takes in (Takes.VALUE, Takes.BANKS)):
+                values:list[Any] = node.operands[0].values
 
-        ret:states.State = states.after(state, node.mnemonic, mask)
+                # The bank that a block move writes to is the second.
+                if (
+                    (len(values) > 0) and
+                    (isinstance(values[-1], ASTNumber))
+                ):
+                    mask = values[-1].value
+
+            ret = states.after(state, node.mnemonic, mask)
 
         return ret
 
@@ -239,19 +277,20 @@ class InstructionSet:
         Returns:
             whether to the one after it, and which labels besides
         """
-        definition:Definition = self._defined(node)
+        flowing:Flow = Flow.NEXT
         labels:list[str] = []
 
-        if (definition.flow in (Flow.BRANCH, Flow.JUMP, Flow.CALL)):
+        if (node.mnemonic != states.ASSUME):
+            flowing = self._defined(node).flow
+
+        if (flowing in (Flow.BRANCH, Flow.JUMP, Flow.CALL)):
             for written in node.operands:
                 for value in written.values:
                     if (isinstance(value, ASTLabelReference)):
                         if (value.addend == 0):
                             labels.append(value.name)
 
-        goes_on:bool = (
-            definition.flow in (Flow.NEXT, Flow.BRANCH, Flow.CALL)
-        )
+        goes_on:bool = (flowing in (Flow.NEXT, Flow.BRANCH, Flow.CALL))
         ret:tuple[bool, list[str]] = (goes_on, labels)
 
         return ret
@@ -283,22 +322,28 @@ class InstructionSet:
         if (node.isa != self.name):
             raise ValueError(f"{node.mnemonic} is {node.isa}, not {self.name}")
 
-        definition:Definition = self._defined(node)
-        width:int = operand.written_bytes(node, definition)
+        ret:bytes = b""
 
-        operand.check_width(definition, width, state)
-        _check_in_bank(address, 1 + width)
+        if (node.mnemonic == states.ASSUME):
+            # It is checked as it is read, and is no bytes.
+            states.assuming(state, _facts_of(node))
+        else:
+            definition:Definition = self._defined(node)
+            width:int = operand.written_bytes(node, definition)
 
-        reader:operand.Reader = operand.Reader(
-            definition,
-            address,
-            state,
-            self._place,
-        )
-        ret:bytes = (
-            bytes((definition.opcode,)) +
-            reader.encoded(node, width, lookup)
-        )
+            operand.check_width(definition, width, state)
+            _check_in_bank(address, 1 + width)
+
+            reader:operand.Reader = operand.Reader(
+                definition,
+                address,
+                state,
+                self._place,
+            )
+            ret = (
+                bytes((definition.opcode,)) +
+                reader.encoded(node, width, lookup)
+            )
 
         return ret
 
@@ -383,7 +428,10 @@ class InstructionSet:
         Returns:
             True when it does, other than to call or return
         """
-        ret:bool = (self._defined(node).flow == Flow.INDIRECT)
+        ret:bool = False
+
+        if (node.mnemonic != states.ASSUME):
+            ret = (self._defined(node).flow == Flow.INDIRECT)
 
         return ret
 
@@ -534,6 +582,35 @@ def _as_it_is(number:int) -> int:
         it
     """
     ret:int = number
+
+    return ret
+
+def _facts_of(node:ASTInstruction) -> dict[str, int]:
+    """
+    Read what an assume says.
+
+    Args:
+        node: the assume
+
+    Returns:
+        each fact by its name
+
+    Raises:
+        ValueError: when it is not shaped as facts are
+    """
+    ret:dict[str, int] = {}
+
+    for written in node.operands:
+        shaped:bool = (
+            (isinstance(written, ASTOperand)) and
+            (len(written.values) == 1) and
+            (isinstance(written.values[0], ASTNumber))
+        )
+
+        if (not shaped):
+            raise ValueError("assume takes facts, as in assume(m(1), x(0))")
+
+        ret[written.kind] = written.values[0].value
 
     return ret
 

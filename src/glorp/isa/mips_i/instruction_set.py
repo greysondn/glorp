@@ -2,7 +2,10 @@
 MIPS I as the middle of the program sees it (see glorp.contract).
 """
 
-from collections.abc import Collection
+from collections.abc import (
+    Collection,
+    Mapping,
+)
 from typing import (
     Any,
     Optional,
@@ -88,6 +91,7 @@ class InstructionSet:
 
         self.name:str = NAME
         self.alignment:int = WORD_BYTES
+        self.longest:int = WORD_BYTES
         self.byte_order:str = byte_order
         self.pointer_type:str = POINTER_TYPE
 
@@ -97,23 +101,79 @@ class InstructionSet:
         if (registered is not None):
             self.registry = registered
 
-    def initial_state(self) -> Any:
+    def initial_state(self, facts:Optional[Mapping[str, Any]]=None) -> Any:
         """
         Give the state layout starts a function in. MIPS I has none.
 
+        Args:
+            facts: what is said of it, which can only be nothing
+
         Returns:
             None
+
+        Raises:
+            ValueError: when something is said
         """
+        _check_no_facts(facts)
         ret:None = None
 
         return ret
 
-    def lower(self, checked:Checked) -> ASTFunctionDef:
+    def joined_state(self, first:Any, second:Any) -> Any:
+        """
+        Join two states, of which MIPS I has none.
+
+        Args:
+            first: None
+            second: None
+
+        Returns:
+            None
+        """
+        ret:Any = first
+
+        return ret
+
+    def following(self, node:ASTInstruction) -> tuple[bool, list[str]]:
+        """
+        Say where state goes on to. With none, down the function is enough.
+
+        Args:
+            node: the instruction
+
+        Returns:
+            True and no labels
+        """
+        ret:tuple[bool, list[str]] = (True, [])
+
+        return ret
+
+    def assumed(self, facts:Mapping[str, Any]) -> ASTInstruction:
+        """
+        Refuse an entry_state, as MIPS I decodes the same in every state.
+
+        Args:
+            facts: what was said
+
+        Returns:
+            nothing
+
+        Raises:
+            ValueError: always
+        """
+        raise ValueError("mips_i has no state for an entry_state to say")
+
+    def lower(
+        self,
+        checked:Checked,
+        entries:Optional[Mapping[Address, Any]]=None,
+    ) -> ASTFunctionDef:
         """
         Lower a checked portable body to MIPS I.
 
         Args:
             checked: the body, which is left as it was
+            entries: the states on entry to others, of which there are none
 
         Returns:
             a new function, all at the machine level
@@ -395,6 +455,19 @@ class InstructionSet:
         ret:list[Problem] = checker.problems()
 
         return ret
+
+def _check_no_facts(facts:Mapping[str, Any]|None) -> None:
+    """
+    Refuse facts about a state MIPS I has not got.
+
+    Args:
+        facts: what was said
+
+    Raises:
+        ValueError: when anything was
+    """
+    if (facts):
+        raise ValueError("mips_i has no state for an entry_state to say")
 
 def _check_aligned(address:Address) -> None:
     """

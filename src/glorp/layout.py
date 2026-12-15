@@ -21,7 +21,10 @@ from typing import (
     TypedDict,
 )
 
-from glorp import names
+from glorp import (
+    flow,
+    names,
+)
 from glorp.address import (
     Address,
     AddressRange,
@@ -106,6 +109,7 @@ class Placement:
         instruction_set:InstructionSet,
         start:Address,
         found:AddressRange|None,
+        entry:Mapping[str, Any]|None=None,
     ) -> None:
         """
         Lay a function out.
@@ -115,6 +119,7 @@ class Placement:
             instruction_set: its processor
             start: where it goes
             found: where the user's copy has it, or None if it has not
+            entry: the facts it is entered with, or None for none known
 
         Raises:
             NotImplementedError: when some of it is still to be lowered
@@ -127,11 +132,15 @@ class Placement:
         self.statements:list[Placed] = []
         self.labels:dict[str, Address] = {}
 
-        state:Any = instruction_set.initial_state()
+        reaching:list[Any] = _reaching_states(
+            function.body,
+            instruction_set,
+            instruction_set.initial_state(entry),
+        )
         here:Address = start
 
         # Each length is asked in the state that reaches it.
-        for node in function.body:
+        for node, state in zip(function.body, reaching):
             length:int = self._length(node, state)
 
             if (isinstance(node, ASTLabel)):
@@ -143,9 +152,6 @@ class Placement:
                 length=length,
                 state=state,
             ))
-
-            if (isinstance(node, ASTInstruction)):
-                state = instruction_set.next_state(node, state)
 
             here = here.plus(length)
 
@@ -419,6 +425,7 @@ class Layout:
         function:ASTFunctionDef,
         start:Address,
         found:Optional[AddressRange]=None,
+        entry:Optional[Mapping[str, Any]]=None,
     ) -> Placement:
         """
         Lay out a function from a start.
@@ -429,6 +436,7 @@ class Layout:
             found: where the user's copy has it. Its source ranges are in
                    that space and bank, and the hazards that copy has are
                    right as found.
+            entry: the facts it is entered with, from its entry_state
 
         Returns:
             where everything in it landed
@@ -452,6 +460,7 @@ class Layout:
             self._instruction_sets[isa],
             start,
             found,
+            entry,
         )
 
         if (ret.name in self._by_name):
@@ -733,6 +742,95 @@ class Layout:
         )
 
         return ret
+
+def _reaching_states(
+    body:list[ASTNode],
+    instruction_set:InstructionSet,
+    entered:Any,
+) -> list[Any]:
+    """
+    Find the state that reaches each statement.
+
+    Args:
+        body: the statements, all at the machine level
+        instruction_set: their processor
+        entered: the state the first is entered in
+
+    Returns:
+        each one's, where what nothing reaches knows only what is above it
+    """
+    labeled:dict[str, int] = {}
+
+    for number, node in enumerate(body):
+        if (isinstance(node, ASTLabel)):
+            labeled.setdefault(node.name, number)
+
+    step:Any = functools.partial(_next_places, body, instruction_set, labeled)
+    known:dict[int, Any] = flow.settled(
+        0,
+        entered,
+        step,
+        instruction_set.joined_state,
+    )
+    unknown:Any = instruction_set.initial_state()
+    state:Any = unknown
+    ret:list[Any] = []
+
+    for number, node in enumerate(body):
+        state = known.get(number, state)
+        ret.append(state)
+
+        if (isinstance(node, ASTInstruction)):
+            goes_on, _ = instruction_set.following(node)
+            state = instruction_set.next_state(node, state)
+
+            if (not goes_on):
+                state = unknown
+
+    return ret
+
+def _next_places(
+    body:list[ASTNode],
+    instruction_set:InstructionSet,
+    labeled:Mapping[str, int],
+    number:int,
+    state:Any,
+) -> list[tuple[int, Any]]:
+    """
+    Say what is next after one statement.
+
+    Args:
+        body: the statements
+        instruction_set: their processor
+        labeled: where each label is among them
+        number: the statement
+        state: what reaches it
+
+    Returns:
+        each next statement, and the state that goes to it
+    """
+    ret:list[tuple[int, Any]] = []
+
+    if (number < len(body)):
+        node:ASTNode = body[number]
+        after:Any = state
+        places:list[int] = [number + 1]
+
+        if (isinstance(node, ASTInstruction)):
+            goes_on, labels = instruction_set.following(node)
+            after = instruction_set.next_state(node, state)
+
+            if (not goes_on):
+                places.clear()
+
+            for name in labels:
+                if (name in labeled):
+                    places.append(labeled[name])
+
+        for place in places:
+            ret.append((place, after))
+
+    return ret
 
 def new_problems(
     instruction_set:InstructionSet,

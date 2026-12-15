@@ -7,12 +7,14 @@ and names where something is known. Nothing is guessed. What it makes
 records the user's game, so it stays on the user's machine.
 """
 
+import functools
 from collections.abc import Mapping
 from typing import (
     Any,
     Optional,
 )
 
+from glorp import flow
 from glorp.address import (
     Address,
     AddressRange,
@@ -24,6 +26,7 @@ from glorp.contract import (
 from glorp.lexparse.ast import (
     ASTData,
     ASTFunctionDef,
+    ASTInstruction,
     ASTLabel,
     ASTLabelReference,
     ASTNode,
@@ -72,6 +75,9 @@ class Decoder:
         self._names:dict[Address, str] = {}
         self._found:AddressRange|None = None
         self._targets:set[Address] = set()
+        self._labeled:dict[str, Address] = {}
+        self._said:dict[int, Mapping[str, Any]] = {}
+        self._known:dict[int, Any] = {}
 
         if (names is not None):
             self._names.update(names)
@@ -82,6 +88,7 @@ class Decoder:
         found:AddressRange,
         namespace:str="",
         inline_data:Optional[list[AddressRange]]=None,
+        said:Optional[Mapping[Address, Mapping[str, Any]]]=None,
     ) -> ASTFunctionDef:
         """
         Decode one function.
@@ -91,6 +98,8 @@ class Decoder:
             found: where it is in the user's copy
             namespace: the namespace its entry gives it
             inline_data: runs inside it that are not instructions
+            said: the entry_states inside it, the one it starts with
+                  among them
 
         Returns:
             the function, all at the machine level
@@ -103,6 +112,13 @@ class Decoder:
         """
         self._found = found
         self._targets = set()
+        self._labeled = {}
+        self._said = {}
+
+        if (said is not None):
+            for address, facts in said.items():
+                if (found.contains(address)):
+                    self._said[address.offset] = facts
         data:list[AddressRange] = []
 
         if (inline_data is not None):
@@ -110,6 +126,8 @@ class Decoder:
 
         self._check_inside(data)
         code:bytes = self._code_of(found)
+
+        self._known = self._flowed(code, data)
 
         # The first walk finds what is jumped to, and the second names it.
         self._statements(code, data)
@@ -127,7 +145,8 @@ class Decoder:
         unplaced:set[Address] = set(self._targets)
 
         for address, node in statements:
-            if (address in self._targets):
+            # An assume shares its address with what it is said of.
+            if (address in unplaced):
                 ret.add_node(ASTLabel(_label_at(address)))
                 unplaced.discard(address)
 
@@ -207,7 +226,8 @@ class Decoder:
         """
         ret:Decoded = []
         data_at:dict[int, AddressRange] = {}
-        state:Any = self._instruction_set.initial_state()
+        unknown:Any = self._instruction_set.initial_state()
+        state:Any = unknown
         done:int = 0
 
         for span in data:
@@ -217,6 +237,13 @@ class Decoder:
             here:Address = self._found.start.plus(done)
             node:ASTNode|None = None
             length:int = 0
+
+            state = self._known.get(here.offset, state)
+            assumed:ASTInstruction|None = self._assumed_at(here)
+
+            if (assumed is not None):
+                ret.append((here, assumed))
+                state = self._instruction_set.next_state(assumed, state)
 
             if (here.offset in data_at):
                 run:AddressRange = data_at[here.offset]
@@ -228,11 +255,113 @@ class Decoder:
                 )
             else:
                 node, length = self._instruction(code[done:], here, state)
+                goes_on, _ = self._instruction_set.following(node)
                 state = self._instruction_set.next_state(node, state)
+
+                if (not goes_on):
+                    state = unknown
+
                 self._check_clear(here, length, data)
 
             ret.append((here, node))
             done += length
+
+        return ret
+
+    def _assumed_at(self, here:Address) -> ASTInstruction|None:
+        """
+        Write what is said of a place, where the text would lose it.
+
+        Args:
+            here: the place
+
+        Returns:
+            the statement that says it, or None
+        """
+        ret:ASTInstruction|None = None
+
+        # What a function is entered with comes with its entry.
+        if (
+            (here != self._found.start) and
+            (here.offset in self._said)
+        ):
+            ret = self._instruction_set.assumed(self._said[here.offset])
+
+        return ret
+
+    def _flowed(
+        self,
+        code:bytes,
+        data:list[AddressRange],
+    ) -> dict[int, Any]:
+        """
+        Find the state that reaches each instruction.
+
+        Args:
+            code: the function's bytes
+            data: the runs in it that are not instructions
+
+        Returns:
+            each one's, by where it is
+        """
+        start:int = self._found.start.offset
+        ret:dict[int, Any] = flow.settled(
+            start,
+            self._instruction_set.initial_state(self._said.get(start)),
+            functools.partial(self._next_places, code, data),
+            self._instruction_set.joined_state,
+        )
+
+        return ret
+
+    def _next_places(
+        self,
+        code:bytes,
+        data:list[AddressRange],
+        offset:int,
+        state:Any,
+    ) -> list[tuple[int, Any]]:
+        """
+        Say what is next after what is at one place.
+
+        Args:
+            code: the function's bytes
+            data: the runs in it that are not instructions
+            offset: the place
+            state: what reaches it
+
+        Returns:
+            each next place, and the state that goes to it
+        """
+        ret:list[tuple[int, Any]] = []
+        done:int = offset - self._found.start.offset
+
+        if ((done >= 0) and (done < self._found.length)):
+            here:Address = self._found.start.plus(done)
+            after:Any = state
+            assumed:ASTInstruction|None = self._assumed_at(here)
+            places:list[int] = []
+
+            if (assumed is not None):
+                after = self._instruction_set.next_state(assumed, after)
+
+            for span in data:
+                if (span.contains(here)):
+                    places.append(span.end)
+
+            if (len(places) == 0):
+                node, length = self._instruction(code[done:], here, after)
+                goes_on, labels = self._instruction_set.following(node)
+                after = self._instruction_set.next_state(node, after)
+
+                if (goes_on):
+                    places.append(offset + length)
+
+                for label in labels:
+                    places.append(self._labeled[label].offset)
+
+            for place in places:
+                ret.append((place, after))
 
         return ret
 
@@ -316,8 +445,11 @@ class Decoder:
 
         # Right or absent: an address is never matched to one near it.
         if (self._found.contains(address)):
+            label:str = _label_at(address)
+
             self._targets.add(address)
-            ret = ASTLabelReference(_label_at(address))
+            self._labeled[label] = address
+            ret = ASTLabelReference(label)
         elif (address in self._names):
             ret = ASTReference(self._names[address])
         else:

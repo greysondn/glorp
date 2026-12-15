@@ -58,6 +58,12 @@ UNKNOWN:State = State()
 A state with nothing known.
 """
 
+ASSUME:str = "assume"
+"""
+The word that says in the text what an entry_state says in data, as in
+asm.assume(m(1), x(0)). It is no instruction and takes no bytes.
+"""
+
 
 def from_facts(facts:Mapping[str, Any]) -> State:
     """
@@ -182,6 +188,33 @@ def _flags_changed(state:State, mnemonic:str, mask:int|None) -> State:
             changed[name] = value
         else:
             changed[name] = getattr(state, name)
+
+    ret:State = dataclasses.replace(state, **changed)
+
+    return ret
+
+def assuming(state:State, facts:Mapping[str, Any]) -> State:
+    """
+    Take a person's word for some facts.
+
+    Args:
+        state: what was so
+        facts: what is said
+
+    Returns:
+        that, with what is said in place of what was
+
+    Raises:
+        ValueError: when a fact is no fact
+    """
+    said:State = from_facts(facts)
+    changed:dict[str, int] = {}
+
+    for name in LARGEST:
+        value:int|None = getattr(said, name)
+
+        if (value is not None):
+            changed[name] = value
 
     ret:State = dataclasses.replace(state, **changed)
 
