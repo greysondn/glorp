@@ -1,14 +1,16 @@
 """
 A trace of a MIPS I, for tests, in place of an emulator.
 
-It runs few instructions and stops on any other. It has what live writes
-turn on: load delays, delay slots, the PS1's instruction cache, and the
-three kernel calls the parking stub makes. It decodes words by itself, so
+It runs some instructions and stops on any other. It has what live writes
+and lowered code turn on: load delays, delay slots, the PS1's instruction
+cache, the three kernel calls the parking stub makes, and calls out to
+Python for functions a test makes up. It decodes words by itself, so
 that it does not agree with glorp's encoder by construction. It is not a
 PlayStation: no interrupts, DMA, timing or devices.
 """
 
 import struct
+from collections.abc import Callable
 from typing import Optional
 
 RAM_BYTES:int = 0x200000
@@ -56,6 +58,22 @@ JUNK:int = 0xDEADBEEF
 What it is left as.
 """
 
+LOADS:dict[int, tuple[int, bool]] = {
+    32: (1, True),
+    33: (2, True),
+    35: (4, False),
+    36: (1, False),
+    37: (2, False),
+}
+"""
+How long each load's value is, and whether it has a sign.
+"""
+
+STORES:dict[int, int] = {40: 1, 41: 2, 43: 4}
+"""
+How long each store's value is.
+"""
+
 
 class Trace:
     """
@@ -81,6 +99,8 @@ class Trace:
         self.flushes:int = 0
         self.unsafe_flushes:int = 0
         self.fetched:set[int] = set()
+        self.accesses:list[tuple[str, int, int, int]] = []
+        self.natives:dict[int, Callable[["Trace"], None]] = {}
         self._cache:dict[int, dict[int, int]] = {}
         self._loading:tuple[int, int]|None = None
         self._written:set[int] = set()
@@ -145,6 +165,8 @@ class Trace:
         """
         if ((self.pc & PHYSICAL) == BIOS_A):
             self._bios()
+        elif (self.pc in self.natives):
+            self._native()
         else:
             here:int = self.pc
             word:int = self._fetch(here)
@@ -221,6 +243,22 @@ class Trace:
         self.pc = self.registers[31]
         self.next_pc = self.pc + 4
 
+    def _native(self) -> None:
+        """
+        Do a function that is Python, then return from it.
+        """
+        called:Callable[["Trace"], None] = self.natives[self.pc]
+        back:int = self.registers[31]
+
+        # What the slot loaded has landed by the time a callee reads it.
+        if (self._loading is not None):
+            self.registers[self._loading[0]] = self._loading[1]
+            self._loading = None
+
+        called(self)
+        self.pc = back
+        self.next_pc = back + 4
+
     def _set(self, register:int, value:int) -> None:
         """
         Write a register.
@@ -268,19 +306,75 @@ class Trace:
                     target = here + 4 + (signed << 2)
             case 9:
                 self._set(rt, left + signed)
+            case 10:
+                self._set(rt, int(_signed(left) < signed))
+            case 11:
+                self._set(rt, int(left < (signed & WORD)))
+            case 12:
+                self._set(rt, left & low)
             case 13:
                 self._set(rt, left | low)
+            case 14:
+                self._set(rt, left ^ low)
             case 15:
                 self._set(rt, low << 16)
-            case 35:
-                self._loading = (rt, self.word(left + signed))
-            case 43:
-                self.poke(left + signed, struct.pack("<I", right))
+            case 32 | 33 | 35 | 36 | 37:
+                self._load(op, rt, (left + signed) & WORD)
+            case 40 | 41 | 43:
+                self._store(op, right, (left + signed) & WORD)
             case _:
                 raise AssertionError(f"No {word:#010x} at {here:#x}")
 
         if (target is not None):
             self.next_pc = target & WORD
+
+    def _load(self, op:int, register:int, address:int) -> None:
+        """
+        Begin a load, which lands one instruction on.
+
+        Args:
+            op: which load
+            register: what it lands in
+            address: where from
+
+        Raises:
+            AssertionError: where a load would trap
+        """
+        size, has_sign = LOADS[op]
+
+        if ((address % size) != 0):
+            raise AssertionError(f"A load of {size} at {address:#x}")
+
+        value:int = int.from_bytes(
+            self.peek(address, size),
+            "little",
+            signed=has_sign,
+        ) & WORD
+
+        self.accesses.append(("read", address, size, value))
+        self._loading = (register, value)
+
+    def _store(self, op:int, held:int, address:int) -> None:
+        """
+        Do a store.
+
+        Args:
+            op: which store
+            held: the register's value
+            address: where to
+
+        Raises:
+            AssertionError: where a store would trap
+        """
+        size:int = STORES[op]
+
+        if ((address % size) != 0):
+            raise AssertionError(f"A store of {size} at {address:#x}")
+
+        value:int = held & ((1 << (size * 8)) - 1)
+
+        self.accesses.append(("write", address, size, value))
+        self.poke(address, value.to_bytes(size, "little"))
 
     def _special(self, word:int, left:int, right:int) -> None:
         """
@@ -299,6 +393,16 @@ class Trace:
         match (word & 63):
             case 0:
                 self._set(rd, right << ((word >> 6) & 31))
+            case 2:
+                self._set(rd, right >> ((word >> 6) & 31))
+            case 3:
+                self._set(rd, _signed(right) >> ((word >> 6) & 31))
+            case 4:
+                self._set(rd, right << (left & 31))
+            case 6:
+                self._set(rd, right >> (left & 31))
+            case 7:
+                self._set(rd, _signed(right) >> (left & 31))
             case 8:
                 self.next_pc = left
             case 9:
@@ -318,6 +422,20 @@ class Trace:
                 self.lo = left
             case 33:
                 self._set(rd, left + right)
+            case 35:
+                self._set(rd, left - right)
+            case 36:
+                self._set(rd, left & right)
+            case 37:
+                self._set(rd, left | right)
+            case 38:
+                self._set(rd, left ^ right)
+            case 39:
+                self._set(rd, ~(left | right))
+            case 42:
+                self._set(rd, int(_signed(left) < _signed(right)))
+            case 43:
+                self._set(rd, int(left < right))
             case _:
                 raise AssertionError(f"No special {word:#010x}")
 
@@ -336,3 +454,17 @@ class Trace:
                 self.interrupts = True
             case _:
                 raise AssertionError("The trace has two syscalls")
+
+def _signed(value:int) -> int:
+    """
+    Read a register as signed.
+
+    Args:
+        value: what it holds
+
+    Returns:
+        that, with its sign
+    """
+    ret:int = value - ((value & 0x80000000) << 1)
+
+    return ret

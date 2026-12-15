@@ -1,0 +1,133 @@
+"""
+Tests for what the portable level and its lowering refuse, and allow.
+"""
+
+import pytest
+
+from . import lowering_test
+
+
+def refused(
+    lines:list[str],
+    head:str="def tried(a:u32, b:u8) -> u32:",
+) -> str:
+    """
+    Lower a body that has to be refused.
+
+    Args:
+        lines: the body's lines, indented from the body's own level
+        head: its first line
+
+    Returns:
+        why it was
+    """
+    source:str = head + "\n"
+
+    for line in lines:
+        source += f"    {line}\n"
+
+    with pytest.raises(
+        (LookupError, NotImplementedError, ValueError),
+    ) as caught:
+        lowering_test.lowered(source)
+
+    ret:str = str(caught.value)
+
+    return ret
+
+@pytest.mark.parametrize("lines, reason", [
+    (["return b"], "nothing converts by itself"),
+    (["return a + b"], "nothing converts by itself"),
+    (["c:u8 = 256", "return a"], "does not fit in u8"),
+    (["c:u8 = u8(300)", "return a"], "does not fit in u8"),
+    (["c:s8 = 128", "return a"], "does not fit in s8"),
+    (["return a << 32"], "shifts by 0 to 31"),
+    (["return a << s8(1)"], "A count has no sign"),
+    (["if a < b:", "    pass", "return a"], "nothing converts by itself"),
+    (["return a < a"], "makes a condition"),
+    (["if a:", "    return a", "return a"], "A condition is"),
+    (["if 1 < 2:", "    return a", "return a"], "no type to compare as"),
+    (["c:u32 = c", "return a"], "may not have a value yet"),
+    (
+        ["if a == 0:", "    c:u32 = 1", "return c"],
+        "may not have a value yet",
+    ),
+    (
+        ["while a == 0:", "    c:u32 = 1", "    return c", "return c"],
+        "may not have a value yet",
+    ),
+    (["seen_u8:u8 = 1", "a:u8 = 2", "return a"], "cannot be u8 as well"),
+    (["pass"], "can end without a return"),
+    (["if a == 0:", "    return a"], "can end without a return"),
+    (["return"], "has to give back"),
+    (["return missing"], "no local and no variable"),
+    (["return none_given"], "is not a variable"),
+    (["return seen_u32()"], "is a variable, and cannot be called"),
+    (["return a()"], "is a local, and cannot be called"),
+    (["return none_given(a)"], "takes 0 and is given 1"),
+    (["gives_none(1, 2)", "return gives_none(1, 2)"], "gives nothing back"),
+    (["u32(a)", "return a"], "does nothing"),
+    (["return address_of(a)"], "may be only in a register"),
+    (["return address_of(missing)"], "is not bound"),
+    (["return load_u32(b)"], "nothing converts by itself"),
+    (["return load_u32(0x80100002)"], "aligned"),
+])
+def test_rule_is_refused(lines:list[str], reason:str) -> None:
+    """
+    Each rule of the level is refused with why.
+
+    Args:
+        lines: a body that breaks one
+        reason: some of what is said
+    """
+    assert reason in refused(lines)
+
+@pytest.mark.parametrize("line, reason", [
+    ("asm.addiu(reg.sp, reg.sp, -8)", "uses sp"),
+    ("asm.addiu(reg.t0, reg.sp, 0)", "uses sp"),
+    ("asm.addu(reg.ra, reg.zero, reg.zero)", "writes ra"),
+    ("asm.jr(reg.ra)", "branches or jumps"),
+    ("asm.jal(none_given)", "delay slot"),
+    ("asm.lw(reg.t0, offset(low(a), reg.t1))", "local a by name"),
+    ("label(\"here\")", "is not built"),
+])
+def test_asm_that_cannot_mix_is_refused(line:str, reason:str) -> None:
+    """
+    Assembly that lowering cannot be round is never worked round.
+
+    Args:
+        line: the assembly
+        reason: some of what is said
+    """
+    assert reason in refused([line, "return a"])
+
+def test_asm_that_leaves_too_few_registers_is_refused() -> None:
+    """
+    Lowering never takes a register that asm names.
+    """
+    lines:list[str] = []
+
+    for number in range(10):
+        lines.append(f"asm.addiu(reg.t{number}, reg.zero, 1)")
+
+    assert "left to work in" in refused([*lines, "return a"])
+
+def test_error_says_the_line() -> None:
+    """
+    An error in a body says which of its lines.
+    """
+    assert "main.tried, line 3:" in refused(["c:u32 = a", "return b"])
+
+def test_parameter_needs_a_type() -> None:
+    """
+    With no entry to say it, the text has to.
+    """
+    assert "has no type" in refused(["pass"], "def tried(given):")
+
+def test_local_covers_the_map_for_all_of_the_body() -> None:
+    """
+    A declared name never means the variable, not even above where it is.
+    """
+    assert "may not have a value yet" in refused(
+        ["c:u8 = seen_u8", "seen_u8:u8 = 1", "return a"],
+    )

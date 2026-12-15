@@ -884,7 +884,28 @@ class Checker:
         else:
             ret = self._function_called(node)
 
+        if (ret["kind"] != Kind.CALL):
+            self._check_not_mapped(word)
+
         return ret
+
+    def _check_not_mapped(self, word:str) -> None:
+        """
+        Refuse one of the level's own words that is a name in the map too.
+
+        Args:
+            word: the word that was called
+
+        Raises:
+            ValueError: when the map has it, as the call could mean either
+        """
+        found:str|None = self._scope.resolve(self._function.namespace, word)
+
+        if (found is not None):
+            raise ValueError(
+                f"{word} is one of the portable level's own words and " +
+                f"is {found} in the map: give that another symbol"
+            )
 
     def _check_addressed(self, node:ASTNode) -> None:
         """
