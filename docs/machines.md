@@ -3,8 +3,8 @@
 glorp reads and writes data for three machines so far: the NES, the Super NES
 and the Game Boy (with the Game Boy Color). This page says what is where, what
 the three have in common, and what is not covered. The PlayStation's MIPS I,
-which is the first back end planned, has only operand stubs so far
-(`isa.mips_i`), and no machine package.
+which is the first back end, can be decoded, laid out and encoded
+(`isa.mips_i`). The PlayStation has no machine package yet.
 
 Everything here is about the *machines*. Facts about particular games live in
 the `claude_game_notes` repo, laid out `CONSOLE/GAME/`; the hardware notes are

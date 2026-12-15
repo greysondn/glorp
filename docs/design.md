@@ -362,9 +362,9 @@ One instruction class reads a definition and deals with state.
   added later.
 
 The instruction set tables in `glorp.isa` are the opcode data the
-definitions will be built on. **Built:** the tables, the MIPS I operand
-definitions (their `emit` is a stub) and some SNES assembler helpers.
-**Not built:** the registries.
+definitions will be built on. **Built:** the tables, MIPS I's definitions,
+registry and instruction class, and some SNES assembler helpers.
+**Not built:** the other processors' registries.
 
 Keep the three populations apart: functions known to the registry (data),
 instruction definitions (added by each processor's package) and the machines
@@ -373,12 +373,11 @@ and are not the same thing.
 
 ## How a MIPS I instruction is put together
 
-**Decided**, while the operand stubs were written. The instruction layer
-itself is not built.
+**Decided and built** (`glorp.isa.mips_i`).
 
 - **Operands differ by behaviour in three ways, and by nothing else.** A
   register operand emits a register number. A constant operand emits a
-  value under an extension rule (the rule is not written yet). An address
+  value under an extension rule (zero or sign). An address
   operand needs the context to emit, because it needs its own address and
   the address of what it names. Which register or which value is data held
   by the operand, not another class.
@@ -413,10 +412,11 @@ itself is not built.
   takes the context for every operand, so those that need it and those that
   do not look the same to the instruction.
 - **A fixed field is a constant operand whose payload is already bound.**
-  The opcode, `funct`, and the `shamt` of an instruction that does not
-  shift are all that. A field is an argument the caller supplies exactly when
-  its payload is still open. An unused field is never absent: a fixed-width
-  word has no absent bits. A field the processor ignores is zero unless
+  The opcode and `funct` are that, and the code in `rs` or `rt` that picks
+  from a group. A field is an argument the caller may supply exactly when
+  its payload is still open. An unused field (the `shamt` of an instruction
+  that does not shift) is never absent: a fixed-width word has no absent
+  bits. A field the processor ignores is zero unless
   said: one that is not zero becomes an operand on the end, named for the
   field (`asm.lui(reg.t0, 0x8001, rs(3))`), so decoding loses nothing.
 - **The definition holds the whole word; the call is a projection of it.**
@@ -425,10 +425,11 @@ itself is not built.
   that packing needs to know nothing about R-type. The call signature is the
   open-payload fields of that same list, not a second list that could drift.
 
-**Open:** assembly order is not encoding order (`add rd, rs, rt` writes
-`rd` first, the word puts it third), so the projection needs the order the
-author types in as well as the order of the word. Where that order is kept
-is not settled.
+**Decided and built:** assembly order is not encoding order (`add rd, rs,
+rt` writes `rd` first, the word puts it third), so each definition keeps the
+order the author types in, as roles out of its one field list. An open field
+that order leaves out is an ignored one, and a definition is refused if that
+would ignore a register.
 
 ### What an instruction is
 
@@ -460,7 +461,7 @@ classes").
 three tables. `OpCode` fills the `op` field. `SpecialCode` fills `funct`
 when `op` is SPECIAL and `RegimmCode` fills `rt` when `op` is REGIMM.
 
-**Decided (2026-12-15, the choice delegated). Not built:** the coprocessor
+**Decided (2026-12-15, the choice delegated) and built:** the coprocessor
 group is a decode of its own, and the `MFCn` aliases leave `OpCode`. An
 alias does not appear when the enum is iterated and `OpCode(0x10)` answers
 `COP0`, so nothing can find a move by its value. The decode is:
@@ -472,7 +473,7 @@ alias does not appear when the enum is iterated and `OpCode(0x10)` answers
 
 ### What is always written
 
-**Decided (2026-12-15, the choice delegated). Not built.** So that nothing
+**Decided (2026-12-15, the choice delegated) and built.** So that nothing
 has to be remembered to read or write an instruction:
 
 - `syscall` and `break` always show their whole 20 bit code:
@@ -536,7 +537,8 @@ annotation (see below), not a fallback in the decoder.
 
 ## One processor, one package, one registry
 
-**Decided as direction, not built.** Each processor's package owns its own
+**Decided as direction. Built for MIPS I**, behind the interface in
+`glorp.contract`. Each processor's package owns its own
 registry of operations and shows the rest of the program the same small face:
 encode an operation at an address, decode the bytes at an address, add an
 entry. Nothing outside the package looks inside the registry. How it is keyed
@@ -662,8 +664,11 @@ The MIPS facts the back end has to get right, and where each belongs:
 
 ### Hazards
 
-**Decided (2026-12-15, the choice delegated). Not built.** MIPS I does not
-wait for some results. Nobody using glorp has to remember which.
+**Decided (2026-12-15, the choice delegated). The check is built**
+(`glorp.isa.mips_i.hazards`, run by `glorp.layout`). **Not built:** the
+padding, which is lowering's (M4), and looking at a splice's callers, which
+needs to know who they are. MIPS I does not wait for some results. Nobody
+using glorp has to remember which.
 
 Who keeps the rules:
 
@@ -693,12 +698,15 @@ The rules, where "next" is the next instruction *run*:
 
 What "next" means:
 
-- A branch has two nexts after its slot, and a jump one.
+- A branch has two nexts after its slot, and a jump one, as has a branch
+  that is always taken (`beq` of a register with itself).
 - **A delay slot that is also jumped to has the instruction below it as a
   next as well.** It is easy to miss, and testing found it.
 - Where the next is out of sight (the slot of a return or of a call through
-  a register) a load or a HI/LO read is taken to collide, so lowering does
-  not put one there.
+  a register, data, or memory that cannot be read) a load or a HI/LO read is
+  taken to collide, so lowering does not put one there.
+- The value written to the status register is not known, so any write to it
+  counts as the one that switches the GTE on.
 - A splice is checked on both sides, against the instructions the game has
   there and the delay slots of its known callers.
 
@@ -710,7 +718,7 @@ marks what applies to MIPS I, and
 [psx-spx](https://psx-spx.consoledev.net/cpuspecifications/). "Cautiously"
 means psx-spx itself is unsure and the longer wait was taken.
 
-How far they were tested, all with throwaway code:
+How far they were tested, beyond the unit tests:
 
 - Every row was run over one retail executable's code. The last had a single
   place to look. The only findings were a few GTE writes one instruction
@@ -736,8 +744,11 @@ How far they were tested, all with throwaway code:
 
 ## Segments, layout and the assembler
 
-**Decided as direction, not built.** Code is assembled as segments that
-resolve against each other.
+**Decided as direction, partly built.** Code is assembled as segments that
+resolve against each other. `glorp.layout` places functions, encodes the
+whole pool or none of it, and has the checks run. Declared segments are only
+a table of names and addresses so far, and packing is the caller placing
+one function at the end of the last.
 
 - A **segment** answers how long it is, lays itself out, and emits itself. An
   instruction is a leaf. A function is a segment made of segments, and so is a
@@ -1238,8 +1249,10 @@ instruction set. Design it from the logical-address model above.
 
 ### The one address type
 
-**Decided (2026-12-15, the choice delegated). Not built.** An address is
-three facts and nothing else:
+**Decided (2026-12-15, the choice delegated). The type and its range are
+built** (`glorp.address`). **Not built:** what needs a machine's address
+space or the map: same place, pasted numbers, file conversion and which
+bank a bare number means (M3). An address is three facts and nothing else:
 
 | Fact | Is | Examples |
 |---|---|---|
@@ -1315,6 +1328,11 @@ decides what that costs:
 
 A return by the processor's convention (`jr $ra`, `rts`) is not an indirect
 jump in this sense.
+
+**Built, for moving:** layout refuses to put a function somewhere else if it
+has a jump through a register, until there is an annotation to give the
+targets. A *call* through a register is let through, as it comes back to
+wherever it was made from. Its target is not followed.
 
 **Report loudly.** Either way the report names the address and shows the
 partial trace it managed, so the annotation can often be written from the
@@ -1480,7 +1498,7 @@ For now, and each can be added when something needs it:
 - The questions and holes in [plan-review.md](plan-review.md).
 - The least length of data that may have a shared checksum.
 - The parts of [intermediate-language.md](intermediate-language.md) marked
-  proposed: node details, spelling and the verifier.
+  proposed: the verifier and the portable level's details.
 - Whether an entry with no `fixed_entry` flag means fixed. (Intended: yes.)
 - Folding an address-building pair, or noting it. (Leaning: note.)
 - Whether guards in the map and conditions in patches are one grammar. They
@@ -1496,8 +1514,5 @@ For now, and each can be added when something needs it:
   how a checkpoint list is verified.
 - Register shims: a registry keyed by source and target, or one-off; one per
   game, or parameterised quirks.
-- Where the author's typing order of a field's arguments is kept, since it
-  differs from the order in the word (see "How a MIPS I instruction is put
-  together").
 - How grades on free candidates are written down, and what each kind of
   injection demands.

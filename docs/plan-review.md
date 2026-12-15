@@ -12,7 +12,7 @@ delete it here. When this page is empty, delete the page.
 |---|---|---|
 | Over what span is timing surplus eaten? | between synchronising points, so fast functions can pay for slow ones | M7 |
 | What is the least length that may have a shared checksum? | none yet; measure on real functions | M3 |
-| Are the proposed node details, spelling and verifier right? | as written in [intermediate-language.md](intermediate-language.md); the nodes and spelling are now built that way | M2, before more rests on them |
+| Is the proposed verifier right? | as written in [intermediate-language.md](intermediate-language.md); registry and layout already keep rules 3 and 7, and 6's hazards | M3, before a body is written into a game |
 
 ## Holes that need design
 
@@ -61,7 +61,7 @@ ends in a test.
 |---|---|---|
 | M0 | Repair the front end | **done**: tested in `tests/glorp/lexparse` |
 | M1 | Nodes, printer, parser for the machine level | **done**: print and parse round-trips, tested in `tests/glorp/lexparse` |
-| M2 | MIPS I registry, decode, encode, layout | a function rebuilds byte-identical |
+| M2 | MIPS I registry, decode, encode, layout | **done**: a function rebuilds byte-identical, tested in `tests/glorp/layout_test.py` |
 | M3 | Map loader, resolver, `use`, `replace`, RAM transport | a hand-written body runs in a PS1 game |
 | M4 | Portable level, lowering to MIPS I | an M3 body rewritten as portable behaves the same |
 | M5 | The 65816 through the same interfaces | a body runs in a SNES game; `snes.compiler`'s table is gone |

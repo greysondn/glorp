@@ -1,11 +1,13 @@
 # The intermediate language
 
 **Decided:** one tree, with a portable and a machine level, that maps cleanly
-in and out of the Pythonic text; and the first portable subset. **Proposed:**
-everything else on this page. **Built, as proposed:** the machine level's
-nodes, its parser and the printer (`glorp.lexparse`). The portable level is
-built only as far as a call with no arguments. The passes that need to know
-a machine are not built.
+in and out of the Pythonic text; the machine level's nodes and spelling; and
+the first portable subset. **Proposed:** everything else on this page.
+**Built:** the machine level's nodes, its parser and the printer
+(`glorp.lexparse`), and for MIPS I decode, layout and encode
+(`glorp.decoder`, `glorp.layout`, `glorp.isa.mips_i`). The portable level is
+built only as far as a call with no arguments. Resolve, lower and translate
+are not built.
 
 ## The gap
 
@@ -170,6 +172,9 @@ def wait_for_pad():
   not Python. A mnemonic that is a keyword takes a trailing underscore.
 - **Namespaces.** `main::do_stuff` is not Python either. Data keeps `::` and
   source writes `main.do_stuff`.
+- **A decoded function** has its origin as one comment over it, and not one
+  for each line. Its labels are named for where they were found
+  (`"at_80100014"`), which is where a line can be found in a disassembler.
 - **Labels** are statements, so unstructured flow can be written before
   blocks and loops are recovered. Recovery is never needed to rebuild.
 - **The mode is always written.** Direct page and absolute can name the same
@@ -295,8 +300,9 @@ Run between passes. Each rule is an error that names the node and its origin.
    "When a missing function is a problem").
 8. No node holding a game's bytes reaches a file meant for sharing.
 
-The nodes already hold to rule 1 as they are built. The verifier is not
-built.
+The nodes already hold to rule 1 as they are built, the registry to rule 3
+as it encodes, and layout to the hazards of rule 6 and to rule 7 as far as a
+name having an address. The verifier as a pass is not built.
 
 ## How to know it works
 
@@ -305,9 +311,12 @@ In the order they can be reached:
 1. Parse, print and parse again gives an equal tree. (Built, and tested in
    `tests/glorp/lexparse`.)
 2. For every registered opcode, decode, print, parse and encode gives
-   identical bytes, including fields the processor ignores.
+   identical bytes, including fields the processor ignores. (Built, for
+   MIPS I, and tested in `tests/glorp/isa`.)
 3. A function decoded and rebuilt at its own address is byte-identical.
+   (Built, for MIPS I, and tested in `tests/glorp/layout_test.py`.)
 4. The same function at another address differs only in its references.
+   (Tested for what layout moves: labels and names. Repointing is M6.)
 5. A translated instruction, run from many starting states, matches a model
    of the source processor (the method `snesai`'s tests already use).
 6. A recorded run is compared on known memory, as a diagnostic. Timing is
