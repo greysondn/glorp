@@ -643,6 +643,8 @@ The MIPS facts the back end has to get right, and where each belongs:
   owns the policy for what goes in the slot, and the default is a no-op. A
   patch written over an existing branch must also not land on its slot (see
   "Other things on the list").
+- **Load delays and the other hazards** are glorp's to keep. See "Hazards"
+  below.
 - **Branch offsets** are signed 16 bit counts of *words*, taken from the
   address of the delay slot: `(target - (pc + 4)) / 4`. A target that is out
   of range, or not word aligned, is an error and is never truncated.
@@ -656,6 +658,61 @@ The MIPS facts the back end has to get right, and where each belongs:
 - **No pseudo-instructions at first.** `li`, `move`, `la` and the like are
   not instructions; they are lowerings. Each is written when a body needs one,
   by the same rule as everything else above.
+
+### Hazards
+
+**Decided (2026-12-15, the choice delegated). Not built.** MIPS I does not
+wait for some results. Nobody using glorp has to remember which.
+
+Who keeps the rules:
+
+- **Lowered and translated code never breaks one.** Lowering puts in the
+  no-op (`sll zero, zero, 0`) itself.
+- **Code written at the machine level is checked and never changed**, as
+  nothing reorders for the author. A broken rule is an error that says
+  where to put how many no-ops.
+- **The game's own code is right as found.** A finding is an error only if
+  the function in the user's copy does not already have it: the same rule
+  over the same run of mnemonics and registers, counted. So decoding and
+  rebuilding never fails on a hazard, moving does not, and an edit is
+  checked for just what it added. This needs no annotation, so it survives
+  print and parse. With no original to compare, every rule holds.
+
+The rules, where "next" is the next instruction *run*:
+
+| Rule | What may not happen | From |
+|---|---|---|
+| load delay | the instruction after a load, `mfcz` or `cfcz` reads its register. `lwl` and `lwr` may read it as the value they merge into, not as their base | manual |
+| HI and LO read | either of the two instructions after `mfhi` writes HI (`mult`, `multu`, `div`, `divu`, `mthi`), and the same for `mflo` and LO | manual |
+| half write | after a multiply or divide that was not read, `mthi` and then `mflo`, or `mtlo` and then `mfhi` | manual |
+| delay slot | it holds a branch or jump, or a GTE command | manual, psx-spx |
+| link register | `jalr` with one register twice, `bltzal` or `bgezal` testing `ra` | manual |
+| GTE write | a GTE command, or a read of that register, in the two instructions after `mtc2`, `ctc2` or `lwc2`. Three before reading IR1 to IR3 after writing IRGB | psx-spx, cautiously |
+| GTE switched on | a GTE instruction in the two after the write to the status register that enables it | psx-spx, cautiously |
+
+What "next" means:
+
+- A branch has two nexts after its slot, and a jump one.
+- **A delay slot that is also jumped to has the instruction below it as a
+  next as well.** It is easy to miss, and testing found it.
+- Where the next is out of sight (the slot of a return or of a call through
+  a register) a load or a HI/LO read is taken to collide, so lowering does
+  not put one there.
+- A splice is checked on both sides, against the instructions the game has
+  there and the delay slots of its known callers.
+
+Not hazards: reading HI or LO early only waits, and so does a GTE read
+during a command.
+
+The sources are the MIPS IV Instruction Set manual, revision 3.2, which
+marks what applies to MIPS I, and
+[psx-spx](https://psx-spx.consoledev.net/cpuspecifications/). "Cautiously"
+means psx-spx itself is unsure and the longer wait was taken. The rules
+were tried on a retail executable's 91,765 instructions: the only findings
+were six GTE writes one no-op short of the cautious count, which is what
+"right as found" is for. The manual's rules were also tried on a model
+processor over random programs with an interrupt at every point. None has
+been tried on a console.
 
 ### Checking an encoder without hardware
 

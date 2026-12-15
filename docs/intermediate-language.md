@@ -205,7 +205,7 @@ def wait_for_pad():
 | change to decoding state | decode, layout |
 | change to the stack | finding pushed-address jumps |
 | cycles, as a range when they vary | timing contracts |
-| hazards: delay slot, load delay | lowering, the verifier |
+| hazards: delay slot, load delay, HI/LO, coprocessor (see design.md, "Hazards") | lowering, the verifier |
 
 This is enough for analysis to be written once, without describing what an
 instruction computes.
@@ -287,7 +287,9 @@ Run between passes. Each rule is an error that names the node and its origin.
 3. Operand kinds and widths are ones the registry has.
 4. A written width agrees with the decoding state that reaches it.
 5. Every path to a join agrees on that state, or an annotation states it.
-6. Delay slots are filled, and nothing branches into one unless marked.
+6. Delay slots are filled, nothing branches into one unless marked, and no
+   hazard rule is broken, except as the user's copy already does (design.md,
+   "Hazards").
 7. Before encoding, every reference is bound to something that will exist:
    a declared segment, or a unit that is itself emittable (see design.md,
    "When a missing function is a problem").
