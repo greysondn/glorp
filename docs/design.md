@@ -363,8 +363,8 @@ One instruction class reads a definition and deals with state.
 
 The instruction set tables in `glorp.isa` are the opcode data the
 definitions will be built on. **Built:** the tables, MIPS I's definitions,
-registry and instruction class, and some SNES assembler helpers.
-**Not built:** the other processors' registries.
+registry and instruction class, and the 65816's definitions and registry,
+made from its table. **Not built:** the other processors' registries.
 
 Keep the three populations apart: functions known to the registry (data),
 instruction definitions (added by each processor's package) and the machines
@@ -789,6 +789,14 @@ up. A function's start is the fold up to it, and the next function starts
 after it. Variable length costs nothing extra: it is what the fold does
 anyway. On MIPS the length is always four and the state is empty.
 
+**Built,** with one change that the 65816 needs: the state follows the
+branches and not only the order (`glorp.flow`). Where two ways in disagree
+the fact is unknown until an `entry_state` says, and a call is taken to
+come back with `m`, `x`, `db` and `dp` as they were.
+
+On the 65816 a written width is meaning, so nothing relaxes by itself: a
+branch out of reach is an error that names `brl`.
+
 There are two reasons a length can vary, and they are different:
 
 - **Intrinsic.** The length follows from the opcode, the addressing mode or
@@ -811,6 +819,15 @@ targets" above stay errors when out of range, and nothing here changes that.
 The walk is shaped so that processors that do relax can, and the 65816 is the
 first that would.
 
+**Built, for finding jumps into what is replaced.** Where instructions
+vary in length, each byte of the game could start one. The scan tries every
+byte, then leaves out what is proved to be inside an instruction: in a body
+glorp wrote, or in a function of the map that decodes whole. **Open:** what
+is left is refused, as it may be a jump. In a real 2.5 MB LoROM with no
+functions mapped that was 41% of 16 byte spans, 70% of 64 and 83% of 256.
+How a person may take that risk on is not decided
+([plan-review.md](plan-review.md)).
+
 **Proposed.** A call is a segment that picks its form once its target is
 resolved: `jal` for a target in range, loading the address into a register
 and jumping through it otherwise, `JSR` or `JSL` on the 65816. On MIPS in
@@ -832,12 +849,9 @@ machine. Machines sit at the edge, and the dependency runs one way:
 - a machine's package depends on the middle, never the other way round.
 
 If the middle ever imports a machine, that machine's assumptions start to
-leak into everything. In the repo today the SNES assembler is still the top
-of the tree (`snes.compiler` imports the front end's tree type and runs
-the build, though nothing walks the tree yet and the build still raises),
-which is the opposite
-arrangement. It is the oldest code and it will have to be turned round once
-a second machine needs the same middle.
+leak into everything. **Built:** the SNES and the PlayStation are both
+under the one middle, through `glorp.contract`. The SNES assembler that was
+the top of the tree is gone.
 
 Most of the layout that exists already follows the rule: `glorp.isa` holds
 processors apart from the machines that use them, and `glorp.machine` holds

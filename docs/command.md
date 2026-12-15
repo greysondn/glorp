@@ -7,8 +7,9 @@ is in [data-formats.md](data-formats.md).
 It needs `ruamel.yaml` (`pipenv install`). From a checkout it is
 `python -m glorp` with `src` on the path. Installed, it is `glorp`.
 
-It builds patched **copies of the files taken off a disc**. It does not put
-them back on a disc, and it does not talk to a running game.
+It builds patched **copies of the files taken off a disc, or of a LoROM
+cartridge's image**. It does not put them back on a disc, it does not put a
+cartridge's checksum right, and it does not talk to a running game.
 
 | Command | Does |
 |---|---|
@@ -92,6 +93,12 @@ more room than the assembly would.
   function's bounds are wrong or it shares code with its neighbour.
 - **Already written by:** build again from the originals without that
   patch. There is no undo in a built folder.
+- **On the SNES, entered in the middle** can be bytes that only look like
+  a jump. Map the function they are in, with an `entry_state` for its `m`
+  and `x`: once it decodes whole, its operands are not read as jumps. For
+  what is in no function there is no other way past yet.
+- **A width is not known:** say `m` or `x` in an `entry_state` at the
+  function's start, or where two ways in meet.
 - **A line of a body:** the message has the body, the line and the rule.
   Nothing has been written.
 - **Come back round:** recursion, which portable bodies cannot have. To

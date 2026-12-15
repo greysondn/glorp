@@ -3,9 +3,11 @@
 What the data files hold and why. The reasons for the design are in
 [design.md](design.md); this page is about the files. `glorp.loader` and
 `glorp.project` read them. Of what is below, `workspaces`,
-`machine_specific` and the `entry_state`, `register` and `timing`
-annotations are accepted and not yet used, and `no_return` is only taken as
-an entry. `args`, `returns` and `convention` are used by portable bodies
+`machine_specific` and the `register` and `timing` annotations are accepted
+and not yet used, and `no_return` is only taken as an entry. `entry_state`
+is used on the 65816, where it may say `m`, `x`, `e`, `db` and `dp`, at a
+function's start or inside one. `args`, `returns` and `convention` are used
+by portable bodies
 alone, so what is in an argument is checked when a body needs its type.
 `copy` is accepted and not built: a copied function has no name in source.
 
@@ -203,7 +205,7 @@ kept for later and read by nothing.
 | `docstring` | what it does |
 | `address`, `length` | where it is and how long (a function the game owns) |
 | `isa` | its processor, if not the machine's main one |
-| `convention` | its calling convention, if not that processor's usual one |
+| `convention` | its calling convention, if not that processor's usual one. The 65816 has no usual one: `jsr` (ends in `rts`) or `jsl` (ends in `rtl`) |
 | `args` | its arguments, in order |
 | `returns` | what it gives back |
 | `action` | what to do with it |

@@ -11,15 +11,16 @@ delete it here. When this page is empty, delete the page.
 | Question | Leaning | Needed by |
 |---|---|---|
 | Over what span is timing surplus eaten? | between synchronising points, so fast functions can pay for slow ones | M7 |
+| When 65816 bytes outside the map may be a jump into what a patch replaces, what may the person say? | keep refusing, and let one patch accept it by a word of its own, as it does weaker free space. Jumps that are known are still refused | the first patch of a real SNES game |
 | What is the least length that may have a shared checksum? | none yet; measure on real functions | M3 |
-| Is the proposed verifier right? | as written in [intermediate-language.md](intermediate-language.md); for M3's PS1 bodies the registry, layout and patcher keep 1, 2, 3, 6's hazards and 7. 4 and 5 are nothing on MIPS, and 8 waits for something that writes files to share | M5, where 4 and 5 matter |
+| Is the proposed verifier right? | as written in [intermediate-language.md](intermediate-language.md); for M3's PS1 bodies the registry, layout and patcher keep 1, 2, 3, 6's hazards and 7. 4 and 5 are nothing on MIPS, and 8 waits for something that writes files to share. On the 65816 widths and banks are refused as each instruction is encoded | M6 |
 
 ## Holes that need design
 
 | Hole | Why it matters | Needed by |
 |---|---|---|
 | Data references | moving code misses pointers held in data, which the graph never sees | M6 |
-| Interrupts | who may clobber what, re-entry, widths on entry | M5 |
+| Interrupts | who may clobber what and re-entry. M5 settled only lowering's side: nothing live below the stack pointer, and a handler must not assume the data bank | M6 |
 | Feasibility gate | "can outrun the original" is false for measured double-speed GBC games; load decides | M7 |
 
 ## Where the code differs from the plan
@@ -28,17 +29,12 @@ Each of these was run or computed, not only read.
 
 | Found | Effect |
 |---|---|
-| 65816 immediate width with `m` | backwards: 2 bytes where 3 are right, and the reverse |
-| `sep`, and the native-mode macro | do not update the tracked state |
 | `RAMSegment` | every address in a segment is one shared byte object: write 0x5A at 3 and 9 reads 0x5A |
 | `SnesSystemRam` | cannot be built: IndexError |
-| `builtin_init`, so `compile` | always raises: `lda` and `sta` are unwritten |
-| Reset vector $00:8000 | is file offset 0, and code is written at file offset 0x8000 ($01:8000) |
+| A patched cartridge's header | keeps the checksum it had, which is then wrong |
 
 Also seen by reading:
 
-- `snes.compiler` has its own opcode table and mode enum beside `isa.w65816`,
-  against "one table";
 - `snes.ram` mirrors bank 0x7E onto 0x7F, though they are two halves of the
   128 KB, mirrors the low 8 KB into 0x7F, and mirrors 0x4200 to 0x5FFF where
   it means the expansion window at 0x6000. The design already says this
@@ -56,8 +52,8 @@ ends in a test.
 | M2 | MIPS I registry, decode, encode, layout | **done**: a function rebuilds byte-identical, tested in `tests/glorp/layout_test.py` |
 | M3 | Map loader, resolver, `use`, `replace`, RAM transport | a hand-written body runs in a PS1 game. **Built but for the transport**, with the command and the parking stub, and tested on a trace. Waiting on: permission to run an emulator |
 | M4 | Portable level, lowering to MIPS I | **done**: an M3 body rewritten as portable behaves the same on the trace, tested in `tests/glorp/portable`. Not run on a console or an emulator |
-| M5 | The 65816 through the same interfaces | a body runs in a SNES game; `snes.compiler`'s table is gone |
+| M5 | The 65816 through the same interfaces | a body runs in a SNES game; `snes.compiler`'s table is gone. **Done on a made-up LoROM**, on a trace: tested in `tests/glorp/snes`. Not run in a real game, an emulator or a console, and most patches of a real game wait on the first question above |
 | M6 | Repoint | a moved function's recorded run shows no unexplained difference |
 | M7 | Translation and sound, 6502 and then SM83 | matches snesai's Excitebike, then Frogger |
 
-The SNES rows above are left until M5, which replaces that code.
+The `snes.ram` rows above are left: nothing in M5 uses that code.

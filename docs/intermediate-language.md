@@ -5,8 +5,9 @@ in and out of the Pythonic text; the machine level's nodes and spelling; and
 the first portable subset. **Proposed:** everything else on this page.
 **Built:** both levels' nodes, the parser and the printer
 (`glorp.lexparse`), the portable level's check (`glorp.portable`), and for
-MIPS I decode, lower, layout and encode (`glorp.decoder`, `glorp.lowering`,
-`glorp.layout`, `glorp.isa.mips_i`). Resolve as a pass of its own and
+MIPS I and the 65816 decode, lower, layout and encode (`glorp.decoder`,
+`glorp.lowering`, `glorp.layout`, `glorp.isa.mips_i`, `glorp.isa.w65816`).
+Resolve as a pass of its own and
 translate are not built: names are bound by the check and by layout.
 
 ## The gap
@@ -168,6 +169,28 @@ def wait_for_pad():
     asm.bne(relative("wait"))
     asm.rts()
 ```
+
+**Built:** every one of the 65816's operands is a kind that names its mode:
+
+| Kind | Is |
+|---|---|
+| `imm8`, `imm16` | an immediate, always with its width |
+| `reg.a` | the accumulator, as in `asm.asl(reg.a)` |
+| `direct`, `direct_x`, `direct_y` | in the direct page |
+| `absolute`, `absolute_x`, `absolute_y` | in the data bank, or the program's for `jmp` and `jsr` |
+| `long`, `long_x` | a whole address |
+| `indirect`, `indexed_indirect`, `indirect_long` | what a jump reads its target from |
+| `direct_indirect`, `direct_indirect_y`, `direct_indexed_indirect` | through a pointer in the direct page |
+| `direct_indirect_long`, `direct_indirect_long_y` | through a three-byte one |
+| `stack`, `stack_indirect_y` | from the stack pointer |
+| `relative` | a branch, `brl` and `per` too |
+| `block` | a block move's bank from, then to |
+
+A written width is checked against `m` and `x` as they reach it and is never
+picked. Where they are not known it is an error. A name under `absolute`
+needs a known `db` that reaches it, and one under `direct` a known `dp`:
+`low(name)` is how to say that you know. `asm.assume(m(1), x(0))` is no
+bytes: it is how an `entry_state` inside a function looks in the text.
 
 - **What the text does not say, the parser is given.** `asm` means the
   function's isa and a file's functions have a namespace. Both come from the
@@ -336,7 +359,8 @@ def add_gems(amount:u8) -> u32:
   register it names never holds a local or a temporary. Between statements
   lowering may use `at`, `v0` and the argument registers.
 - **Not built, and refused by name:** variables in the other byte order,
-  variables not aligned for their width, conventions other than o32.
+  variables not aligned for their width (on MIPS I), assembly mixed in (on
+  the 65816), and conventions other than o32, `jsr` and `jsl`.
 
 ### Lowering to MIPS I
 
@@ -351,6 +375,34 @@ def add_gems(amount:u8) -> u32:
   too soon.
 - The result is an ordinary tree at the machine level. It prints, with each
   statement's source as a comment, and parses back to the same bytes.
+
+### Lowering to the 65816
+
+**Decided (2026-12-15, the choice delegated) and built.**
+
+- **The convention has to be said,** for the body and for each thing it
+  calls: `jsr` where it returns by `rts`, `jsl` where by `rtl`. There is no
+  usual one, and a wrong guess loses the stack.
+- **Arguments are words in A, X and Y,** a 32 bit one as two with the low
+  first. More than three words is not built and is refused. A result is in
+  A, its high word in X. A narrow value is extended to its word, and neither
+  a caller nor a callee is trusted to have done it.
+- **Everything else is as it was found:** A, X, Y, the flags, the data bank,
+  the direct page and the stack pointer, whichever widths it is entered in.
+- **A callee's widths have to be said,** by an `entry_state` at its address
+  with `m` and `x`, unless it is lowered as well. Where that says `db` or
+  `dp`, lowering sets them for the call. A word is never passed through X or
+  Y to or from what is entered with `x: 1`: that is an error.
+- **A value is one or two words on the stack.** There is no allocation and
+  the code is slow. A frame past what stack-relative reaches, 255 bytes, is
+  an error.
+- **Variables are reached long,** so no bank need be known. A computed
+  address is reached by setting the data bank for that one access, so **an
+  interrupt handler must not assume the data bank**. Nothing live is ever
+  below the stack pointer.
+- **32 bits are two accesses,** low first, as the processor has no wider.
+  An interrupt can fall between them.
+- **`address_of(name)`** is a `u32`, as no portable type is three bytes.
 
 ## The verifier
 
@@ -381,15 +433,16 @@ In the order they can be reached:
    `tests/glorp/lexparse`.)
 2. For every registered opcode, decode, print, parse and encode gives
    identical bytes, including fields the processor ignores. (Built, for
-   MIPS I, and tested in `tests/glorp/isa`.)
+   MIPS I and the 65816, and tested in `tests/glorp/isa`.)
 3. A function decoded and rebuilt at its own address is byte-identical.
-   (Built, for MIPS I, and tested in `tests/glorp/layout_test.py`.)
+   (Built, and tested for MIPS I in `tests/glorp/layout_test.py` and for
+   the 65816 in `tests/glorp/snes`.)
 4. The same function at another address differs only in its references.
    (Tested for what layout moves: labels and names. Repointing is M6.)
 5. A lowered body does what the portable body means: its result, each
    access and call in order, and the registers it has to keep. (Built, for
-   MIPS I, against a reference that uses none of glorp, on a trace and not
-   on a console or an emulator: `tests/glorp/portable`.)
+   MIPS I and the 65816, against a reference that uses none of glorp, on
+   traces and not on a console or an emulator: `tests/glorp/portable`.)
 6. A translated instruction, run from many starting states, matches a model
    of the source processor (the method `snesai`'s tests already use).
 7. A recorded run is compared on known memory, as a diagnostic. Timing is

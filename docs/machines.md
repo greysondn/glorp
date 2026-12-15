@@ -82,9 +82,10 @@ game touches) it is in the game notes, not here.
 - Game Boy: the MBC6, MBC7, MMM01 and the other rare boards' registers
   (their cartridge types are named, nothing more); the SM83's cycle counts
   at double speed.
-- No general assembler or disassembler yet (`snes.compiler` has a few 65816
-  helpers, with their own opcode table). The tables are there for one to be
-  built on.
+- The 65816 is assembled and disassembled through the one middle, and so
+  far only for LoROM (`snes.platform`). HiROM and ExHiROM are refused, and a
+  patched cartridge's checksum is not put right. The 6502 and the SM83 have
+  tables and no back end.
 
 ## Notes on the data
 
