@@ -382,11 +382,21 @@ itself is not built.
   operand needs the context to emit, because it needs its own address and
   the address of what it names. Which register or which value is data held
   by the operand, not another class.
-- **The field vocabulary is closed.** `op`, `rs`, `rt`, `rd`, `shamt`,
-  `funct`, `imm` and `target` are every field the processor decodes:
-  R-type uses `op rs rt rd shamt funct`, I-type `op rs rt imm`, J-type
-  `op target`. Pseudo-instructions are not fields. They are lowerings (see
-  "First target: MIPS").
+- **The field vocabulary is closed**, at eleven: `op`, `rs`, `rt`, `rd`,
+  `shamt`, `funct`, `imm`, `target`, `code`, `co` and `cofun`. Every word
+  is one of five shapes, and each shape covers all 32 bits:
+
+  | Shape | Fields, from the top | Widths |
+  |---|---|---|
+  | R | `op rs rt rd shamt funct` | 6 5 5 5 5 6 |
+  | I | `op rs rt imm` | 6 5 5 16 |
+  | J | `op target` | 6 26 |
+  | trap (`syscall`, `break`) | `op code funct` | 6 20 6 |
+  | coprocessor command | `op co cofun` | 6 1 25 |
+
+  Coprocessor moves are R and coprocessor branches are I.
+  Pseudo-instructions are not fields. They are lowerings (see "First
+  target: MIPS").
 - **A field is a `functools.partial` over an operand class**, with role,
   doc and width bound and the payload left open. The partial is only a
   factory. What goes in the tree is the operand it builds, an ordinary
@@ -406,7 +416,9 @@ itself is not built.
   The opcode, `funct`, and the `shamt` of an instruction that does not
   shift are all that. A field is an argument the caller supplies exactly when
   its payload is still open. An unused field is never absent: a fixed-width
-  word has no absent bits, so an unused field is a field fixed at zero.
+  word has no absent bits. A field the processor ignores is zero unless
+  said: one that is not zero becomes an operand on the end, named for the
+  field (`asm.lui(reg.t0, 0x8001, rs(3))`), so decoding loses nothing.
 - **The definition holds the whole word; the call is a projection of it.**
   The caller of `add` passes three registers and never a zero. The
   definition lists every field in encoding order, fixed ones included, so
@@ -448,11 +460,37 @@ classes").
 three tables. `OpCode` fills the `op` field. `SpecialCode` fills `funct`
 when `op` is SPECIAL and `RegimmCode` fills `rt` when `op` is REGIMM.
 
-**Open:** the coprocessor moves (`MFCn` and the like) are a decode on the
-`rs` field of `COPn`, as REGIMM is on `rt`. Today they sit in `OpCode` as
-aliases of `COPn`. An alias does not appear when the enum is iterated and
-`OpCode(0x10)` answers `COP0`, so nothing can find a move by its value. They
-want a table of their own, filling `rs`.
+**Decided (2026-12-15, the choice delegated). Not built:** the coprocessor
+group is a decode of its own, and the `MFCn` aliases leave `OpCode`. An
+alias does not appear when the enum is iterated and `OpCode(0x10)` answers
+`COP0`, so nothing can find a move by its value. The decode is:
+
+1. `co` set: a command. An exact `cofun` with a name of its own wins
+   (`rfe`), and any other is `asm.cop2(0x0180001)`, with all 25 bits.
+2. otherwise by `rs`: 0, 2, 4 and 6 are the moves `mfc`, `cfc`, `mtc` and
+   `ctc`, and 8 is a branch, which `rt` makes `f` (0) or `t` (1).
+
+### What is always written
+
+**Decided (2026-12-15, the choice delegated). Not built.** So that nothing
+has to be remembered to read or write an instruction:
+
+- `syscall` and `break` always show their whole 20 bit code:
+  `asm.break_(0x1C00)`, `asm.syscall(0)`. Some tools show that `break` as
+  `break 7`, which is the top ten bits. Glorp never uses that form.
+- `jalr` always shows both registers: `asm.jalr(reg.ra, reg.t9)`.
+- A coprocessor's registers are named with which set they are in:
+  `reg.cop2_data9`, `reg.cop2_control31`. Friendlier names (the GTE's) can
+  be added to the register index as other names for the same registers.
+- An immediate the processor sign extends is written signed (`-24`), and
+  one it zero extends is written unsigned.
+- A word that is no instruction is still an error, and the error gives the
+  `inline_data` annotation that would cover it.
+
+These were checked with a throwaway codec: every shape at its extremes, and
+random words, through this text and back with no bit changed, and the whole
+code section of a retail executable rebuilt identical. That executable has
+over a hundred `break`s with a code that is not zero.
 
 ### Registers
 
@@ -1396,7 +1434,5 @@ For now, and each can be added when something needs it:
 - Where the author's typing order of a field's arguments is kept, since it
   differs from the order in the word (see "How a MIPS I instruction is put
   together").
-- Where the coprocessor moves go, now that they are only aliases in
-  `OpCode`.
 - How grades on free candidates are written down, and what each kind of
   injection demands.

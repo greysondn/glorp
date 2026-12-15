@@ -28,7 +28,6 @@ delete it here. When this page is empty, delete the page.
 | Writing live PS1 code | the instruction cache can hold the old code, the write can land mid-execution, and overlays reuse addresses | M3 |
 | Feasibility gate | "can outrun the original" is false for measured double-speed GBC games; load decides | M7 |
 | MIPS load delay and HI/LO hazards | only branch delay slots are in the plan | M2 |
-| MIPS code fields | SYSCALL, BREAK and COPz have fields outside the "closed" vocabulary, so decoding them loses bits | M2 |
 | Map names that are not names in source | maps have names like `game state`, and a reference cannot spell a space or a keyword | M3 |
 | Patch shape | the example names no variable, and calls its condition a guard | M3 |
 

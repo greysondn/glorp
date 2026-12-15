@@ -164,7 +164,8 @@ def wait_for_pad():
   trip given the same entry.
 - **Registers** are written `reg.sp`, as `$sp` is not Python.
 - **Fields the processor ignores** are kept, and printed when they are not
-  zero. Otherwise decoding would lose bits.
+  zero, as operands on the end named for the field: `rs(3)`. Otherwise
+  decoding would lose bits.
 - **Keywords.** `and`, `or` and `break` are mnemonics, and `asm.and(...)` is
   not Python. A mnemonic that is a keyword takes a trailing underscore.
 - **Namespaces.** `main::do_stuff` is not Python either. Data keeps `::` and
