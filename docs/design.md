@@ -882,9 +882,8 @@ reverse-engineering record, and live memory is a sparse snapshot.
 ### The map and the trace
 
 There is one map over RAM, ROM, VRAM, registers and the rest, each in its
-address space (see "The one address type"), as
-regions with their own properties (writable, reachable at run time, where it
-is mapped). Bits become bytes, bytes become types, types become structures,
+address space (see "The one address type"), as regions with their own
+properties (writable, reachable at run time, where it is mapped). Bits become bytes, bytes become types, types become structures,
 and a location is tagged with what it is for, whether it is occupied and
 what it holds, each as known or unknown. This is the **map**.
 
