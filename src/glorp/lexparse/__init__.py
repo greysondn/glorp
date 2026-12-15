@@ -1,11 +1,12 @@
 """
-The glorp front end: lexer, parser and syntax tree.
+The glorp front end: lexer, parser, syntax tree and printer.
 """
 
 from . import (
     ast,
     lexer,
     parser,
+    printer,
     token,
 )
 from .ast import (
@@ -26,6 +27,7 @@ from .ast import (
 )
 from .lexer import Lexer
 from .parser import Parser
+from .printer import Printer
 from .token import (
     Token,
     TokenType,
@@ -48,10 +50,12 @@ __all__ = [
     "Lexer",
     "Parser",
     "Part",
+    "Printer",
     "Token",
     "TokenType",
     "ast",
     "lexer",
     "parser",
+    "printer",
     "token",
 ]
