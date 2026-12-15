@@ -159,8 +159,8 @@ def test_return_is_not_a_name() -> None:
     """
     Checks that "return" can be neither called nor defined.
     """
-    # As a call: not written yet, and it says so.
-    with pytest.raises(NotImplementedError):
+    # As a call: it is the statement, and "()" is no value.
+    with pytest.raises(ValueError, match="Expected a value"):
         parse("def a():\n    return()")
 
     # As a name: never allowed.
@@ -172,8 +172,8 @@ def test_what_is_not_written_yet_says_what_and_where() -> None:
     Checks that the error for an unsupported statement is the to-do list
     the design wants: it names the token and the line.
     """
-    with pytest.raises(NotImplementedError, match="WHILE at line 3,"):
-        parse("def a():\n    b()\n    while")
+    with pytest.raises(NotImplementedError, match="FOR at line 3,"):
+        parse("def a():\n    b()\n    for")
 
 def test_comments_are_not_statements() -> None:
     """
@@ -184,14 +184,18 @@ def test_comments_are_not_statements() -> None:
 
     assert (outline(tree) == {"a": ["b", "c"]})
 
-def test_arguments_to_a_call_are_not_parsed_yet() -> None:
+def test_arguments_to_a_call_are_kept() -> None:
     """
-    Checks that arguments to a portable call, which come with the portable
-    level, are errors and are never dropped.
+    Checks that a portable call's arguments are parsed, and are part of
+    what it means.
     """
-    for body in ("b(1)", "main.b(x)", "b(-24)"):
-        with pytest.raises(NotImplementedError):
-            parse(f"def a():\n    {body}\n")
+    found:list[tuple] = []
+
+    for body in ("b()", "b(1)", "b(x)", "b(-24)", "b(1, x)"):
+        tree:ast.AST = parse(f"def a():\n    {body}\n")
+        found.append(tree.body[0].body[0].meaning())
+
+    assert (len(set(found)) == len(found))
 
 def machine(body:str) -> list[ast.ASTNode]:
     """
@@ -340,13 +344,13 @@ def test_machine_code_needs_an_isa() -> None:
 
 def test_pass_is_an_empty_body() -> None:
     """
-    Checks that "pass" alone is an empty body, and that it is only alone.
+    Checks that "pass" is nothing: alone an empty body, and beside others
+    just not there, as in Python.
     """
     assert (outline(parse("def a():\n    pass\n")) == {"a": []})
 
     for body in ("pass\n    b()", "b()\n    pass"):
-        with pytest.raises((NotImplementedError, ValueError)):
-            parse(f"def a():\n    {body}")
+        assert (outline(parse(f"def a():\n    {body}")) == {"a": ["b"]})
 
 def test_malformed_machine_text_is_refused() -> None:
     """

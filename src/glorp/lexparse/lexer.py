@@ -83,6 +83,31 @@ STRING_STOPS:list[str] = [
 Characters that a string's contents cannot run past.
 """
 
+OPERATOR_STARTS:str = "+-=!<>&|^~:"
+"""
+Characters that an operator can start with.
+"""
+
+LONGEST_OPERATOR:int = 3
+"""
+How long the longest operator is, refused ones counted.
+"""
+
+REFUSED_OPERATORS:frozenset[str] = frozenset((
+    "+=",
+    "-=",
+    "&=",
+    "|=",
+    "^=",
+    "<<=",
+    ">>=",
+    ":=",
+))
+"""
+Operators Python has and glorp has not. Each has to be seen whole, as it
+would otherwise be two good tokens.
+"""
+
 KEYWORDS:dict[str, TokenType] = {}
 """
 Every word that is a token type of its own, by spelling. Filled just below.
@@ -253,16 +278,10 @@ class Lexer:
                 self._handle_open_bracket()
             case ")":
                 self._handle_close_bracket()
-            case ":":
-                self._emit_single(TokenType.COLON)
             case ",":
                 self._emit_single(TokenType.COMMA)
             case ".":
                 self._handle_dot()
-            case "-":
-                self._emit_single(TokenType.MINUS)
-            case "+":
-                self._emit_single(TokenType.PLUS)
             case "\"":
                 self._handle_string()
             case _:
@@ -270,6 +289,8 @@ class Lexer:
                     self._handle_number()
                 elif ((symbol.isalpha()) or (symbol == "_")):
                     self._handle_identifier()
+                elif (symbol in OPERATOR_STARTS):
+                    self._handle_operator()
                 else:
                     raise SyntaxError(
                         f"Unexpected character {symbol!r} at " +
@@ -416,6 +437,40 @@ class Lexer:
 
         # It is only a dot.
         self._emit(TokenType.DOT, TokenType.DOT.value, start_column)
+
+    def _handle_operator(self) -> None:
+        """
+        Read the longest operator that starts at the current character.
+
+        Raises:
+            SyntaxError: when that is one glorp has not, or is none
+        """
+        start_column:int = self.column
+        found:str = ""
+
+        # Python takes the longest, so "<<" is never two of "<".
+        for length in range(1, LONGEST_OPERATOR + 1):
+            spelling:str = self.source[self.position:self.position + length]
+
+            if ((spelling in KEYWORDS) or (spelling in REFUSED_OPERATORS)):
+                found = spelling
+
+        if (found in REFUSED_OPERATORS):
+            raise SyntaxError(
+                f"{found} is not in the language, so write it out, at " +
+                f"line {self.line}, column {start_column}"
+            )
+
+        if (found == ""):
+            raise SyntaxError(
+                f"Unexpected character {self.current_symbol!r} at " +
+                f"line {self.line}, column {start_column}"
+            )
+
+        self._emit(KEYWORDS[found], found, start_column)
+
+        for _ in found:
+            self._advance()
 
     def _handle_number(self) -> None:
         """

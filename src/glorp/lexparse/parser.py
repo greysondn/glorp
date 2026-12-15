@@ -9,24 +9,38 @@ from . import lexer
 from .ast import (
     ASM_ROOT,
     AST,
+    ASTAssignment,
+    ASTBinaryOperation,
     ASTData,
     ASTFunctionCall,
     ASTFunctionDef,
+    ASTIf,
     ASTInstruction,
     ASTLabel,
     ASTLabelReference,
     ASTNode,
     ASTNumber,
     ASTOperand,
+    ASTParameter,
     ASTReference,
     ASTRegister,
+    ASTReturn,
+    ASTUnaryOperation,
+    ASTWhile,
+    BINARY_BINDING,
+    COMPARISONS,
     DATA_WORD,
+    DEEPEST_BLOCKS,
+    DEEPEST_EXPRESSION,
     LABEL_WORD,
+    LINE,
+    Operator,
     PART_BY_WORD,
     Part,
     REGISTER_ROOT,
     SOURCE_WORD,
     SPELLING,
+    UNARY_BINDING,
 )
 from .token import (
     Token,
@@ -39,13 +53,32 @@ An operand's word that ends in its width in bits, such as "imm8". The
 kind has to end in what is not a digit, which also keeps the match linear.
 """
 
+BINARY_OPERATOR:dict[str, Operator] = {
+    operator.value: operator for operator in BINARY_BINDING
+}
+"""
+The operators that go between two, by their spelling.
+"""
+
+UNARY_OPERATOR:dict[str, Operator] = {
+    operator.value: operator for operator in UNARY_BINDING
+}
+"""
+The operators that go before one, by their spelling.
+"""
+
+BLOCK_ENDS:tuple[TokenType, ...] = (TokenType.DEDENT, TokenType.EOF)
+"""
+What ends the statements of a block.
+"""
+
 class Parser:
     """
     Turns tokens into a syntax tree.
 
-    All of the machine level is understood, and as much of the portable
-    level as a call with no arguments. Anything else is an error, and is
-    never passed over. The text is described in
+    All of the machine level is understood, and the portable level's first
+    version. Anything else is an error, and is never passed over. The text
+    is described in
     docs/intermediate-language.md.
     """
 
@@ -59,6 +92,8 @@ class Parser:
         self.namespace:str = ""
         self.main_isa:str|None = None
         self.isas:dict[str, str] = {}
+        self._depth:int = 0
+        self._blocks:int = 0
 
     def parse(
         self,
@@ -140,6 +175,8 @@ class Parser:
         self.namespace = ""
         self.main_isa = None
         self.isas = {}
+        self._depth = 0
+        self._blocks = 0
 
     def _advance(self) -> None:
         """
@@ -230,103 +267,289 @@ class Parser:
         # We expect the def to be where we're at, so ingest it.
         self._expect(TokenType.DEF)
 
-        # The name is next.
-        name:str = self._take(TokenType.IDENTIFIER).value
+        # The name is next, then what it takes and gives.
+        name_token:Token = self._take(TokenType.IDENTIFIER)
+        name:str = name_token.value
+        definition:ASTFunctionDef|None = None
 
-        # The entry says which processor and namespace, if anything does.
-        definition:ASTFunctionDef = ASTFunctionDef(
-            name,
-            namespace=self.namespace,
-            isa=self.isas.get(name, self.main_isa),
-        )
+        try:
+            parameters:list[ASTParameter] = self._read_parameters()
+            result:str|None = None
 
-        # We don't do args, so we just expect three symbols and a newline.
-        # TODO: Do args, duh.
-        self._expect(TokenType.LPAREN)
-        self._expect(TokenType.RPAREN)
-        self._expect(TokenType.COLON)
-        self._expect(TokenType.NEWLINE)
+            if (self.current_token.type == TokenType.ARROW):
+                self._advance()
+                result = self._take(TokenType.IDENTIFIER).value
 
-        # An indent comes here, and its dedent will have the same value.
-        body_indent:str = self._take(TokenType.INDENT).value
+            # The entry says which processor and namespace, if anything does.
+            definition = ASTFunctionDef(
+                name,
+                namespace=self.namespace,
+                isa=self.isas.get(name, self.main_isa),
+                parameters=parameters,
+                result=result,
+            )
+        except ValueError as error:
+            raise ValueError(
+                f"{error} (in the definition at line {name_token.line})"
+            ) from error
 
-        # Read the body.
-        self._handle_body(definition)
+        definition.annotations[LINE] = name_token.line
 
-        # It has to be the dedent that closes this body.
-        self._expect(TokenType.DEDENT, value=body_indent)
+        # Read the body, and only then is it known to have nested well.
+        for line, statement in self._read_block(definition):
+            try:
+                definition.add_node(statement)
+            except (TypeError, ValueError) as error:
+                raise ValueError(
+                    f"{error} (in the statement at line {line})"
+                ) from error
 
         # We finally built this node, so send it out.
         self.ast.add_node(definition)
 
-    def _handle_body(self, definition:ASTFunctionDef) -> None:
+    def _read_parameters(self) -> list[ASTParameter]:
         """
-        Read the statements of a body, up to but not over its dedent.
+        Read a definition's parameters, brackets and all.
 
-        Args:
-            definition: the function whose body it is
+        Returns:
+            the parameters, in order
 
         Raises:
-            NotImplementedError: on a statement a body cannot hold yet
-            ValueError: on a statement that is not shaped as expected
+            ValueError: when they are not names, each maybe with a type
         """
-        # A lone "pass" is how a body with nothing in it is written.
-        if (self.current_token.type == TokenType.PASS):
-            self._expect(TokenType.PASS)
-            self._expect(TokenType.NEWLINE)
-        else:
-            while (self.current_token.type != TokenType.DEDENT):
-                if (self.current_token.type == TokenType.IDENTIFIER):
-                    self._handle_statement(definition)
-                else:
-                    raise NotImplementedError(
-                        "Not supported in a body yet: " +
-                        self._describe_current()
-                    )
+        ret:list[ASTParameter] = []
+        self._expect(TokenType.LPAREN)
 
-    def _handle_statement(self, definition:ASTFunctionDef) -> None:
+        while (self.current_token.type != TokenType.RPAREN):
+            name:str = self._take(TokenType.IDENTIFIER).value
+            type_:str|None = None
+
+            if (self.current_token.type == TokenType.COLON):
+                self._advance()
+                type_ = self._take(TokenType.IDENTIFIER).value
+
+            ret.append(ASTParameter(name, type_))
+
+            if (self.current_token.type != TokenType.RPAREN):
+                self._expect(TokenType.COMMA)
+
+        self._expect(TokenType.RPAREN)
+
+        return ret
+
+    def _read_block(
+        self,
+        definition:ASTFunctionDef,
+    ) -> list[tuple[int, ASTNode]]:
         """
-        Read one statement and add it to its function.
-
-        Args:
-            definition: the function it is in
-
-        Raises:
-            NotImplementedError: on a statement not written yet
-            ValueError: on a bad statement, saying which line it is on
-        """
-        line:int = self.current_token.line
-
-        # The nodes do their own checking and cannot know of lines, so the
-        # line is put on their errors here.
-        try:
-            definition.add_node(self._read_statement(definition))
-        except (TypeError, ValueError) as error:
-            raise ValueError(
-                f"{error} (in the statement at line {line})"
-            ) from error
-
-    def _read_statement(self, definition:ASTFunctionDef) -> ASTNode:
-        """
-        Read an instruction, label, data or call, and the end of its line.
+        Read an indented block from the colon before it.
 
         Args:
             definition: the function it is in
 
         Returns:
-            the statement's node
+            each statement and the line it is on. A "pass" is none.
 
         Raises:
-            NotImplementedError: on a call with arguments
+            NotImplementedError: on a statement a block cannot hold yet
+            ValueError: on a statement or block that is not shaped as
+                        expected, or blocks nested too deep
+        """
+        ret:list[tuple[int, ASTNode]] = []
+
+        self._expect(TokenType.COLON)
+        self._expect(TokenType.NEWLINE)
+
+        # An indent comes here, and its dedent will have the same value.
+        indent:str = self._take(TokenType.INDENT).value
+
+        while (self.current_token.type not in BLOCK_ENDS):
+            line:int = self.current_token.line
+            statement:ASTNode|None = self._read_any_statement(definition)
+
+            if (statement is not None):
+                ret.append((line, statement))
+
+        # It has to be the dedent that closes this block.
+        self._expect(TokenType.DEDENT, value=indent)
+
+        return ret
+
+    def _read_any_statement(self, definition:ASTFunctionDef) -> ASTNode|None:
+        """
+        Read whatever statement is next, with any blocks it has.
+
+        Args:
+            definition: the function it is in
+
+        Returns:
+            the statement, or None for a "pass"
+
+        Raises:
+            NotImplementedError: on a statement not in the language yet
+            ValueError: on a bad statement, saying which line it is on
+        """
+        ret:ASTNode|None = None
+        line:int = self.current_token.line
+
+        match self.current_token.type:
+            case TokenType.IF | TokenType.WHILE:
+                ret = self._read_compound(definition)
+            case TokenType.IDENTIFIER | TokenType.RETURN | TokenType.PASS:
+                # The nodes do their own checking and cannot know of lines,
+                # so the line is put on their errors here.
+                try:
+                    ret = self._read_statement(definition)
+                except (TypeError, ValueError) as error:
+                    raise ValueError(
+                        f"{error} (in the statement at line {line})"
+                    ) from error
+            case TokenType.ELIF | TokenType.ELSE:
+                raise ValueError(
+                    f"There is no if for {self._describe_current()}"
+                )
+            case _:
+                raise NotImplementedError(
+                    "Not supported in a body yet: " +
+                    self._describe_current()
+                )
+
+        if (ret is not None):
+            ret.annotations[LINE] = line
+
+        return ret
+
+    def _read_compound(self, definition:ASTFunctionDef) -> ASTNode:
+        """
+        Read an if or a while, or an if from its elif.
+
+        Args:
+            definition: the function it is in
+
+        Returns:
+            the statement, its blocks filled
+
+        Raises:
+            ValueError: when it is misshapen or nested too deep
+        """
+        ret:ASTNode|None = None
+        word:Token = self.current_token
+
+        if (self._blocks >= DEEPEST_BLOCKS):
+            raise ValueError(
+                f"Blocks more than {DEEPEST_BLOCKS} deep, counting each " +
+                f"elif, at line {word.line}"
+            )
+
+        self._advance()
+
+        # Only the line's own errors get its line: a block's have theirs.
+        try:
+            condition:ASTNode = self._read_expression()
+
+            if (word.type == TokenType.WHILE):
+                ret = ASTWhile(condition)
+            else:
+                ret = ASTIf(condition)
+        except (TypeError, ValueError) as error:
+            raise ValueError(
+                f"{error} (in the statement at line {word.line})"
+            ) from error
+
+        ret.annotations[LINE] = word.line
+        self._blocks += 1
+
+        for _, statement in self._read_block(definition):
+            ret.add_node(statement)
+
+        if (isinstance(ret, ASTIf)):
+            if (self.current_token.type == TokenType.ELIF):
+                ret.add_otherwise(self._read_compound(definition))
+            elif (self.current_token.type == TokenType.ELSE):
+                self._advance()
+
+                for _, statement in self._read_block(definition):
+                    ret.add_otherwise(statement)
+            else:
+                # With neither, there is nothing to do otherwise.
+                pass
+
+        self._blocks -= 1
+
+        return ret
+
+    def _read_statement(self, definition:ASTFunctionDef) -> ASTNode|None:
+        """
+        Read a statement that is one line, and the end of that line.
+
+        Args:
+            definition: the function it is in
+
+        Returns:
+            the statement's node, or None for a "pass"
+
+        Raises:
+            ValueError: when it is not shaped as any
+        """
+        ret:ASTNode|None = None
+        first:Token = self.current_token
+
+        match first.type:
+            case TokenType.PASS:
+                self._advance()
+            case TokenType.RETURN:
+                self._advance()
+                ret = self._read_return()
+            case _:
+                ret = self._read_worded_statement(definition)
+
+        # A statement ends its line.
+        self._expect(TokenType.NEWLINE)
+
+        return ret
+
+    def _read_return(self) -> ASTReturn:
+        """
+        Read what is after a "return".
+
+        Returns:
+            the return
+
+        Raises:
+            ValueError: when what is there is no expression
+        """
+        value:ASTNode|None = None
+
+        if (self.current_token.type != TokenType.NEWLINE):
+            value = self._read_expression()
+
+        ret:ASTReturn = ASTReturn(value)
+
+        return ret
+
+    def _read_worded_statement(self, definition:ASTFunctionDef) -> ASTNode:
+        """
+        Read a statement that starts with a name.
+
+        Args:
+            definition: the function it is in
+
+        Returns:
+            an instruction, label, data, assignment or call
+
+        Raises:
             ValueError: when it is not shaped as one of those
         """
         ret:ASTNode|None = None
 
-        # The first words say which it is.
+        # The first words say which it is, and what follows them.
         words:list[str] = self._read_dotted()
+        following:TokenType = self.current_token.type
 
         if (words[0] == ASM_ROOT):
             ret = self._read_instruction(words, definition)
+        elif (following in (TokenType.ASSIGN, TokenType.COLON)):
+            ret = self._read_assignment(words)
         elif (words == [LABEL_WORD]):
             self._expect(TokenType.LPAREN)
             ret = ASTLabel(self._read_text())
@@ -336,8 +559,35 @@ class Parser:
         else:
             ret = self._read_call(words)
 
-        # A statement ends its line.
-        self._expect(TokenType.NEWLINE)
+        return ret
+
+    def _read_assignment(self, words:list[str]) -> ASTAssignment:
+        """
+        Read an assignment from after its target.
+
+        Args:
+            words: the dotted words assigned to
+
+        Returns:
+            the assignment
+
+        Raises:
+            ValueError: when it is misshapen
+        """
+        type_:str|None = None
+
+        # A colon declares a local.
+        if (self.current_token.type == TokenType.COLON):
+            self._advance()
+            type_ = self._take(TokenType.IDENTIFIER).value
+
+        self._expect(TokenType.ASSIGN)
+
+        ret:ASTAssignment = ASTAssignment(
+            ASTReference(".".join(words)),
+            self._read_expression(),
+            type_,
+        )
 
         return ret
 
@@ -461,21 +711,164 @@ class Parser:
             the call
 
         Raises:
-            NotImplementedError: when it has arguments
-            ValueError: when the name cannot be called
+            ValueError: when the name cannot be called, or an argument is
+                        no expression
         """
         # Check the name first, as a bad one is wrong whatever follows it.
-        ret:ASTFunctionCall = ASTFunctionCall(ASTReference(".".join(words)))
+        reference:ASTReference = ASTFunctionCall(
+            ASTReference(".".join(words))
+        ).reference
+        arguments:list[ASTNode] = []
+
         self._expect(TokenType.LPAREN)
 
-        # TODO: Handle args, with the rest of the portable level.
-        if (self.current_token.type != TokenType.RPAREN):
-            raise NotImplementedError(
-                "Arguments to a call are not supported yet: " +
-                self._describe_current()
-            )
+        # A comma may trail, as in Python.
+        while (self.current_token.type != TokenType.RPAREN):
+            arguments.append(self._read_expression())
+
+            if (self.current_token.type != TokenType.RPAREN):
+                self._expect(TokenType.COMMA)
 
         self._expect(TokenType.RPAREN)
+        ret:ASTFunctionCall = ASTFunctionCall(reference, arguments)
+
+        return ret
+
+    def _read_expression(self, loosest:int=0) -> ASTNode:
+        """
+        Read an expression, by how tightly each operator binds.
+
+        Args:
+            loosest: the loosest operator that is still part of it
+
+        Returns:
+            the expression
+
+        Raises:
+            ValueError: when it is none, chains comparisons or nests too
+                        deep
+        """
+        # This is all that recurses, so here is where depth is counted.
+        self._depth += 1
+
+        if (self._depth > DEEPEST_EXPRESSION + 1):
+            raise ValueError(
+                f"An expression more than {DEEPEST_EXPRESSION} deep"
+            )
+
+        ret:ASTNode = self._read_prefixed(loosest)
+        operator:Operator|None = self._operator_between(loosest)
+
+        while (operator is not None):
+            self._advance()
+            binding:int = BINARY_BINDING[operator]
+            ret = ASTBinaryOperation(
+                operator,
+                ret,
+                self._read_expression(binding + 1),
+            )
+
+            following:Operator|None = self._operator_between(loosest)
+
+            # Python would read a chain as two joined by "and".
+            if ((operator in COMPARISONS) and (following in COMPARISONS)):
+                raise ValueError(
+                    "Comparisons do not chain: join two with and"
+                )
+
+            operator = following
+
+        self._depth -= 1
+
+        return ret
+
+    def _operator_between(self, loosest:int) -> Operator|None:
+        """
+        Find the operator that carries an expression on, if one does.
+
+        Args:
+            loosest: the loosest that is still part of it
+
+        Returns:
+            the operator, or None
+        """
+        ret:Operator|None = None
+
+        # A string's value keeps its quotes, so it never looks like one.
+        found:Operator|None = BINARY_OPERATOR.get(self.current_token.value)
+
+        if (found is not None):
+            if (BINARY_BINDING[found] >= loosest):
+                ret = found
+
+        return ret
+
+    def _read_prefixed(self, loosest:int) -> ASTNode:
+        """
+        Read a value and whatever operators are before it.
+
+        Args:
+            loosest: the loosest operator that may be here
+
+        Returns:
+            the expression
+
+        Raises:
+            ValueError: when it is none, or a "not" is where Python has none
+        """
+        ret:ASTNode|None = None
+        token:Token = self.current_token
+        operator:Operator|None = UNARY_OPERATOR.get(token.value)
+
+        if (operator is None):
+            ret = self._read_primary()
+        elif (
+            (token.type == TokenType.MINUS) and
+            (self.source[self.position + 1].type == TokenType.NUMBER)
+        ):
+            # A minus straight before a number is the number's sign.
+            ret = self._read_number()
+        else:
+            binding:int = UNARY_BINDING[operator]
+
+            if ((operator == Operator.NOT) and (loosest > binding)):
+                raise ValueError("A not here needs brackets round it")
+
+            self._advance()
+            ret = ASTUnaryOperation(operator, self._read_expression(binding))
+
+        return ret
+
+    def _read_primary(self) -> ASTNode:
+        """
+        Read a number, a name, a call or what is in brackets.
+
+        Returns:
+            the expression
+
+        Raises:
+            ValueError: when it is none of those
+        """
+        ret:ASTNode|None = None
+
+        match self.current_token.type:
+            case TokenType.NUMBER:
+                ret = self._read_number()
+            case TokenType.LPAREN:
+                self._advance()
+                ret = self._read_expression()
+                self._expect(TokenType.RPAREN)
+            case TokenType.IDENTIFIER:
+                words:list[str] = self._read_dotted()
+
+                if (self.current_token.type == TokenType.LPAREN):
+                    ret = self._read_call(words)
+                else:
+                    ret = ASTReference(".".join(words))
+            case _:
+                raise ValueError(
+                    f"Expected a value, found {self._describe_current()}"
+                )
 
         return ret
 

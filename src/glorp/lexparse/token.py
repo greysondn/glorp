@@ -10,11 +10,12 @@ class TokenType(Enum):
     Every kind of token the lexer can produce.
 
     The first block is the Python keywords. Each is marked with how glorp
-    treats it: "future" is planned, "forbidden" is not part of the language,
+    treats it: "used" is in the language, "future" is planned, "forbidden"
+    is not part of the language,
     and "debatable" has not been decided.
     """
 
-    # future
+    # used
     AND = "and"
     # forbidden
     AS = "as"
@@ -32,13 +33,13 @@ class TokenType(Enum):
     CLASS = "class"
     # forbidden
     CONTINUE = "continue"
-    # future
+    # used
     DEF = "def"
     # future
     DEL = "del"
-    # future
+    # used
     ELIF = "elif"
-    # future
+    # used
     ELSE = "else"
     # forbidden
     EXCEPT = "except"
@@ -52,7 +53,7 @@ class TokenType(Enum):
     FROM = "from"
     # forbidden
     GLOBAL = "global"
-    # future
+    # used
     IF = "if"
     # forbidden
     IMPORT = "import"
@@ -68,21 +69,21 @@ class TokenType(Enum):
     NONE = "None"
     # forbidden
     NONLOCAL = "nonlocal"
-    # future
+    # used
     NOT = "not"
-    # future
+    # used
     OR = "or"
-    # future
+    # used
     PASS = "pass"
     # forbidden
     RAISE = "raise"
-    # future
+    # used
     RETURN = "return"
     # future
     TRUE = "True"
     # forbidden
     TRY = "try"
-    # future
+    # used
     WHILE = "while"
     # forbidden
     WITH = "with"
@@ -100,6 +101,20 @@ class TokenType(Enum):
     NUMBER = "number"
     PLUS = "+"
     STRING = "string"
+    ASSIGN = "="
+    ARROW = "->"
+    EQUAL = "=="
+    NOT_EQUAL = "!="
+    LESS = "<"
+    LESS_EQUAL = "<="
+    GREATER = ">"
+    GREATER_EQUAL = ">="
+    AMPERSAND = "&"
+    BAR = "|"
+    CARET = "^"
+    TILDE = "~"
+    SHIFT_LEFT = "<<"
+    SHIFT_RIGHT = ">>"
     INDENT = "indent"
     DEDENT = "dedent"
     EOF = "eof"

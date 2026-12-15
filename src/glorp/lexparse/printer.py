@@ -10,9 +10,12 @@ from . import lexer
 from .ast import (
     ASM_ROOT,
     AST,
+    ASTAssignment,
+    ASTBinaryOperation,
     ASTData,
     ASTFunctionCall,
     ASTFunctionDef,
+    ASTIf,
     ASTInstruction,
     ASTLabel,
     ASTLabelReference,
@@ -21,13 +24,20 @@ from .ast import (
     ASTOperand,
     ASTReference,
     ASTRegister,
+    ASTReturn,
+    ASTUnaryOperation,
+    ASTWhile,
+    BINARY_BINDING,
+    COMPARISONS,
     DATA_WORD,
     LABEL_WORD,
     ORIGIN,
+    Operator,
     Part,
     REGISTER_ROOT,
     SOURCE_WORD,
     SPELLING,
+    UNARY_BINDING,
 )
 
 INDENT:str = "    "
@@ -39,6 +49,12 @@ DECIMAL_BELOW:int = 10
 """
 Numbers nearer zero than this print in decimal when nothing says how they
 were written. The rest print in hex, as most are masks or addresses.
+"""
+
+ATOM_BINDING:int = 11
+"""
+How tightly a name, number or call binds, which is tighter than any
+operator.
 """
 
 
@@ -73,6 +89,28 @@ class Printer:
 
         return ret
 
+    def print_first_line(self, node:ASTNode) -> str:
+        """
+        Print the first line of a statement, as what a comment can quote.
+
+        Args:
+            node: the statement
+
+        Returns:
+            its line, with no indentation, comment or line break
+        """
+        ret:str = ""
+
+        match node:
+            case ASTIf():
+                ret = f"if {self._expression(node.condition)}:"
+            case ASTWhile():
+                ret = f"while {self._expression(node.condition)}:"
+            case _:
+                ret = self._statement(node)
+
+        return ret
+
     def _function(self, function:ASTFunctionDef) -> str:
         """
         Print one function.
@@ -84,17 +122,104 @@ class Printer:
             its lines, each with its line break
         """
         lines:list[str] = self._comments(function, "")
-        lines.append(f"def {function.name}():")
-
-        # Python has no empty body, so "pass" stands for one.
-        if (len(function.body) == 0):
-            lines.append(f"{INDENT}pass")
-
-        for statement in function.body:
-            lines.extend(self._comments(statement, INDENT))
-            lines.append(f"{INDENT}{self._statement(statement)}")
+        lines.append(f"def {function.name}{self._signature(function)}:")
+        lines.extend(self._block(function.body, INDENT))
 
         ret:str = "\n".join(lines) + "\n"
+
+        return ret
+
+    def _signature(self, function:ASTFunctionDef) -> str:
+        """
+        Print what a function takes and gives, as far as it says.
+
+        Args:
+            function: the function
+
+        Returns:
+            its brackets, and any arrow after them
+        """
+        texts:list[str] = []
+
+        for parameter in function.parameters:
+            if (parameter.type is None):
+                texts.append(parameter.name)
+            else:
+                texts.append(f"{parameter.name}:{parameter.type}")
+
+        ret:str = f"({', '.join(texts)})"
+
+        if (function.result is not None):
+            ret = f"{ret} -> {function.result}"
+
+        return ret
+
+    def _block(self, body:list[ASTNode], indent:str) -> list[str]:
+        """
+        Print the statements of a block.
+
+        Args:
+            body: the statements
+            indent: what goes before each
+
+        Returns:
+            their lines
+        """
+        ret:list[str] = []
+
+        # Python has no empty block, so "pass" stands for one.
+        if (len(body) == 0):
+            ret.append(f"{indent}pass")
+
+        for statement in body:
+            ret.extend(self._comments(statement, indent))
+
+            match statement:
+                case ASTIf():
+                    ret.extend(self._if(statement, indent, "if"))
+                case ASTWhile():
+                    ret.append(
+                        f"{indent}while " +
+                        f"{self._expression(statement.condition)}:"
+                    )
+                    ret.extend(self._block(statement.body, indent + INDENT))
+                case _:
+                    ret.append(f"{indent}{self._statement(statement)}")
+
+        return ret
+
+    def _if(self, node:ASTIf, indent:str, word:str) -> list[str]:
+        """
+        Print an if, and what it does otherwise.
+
+        Args:
+            node: the if
+            indent: what goes before it
+            word: "if", or "elif" for one that is all of another's else
+
+        Returns:
+            its lines
+        """
+        ret:list[str] = [
+            f"{indent}{word} {self._expression(node.condition)}:",
+        ]
+        ret.extend(self._block(node.body, indent + INDENT))
+
+        otherwise:list[ASTNode] = node.otherwise
+        is_elif:bool = False
+
+        if (len(otherwise) == 1):
+            is_elif = isinstance(otherwise[0], ASTIf)
+
+        if (is_elif):
+            ret.extend(self._comments(otherwise[0], indent))
+            ret.extend(self._if(otherwise[0], indent, "elif"))
+        elif (len(otherwise) > 0):
+            ret.append(f"{indent}else:")
+            ret.extend(self._block(otherwise, indent + INDENT))
+        else:
+            # There is no else to print.
+            pass
 
         return ret
 
@@ -148,9 +273,117 @@ class Printer:
             case ASTData():
                 ret = self._data(node)
             case ASTFunctionCall():
-                ret = f"{node.name}()"
+                ret = self._call(node)
+            case ASTAssignment():
+                target:str = node.target.name
+
+                if (node.type is not None):
+                    target = f"{target}:{node.type}"
+
+                ret = f"{target} = {self._expression(node.value)}"
+            case ASTReturn():
+                ret = "return"
+
+                if (node.value is not None):
+                    ret = f"return {self._expression(node.value)}"
             case _:
                 raise TypeError(f"{type(node).__name__} is not a statement")
+
+        return ret
+
+    def _call(self, node:ASTFunctionCall) -> str:
+        """
+        Print a call.
+
+        Args:
+            node: the call
+
+        Returns:
+            its text
+        """
+        texts:list[str] = []
+
+        # Each argument is in brackets of its own already.
+        for argument in node.arguments:
+            texts.append(self._expression(argument))
+
+        ret:str = f"{node.name}({', '.join(texts)})"
+
+        return ret
+
+    def _expression(self, node:ASTNode, loosest:int=0) -> str:
+        """
+        Print an expression, with brackets only where they are needed.
+
+        Args:
+            node: the expression
+            loosest: the loosest that can stand here without brackets
+
+        Returns:
+            its text
+
+        Raises:
+            TypeError: when it is no expression, which nodes do not allow
+        """
+        ret:str = ""
+        binding:int = ATOM_BINDING
+
+        match node:
+            case ASTNumber():
+                ret = self._number(node, node.value)
+            case ASTReference():
+                ret = node.name
+            case ASTFunctionCall():
+                ret = self._call(node)
+            case ASTUnaryOperation():
+                binding = UNARY_BINDING[node.operator]
+                ret = self._unary(node, binding)
+            case ASTBinaryOperation():
+                binding = BINARY_BINDING[node.operator]
+                before:int = binding
+
+                # Comparisons do not chain, so neither side may be one.
+                if (node.operator in COMPARISONS):
+                    before = binding + 1
+
+                ret = (
+                    f"{self._expression(node.left, before)} " +
+                    f"{node.operator.value} " +
+                    f"{self._expression(node.right, binding + 1)}"
+                )
+            case _:
+                raise TypeError(f"{type(node).__name__} is not a value")
+
+        if (binding < loosest):
+            ret = f"({ret})"
+
+        return ret
+
+    def _unary(self, node:ASTUnaryOperation, binding:int) -> str:
+        """
+        Print an operator that goes before one value.
+
+        Args:
+            node: the operation
+            binding: how tightly it binds
+
+        Returns:
+            its text
+        """
+        inner:str = self._expression(node.operand, binding)
+        gap:str = ""
+
+        # A minus straight before a number would read as its sign.
+        if (
+            (node.operator == Operator.SUBTRACT) and
+            (isinstance(node.operand, ASTNumber))
+        ):
+            inner = f"({inner})"
+
+        if (node.operator == Operator.NOT):
+            gap = " "
+
+        ret:str = f"{node.operator.value}{gap}{inner}"
 
         return ret
 

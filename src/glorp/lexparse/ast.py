@@ -23,6 +23,11 @@ ORIGIN:str = "origin"
 The annotation that says where a node came from. It prints as a comment.
 """
 
+LINE:str = "line"
+"""
+The annotation that says which line a statement was read from, for errors.
+"""
+
 SPELLING:str = "spelling"
 """
 The annotation that keeps how a number was written. It is printed only
@@ -73,6 +78,90 @@ class Part(Enum):
 PART_BY_WORD:dict[str, Part] = {part.value: part for part in Part}
 """
 Every part, by the word it is written with.
+"""
+
+INTEGER_TYPES:tuple[str, ...] = ("u8", "s8", "u16", "s16", "u32", "s32")
+"""
+The portable level's types: signed or not, and how many bits.
+"""
+
+DEEPEST_EXPRESSION:int = 64
+"""
+How deep an expression may be, operators in a row counted. What walks one
+goes a few calls deeper for each, and Python's stack is about a thousand.
+"""
+
+DEEPEST_BLOCKS:int = 64
+"""
+How deep blocks may be, each elif counting as one.
+"""
+
+
+class Operator(Enum):
+    """
+    The portable level's operators, each by how it is written.
+    """
+
+    OR = "or"
+    AND = "and"
+    NOT = "not"
+    EQUAL = "=="
+    NOT_EQUAL = "!="
+    LESS = "<"
+    LESS_EQUAL = "<="
+    GREATER = ">"
+    GREATER_EQUAL = ">="
+    BIT_OR = "|"
+    BIT_XOR = "^"
+    BIT_AND = "&"
+    SHIFT_LEFT = "<<"
+    SHIFT_RIGHT = ">>"
+    ADD = "+"
+    SUBTRACT = "-"
+    INVERT = "~"
+
+
+COMPARISONS:frozenset[Operator] = frozenset((
+    Operator.EQUAL,
+    Operator.NOT_EQUAL,
+    Operator.LESS,
+    Operator.LESS_EQUAL,
+    Operator.GREATER,
+    Operator.GREATER_EQUAL,
+))
+"""
+The operators that compare.
+"""
+
+BINARY_BINDING:dict[Operator, int] = {
+    Operator.OR:            1,
+    Operator.AND:           2,
+    Operator.EQUAL:         4,
+    Operator.NOT_EQUAL:     4,
+    Operator.LESS:          4,
+    Operator.LESS_EQUAL:    4,
+    Operator.GREATER:       4,
+    Operator.GREATER_EQUAL: 4,
+    Operator.BIT_OR:        5,
+    Operator.BIT_XOR:       6,
+    Operator.BIT_AND:       7,
+    Operator.SHIFT_LEFT:    8,
+    Operator.SHIFT_RIGHT:   8,
+    Operator.ADD:           9,
+    Operator.SUBTRACT:      9,
+}
+"""
+How tightly each operator between two values binds. It is Python's order,
+and more is tighter.
+"""
+
+UNARY_BINDING:dict[Operator, int] = {
+    Operator.NOT:      3,
+    Operator.SUBTRACT: 10,
+    Operator.INVERT:   10,
+}
+"""
+How tightly each operator before one value binds.
 """
 
 
@@ -300,24 +389,34 @@ class ASTOperand(ASTNode):
 
 class ASTFunctionCall(ASTNode):
     """
-    A call to a function. Arguments come with the portable level.
+    A call: a statement, or a value where what is called gives one.
+
+    A conversion and a load or store at a computed address are calls by
+    name too (see docs/intermediate-language.md).
     """
 
-    MEANING:tuple[str, ...] = ("reference",)
+    MEANING:tuple[str, ...] = ("reference", "arguments")
     """
-    A call is what it calls.
+    A call is what it calls and what with.
     """
 
-    def __init__(self, reference:ASTReference) -> None:
+    def __init__(
+        self,
+        reference:ASTReference,
+        arguments:Optional[list[ASTNode]]=None,
+    ) -> None:
         """
         Make a call.
 
         Args:
-            reference: the function called
+            reference: what is called
+            arguments: the expressions given, in order
 
         Raises:
-            ValueError: when the reference is not a plain name, or is a
-                        word that makes another statement
+            TypeError: when an argument is no expression
+            ValueError: when the reference is not a plain name or is a
+                        word that makes another statement, or it would
+                        nest too deep
         """
         super().__init__()
 
@@ -330,7 +429,15 @@ class ASTFunctionCall(ASTNode):
         ):
             raise ValueError(f"{reference.name!r} cannot be called like that")
 
+        # The node keeps a list of its own.
+        given:list[ASTNode] = []
+
+        if (arguments is not None):
+            given.extend(arguments)
+
         self.reference:ASTReference = reference
+        self.arguments:list[ASTNode] = given
+        self.depth:int = _depth_over(given)
 
     @property
     def name(self) -> str:
@@ -402,6 +509,191 @@ class ASTInstruction(ASTNode):
         ret:str = _spell_mnemonic(self.mnemonic)
 
         return ret
+
+
+class ASTUnaryOperation(ASTNode):
+    """
+    An operator before one value.
+    """
+
+    MEANING:tuple[str, ...] = ("operator", "operand")
+    """
+    It is the operator and the value.
+    """
+
+    def __init__(self, operator:Operator, operand:ASTNode) -> None:
+        """
+        Make one.
+
+        Args:
+            operator: the operator
+            operand: the value
+
+        Raises:
+            TypeError: when the value is no expression
+            ValueError: when the operator does not go before one value, or
+                        it would nest too deep
+        """
+        super().__init__()
+
+        if (operator not in UNARY_BINDING):
+            raise ValueError(f"{operator.value} needs a value each side")
+
+        self.operator:Operator = operator
+        self.operand:ASTNode = operand
+        self.depth:int = _depth_over([operand])
+
+
+class ASTBinaryOperation(ASTNode):
+    """
+    An operator between two values, or two conditions.
+    """
+
+    MEANING:tuple[str, ...] = ("operator", "left", "right")
+    """
+    It is the operator and the two, in order.
+    """
+
+    def __init__(
+        self,
+        operator:Operator,
+        left:ASTNode,
+        right:ASTNode,
+    ) -> None:
+        """
+        Make one.
+
+        Args:
+            operator: the operator
+            left: what is before it, which is worked out first
+            right: what is after it
+
+        Raises:
+            TypeError: when either is no expression
+            ValueError: when the operator does not go between two, or it
+                        would nest too deep
+        """
+        super().__init__()
+
+        if (operator not in BINARY_BINDING):
+            raise ValueError(f"{operator.value} takes one value")
+
+        self.operator:Operator = operator
+        self.left:ASTNode = left
+        self.right:ASTNode = right
+        self.depth:int = _depth_over([left, right])
+
+
+class ASTAssignment(ASTNode):
+    """
+    A value put in a local or in one of the map's variables.
+    """
+
+    MEANING:tuple[str, ...] = ("target", "type", "value")
+    """
+    It is where, the type if it says one, and what.
+    """
+
+    def __init__(
+        self,
+        target:ASTReference,
+        value:ASTNode,
+        type_:Optional[str]=None,
+    ) -> None:
+        """
+        Make one.
+
+        Args:
+            target: the name assigned
+            value: the expression
+            type_: the local's type, where this declares one
+
+        Raises:
+            TypeError: when the value is no expression
+            ValueError: when the target is not a plain name, or the type
+                        is not one
+        """
+        super().__init__()
+
+        _check_plain(target)
+        _check_expression(value)
+
+        if (type_ is not None):
+            _check_type(type_)
+
+            # Only a local is declared, and a local has no namespace.
+            if ("." in target.name):
+                raise ValueError(
+                    f"{target.name} is not a local, so it has no type to " +
+                    "declare: the map says it"
+                )
+
+            _check_local(target.name)
+
+        self.target:ASTReference = target
+        self.type:str|None = type_
+        self.value:ASTNode = value
+
+
+class ASTReturn(ASTNode):
+    """
+    The end of a function, with its result if it has one.
+    """
+
+    MEANING:tuple[str, ...] = ("value",)
+    """
+    It is what is given back.
+    """
+
+    def __init__(self, value:Optional[ASTNode]=None) -> None:
+        """
+        Make one.
+
+        Args:
+            value: the result, or None for none
+
+        Raises:
+            TypeError: when the value is no expression
+        """
+        super().__init__()
+
+        if (value is not None):
+            _check_expression(value)
+
+        self.value:ASTNode|None = value
+
+
+class ASTParameter(ASTNode):
+    """
+    One of a function's parameters.
+    """
+
+    MEANING:tuple[str, ...] = ("name", "type")
+    """
+    It is its name, and its type where the text says it.
+    """
+
+    def __init__(self, name:str, type_:Optional[str]=None) -> None:
+        """
+        Make one.
+
+        Args:
+            name: its name
+            type_: its type, or None for what the entry says
+
+        Raises:
+            ValueError: when the name or the type cannot be one
+        """
+        super().__init__()
+
+        _check_name(name, "a parameter")
+        _check_local(name)
+
+        if (type_ is not None):
+            _check_type(type_)
+
+        self.name:str = name
+        self.type:str|None = type_
 
 
 class ASTLabel(ASTNode):
@@ -532,14 +824,116 @@ class ASTNodeWithBody(ASTNode):
         self.body.append(node)
 
 
+class ASTIf(ASTNodeWithBody):
+    """
+    A condition, what to do if it holds and what to do if not.
+
+    An elif is an if by itself in what to do if not.
+    """
+
+    MEANING:tuple[str, ...] = ("condition", "body", "otherwise")
+    """
+    It is the condition and the two blocks.
+    """
+
+    def __init__(self, condition:ASTNode) -> None:
+        """
+        Make one with both blocks empty.
+
+        Args:
+            condition: the condition
+
+        Raises:
+            TypeError: when it is no expression
+        """
+        super().__init__()
+
+        _check_expression(condition)
+        self.condition:ASTNode = condition
+        self.otherwise:list[ASTNode] = []
+
+    def add_node(self, node:ASTNode) -> None:
+        """
+        Add a statement to what is done when the condition holds.
+
+        Args:
+            node: the statement
+
+        Raises:
+            TypeError: when it is no statement
+        """
+        _check_statement(node)
+        super().add_node(node)
+
+    def add_otherwise(self, node:ASTNode) -> None:
+        """
+        Add a statement to what is done when it does not.
+
+        Args:
+            node: the statement
+
+        Raises:
+            TypeError: when it is no statement
+        """
+        _check_statement(node)
+        self.otherwise.append(node)
+
+
+class ASTWhile(ASTNodeWithBody):
+    """
+    What is done again for as long as a condition holds.
+    """
+
+    MEANING:tuple[str, ...] = ("condition", "body")
+    """
+    It is the condition and the block.
+    """
+
+    def __init__(self, condition:ASTNode) -> None:
+        """
+        Make one with an empty block.
+
+        Args:
+            condition: the condition
+
+        Raises:
+            TypeError: when it is no expression
+        """
+        super().__init__()
+
+        _check_expression(condition)
+        self.condition:ASTNode = condition
+
+    def add_node(self, node:ASTNode) -> None:
+        """
+        Add a statement to the block.
+
+        Args:
+            node: the statement
+
+        Raises:
+            TypeError: when it is no statement
+        """
+        _check_statement(node)
+        super().add_node(node)
+
+
 class ASTFunctionDef(ASTNodeWithBody):
     """
     The definition of a function.
     """
 
-    MEANING:tuple[str, ...] = ("namespace", "name", "isa", "body")
+    MEANING:tuple[str, ...] = (
+        "namespace",
+        "name",
+        "parameters",
+        "result",
+        "isa",
+        "body",
+    )
     """
-    A function is its full name, its processor if tied to one, and its body.
+    A function is its full name, its signature as written, its processor
+    if tied to one, and its body.
     """
 
     def __init__(
@@ -547,6 +941,8 @@ class ASTFunctionDef(ASTNodeWithBody):
         name:str,
         namespace:str="",
         isa:Optional[str]=None,
+        parameters:Optional[list[ASTParameter]]=None,
+        result:Optional[str]=None,
     ) -> None:
         """
         Make a definition with an empty body.
@@ -555,50 +951,68 @@ class ASTFunctionDef(ASTNodeWithBody):
             name: the function's name
             namespace: the namespace its entry gives it
             isa: the instruction set its entry gives it, or None for none
+            parameters: its parameters, in order
+            result: the type of what it gives back, where the text says it
 
         Raises:
-            ValueError: when the name would not lex as a name
+            ValueError: when the name would not lex as a name, a parameter
+                        is there twice, or the result is no type
         """
         super().__init__()
 
         # It has to read back.
         _check_name(name, "a function's name")
 
+        given:list[ASTParameter] = []
+        seen:set[str] = set()
+
+        if (parameters is not None):
+            given.extend(parameters)
+
+        for parameter in given:
+            if (parameter.name in seen):
+                raise ValueError(f"{name} has {parameter.name} twice")
+
+            seen.add(parameter.name)
+
+        if (result is not None):
+            _check_type(result)
+
         self.name:str = name
         self.namespace:str = namespace
         self.entry_isa:str|None = isa
+        self.parameters:list[ASTParameter] = given
+        self.result:str|None = result
 
     def add_node(self, node:ASTNode) -> None:
         """
         Add a statement to the end of the body.
 
         Args:
-            node: an instruction, label, data or call
+            node: any statement, with whatever blocks it has
 
         Raises:
             TypeError: when the node is not a statement
-            ValueError: when a machine level statement has no isa to belong
-                        to, or is for another one
+            ValueError: when a machine level statement in it has no isa to
+                        belong to or is for another one, or blocks in it
+                        nest too deep
         """
         # Only statements stand on their own.
-        if (not isinstance(
-            node,
-            (ASTInstruction, ASTLabel, ASTData, ASTFunctionCall),
-        )):
-            raise TypeError(f"{type(node).__name__} is not a statement")
+        _check_statement(node)
 
-        # The machine level is always some one machine's.
-        if ((_is_machine_level(node)) and (self.entry_isa is None)):
-            raise ValueError(
-                f"{self.name} has machine level code, so it needs an isa"
-            )
-
-        if (isinstance(node, ASTInstruction)):
-            if (node.isa != self.entry_isa):
+        for inner in statements_in([node]):
+            # The machine level is always some one machine's.
+            if ((_is_machine_level(inner)) and (self.entry_isa is None)):
                 raise ValueError(
-                    f"{self.name} is {self.entry_isa}, and cannot hold " +
-                    f"{node.mnemonic} of {node.isa}"
+                    f"{self.name} has machine level code, so it needs an isa"
                 )
+
+            if (isinstance(inner, ASTInstruction)):
+                if (inner.isa != self.entry_isa):
+                    raise ValueError(
+                        f"{self.name} is {self.entry_isa}, and cannot hold " +
+                        f"{inner.mnemonic} of {inner.isa}"
+                    )
 
         super().add_node(node)
 
@@ -614,9 +1028,27 @@ class ASTFunctionDef(ASTNodeWithBody):
         ret:str|None = None
 
         # One machine level statement ties all of it down.
-        for node in self.body:
+        for node in statements_in(self.body):
             if (_is_machine_level(node)):
                 ret = self.entry_isa
+
+        return ret
+
+    @property
+    def needs_lowering(self) -> bool:
+        """
+        Say whether any of it is at the portable level.
+
+        A body with nothing in it is portable: it does nothing and returns.
+
+        Returns:
+            True when it has to be lowered before layout
+        """
+        ret:bool = (len(self.body) == 0)
+
+        for node in statements_in(self.body):
+            if (not _is_machine_level(node)):
+                ret = True
 
         return ret
 
@@ -650,6 +1082,270 @@ class AST(ASTNodeWithBody):
                 )
 
         super().add_node(node)
+
+def blocks_of(node:ASTNode) -> list[list[ASTNode]]:
+    """
+    List the blocks under one statement.
+
+    Args:
+        node: the statement
+
+    Returns:
+        its blocks, or none if it has none
+    """
+    ret:list[list[ASTNode]] = []
+
+    match node:
+        case ASTIf():
+            ret = [node.body, node.otherwise]
+        case ASTWhile():
+            ret = [node.body]
+        case _:
+            ret = []
+
+    return ret
+
+def statements_in(body:list[ASTNode]) -> list[ASTNode]:
+    """
+    List every statement in a body, blocks and all.
+
+    Args:
+        body: the body
+
+    Returns:
+        the statements, in the order they are written
+
+    Raises:
+        ValueError: when blocks nest too deep to be walked
+    """
+    ret:list[ASTNode] = []
+    waiting:list[tuple[ASTNode, int]] = []
+
+    # It keeps its own stack, as a tree built by hand may be any depth.
+    for node in reversed(body):
+        waiting.append((node, 0))
+
+    while (len(waiting) > 0):
+        statement, depth = waiting.pop()
+
+        if (depth > DEEPEST_BLOCKS):
+            raise ValueError(
+                f"Blocks more than {DEEPEST_BLOCKS} deep, counting each elif"
+            )
+
+        ret.append(statement)
+
+        for block in reversed(blocks_of(statement)):
+            for inner in reversed(block):
+                waiting.append((inner, depth + 1))
+
+    return ret
+
+def expressions_of(node:ASTNode) -> list[ASTNode]:
+    """
+    List the expressions that a statement has itself, not in its blocks.
+
+    Args:
+        node: the statement
+
+    Returns:
+        each, in the order they are worked out
+    """
+    ret:list[ASTNode] = []
+
+    match node:
+        case ASTFunctionCall():
+            ret = [node]
+        case ASTAssignment():
+            ret = [node.value]
+        case ASTReturn():
+            if (node.value is not None):
+                ret = [node.value]
+        case ASTIf() | ASTWhile():
+            ret = [node.condition]
+        case _:
+            ret = []
+
+    return ret
+
+def operands_of(node:ASTNode) -> list[ASTNode]:
+    """
+    List what is directly under an expression.
+
+    Args:
+        node: the expression
+
+    Returns:
+        each, in the order they are worked out
+    """
+    ret:list[ASTNode] = []
+
+    match node:
+        case ASTUnaryOperation():
+            ret = [node.operand]
+        case ASTBinaryOperation():
+            ret = [node.left, node.right]
+        case ASTFunctionCall():
+            ret = node.arguments
+        case _:
+            ret = []
+
+    return ret
+
+def expression_nodes(root:ASTNode) -> list[ASTNode]:
+    """
+    List every node in an expression, itself first.
+
+    Args:
+        root: the expression
+
+    Returns:
+        the nodes
+    """
+    ret:list[ASTNode] = [root]
+
+    # Nodes refuse to nest deep, so this ends soon.
+    for inner in operands_of(root):
+        ret.extend(expression_nodes(inner))
+
+    return ret
+
+def _check_statement(node:ASTNode) -> None:
+    """
+    Refuse what does not stand on its own.
+
+    Args:
+        node: the node
+
+    Raises:
+        TypeError: when it does not
+    """
+    if (not isinstance(
+        node,
+        (
+            ASTAssignment,
+            ASTData,
+            ASTFunctionCall,
+            ASTIf,
+            ASTInstruction,
+            ASTLabel,
+            ASTReturn,
+            ASTWhile,
+        ),
+    )):
+        raise TypeError(f"{type(node).__name__} is not a statement")
+
+def _check_plain(reference:ASTNode) -> None:
+    """
+    Refuse a name with anything on it, as the portable level has none.
+
+    Args:
+        reference: the name
+
+    Raises:
+        TypeError: when it is no name
+        ValueError: when it has an addend or part, or is a label's
+    """
+    if (not isinstance(reference, ASTReference)):
+        raise TypeError(f"{type(reference).__name__} is not a name")
+
+    if (
+        (isinstance(reference, ASTLabelReference)) or
+        (reference.addend != 0) or
+        (reference.part != Part.ALL)
+    ):
+        raise ValueError(f"{reference.name!r} has to be a plain name here")
+
+def _check_expression(node:ASTNode) -> None:
+    """
+    Refuse what is no portable expression.
+
+    Args:
+        node: the node
+
+    Raises:
+        TypeError: when it is none
+        ValueError: when it is a name with something on it
+    """
+    if (isinstance(node, ASTReference)):
+        _check_plain(node)
+    elif (not isinstance(
+        node,
+        (ASTBinaryOperation, ASTFunctionCall, ASTNumber, ASTUnaryOperation),
+    )):
+        raise TypeError(f"{type(node).__name__} is not a portable value")
+    else:
+        # The rest are expressions as they stand.
+        pass
+
+def _depth_over(children:list[ASTNode]) -> int:
+    """
+    Say how deep an expression is, refusing one that is too deep.
+
+    Args:
+        children: what is directly under it
+
+    Returns:
+        its depth, which is one more than the deepest under it
+
+    Raises:
+        TypeError: when one under it is no expression
+        ValueError: when it is too deep
+    """
+    deepest:int = 0
+
+    for child in children:
+        _check_expression(child)
+
+        if (isinstance(
+            child,
+            (ASTBinaryOperation, ASTFunctionCall, ASTUnaryOperation),
+        )):
+            deepest = max(deepest, child.depth)
+
+    if (deepest >= DEEPEST_EXPRESSION):
+        raise ValueError(
+            f"More than {DEEPEST_EXPRESSION} operations deep or in a row: " +
+            "put part of it in a local"
+        )
+
+    ret:int = deepest + 1
+
+    return ret
+
+def _check_type(name:str) -> None:
+    """
+    Refuse what is not one of the portable types.
+
+    Args:
+        name: the type's name
+
+    Raises:
+        ValueError: when it is not one
+    """
+    if (name not in INTEGER_TYPES):
+        raise ValueError(
+            f"{name!r} is no type. They are {', '.join(INTEGER_TYPES)}"
+        )
+
+def _check_local(name:str) -> None:
+    """
+    Refuse a local's name that means something else when it is written.
+
+    Args:
+        name: the name
+
+    Raises:
+        ValueError: when it does
+    """
+    if (name in (
+        ASM_ROOT,
+        DATA_WORD,
+        LABEL_WORD,
+        REGISTER_ROOT,
+        *INTEGER_TYPES,
+    )):
+        raise ValueError(f"{name!r} cannot be a local's name")
 
 def _meaning_of(value:Any) -> Any:
     """
