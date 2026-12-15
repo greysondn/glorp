@@ -7,14 +7,6 @@ here. When this page is empty, delete the page.
 
 ## Decisions needed
 
-### 5. May named values hold a game's instruction bytes?
-
-"The legal line" says original bytes are never shared. Both documents allow
-a shared map entry whose `default` value is the original instruction.
-
-**Recommend:** no. `default` means "restore from the user's copy". An
-expected value is stored as a checksum.
-
 ### 9. Are range ends inclusive or exclusive?
 
 `data-formats.md` is exclusive (one region ends at 0x10000 and the next
@@ -27,7 +19,7 @@ own commit.
 
 | Hole | Why it matters | Needed by |
 |---|---|---|
-| Identity of the input image | every address is wrong on another revision; functions have no `versions` | M3 |
+| Identity of the input image | every address is wrong on another revision, and `original` values rest on it; functions have no `versions` | M3 |
 | One address type (space, bank, offset) | files use bare integers, PS1 addresses have three segments (KUSEG, KSEG0, KSEG1), translation has two machines at once | M2 |
 | Output | no patch format, checksum fix-up, ROM growth or bank allocation | M3 |
 | How a person runs it | no project file, command or order of loading | M3 |
@@ -40,6 +32,14 @@ own commit.
 | MIPS load delay and HI/LO hazards | only branch delay slots are in the plan | M2 |
 | MIPS code fields | SYSCALL, BREAK and COPz have fields outside the "closed" vocabulary, so decoding them loses bits | M2 |
 | Patch shape | the example names no variable, and calls its condition a guard | M3 |
+
+## To check against the legal line
+
+- `gbc.memory.OAM_DMA_STUB` holds ten bytes of machine code, described as
+  the routine games copy to high RAM. It is the widely documented routine,
+  but it is stored game-style code in the package, and the Game Boy logo
+  was left out for less. Keep it, or build it from the instruction table
+  when there is an assembler. It is not pushed yet.
 
 ## Where the code differs from the plan
 

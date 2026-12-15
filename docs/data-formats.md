@@ -225,8 +225,25 @@ behaviour, or grows.
 
 The loader's check should warn, and refuse only if asked to.
 
-**Under review ([decision 5](plan-review.md#decisions-needed)):**
-such values can be a game's own instruction bytes.
+**Such an entry never holds the game's own bytes.** A named value that is the
+game's original is written `original`, and is read from the user's copy at
+this entry's address and length when it is needed. The same goes for a value
+to expect before writing. Values the user wrote are written out. (The word
+`original` is provisional, like the other names.)
+
+```yaml
+-   name: some check
+    address: 0x12400
+    length: 4
+    format: bytes
+    values:
+        "default": original
+        "disable": [0x00, 0x00, 0x00, 0x00]
+```
+
+It has no checksum of its own, as four bytes are too few to have one (see
+"The legal line" in [design.md](design.md#the-legal-line)). What says the
+copy is the right one is a checksum of the image or file it sits in.
 
 ## Annotations that are not functions
 

@@ -52,8 +52,28 @@ Glorp must never carry a game's original code. What is shared is a
 *description* of where something is and how to call it, plus patches and
 bodies the user wrote. The game comes from the user's own copy at run time.
 So a function the game owns is always a location and a contract, never
-embedded bytes. Anything that records original bytes (a checksum is fine, the
-bytes are not) stays on the user's machine.
+embedded bytes. Anything that records original bytes stays on the user's
+machine.
+
+**Decided: original data is pulled from the user's copy.** Where glorp needs
+a game's own bytes (a value to restore, a value to expect before writing, a
+stretch to copy), what is shared says where they are, and checksums say that
+the user's copy is the right one or find the place in it. The bytes are read
+from that copy at run time. This is so that no copyrighted data is involved.
+
+**A checksum of something short is a copy of it**, so it is shared no more
+than the bytes are. The CRC-32 of a four byte instruction turns straight back
+into the instruction, and a strong hash of three bytes is found by trying
+every value in about a second. Both were tried. So:
+
+- a short value never has a checksum of its own. It is a place (an address
+  and length, or an offset into a longer stretch that has a checksum);
+- a shared checksum covers a stretch far too long to search: the whole
+  image, a loaded file, a whole function of some size;
+- all the checksums shared over one stretch add up to far fewer bits than
+  the stretch holds, as several small ones can be solved together.
+
+**Open:** the least length that may have a checksum.
 
 ## One language for every machine
 
@@ -875,8 +895,11 @@ signature. Looking for a match goes in stages, cheapest first:
 - **Checksums** can be small and simple (a CRC or a sum); they are the
   quick test, not the safeguard. The safeguard is length plus signature, which
   looks at something else.
-- **Several short checksums** are worth having for speed (a short one on the
-  first instructions rejects most offsets), not for fewer false matches.
+- **Several short checksums** are worth having for speed, not for fewer
+  false matches: one over the start of a function rejects most offsets.
+  "The legal line" limits them. Each is narrow beside the bytes it covers,
+  together they stay far short of them, and one over only an instruction or
+  two is worked out locally and never shared.
 - **Where to look** is the processor's to say. MIPS instructions are four
   bytes and aligned, so a quarter of the offsets are enough. The 8086 has no
   such rule and must be searched at every byte, and its mask cannot be laid
@@ -888,7 +911,9 @@ signature. Looking for a match goes in stages, cheapest first:
 
 A match produces a function entry, the same kind the registry already
 takes, so the finder feeds the rest of the program with nothing new to join
-it up. Checksums are kept in the entries for the game's functions.
+it up. Checksums are kept in the entries for the game's functions, where
+"The legal line" allows one. A function too small for one is found from its
+callers or given by address.
 
 **Not built.**
 
@@ -1260,10 +1285,8 @@ proved to fit. No decision; this is still being explored.
   that may collide with another patch or land on a branch delay slot.
   Small named alternatives at one fixed place (the instruction is either
   `default` or `disable`) are fine as data until what they want to do no
-  longer fits in the space.
-
-**Under review ([decision 5](plan-review.md#decisions-needed)):**
-named alternatives can be a game's own instruction bytes.
+  longer fits in the space. `default` is then a place in the user's copy,
+  never the bytes (see "The legal line").
 
 ## Left out on purpose
 
