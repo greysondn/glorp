@@ -57,3 +57,7 @@ ends in a test.
 | M7 | Translation and sound, 6502 and then SM83 | matches snesai's Excitebike, then Frogger |
 
 The `snes.ram` rows above are left: nothing in M5 uses that code.
+
+**Proposed, not agreed:** [transplant-needs.md](transplant-needs.md) lists
+what snesai needs that this table does not have, and suggests a small M5b
+before M6 and an M6b (transplant) between M6 and M7.
