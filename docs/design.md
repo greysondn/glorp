@@ -55,6 +55,10 @@ So a function the game owns is always a location and a contract, never
 embedded bytes. Anything that records original bytes stays on the user's
 machine.
 
+**Decided exception (2026-12-15): `gbc.memory.OAM_DMA_STUB`.** Those ten
+bytes, the widely documented routine that runs the Game Boy's sprite DMA,
+stay in the package. The exception is that constant and nothing else.
+
 **Decided: original data is pulled from the user's copy.** Where glorp needs
 a game's own bytes (a value to restore, a value to expect before writing, a
 stretch to copy), what is shared says where they are, and checksums say that

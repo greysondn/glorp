@@ -32,14 +32,6 @@ delete it here. When this page is empty, delete the page.
 | MIPS code fields | SYSCALL, BREAK and COPz have fields outside the "closed" vocabulary, so decoding them loses bits | M2 |
 | Patch shape | the example names no variable, and calls its condition a guard | M3 |
 
-## To check against the legal line
-
-- `gbc.memory.OAM_DMA_STUB` holds ten bytes of machine code, described as
-  the routine games copy to high RAM. It is the widely documented routine,
-  but it is stored game-style code in the package, and the Game Boy logo
-  was left out for less. Keep it, or build it from the instruction table
-  when there is an assembler. It is not pushed yet.
-
 ## Where the code differs from the plan
 
 Each of these was run or computed, not only read.
