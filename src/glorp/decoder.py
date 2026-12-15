@@ -1,0 +1,369 @@
+"""
+The decoder: turns a function in the user's copy into a tree.
+
+This is step 2 of "Back to the Pythonic form" in docs/design.md: every
+instruction as itself, with labels where the function jumps within itself
+and names where something is known. Nothing is guessed. What it makes
+records the user's game, so it stays on the user's machine.
+"""
+
+from collections.abc import Mapping
+from typing import (
+    Any,
+    Optional,
+)
+
+from glorp.address import (
+    Address,
+    AddressRange,
+)
+from glorp.contract import (
+    InstructionSet,
+    Read,
+)
+from glorp.lexparse.ast import (
+    ASTData,
+    ASTFunctionDef,
+    ASTLabel,
+    ASTLabelReference,
+    ASTNode,
+    ASTReference,
+    ORIGIN,
+)
+
+LABEL_START:str = "at_"
+"""
+How a decoded label's name starts. The rest is where it was found, as a
+disassembler shows it.
+"""
+
+SOURCE_FORMAT:str = "bytes"
+"""
+The format data from the user's copy is given.
+"""
+
+Decoded = list[tuple[Address, ASTNode]]
+"""
+list[tuple[where it was, the statement]]
+"""
+
+
+class Decoder:
+    """
+    Turns functions of one processor in the user's copy into trees.
+    """
+
+    def __init__(
+        self,
+        instruction_set:InstructionSet,
+        read_source:Read,
+        names:Optional[Mapping[Address, str]]=None,
+    ) -> None:
+        """
+        Make a decoder.
+
+        Args:
+            instruction_set: the processor
+            read_source: reads the user's own copy
+            names: what is known to be where, as source writes names
+        """
+        self._instruction_set:InstructionSet = instruction_set
+        self._read_source:Read = read_source
+        self._names:dict[Address, str] = {}
+        self._found:AddressRange|None = None
+        self._targets:set[Address] = set()
+
+        if (names is not None):
+            self._names.update(names)
+
+    def decode(
+        self,
+        name:str,
+        found:AddressRange,
+        namespace:str="",
+        inline_data:Optional[list[AddressRange]]=None,
+    ) -> ASTFunctionDef:
+        """
+        Decode one function.
+
+        Args:
+            name: what to call it
+            found: where it is in the user's copy
+            namespace: the namespace its entry gives it
+            inline_data: runs inside it that are not instructions
+
+        Returns:
+            the function, all at the machine level
+
+        Raises:
+            LookupError: when it cannot be read, or holds what is neither
+                         registered nor annotated as data
+            ValueError: when the data or a jump does not fall on the start
+                        of a statement
+        """
+        self._found = found
+        self._targets = set()
+        data:list[AddressRange] = []
+
+        if (inline_data is not None):
+            data = list(inline_data)
+
+        self._check_inside(data)
+        code:bytes = self._code_of(found)
+
+        # The first walk finds what is jumped to, and the second names it.
+        self._statements(code, data)
+        statements:Decoded = self._statements(
+            code,
+            self._split_at_targets(data),
+        )
+
+        ret:ASTFunctionDef = ASTFunctionDef(
+            name,
+            namespace=namespace,
+            isa=self._instruction_set.name,
+        )
+        ret.annotations[ORIGIN] = f"from {found}"
+        unplaced:set[Address] = set(self._targets)
+
+        for address, node in statements:
+            if (address in self._targets):
+                ret.add_node(ASTLabel(_label_at(address)))
+                unplaced.discard(address)
+
+            ret.add_node(node)
+
+        # A label can only go before a statement.
+        if (len(unplaced) > 0):
+            places:list[str] = []
+
+            for address in unplaced:
+                places.append(str(address))
+
+            raise ValueError(
+                f"{name} jumps inside a statement, at {', '.join(sorted(places))}"
+            )
+
+        return ret
+
+    def _code_of(self, found:AddressRange) -> bytes:
+        """
+        Read the function's bytes.
+
+        Args:
+            found: where it is
+
+        Returns:
+            the bytes
+
+        Raises:
+            LookupError: when they are not all to be had
+        """
+        code:bytes|None = self._read_source(found)
+
+        if (code is None):
+            raise LookupError(f"{found} of the user's copy cannot be read")
+
+        if (len(code) != found.length):
+            raise LookupError(f"Only {len(code)} bytes of {found} were read")
+
+        ret:bytes = code
+
+        return ret
+
+    def _check_inside(self, data:list[AddressRange]) -> None:
+        """
+        Refuse inline data that is not inside the function.
+
+        Args:
+            data: the runs of it
+
+        Raises:
+            ValueError: when one is empty, outside or on another
+        """
+        for number, span in enumerate(data):
+            if (
+                (span.length == 0) or
+                (not self._found.contains(span.start)) or
+                (span.end > self._found.end)
+            ):
+                raise ValueError(f"{span} is not inside {self._found}")
+
+            for other in data[:number]:
+                if (span.overlaps(other)):
+                    raise ValueError(f"{span} and {other} overlap")
+
+    def _statements(self, code:bytes, data:list[AddressRange]) -> Decoded:
+        """
+        Walk the function once.
+
+        Args:
+            code: its bytes
+            data: the runs in it that are not instructions
+
+        Returns:
+            each statement and where it was
+        """
+        ret:Decoded = []
+        data_at:dict[int, AddressRange] = {}
+        state:Any = self._instruction_set.initial_state()
+        done:int = 0
+
+        for span in data:
+            data_at[span.start.offset] = span
+
+        while (done < self._found.length):
+            here:Address = self._found.start.plus(done)
+            node:ASTNode|None = None
+            length:int = 0
+
+            if (here.offset in data_at):
+                run:AddressRange = data_at[here.offset]
+                length = run.length
+                node = ASTData(
+                    SOURCE_FORMAT,
+                    length,
+                    source=(here.offset, run.end),
+                )
+            else:
+                node, length = self._instruction(code[done:], here, state)
+                state = self._instruction_set.next_state(node, state)
+                self._check_clear(here, length, data)
+
+            ret.append((here, node))
+            done += length
+
+        return ret
+
+    def _instruction(
+        self,
+        code:bytes,
+        here:Address,
+        state:Any,
+    ) -> tuple[ASTNode, int]:
+        """
+        Decode one instruction.
+
+        Args:
+            code: the bytes from it on
+            here: where it is
+            state: the processor's state there
+
+        Returns:
+            its node and length
+
+        Raises:
+            LookupError: when it is not registered, with the annotation
+                         that would cover it if it is data
+        """
+        ret:tuple[ASTNode, int]|None = None
+
+        # Only here is it known what a person could do about it.
+        try:
+            ret = self._instruction_set.decode(
+                code,
+                here,
+                state,
+                self._refer,
+            )
+        except LookupError as error:
+            raise LookupError(
+                f"{error}. If that is data and not code, annotate it: " +
+                f"{{address: {here.offset:#x}, kind: inline_data, " +
+                f"length: {self._instruction_set.alignment}}}"
+            ) from error
+
+        return ret
+
+    def _check_clear(
+        self,
+        here:Address,
+        length:int,
+        data:list[AddressRange],
+    ) -> None:
+        """
+        Refuse an instruction that runs into inline data.
+
+        Args:
+            here: where it is
+            length: how long it is
+            data: the runs of data
+
+        Raises:
+            ValueError: when it does
+        """
+        taken:AddressRange = AddressRange(here, here.offset + length)
+
+        for span in data:
+            if (taken.overlaps(span)):
+                raise ValueError(
+                    f"The data at {span} starts inside the instruction " +
+                    f"at {here}"
+                )
+
+    def _refer(self, address:Address) -> ASTReference|None:
+        """
+        Say what to write for an address the function names.
+
+        Args:
+            address: the address
+
+        Returns:
+            a label if it is inside, a name if one is known, or else None
+        """
+        ret:ASTReference|None = None
+
+        # Right or absent: an address is never matched to one near it.
+        if (self._found.contains(address)):
+            self._targets.add(address)
+            ret = ASTLabelReference(_label_at(address))
+        elif (address in self._names):
+            ret = ASTReference(self._names[address])
+        else:
+            ret = None
+
+        return ret
+
+    def _split_at_targets(
+        self,
+        data:list[AddressRange],
+    ) -> list[AddressRange]:
+        """
+        Cut data where the function jumps into it, so a label can go there.
+
+        Args:
+            data: the runs of it
+
+        Returns:
+            the runs, cut
+        """
+        ret:list[AddressRange] = []
+
+        for span in data:
+            cuts:set[int] = {span.start.offset, span.end}
+
+            for target in self._targets:
+                if (span.contains(target)):
+                    cuts.add(target.offset)
+
+            edges:list[int] = sorted(cuts)
+
+            for start, end in zip(edges[:-1], edges[1:]):
+                first:Address = span.start.plus(start - span.start.offset)
+                ret.append(AddressRange(first, end))
+
+        return ret
+
+def _label_at(address:Address) -> str:
+    """
+    Name the label for an address.
+
+    Args:
+        address: the address
+
+    Returns:
+        the label
+    """
+    ret:str = f"{LABEL_START}{address.offset:x}"
+
+    return ret

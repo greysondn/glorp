@@ -1,0 +1,900 @@
+"""
+Layout: where each statement lands, and then the bytes.
+
+It is one fold that carries a processor's state, and it knows processors
+only by glorp.contract. See docs/design.md, "Segments, layout and the
+assembler".
+"""
+
+import collections
+import functools
+from collections.abc import (
+    Hashable,
+    Iterable,
+    Mapping,
+)
+from typing import (
+    Any,
+    Optional,
+    TypedDict,
+)
+
+from glorp.address import (
+    Address,
+    AddressRange,
+)
+from glorp.contract import (
+    InstructionSet,
+    Lookup,
+    Problem,
+    Read,
+)
+from glorp.lexparse.ast import (
+    ASTData,
+    ASTFunctionDef,
+    ASTInstruction,
+    ASTLabel,
+    ASTLabelReference,
+    ASTNode,
+    ASTNumber,
+    ASTReference,
+    Part,
+)
+
+BYTES_FORMAT:str = "bytes"
+"""
+The format that is a byte for each value.
+"""
+
+UNSIGNED_FORMAT:str = "uint"
+"""
+The format of whole numbers with no sign.
+"""
+
+SIGNED_FORMAT:str = "int"
+"""
+The format of whole numbers with a sign.
+"""
+
+BYTE_BITS:int = 8
+"""
+How many bits a byte has.
+"""
+
+NAMESPACE_MARK:str = "::"
+"""
+What joins namespaces in data, where source has a dot.
+"""
+
+
+class Emitted(TypedDict):
+    """
+    One function's bytes, and where they go.
+
+    Keys:
+        address: where the first goes
+        code: the bytes
+    """
+
+    address:Address
+    code:bytes
+
+
+class Placed(TypedDict):
+    """
+    One statement, once it has been laid out.
+
+    Keys:
+        node: the statement
+        address: where it is
+        length: how many bytes it takes
+        state: the processor's state there
+    """
+
+    node:ASTNode
+    address:Address
+    length:int
+    state:Any
+
+
+class Placement:
+    """
+    One function laid out from a start. It is kept beside the tree.
+    """
+
+    def __init__(
+        self,
+        function:ASTFunctionDef,
+        instruction_set:InstructionSet,
+        start:Address,
+        found:AddressRange|None,
+    ) -> None:
+        """
+        Lay a function out.
+
+        Args:
+            function: the function
+            instruction_set: its processor
+            start: where it goes
+            found: where the user's copy has it, or None if it has not
+
+        Raises:
+            NotImplementedError: when some of it is still to be lowered
+            ValueError: when a label is there twice
+        """
+        self.function:ASTFunctionDef = function
+        self.instruction_set:InstructionSet = instruction_set
+        self.start:Address = start
+        self.found:AddressRange|None = found
+        self.statements:list[Placed] = []
+        self.labels:dict[str, Address] = {}
+
+        state:Any = instruction_set.initial_state()
+        here:Address = start
+
+        # Each length is asked in the state that reaches it.
+        for node in function.body:
+            length:int = self._length(node, state)
+
+            if (isinstance(node, ASTLabel)):
+                self._add_label(node.name, here)
+
+            self.statements.append(Placed(
+                node=node,
+                address=here,
+                length=length,
+                state=state,
+            ))
+
+            if (isinstance(node, ASTInstruction)):
+                state = instruction_set.next_state(node, state)
+
+            here = here.plus(length)
+
+        self.span:AddressRange = AddressRange(start, here.offset)
+
+    @property
+    def name(self) -> str:
+        """
+        The function's full name, as source writes it.
+
+        Returns:
+            its namespace and name, with dots
+        """
+        ret:str = _qualified(self.function.namespace, self.function.name)
+
+        return ret
+
+    @property
+    def end(self) -> Address:
+        """
+        The address one past it, where one packed after it would start.
+
+        Returns:
+            the address
+        """
+        ret:Address = self.start.plus(self.span.length)
+
+        return ret
+
+    def code_runs(self) -> list[AddressRange]:
+        """
+        List the runs of instructions, which data breaks up.
+
+        Returns:
+            the runs, in order
+        """
+        ret:list[AddressRange] = []
+
+        for placed in self.statements:
+            if (isinstance(placed["node"], ASTInstruction)):
+                span:AddressRange = AddressRange(
+                    placed["address"],
+                    placed["address"].offset + placed["length"],
+                )
+
+                _join_or_add(ret, span)
+
+        return ret
+
+    def source_of(self, data:ASTData) -> AddressRange:
+        """
+        Find the place in the user's copy that data is taken from.
+
+        Args:
+            data: the data, which has a source
+
+        Returns:
+            the range, in the space and bank the function was found in
+        """
+        home:Address = self.start
+        first, end = data.source
+
+        if (self.found is not None):
+            home = self.found.start
+
+        ret:AddressRange = AddressRange(
+            Address(home.space, home.bank, first),
+            end,
+        )
+
+        return ret
+
+    def found_code(self) -> list[AddressRange]:
+        """
+        List what is code in the user's copy of this function.
+
+        Returns:
+            where it was found, less what it takes as data
+        """
+        ret:list[AddressRange] = []
+
+        if (self.found is not None):
+            ret.append(self.found)
+
+            # Data would be read as instructions it never was.
+            for placed in self.statements:
+                node:ASTNode = placed["node"]
+
+                if (isinstance(node, ASTData)):
+                    if (node.source is not None):
+                        ret = _without(ret, self.source_of(node))
+
+        return ret
+
+    def _length(self, node:ASTNode, state:Any) -> int:
+        """
+        Say how long a statement is.
+
+        Args:
+            node: the statement
+            state: the processor's state there
+
+        Returns:
+            its length in bytes
+
+        Raises:
+            NotImplementedError: when it is still to be lowered
+        """
+        ret:int = 0
+
+        match node:
+            case ASTInstruction():
+                ret = self.instruction_set.length(node, state)
+            case ASTData():
+                ret = node.length
+            case ASTLabel():
+                ret = 0
+            case _:
+                raise NotImplementedError(
+                    f"{self.name} has a {type(node).__name__}, which " +
+                    "has to be lowered before layout"
+                )
+
+        return ret
+
+    def _add_label(self, name:str, address:Address) -> None:
+        """
+        Note where a label is.
+
+        Args:
+            name: the label
+            address: where it is
+
+        Raises:
+            ValueError: when it is there already
+        """
+        if (name in self.labels):
+            raise ValueError(f"{self.name} has the label {name!r} twice")
+
+        self.labels[name] = address
+
+
+class Layout:
+    """
+    Lays out a pool of functions, then turns all of them to bytes or none.
+
+    Every address is known before anything is encoded, so nothing is
+    patched afterwards.
+    """
+
+    def __init__(
+        self,
+        instruction_sets:Iterable[InstructionSet],
+        symbols:Optional[Mapping[str, Address]]=None,
+        read_source:Optional[Read]=None,
+    ) -> None:
+        """
+        Make an empty layout.
+
+        Args:
+            instruction_sets: the processors functions may be for
+            symbols: where names already are, as source writes them
+            read_source: reads the user's own copy
+        """
+        self.placements:list[Placement] = []
+        self._symbols:dict[str, Address] = {}
+        self._read_source:Read|None = read_source
+        self._by_name:dict[str, Placement] = {}
+        self._instruction_sets:dict[str, InstructionSet] = {}
+
+        for instruction_set in instruction_sets:
+            self._instruction_sets[instruction_set.name] = instruction_set
+
+        if (symbols is not None):
+            self._symbols.update(symbols)
+
+    def add(
+        self,
+        function:ASTFunctionDef,
+        start:Address,
+        found:Optional[AddressRange]=None,
+    ) -> Placement:
+        """
+        Lay out a function from a start.
+
+        Args:
+            function: the function, all at the machine level
+            start: where it goes
+            found: where the user's copy has it. Its source ranges are in
+                   that space and bank, and the hazards that copy has are
+                   right as found.
+
+        Returns:
+            where everything in it landed
+
+        Raises:
+            LookupError: when nothing here is its processor
+            ValueError: when it has no processor, is placed already, or
+                        lands on another
+        """
+        isa:str|None = function.entry_isa
+
+        # It is always some one machine's code by now.
+        if (isa is None):
+            raise ValueError(f"{function.name} has no isa to be laid out for")
+
+        if (isa not in self._instruction_sets):
+            raise LookupError(f"No instruction set here is {isa}")
+
+        ret:Placement = Placement(
+            function,
+            self._instruction_sets[isa],
+            start,
+            found,
+        )
+
+        if (ret.name in self._by_name):
+            raise ValueError(f"{ret.name} is placed already")
+
+        for other in self.placements:
+            if (ret.span.overlaps(other.span)):
+                raise ValueError(
+                    f"{ret.name} at {ret.span} lands on {other.name} " +
+                    f"at {other.span}"
+                )
+
+        self.placements.append(ret)
+        self._by_name[ret.name] = ret
+
+        return ret
+
+    def build(self) -> list[Emitted]:
+        """
+        Encode and check every function.
+
+        Returns:
+            each one's bytes, in the order they were added
+
+        Raises:
+            LookupError: when a name is not bound, or the user's copy
+                         cannot be read where it is needed
+            ValueError: when a statement cannot be encoded, or a
+                        processor's rule is broken
+        """
+        ret:list[Emitted] = []
+
+        for placement in self.placements:
+            ret.append(Emitted(
+                address=placement.start,
+                code=self._encoded(placement),
+            ))
+
+        # All are encoded first, as each is seen by its neighbours' checks.
+        read:Read = functools.partial(self._read_built, ret)
+        faults:list[str] = []
+
+        for placement in self.placements:
+            for problem in self._new_problems(placement, read):
+                faults.append(f"{placement.name}: {problem['message']}")
+
+        if (len(faults) > 0):
+            raise ValueError("\n".join(faults))
+
+        return ret
+
+    def _encoded(self, placement:Placement) -> bytes:
+        """
+        Encode one function.
+
+        Args:
+            placement: where it landed
+
+        Returns:
+            its bytes
+
+        Raises:
+            LookupError: when something in it is not to be had
+            ValueError: when something in it does not encode
+        """
+        parts:list[bytes] = []
+        lookup:Lookup = functools.partial(self._address_of, placement)
+
+        for number, placed in enumerate(placement.statements, start=1):
+            place:str = (
+                f"in {placement.name}, statement {number}, " +
+                f"at {placed['address']}"
+            )
+
+            # What fails cannot know where in the function it is.
+            try:
+                parts.append(self._statement(placement, placed, lookup))
+            except LookupError as error:
+                raise LookupError(f"{error} ({place})") from error
+            except ValueError as error:
+                raise ValueError(f"{error} ({place})") from error
+
+        ret:bytes = b"".join(parts)
+
+        return ret
+
+    def _statement(
+        self,
+        placement:Placement,
+        placed:Placed,
+        lookup:Lookup,
+    ) -> bytes:
+        """
+        Encode one statement.
+
+        Args:
+            placement: its function
+            placed: the statement
+            lookup: answers where a reference in it is
+
+        Returns:
+            its bytes
+
+        Raises:
+            ValueError: when it is not as long as it was laid out
+        """
+        ret:bytes = b""
+        node:ASTNode = placed["node"]
+
+        match node:
+            case ASTInstruction():
+                ret = placement.instruction_set.encode(
+                    node,
+                    placed["address"],
+                    placed["state"],
+                    lookup,
+                )
+            case ASTData():
+                ret = self._data(placement, node, lookup)
+            case _:
+                ret = b""
+
+        # A wrong length would move all that follows.
+        if (len(ret) != placed["length"]):
+            raise ValueError(
+                f"It is {len(ret)} bytes and was laid out as " +
+                f"{placed['length']}"
+            )
+
+        return ret
+
+    def _data(
+        self,
+        placement:Placement,
+        data:ASTData,
+        lookup:Lookup,
+    ) -> bytes:
+        """
+        Get data's bytes, from the values or from the user's copy.
+
+        Args:
+            placement: its function
+            data: the data
+            lookup: answers where a reference in it is
+
+        Returns:
+            the bytes
+
+        Raises:
+            LookupError: when the copy cannot be read there
+        """
+        ret:bytes = b""
+
+        if (data.source is None):
+            ret = _written_bytes(
+                data,
+                placement.instruction_set.byte_order,
+                lookup,
+            )
+        else:
+            ret = self._copy_of(placement.source_of(data))
+
+        return ret
+
+    def _copy_of(self, span:AddressRange) -> bytes:
+        """
+        Read the user's copy, which has to have what is asked.
+
+        Args:
+            span: the range
+
+        Returns:
+            its bytes
+
+        Raises:
+            LookupError: when they are not to be had
+        """
+        found:bytes|None = None
+
+        if (self._read_source is not None):
+            found = self._read_source(span)
+
+        if (found is None):
+            raise LookupError(
+                f"{span} of the user's own copy is needed and cannot be read"
+            )
+
+        if (len(found) != span.length):
+            raise LookupError(f"Only {len(found)} bytes of {span} were read")
+
+        ret:bytes = found
+
+        return ret
+
+    def _address_of(
+        self,
+        placement:Placement,
+        reference:ASTReference,
+    ) -> Address:
+        """
+        Find where a reference is, from inside a function.
+
+        Args:
+            placement: the function
+            reference: the reference
+
+        Returns:
+            its address, with the addend added
+
+        Raises:
+            LookupError: when it is not bound
+        """
+        base:Address|None = None
+        name:str = reference.name
+
+        if (isinstance(reference, ASTLabelReference)):
+            base = placement.labels.get(name)
+        else:
+            # A name with no dot is in the function's own namespace first.
+            if ("." not in name):
+                base = self._named(
+                    _qualified(placement.function.namespace, name)
+                )
+
+            if (base is None):
+                base = self._named(name)
+
+        if (base is None):
+            raise LookupError(f"{name!r} is not bound to an address")
+
+        ret:Address = base.plus(reference.addend)
+
+        return ret
+
+    def _named(self, name:str) -> Address|None:
+        """
+        Find where a full name is.
+
+        Args:
+            name: the name
+
+        Returns:
+            where it is placed here, or else where it already was, or None
+        """
+        ret:Address|None = self._symbols.get(name)
+
+        # A function placed here is at its new address.
+        if (name in self._by_name):
+            ret = self._by_name[name].start
+
+        return ret
+
+    def _read_built(
+        self,
+        built:list[Emitted],
+        span:AddressRange,
+    ) -> bytes|None:
+        """
+        Read memory as it will be once the bytes are written.
+
+        Args:
+            built: what will be written
+            span: what to read
+
+        Returns:
+            the bytes, or None if they are not to be had
+        """
+        ret:bytes|None = None
+        is_written:bool = False
+
+        for emitted in built:
+            start:Address = emitted["address"]
+            written:AddressRange = AddressRange(
+                start,
+                start.offset + len(emitted["code"]),
+            )
+
+            # What is partly written over is no longer what the copy says.
+            if (written.overlaps(span)):
+                is_written = True
+                first:int = span.start.offset - start.offset
+
+                if ((first >= 0) and (span.end <= written.end)):
+                    ret = emitted["code"][first:first + span.length]
+
+        if ((not is_written) and (self._read_source is not None)):
+            ret = self._read_source(span)
+
+        return ret
+
+    def _new_problems(
+        self,
+        placement:Placement,
+        read:Read,
+    ) -> list[Problem]:
+        """
+        Find the broken rules that the user's copy does not already break.
+
+        Args:
+            placement: the function
+            read: reads memory as it will be
+
+        Returns:
+            the problems that are ours
+        """
+        ret:list[Problem] = []
+        problems:list[Problem] = placement.instruction_set.check(
+            placement.code_runs(),
+            list(placement.labels.values()),
+            read,
+        )
+        excused:collections.Counter[Hashable] = collections.Counter()
+
+        # The game's own code is right as found. It is only read if needed.
+        if ((len(problems) > 0) and (placement.found is not None)):
+            excused = self._as_found(placement)
+
+        for problem in problems:
+            if (excused[problem["key"]] > 0):
+                excused[problem["key"]] -= 1
+            else:
+                ret.append(problem)
+
+        return ret
+
+    def _as_found(
+        self,
+        placement:Placement,
+    ) -> collections.Counter[Hashable]:
+        """
+        Count the rules that the user's copy of a function already breaks.
+
+        Args:
+            placement: the function, which says where it was found
+
+        Returns:
+            how many times each is broken
+
+        Raises:
+            LookupError: when the copy cannot be read there
+        """
+        ret:collections.Counter[Hashable] = collections.Counter()
+
+        # Without it every excuse would be lost, so say so.
+        self._copy_of(placement.found)
+
+        original:list[Problem] = placement.instruction_set.check(
+            placement.found_code(),
+            (),
+            self._read_source,
+        )
+
+        for problem in original:
+            ret[problem["key"]] += 1
+
+        return ret
+
+def _qualified(namespace:str, name:str) -> str:
+    """
+    Write a full name as source does.
+
+    Args:
+        namespace: the namespace, as data or source writes it
+        name: the name in it
+
+    Returns:
+        the two with dots, or just the name if there is no namespace
+    """
+    ret:str = name
+
+    if (namespace != ""):
+        ret = f"{namespace.replace(NAMESPACE_MARK, '.')}.{name}"
+
+    return ret
+
+def _join_or_add(runs:list[AddressRange], span:AddressRange) -> None:
+    """
+    Add a span to some runs, joining it to the last if they meet.
+
+    Args:
+        runs: the runs, in order, which are changed
+        span: what comes after them
+    """
+    joins:bool = False
+
+    if (len(runs) > 0):
+        joins = (runs[-1].end == span.start.offset)
+
+    if (joins):
+        runs[-1] = AddressRange(runs[-1].start, span.end)
+    else:
+        runs.append(span)
+
+def _without(
+    runs:list[AddressRange],
+    hole:AddressRange,
+) -> list[AddressRange]:
+    """
+    Take one range out of some runs.
+
+    Args:
+        runs: the runs
+        hole: what to take out
+
+    Returns:
+        what is left
+    """
+    ret:list[AddressRange] = []
+
+    for run in runs:
+        if (run.overlaps(hole)):
+            if (run.start.offset < hole.start.offset):
+                ret.append(AddressRange(run.start, hole.start.offset))
+
+            if (hole.end < run.end):
+                after:Address = run.start.plus(hole.end - run.start.offset)
+                ret.append(AddressRange(after, run.end))
+        else:
+            ret.append(run)
+
+    return ret
+
+def _written_bytes(data:ASTData, byte_order:str, lookup:Lookup) -> bytes:
+    """
+    Turn the values a person wrote into bytes.
+
+    Args:
+        data: the data, which has values
+        byte_order: which end of a number is first
+        lookup: answers where a reference is
+
+    Returns:
+        the bytes
+
+    Raises:
+        NotImplementedError: on a format or part that is not built
+        ValueError: when the values are not that format and length
+    """
+    if (data.format not in (BYTES_FORMAT, UNSIGNED_FORMAT, SIGNED_FORMAT)):
+        raise NotImplementedError(
+            f"Data of format {data.format!r} cannot be encoded yet"
+        )
+
+    count:int = len(data.values)
+    width:int = data.length // count
+
+    if (
+        ((width * count) != data.length) or
+        ((data.format == BYTES_FORMAT) and (width != 1))
+    ):
+        raise ValueError(
+            f"{count} values do not make {data.length} bytes of " +
+            data.format
+        )
+
+    parts:list[bytes] = []
+
+    for node in data.values:
+        parts.append(_number_bytes(
+            _value_of(node, lookup),
+            width,
+            byte_order,
+            (data.format == SIGNED_FORMAT),
+        ))
+
+    ret:bytes = b"".join(parts)
+
+    return ret
+
+def _value_of(node:ASTNode, lookup:Lookup) -> int:
+    """
+    Find the value of one piece of data.
+
+    Args:
+        node: a number or a reference
+        lookup: answers where a reference is
+
+    Returns:
+        the value
+
+    Raises:
+        NotImplementedError: on part of an address
+        TypeError: on anything else, which nodes do not allow
+    """
+    ret:int = 0
+
+    match node:
+        case ASTNumber():
+            ret = node.value
+        case ASTReference():
+            # What a part is belongs to the processor.
+            if (node.part != Part.ALL):
+                raise NotImplementedError(
+                    "Part of an address cannot be data yet"
+                )
+
+            ret = lookup(node).offset
+        case _:
+            raise TypeError(f"{type(node).__name__} is not data")
+
+    return ret
+
+def _number_bytes(
+    value:int,
+    width:int,
+    byte_order:str,
+    is_signed:bool,
+) -> bytes:
+    """
+    Write one number in bytes, refusing one that does not fit.
+
+    Args:
+        value: the number
+        width: how many bytes
+        byte_order: which end is first
+        is_signed: whether it may be negative
+
+    Returns:
+        the bytes
+
+    Raises:
+        ValueError: when it does not fit
+    """
+    lowest:int = 0
+    end:int = 1 << (width * BYTE_BITS)
+
+    if (is_signed):
+        end = end >> 1
+        lowest = -end
+
+    if ((value < lowest) or (value >= end)):
+        raise ValueError(f"{value:#x} does not fit in {width} bytes")
+
+    ret:bytes = value.to_bytes(width, byte_order, signed=is_signed)
+
+    return ret
