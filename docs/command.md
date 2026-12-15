@@ -93,10 +93,14 @@ more room than the assembly would.
   function's bounds are wrong or it shares code with its neighbour.
 - **Already written by:** build again from the originals without that
   patch. There is no undo in a built folder.
-- **On the SNES, entered in the middle** can be bytes that only look like
-  a jump. Map the function they are in, with an `entry_state` for its `m`
-  and `x`: once it decodes whole, its operands are not read as jumps. For
-  what is in no function there is no other way past yet.
+- **What may be jumps,** on the SNES: bytes that would be jumps if they
+  are code. Annotate data `inline_data`, or map the function they are in
+  with an `entry_state` for its `m` and `x`. That shows which are jumps,
+  and which are operands where every way through can be followed. After a
+  call an operand is never sure, as what is called may read what follows
+  as a table. For the rest, `accept_possible_jumps: true` on that patch
+  takes the risk: if one was code, the game will crash when it runs. A
+  known jump is refused all the same.
 - **A width is not known:** say `m` or `x` in an `entry_state` at the
   function's start, or where two ways in meet.
 - **A line of a body:** the message has the body, the line and the rule.

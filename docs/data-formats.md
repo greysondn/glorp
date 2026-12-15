@@ -365,6 +365,11 @@ patches:
 - A function whose action is `replace` is a patch named by its full name,
   unless a patch here is about that function. Those go first, in the
   functions' order, then the patches in theirs.
+- `accept_possible_jumps: true`, for a processor like the 65816, accepts
+  bytes that only may be jumps into what is replaced. Left out is `false`. It
+  is for that patch only, of a function or a variable: the later of two
+  patches is the one that answers. It never covers a known jump, and is an
+  error on a processor where every jump found is known, as on MIPS.
 - The older shape (`value`, and a `guard` on a patch) is an error that says
   what to write: it named no variable, and called its condition a guard.
 

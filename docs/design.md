@@ -821,12 +821,32 @@ first that would.
 
 **Built, for finding jumps into what is replaced.** Where instructions
 vary in length, each byte of the game could start one. The scan tries every
-byte, then leaves out what is proved to be inside an instruction: in a body
-glorp wrote, or in a function of the map that decodes whole. **Open:** what
-is left is refused, as it may be a jump. In a real 2.5 MB LoROM with no
-functions mapped that was 41% of 16 byte spans, 70% of 64 and 83% of 256,
-and 530 of the 589 places that two or more `jsl`s go to, at 128 bytes.
-How a person may take that risk on is not decided
+byte, and what it finds is one of three:
+
+- **A jump:** an instruction starts there, in a body glorp wrote or reached
+  by following a function of the map from where it is entered. A value
+  written over a reached instruction counts too. Always refused.
+- **Inside an instruction:** in a body glorp wrote, or reached before any
+  call in a function that could all be followed. Left out.
+- **Possible:** all else, including what merely follows a return, what
+  follows a call, and all of a function that runs off its end or cannot be
+  read, other than the jumps reached in it. Refused, unless that one patch
+  says `accept_possible_jumps: true` (the author's decision, 2026-12-15).
+  Its step says how many it accepted. A later map that makes one known is
+  refused, as the word never covered that.
+
+A linear decode proves nothing here: a byte of data after an `rtl` puts it
+out of step and hides a real jump. After a call neither does flow, as a
+jump engine takes what follows for its table. So following assumes only
+that the map's extents and widths are right, that both ways of a branch can
+be taken and that no instruction overlaps another that is reached.
+
+In a real 2.5 MB LoROM with no functions mapped, 41% of 16 byte spans had
+something possible, 70% of 64 and 83% of 256, and so did 530 of the 589
+places that two or more `jsl`s go to, at 128 bytes.
+
+**Open:** what a pointer enters is not seen unless the map says so. That
+includes the cartridge's own interrupt vectors
 ([plan-review.md](plan-review.md)).
 
 **Proposed.** A call is a segment that picks its form once its target is

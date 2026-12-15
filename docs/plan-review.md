@@ -11,7 +11,6 @@ delete it here. When this page is empty, delete the page.
 | Question | Leaning | Needed by |
 |---|---|---|
 | Over what span is timing surplus eaten? | between synchronising points, so fast functions can pay for slow ones | M7 |
-| When 65816 bytes outside the map may be a jump into what a patch replaces, what may the person say? | keep refusing, and let one patch accept it by a word of its own, as it does weaker free space. Jumps that are known are still refused | the first patch of a real SNES game |
 | What is the least length that may have a shared checksum? | none yet; measure on real functions | M3 |
 | Is the proposed verifier right? | as written in [intermediate-language.md](intermediate-language.md); for M3's PS1 bodies the registry, layout and patcher keep 1, 2, 3, 6's hazards and 7. 4 and 5 are nothing on MIPS, and 8 waits for something that writes files to share. On the 65816 widths and banks are refused as each instruction is encoded | M6 |
 
@@ -20,6 +19,7 @@ delete it here. When this page is empty, delete the page.
 | Hole | Why it matters | Needed by |
 |---|---|---|
 | Data references | moving code misses pointers held in data, which the graph never sees | M6 |
+| Hardware vectors | a vector into the middle of a replaced function is not noticed, with or without `accept_possible_jumps`, unless the map has an `inner_entry` there. The header gives them, so they could be known entries | the first patch of a real SNES game |
 | Interrupts | who may clobber what and re-entry. M5 settled only lowering's side: nothing live below the stack pointer, and a handler must not assume the data bank | M6 |
 | Feasibility gate | "can outrun the original" is false for measured double-speed GBC games; load decides | M7 |
 
@@ -52,7 +52,7 @@ ends in a test.
 | M2 | MIPS I registry, decode, encode, layout | **done**: a function rebuilds byte-identical, tested in `tests/glorp/layout_test.py` |
 | M3 | Map loader, resolver, `use`, `replace`, RAM transport | a hand-written body runs in a PS1 game. **Built but for the transport**, with the command and the parking stub, and tested on a trace. Waiting on: permission to run an emulator |
 | M4 | Portable level, lowering to MIPS I | **done**: an M3 body rewritten as portable behaves the same on the trace, tested in `tests/glorp/portable`. Not run on a console or an emulator |
-| M5 | The 65816 through the same interfaces | a body runs in a SNES game; `snes.compiler`'s table is gone. **Done on a made-up LoROM**, on a trace: tested in `tests/glorp/snes`. A lowered body was also put in a temporary copy of a real LoROM and called on the trace, with none of the game's code run. Not run with a real game, an emulator or a console, and most patches of a real game wait on the first question above |
+| M5 | The 65816 through the same interfaces | a body runs in a SNES game; `snes.compiler`'s table is gone. **Done on a made-up LoROM**, on a trace: tested in `tests/glorp/snes`. A lowered body was also put in a temporary copy of a real LoROM and called on the trace, with none of the game's code run. Not run with a real game, an emulator or a console, and most patches of a real game need more map or `accept_possible_jumps` |
 | M6 | Repoint | a moved function's recorded run shows no unexplained difference |
 | M7 | Translation and sound, 6502 and then SM83 | matches snesai's Excitebike, then Frogger |
 
