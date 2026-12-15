@@ -862,17 +862,21 @@ class Patcher:
         """
         ret:bool = False
 
-        if (self._isa.longest > self._isa.alignment):
-            for function in self._project.functions:
-                extent:AddressRange|None = function["found"]
+        varies:bool = (self._isa.longest > self._isa.alignment)
 
-                if (extent is not None):
-                    if (extent.contains(address)):
-                        if (extent not in self._starts_of):
-                            self._starts_of[extent] = self._decoded(extent)
+        for function in self._project.functions:
+            extent:AddressRange|None = function["found"]
 
-                        starts:set[Address] = self._starts_of[extent]
-                        ret = ((len(starts) > 0) and (address not in starts))
+            if (
+                (varies) and
+                (extent is not None) and
+                (extent.contains(address))
+            ):
+                if (extent not in self._starts_of):
+                    self._starts_of[extent] = self._decoded(extent)
+
+                starts:set[Address] = self._starts_of[extent]
+                ret = ((len(starts) > 0) and (address not in starts))
 
         return ret
 
