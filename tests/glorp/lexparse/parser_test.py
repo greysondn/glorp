@@ -2,6 +2,8 @@
 Tests for the glorp parser.
 """
 
+import time
+
 import pytest
 
 from ... import context
@@ -393,3 +395,15 @@ def test_the_deepest_operand_parses() -> None:
     text:str = ("x(" * depth) + "1" + (")" * depth)
 
     assert (len(machine(f"asm.deep({text})")[0].meaning()) > 0)
+
+def test_a_long_word_is_read_quickly() -> None:
+    """
+    Checks that reading a width off a word takes time in step with its
+    length. It once took time with the square of it.
+    """
+    word:str = "a" + ("1" * 50000) + "b"
+    started:float = time.monotonic()
+
+    machine(f"asm.x({word}())")
+
+    assert (time.monotonic() - started < 2.0)

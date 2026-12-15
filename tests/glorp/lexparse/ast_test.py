@@ -153,3 +153,18 @@ def test_a_module_has_one_namespace() -> None:
 
     with pytest.raises(ValueError):
         module.add_node(ast.ASTFunctionDef("b", namespace="other"))
+
+def test_operands_nest_no_deeper_than_text_can() -> None:
+    """
+    Checks that a tree built without text cannot be nested deeper than
+    would read back. The instruction's brackets and a part's are levels too.
+    """
+    deepest:int = lexparse.lexer.DEEPEST_BRACKETS
+    node:ast.ASTNode = ast.ASTReference("x", part=ast.Part.LOW)
+
+    # One level is the part's and one is kept for the instruction.
+    for _ in range(deepest - 2):
+        node = ast.ASTOperand("k", [node])
+
+    with pytest.raises(ValueError):
+        ast.ASTOperand("k", [node])

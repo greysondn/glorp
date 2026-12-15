@@ -33,9 +33,10 @@ from .token import (
     TokenType,
 )
 
-KIND_WITH_WIDTH:re.Pattern[str] = re.compile(r"(.+?)([1-9][0-9]*)")
+KIND_WITH_WIDTH:re.Pattern[str] = re.compile(r"(.*[^0-9])([1-9][0-9]*)")
 """
-An operand's word that ends in its width in bits, such as "imm8".
+An operand's word that ends in its width in bits, such as "imm8". The
+kind has to end in what is not a digit, which also keeps the match linear.
 """
 
 class Parser:

@@ -269,7 +269,8 @@ class ASTOperand(ASTNode):
 
         Raises:
             TypeError: when a value is not a node an operand can hold
-            ValueError: when the kind or width could not be read back
+            ValueError: when the kind or width could not be read back, or
+                        it would nest deeper than text can
         """
         super().__init__()
 
@@ -289,6 +290,12 @@ class ASTOperand(ASTNode):
         self.kind:str = kind
         self.width:int|None = width
         self.values:list[ASTNode] = _checked_values(values)
+
+        # The statement it ends up in takes a level of brackets too.
+        if (_nesting_of(self) >= lexer.DEEPEST_BRACKETS):
+            raise ValueError(
+                f"A {kind} operand here would nest too deep to read back"
+            )
 
 
 class ASTFunctionCall(ASTNode):
@@ -668,6 +675,34 @@ def _meaning_of(value:Any) -> Any:
         ret = tuple(meanings)
     else:
         ret = value
+
+    return ret
+
+def _nesting_of(value:ASTNode) -> int:
+    """
+    Count the levels of brackets a value prints with.
+
+    Args:
+        value: the value
+
+    Returns:
+        the levels, which are none for a number, register or plain name
+    """
+    ret:int = 0
+
+    # An operand has brackets of its own, and so does a part.
+    if (isinstance(value, ASTOperand)):
+        deepest:int = 0
+
+        for inner in value.values:
+            deepest = max(deepest, _nesting_of(inner))
+
+        ret = deepest + 1
+    elif (isinstance(value, ASTReference)):
+        if (value.part != Part.ALL):
+            ret = 1
+    else:
+        ret = 0
 
     return ret
 
