@@ -1181,16 +1181,26 @@ both come from being *faster*:
   that happens. Faster code removes the lag and desynchronises everything
   after it.
 
-**Decided.** The answer is to *eat cycles*, not to stop optimising or to
-re-create each glitch by hand. A function's **timing contract** is the
-cycle count that the rest of the machine can observe. A better body may be
-used freely so long as it honours the contract, by waiting out the difference.
-Because the default is the *original's* budget, an unaudited function is
-safe, and being faster is something a function is opted into after it has
-been checked.
+**Decided: timing is an aim and not a guarantee.** No promise of timing
+parity can be kept in practice, so none is made. The reasoning is:
 
-**Under review ([decision 4](plan-review.md#decisions-needed)):**
-this is not safe when the new code is slower or the path varies.
+- translation loses cycles, and replacing hot functions with optimized ones
+  wins more back than it loses, which has held in practice;
+- where that leaves time over, *eat cycles* to stay with the original. That
+  is preferred to not optimising, and to re-creating each glitch by hand.
+
+A function's **timing contract** is the cycle count that the rest of the
+machine can observe: a target to aim at, taken from the original's budget.
+Missing it is reported and is not an error. It can be missed with everything
+done right, as a slower routine has nothing to eat and a routine's cycles
+depend on its path.
+
+**Open:** over what span the surplus is eaten. If every function waits out
+its own difference, the gains of the fast ones can never pay for the slow
+ones, which is the bet above. The leaning is to pad over a span between two
+points that synchronise (a frame, up to the wait for vertical blank), and by
+the function only where it is annotated. Padding also changes lengths, and
+so which branch forms are chosen, so it must be settled with layout.
 
 The simple contract is one total. A function that touches the picture or sound
 hardware at a particular point *inside* its body (a split of the screen on one
@@ -1285,7 +1295,8 @@ For now, and each can be added when something needs it:
   join. (No preference yet.)
 - Where the "no wider than 16 bits" line falls for 32-bit registers on a
   16-bit bus.
-- How timing padding is emitted, and how a checkpoint list is verified.
+- Over what span timing surplus is eaten, how the padding is emitted, and
+  how a checkpoint list is verified.
 - Register shims: a registry keyed by source and target, or one-off; one per
   game, or parameterised quirks.
 - Where the author's typing order of a field's arguments is kept, since it

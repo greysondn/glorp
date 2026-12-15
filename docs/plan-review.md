@@ -7,19 +7,6 @@ here. When this page is empty, delete the page.
 
 ## Decisions needed
 
-### 4. What does the timing contract promise?
-
-"An unaudited function is safe" by eating cycles does not hold in general:
-
-- a translation can be slower, and then there are no cycles to eat (the
-  Frogger run drifts 14 frames through slower screen set-up);
-- a function's cycles depend on its path, so one total is not its budget;
-- padding changes lengths, lengths change branch forms, and those change
-  cycles, so padding and layout depend on each other.
-
-**Recommend:** promise exact cycles for annotated functions only, frame-level
-parity elsewhere, and report any overrun.
-
 ### 5. May named values hold a game's instruction bytes?
 
 "The legal line" says original bytes are never shared. Both documents allow
@@ -86,7 +73,7 @@ ends in a test.
 | M3 | Map loader, resolver, `use`, `replace`, RAM transport | a hand-written body runs in a PS1 game |
 | M4 | Portable level, lowering to MIPS I | an M3 body rewritten as portable behaves the same |
 | M5 | The 65816 through the same interfaces | a body runs in a SNES game; `snes.compiler`'s table is gone |
-| M6 | Repoint | a moved function's recorded run stays in step |
+| M6 | Repoint | a moved function's recorded run shows no unexplained difference |
 | M7 | Translation and sound, 6502 and then SM83 | matches snesai's Excitebike, then Frogger |
 
 The SNES rows above are not repaired in M0: M5 replaces that code.

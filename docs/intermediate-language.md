@@ -279,4 +279,6 @@ In the order they can be reached:
 4. The same function at another address differs only in its references.
 5. A translated instruction, run from many starting states, matches a model
    of the source processor (the method `snesai`'s tests already use).
-6. A recorded run keeps known memory in step, within the timing contract.
+6. A recorded run is compared on known memory, as a diagnostic. Timing is
+   an aim, so drift is reported and explained, and is not by itself a
+   failure.
