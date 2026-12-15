@@ -55,6 +55,24 @@ meta:
   and region are one idea written two ways: a space, divided into regions.
   The two spellings should be made to agree.
 
+### Addresses in a file
+
+An `address` is written as a disassembler or an emulator shows it (see
+design.md, "The one address type"). Nearly every entry needs nothing more.
+An entry may add `space` (or the map's older `domain`) when it is not on the
+main bus, and `bank` when it is in an overlay or a switched bank. Banks are
+declared once, in `meta`. The key names are provisional:
+
+```yaml
+banks:
+    -   name: title
+        start: 0x8007AA38
+        end: 0x8007E238
+        loaded_from:
+            space: WAD.WAD
+            start: 0x5B800
+```
+
 ## Variables
 
 The map keeps the format already in use. The parts glorp reads are:

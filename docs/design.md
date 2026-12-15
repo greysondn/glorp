@@ -1099,7 +1099,8 @@ manuals do. A field or parameter named `end` never means that.
 
 **Decided as direction, not built.** A cartridge is banked, so the number in
 an instruction is a bus address and not a position in the file. A function's
-identity is therefore its **logical address** (bank and offset), never its
+identity is therefore its **logical address** (space, bank and offset, see
+"The one address type"), never its
 offset in one particular file. The offset is an accident of where the bytes
 landed in this image.
 
@@ -1117,7 +1118,7 @@ landed in this image.
   every direct reference to the old address is found and rewritten through
   encode. The same pair of conversions serves extracting a function, copying
   it and moving it, which is why they are one object and not three.
-- RAM is a second address space of the same kind (work RAM and its mirrors).
+- RAM is another space of the same kind (work RAM and its mirrors).
   Knowing which RAM address a store hits is arithmetic. Knowing *what value*
   ends up there is not needed for repointing and is not attempted.
 - On the Game Boy the current ROM bank is runtime state, set by a store to a
@@ -1131,6 +1132,51 @@ now the main intended feature of the recompile step, and the in-place rule for
 `replace` stays as the first level only. Nothing about it is built: no
 repoint architecture exists yet, and the earlier work spent its effort on the
 instruction set. Design it from the logical-address model above.
+
+### The one address type
+
+**Decided (2026-12-15, the choice delegated). Not built.** An address is
+three facts and nothing else:
+
+| Fact | Is | Examples |
+|---|---|---|
+| space | whose numbering the number is in | `psx`, `psx.vram`, `snes`, `SCUS_942.28` |
+| bank | what is switched or loaded in there, if the number does not say | an overlay's name, a Game Boy ROM bank. Usually none |
+| offset | the number as that space writes it | `0x80033C04`, `0x808000` |
+
+- **The number is the one a person sees** in a disassembler. A bank that is
+  already in the number (the SNES's) is not taken out of it. A machine's
+  main bus is named for the machine, and a file is a space of its own, so a
+  position in a file is an address too.
+- **An overlay is a bank.** PS1 games load different code at one address,
+  which is the same problem as a switched ROM bank and gets the same answer.
+- **Equal and same place are two questions.** Addresses are equal when all
+  three facts are. Whether two reach the same place is asked of the
+  machine's address space object, which knows the mirrors: `0x80033C04`,
+  `0xA0033C04` and `0x00033C04` are one place on the PS1. Map lookup,
+  overlap and "is this free" ask about the place. Encoding and printing keep
+  the number as written, because the segment means something (cached or
+  not, and whether a jump reaches).
+- **A bare number in a file is accepted as pasted.** It is on the main bus
+  unless its entry says otherwise. On the PS1 one below 2 MB is taken to be
+  an emulator's RAM offset and becomes its usual `0x80...` address. This is
+  for numbers in files only. A number in code is never changed.
+- **Files and memory convert through what is loaded.** The executable's
+  header gives its mapping and an overlay's declaration gives that
+  overlay's. An address with no place in any file (`.bss`) says so.
+- **A bare number in code is bound from where it is used.** Inside an
+  overlay's own range it is that overlay. Outside every declared overlay it
+  is what is always loaded. Anything else is left unbound and reported,
+  even if only one overlay is known there, as others may not be known yet.
+  It still encodes to the same number. Only moving it needs the answer.
+- **Operands hold whole addresses.** A branch or jump is written with its
+  target (a label, a name, or the full number), never with the offset or
+  the 26 bits in the word.
+- **A range** has one space and one bank, a start and an exclusive end, and
+  does not cross a segment.
+
+The middle passes addresses along without looking inside them. Each
+processor's and machine's package supplies the questions above.
 
 ## Jumps whose target is not in the instruction
 

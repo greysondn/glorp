@@ -19,7 +19,6 @@ delete it here. When this page is empty, delete the page.
 | Hole | Why it matters | Needed by |
 |---|---|---|
 | Identity of the input image | every address is wrong on another revision, and `original` values rest on it; functions have no `versions` | M3 |
-| One address type (space, bank, offset) | files use bare integers, PS1 addresses have three segments (KUSEG, KSEG0, KSEG1), translation has two machines at once, and a data node's source range is bare integers | M2 |
 | Output | no patch format, checksum fix-up, ROM growth or bank allocation | M3 |
 | How a person runs it | no project file, command or order of loading | M3 |
 | Data references | moving code misses pointers held in data, which the graph never sees | M6 |

@@ -185,6 +185,9 @@ def wait_for_pad():
   `data("bytes", 0x10, source(0x100, 0x110))` for a range of their copy,
   its end exclusive. The length is bytes in the whole run. Whether values
   fit that format and length is the encoder's check.
+- **A source range is in its function's own space and bank.** One that is
+  not says where, after the numbers: `source(0x100, 0x110, "gb", "5")`.
+  (Decided. The parser takes only the two numbers so far.)
 - **Bytes from a game are never printed into anything shared.** A data node
   from a game prints as a source range.
 - **Numbers** print as they were written. One that never was written prints
