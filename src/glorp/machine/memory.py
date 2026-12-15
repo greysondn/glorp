@@ -69,12 +69,14 @@ class MemoryMap:
             ValueError: when two regions overlap, or a region ends before it
                         starts
         """
+        # Keep the regions in address order, which the overlap check needs.
         self.name:str = name
         self.regions:list[MemoryRegion] = sorted(
             regions,
             key=_region_start,
         )
 
+        # Refuse a map that could give one address two answers.
         previous_end:int = -1
 
         for region in self.regions:
@@ -105,10 +107,12 @@ class MemoryMap:
         """
         ret:MemoryRegion|None = None
 
+        # Find the one region that holds the address.
         for region in self.regions:
             if ((region["start"] <= address) and (address <= region["end"])):
                 ret = region
 
+        # An address outside every region is the caller's mistake.
         if (ret is None):
             raise ValueError(
                 f"{self.name}: nothing is mapped at {address:#x}"

@@ -555,6 +555,7 @@ class SnesSystemRam:
             first_bank: the first bank to mirror
             last_bank: the last bank to mirror
         """
+        # Pair each byte with the same one 0x80 banks up, as ROM shows twice.
         for byte_address in range(first_address, 0xFFFF + 1):
             for bank_offset in range(first_bank, last_bank + 1):
                 left_address:int = (BANK_SIZE * bank_offset) + byte_address

@@ -194,6 +194,7 @@ def test_mbc5_switches_the_rom_bank_at_0x2000() -> None:
     Checks that MBC5's ROM bank write window is 0x2000 to 0x2FFF, the
     address games write bank numbers to.
     """
+    # The second window is the low bits of the bank number.
     windows:list[gbc.mappers.MapperRegister] = gbc.mappers.MBC5["registers"]
 
     assert (windows[1]["start"] == 0x2000)

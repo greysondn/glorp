@@ -19,11 +19,13 @@ def test_overlapping_regions_are_refused() -> None:
     """
     Checks that a map whose regions overlap cannot be built.
     """
+    # Build two regions that share an address.
     regions:list[machine.memory.MemoryRegion] = [
         {"name": "a", "start": 0, "end": 10, "kind": RegionKind.RAM},
         {"name": "b", "start": 10, "end": 20, "kind": RegionKind.RAM},
     ]
 
+    # The map has to be refused.
     with pytest.raises(ValueError):
         MemoryMap("bad", regions)
 
@@ -32,10 +34,12 @@ def test_a_region_cannot_end_before_it_starts() -> None:
     """
     Checks that a backwards region cannot be built.
     """
+    # Build one region that runs backwards.
     regions:list[machine.memory.MemoryRegion] = [
         {"name": "a", "start": 10, "end": 5, "kind": RegionKind.RAM},
     ]
 
+    # It has to be refused.
     with pytest.raises(ValueError):
         MemoryMap("bad", regions)
 

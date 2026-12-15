@@ -220,6 +220,7 @@ def _is_cartridge_ram(bank:int, offset:int, layout:MapLayout) -> bool:
     """
     ret:bool = False
 
+    # Each layout puts the battery RAM in a window of its own.
     match layout:
         case MapLayout.LOROM:
             ret = (
