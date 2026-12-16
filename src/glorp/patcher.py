@@ -33,6 +33,7 @@ from glorp.contract import (
     InstructionSet,
     Read,
 )
+from glorp.lexparse.ast import ASTInstruction
 from glorp.project import (
     Patch,
     Project,
@@ -481,6 +482,7 @@ class Patcher:
         outcome:str = UNCHANGED
 
         if (not self._is_already(record, code)):
+            self._check_offsets_kept(function, placed, code)
             self._check_unwritten(record)
             self._check_not_entered(patch, function, span)
             self._check_jumps_out(patch, _jumps_in_body(
@@ -510,6 +512,140 @@ class Patcher:
         ret:tuple[str, str|None] = (outcome, grade)
 
         return ret
+
+    def _check_offsets_kept(
+        self,
+        function:entries.Function,
+        placed:layout.Placement,
+        code:bytes,
+    ) -> None:
+        """
+        Refuse a body whose indirect jumps may land where code moved.
+
+        A jump through a register goes where its table, or the code before
+        it, says. Those places are the user's copy's, so the instruction
+        there has to be where it was. Moving them with the body is M6's.
+
+        Args:
+            function: what is replaced
+            placed: the body, laid out
+            code: its bytes, fill and all
+
+        Raises:
+            ValueError: when such a place moved or changed
+        """
+        extent:AddressRange = function["found"]
+        lengths:dict[Address, int] = {}
+        is_indirect:bool = False
+
+        # Find where its instructions start, and whether one is indirect.
+        for statement in placed.statements:
+            node:object = statement["node"]
+
+            if (
+                (isinstance(node, ASTInstruction)) and
+                (statement["length"] > 0)
+            ):
+                lengths[statement["address"]] = statement["length"]
+
+                if (self._isa.is_indirect_jump(node)):
+                    is_indirect = True
+
+        if (is_indirect):
+            targets:list[Address]|None = self._own_table_targets(function)
+            original:bytes|None = self._original.read(extent)
+
+            if (original is None):
+                raise LookupError(f"{extent} of the user's copy cannot be read")
+
+            if (targets is None):
+                if (code[:len(original)] != original):
+                    raise ValueError(
+                        f"{function['where']} jumps through a register to " +
+                        "places nobody said, and the body changes its code, " +
+                        "so where that lands may have moved. Say its targets " +
+                        "with a jump_table it owns, or keep the code as it was"
+                    )
+            else:
+                for target in targets:
+                    self._check_target_kept(
+                        function,
+                        target,
+                        lengths,
+                        code,
+                        original,
+                    )
+
+    def _own_table_targets(
+        self,
+        function:entries.Function,
+    ) -> list[Address]|None:
+        """
+        Read where the jump tables a function owns point, inside it.
+
+        Args:
+            function: the function
+
+        Returns:
+            each target in its extent, or None when it owns no table
+
+        Raises:
+            LookupError: when a table cannot be read
+        """
+        ret:list[Address]|None = None
+        extent:AddressRange = function["found"]
+
+        for table in self._project.annotations:
+            if (
+                (table["kind"] == "jump_table") and
+                (table["owner"] == function["symbol"])
+            ):
+                held:bytes|None = self._current.read(table["span"])
+
+                if (held is None):
+                    raise LookupError(f"{table['where']} cannot be read")
+
+                if (ret is None):
+                    ret = []
+
+                for target in self._pointed_at(held):
+                    if (extent.contains(target)):
+                        ret.append(target)
+
+        return ret
+
+    def _check_target_kept(
+        self,
+        function:entries.Function,
+        target:Address,
+        lengths:Mapping[Address, int],
+        code:bytes,
+        original:bytes,
+    ) -> None:
+        """
+        Refuse a body that does not have a table's target where it was.
+
+        Args:
+            function: what is replaced
+            target: where the table points
+            lengths: each of the body's instructions, by where it starts
+            code: the body's bytes
+            original: the function's bytes in the user's copy
+
+        Raises:
+            ValueError: when the same instruction is not there
+        """
+        start:int = target.offset - function["found"].start.offset
+        length:int = lengths.get(target, 0)
+        now:bytes = code[start:start + length]
+
+        if ((length == 0) or (now != original[start:start + length])):
+            raise ValueError(
+                f"{function['where']}'s jump table points to {target}, and " +
+                "the body does not have the same instruction there, so a " +
+                "jump through the table would land elsewhere. Moving what " +
+                "a table points to is not built yet"
+            )
 
     def _check_room(
         self,
@@ -931,16 +1067,7 @@ class Patcher:
         """
         ret:list[Candidate] = []
 
-        # The whole game is looked through once, then only what changed.
-        if (self._jumps is None):
-            spans:list[AddressRange] = []
-
-            for segment in self._state.segments:
-                spans.append(segment["span"])
-
-            self._jumps = self._isa.direct_targets(spans, self._original.read)
-
-        for source, target in self._jumps:
+        for source, target in self._original_jumps():
             if (_enters(source, target, span)):
                 if (not self._is_written(source)):
                     found:jumps.Found = self._known_code().found_at(source)
@@ -1012,6 +1139,54 @@ class Patcher:
                 (written["span"].contains(address))
             ):
                 ret = True
+
+        return ret
+
+    def _original_jumps(self) -> list[tuple[Address, Address]]:
+        """
+        List what is or may be a jump in the user's copy.
+
+        Returns:
+            each one's address and where it goes
+        """
+        # The whole game is looked through once, then only what changed.
+        if (self._jumps is None):
+            spans:list[AddressRange] = []
+
+            for segment in self._state.segments:
+                spans.append(segment["span"])
+
+            self._jumps = self._isa.direct_targets(spans, self._original.read)
+
+        ret:list[tuple[Address, Address]] = self._jumps
+
+        return ret
+
+    def _ways_in(self, written:Written) -> list[AddressRange]:
+        """
+        List the jumps and calls of the game's own code into what is
+        replaced, each with the slot after it.
+
+        Callers that a patch wrote are checked with what they wrote.
+
+        Args:
+            written: what is replaced
+
+        Returns:
+            each, as a run of two instructions' room
+        """
+        ret:list[AddressRange] = []
+        places:set[Address] = set(written["entered"])
+        places.add(written["span"].start)
+        room:int = 2 * self._isa.alignment
+
+        for source, target in self._original_jumps():
+            if (
+                (target in places) and
+                (not written["span"].contains(source)) and
+                (not self._is_written(source))
+            ):
+                ret.append(AddressRange(source, source.offset + room))
 
         return ret
 
@@ -1270,12 +1445,15 @@ class Patcher:
         for number, written in enumerate(self._state.written):
             if ((written["kind"] == FUNCTION) and
                 (number not in self._checked)):
+                ways_in:list[AddressRange] = self._ways_in(written)
+
+                # A caller's last slot runs just before the new first word.
                 for problem in layout.new_problems(
                     self._isa,
-                    written["runs"],
+                    written["runs"] + ways_in,
                     written["entered"],
                     functools.partial(self._read_for, number),
-                    written["was"],
+                    written["was"] + ways_in,
                     self._original.read,
                 ):
                     faults.append(f"{written['patch']}: {problem['message']}")

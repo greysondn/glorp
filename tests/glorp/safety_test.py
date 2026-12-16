@@ -18,6 +18,7 @@ from .cli_test import (
     REPLACE,
     SET_STATE,
 )
+from .cli_test import run as cli_test_run
 
 from glorp import cli
 
@@ -549,3 +550,204 @@ def test_initial_program_counter_is_a_known_entry(
     )
 
     assert ("initial program counter enters" in found)
+
+THROUGH:str = """
+def through():
+    asm.jr(reg.v0)
+    asm.sll(reg.zero, reg.zero, 0)
+    asm.addiu(reg.v0, reg.zero, 1)
+    asm.jr(reg.ra)
+    asm.sll(reg.zero, reg.zero, 0)
+    asm.sll(reg.zero, reg.zero, 0)
+    asm.sll(reg.zero, reg.zero, 0)
+    asm.sll(reg.zero, reg.zero, 0)
+"""
+"""
+A function that jumps through v0, to the addiu as its table says.
+"""
+
+THROUGH_MAP:str = """
+meta:
+    game: made up
+    platform: psx
+    versions:
+        usa:
+            files:
+                main: {sha1}
+functions:
+    -   name: through
+        namespace: main
+        address: 0x80100000
+        length: 0x20
+{table}
+"""
+"""
+Its map, with or without the table.
+"""
+
+OWNED_TABLE:str = (
+    "annotations:\n" +
+    "    - {address: 0x80100040, kind: jump_table, count: 1, " +
+    "owner: 'main::through'}\n"
+)
+"""
+The table through owns, which points at its addiu.
+"""
+
+CALLER:str = """
+def game():
+    asm.jal(0x80100010)
+    asm.lw(reg.a0, offset(0, reg.a1))
+    asm.jr(reg.ra)
+    asm.sll(reg.zero, reg.zero, 0)
+    asm.sll(reg.zero, reg.zero, 0)
+    asm.addu(reg.v0, reg.a0, reg.zero)
+    asm.jr(reg.ra)
+    asm.sll(reg.zero, reg.zero, 0)
+"""
+"""
+First calls second with a load in the call's slot. Second waits a word.
+"""
+
+
+def through_game(folder:pathlib.Path, table:str, bodies:str) -> pathlib.Path:
+    """
+    Write the game whose function jumps through a register.
+
+    Args:
+        folder: where
+        table: the map's annotations, or nothing
+        bodies: the bodies
+
+    Returns:
+        the game's file
+    """
+    data:bytearray = bytearray(made_up.executable(THROUGH))
+    data[0x840:0x844] = (0x80100008).to_bytes(4, "little")
+    ret:pathlib.Path = folder / "GAME.EXE"
+
+    ret.write_bytes(data)
+    (folder / "game.yaml").write_text(
+        THROUGH_MAP.format(sha1=glorp.image.checksum(data), table=table),
+        encoding="utf-8",
+    )
+    (folder / "better.glorp").write_text(bodies, encoding="utf-8")
+
+    return ret
+
+@pytest.mark.parametrize("table, inserted, message", [
+    (OWNED_TABLE, "    asm.addiu(reg.v0, reg.zero, 9)\n", "jump table points"),
+    ("", "    asm.addiu(reg.v0, reg.zero, 9)\n", "places nobody said"),
+    ("", "", None),
+])
+def test_edited_body_keeps_what_it_jumps_through_to(
+    tmp_path:pathlib.Path,
+    capsys:pytest.CaptureFixture[str],
+    table:str,
+    inserted:str,
+    message:str|None,
+) -> None:
+    """
+    S6: an instruction a jump through a register reaches may not move.
+
+    Args:
+        tmp_path: a folder
+        capsys: what captures the command's output
+        table: the map's annotations
+        inserted: what the body puts before the table's target
+        message: what the refusal says, or None when it applies
+    """
+    body:str = THROUGH.replace("through", "edited").replace(
+        "    asm.addiu(reg.v0, reg.zero, 1)\n",
+        inserted + "    asm.addiu(reg.v0, reg.zero, 1)\n",
+    )
+
+    # What is inserted takes the room of the last word of padding.
+    if (inserted != ""):
+        body = body[:body.rindex("    asm.sll")]
+
+    game:pathlib.Path = through_game(tmp_path, table, body)
+    plan:pathlib.Path = made_up.patch_file(
+        tmp_path,
+        "a.yaml",
+        "    - {name: edited, what: 'main::through', to: 'main::edited'}\n",
+    )
+    out:pathlib.Path = tmp_path / "out"
+
+    if (message is None):
+        assert (cli_test_run("apply", plan, "-g", game, "-o", out) == 0)
+    else:
+        assert (message in failed(capsys, "apply", plan, "-g", game, "-o", out))
+
+def test_body_after_the_target_may_change(tmp_path:pathlib.Path) -> None:
+    """
+    S6: the table's target kept, what no jump reaches may change.
+    """
+    body:str = THROUGH.replace("through", "edited").replace(
+        "    asm.jr(reg.ra)\n    asm.sll(reg.zero, reg.zero, 0)\n" +
+        "    asm.sll(reg.zero, reg.zero, 0)\n",
+        "    asm.jr(reg.ra)\n    asm.sll(reg.zero, reg.zero, 0)\n" +
+        "    asm.addiu(reg.v0, reg.zero, 2)\n",
+    )
+    game:pathlib.Path = through_game(tmp_path, OWNED_TABLE, body)
+    plan:pathlib.Path = made_up.patch_file(
+        tmp_path,
+        "a.yaml",
+        "    - {name: edited, what: 'main::through', to: 'main::edited'}\n",
+    )
+
+    assert (cli_test_run(
+        "apply", plan, "-g", game, "-o", tmp_path / "out",
+    ) == 0)
+
+@pytest.mark.parametrize("first, message", [
+    ("    asm.addu(reg.v0, reg.a0, reg.zero)\n", "load"),
+    ("    asm.sll(reg.zero, reg.zero, 0)\n", None),
+])
+def test_caller_load_delay_reaches_the_new_body(
+    tmp_path:pathlib.Path,
+    capsys:pytest.CaptureFixture[str],
+    first:str,
+    message:str|None,
+) -> None:
+    """
+    S7: a load in a caller's last slot is not ready for the first word.
+
+    Args:
+        tmp_path: a folder
+        capsys: what captures the command's output
+        first: the new body's first instruction
+        message: what the refusal says, or None when it applies
+    """
+    data:bytes = made_up.executable(CALLER)
+    game:pathlib.Path = tmp_path / "GAME.EXE"
+    game.write_bytes(data)
+    (tmp_path / "game.yaml").write_text(
+        made_up.MAP.format(
+            sha1=glorp.image.checksum(data),
+            grade="unreached",
+            extra="",
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "better.glorp").write_text(
+        "def eager():\n" +
+        first +
+        "    asm.addu(reg.v0, reg.a0, reg.zero)\n" +
+        "    asm.jr(reg.ra)\n" +
+        "    asm.sll(reg.zero, reg.zero, 0)\n",
+        encoding="utf-8",
+    )
+    plan:pathlib.Path = made_up.patch_file(
+        tmp_path,
+        "a.yaml",
+        "    - {name: eager, what: 'main::second', to: 'main::eager'}\n",
+    )
+    out:pathlib.Path = tmp_path / "out"
+
+    if (message is None):
+        assert (cli_test_run("apply", plan, "-g", game, "-o", out) == 0)
+    else:
+        assert (message in failed(
+            capsys, "apply", plan, "-g", game, "-o", out,
+        ).lower())
