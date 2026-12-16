@@ -50,6 +50,7 @@ META_KEYS:tuple[str, ...] = (
     "banks",
     "defaults",
     "game",
+    "images",
     "load_extra",
     "platform",
     "regions",
@@ -114,6 +115,7 @@ class Loader:
         self.releases:dict[str, dict[str, str]] = {}
         self.defaults:dict[str, Any] = {}
         self.banks:list[Entry] = []
+        self.images:list[Entry] = []
         self.free:list[Entry] = []
         self.labeled:list[Entry] = []
         self.load_extra:list[Entry] = []
@@ -234,6 +236,7 @@ class Loader:
             )
 
         self.banks.extend(_entries(meta.get("banks"), f"{where}, banks"))
+        self.images.extend(_entries(meta.get("images"), f"{where}, images"))
         self.load_extra.extend(
             _entries(meta.get("load_extra"), f"{where}, load_extra")
         )

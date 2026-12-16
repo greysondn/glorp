@@ -235,12 +235,12 @@ class Coverage:
 
             if (
                 (reached is not None) and
-                (self._matters(reached, watched))
+                (self._matters(reached, watched, here.bank))
             ):
                 target:Address|None = None
 
                 if (reached.kind == accesses.DIRECT):
-                    target = self._platform.address(reached.target)
+                    target = self._target_of(reached.target, here.bank)
 
                 found.append(Finding(
                     address=here,
@@ -250,10 +250,34 @@ class Coverage:
                     mnemonic=definition.mnemonic,
                 ))
 
+    def _target_of(self, number:int, bank:str|None) -> Address:
+        """
+        Place what code in an image reaches, in that image where it loads.
+
+        Args:
+            number: the address reached, on the bus
+            bank: the image the code is in, or None
+
+        Returns:
+            the address in the image's bank where the image loads it, else
+            in none, as memory that is not the image's is everyone's
+        """
+        ret:Address = self._platform.address(number)
+
+        if (bank is not None):
+            banked:Address = self._platform.address(number, bank=bank)
+
+            for span in self._look_in:
+                if (span.contains(banked)):
+                    ret = banked
+
+        return ret
+
     def _matters(
         self,
         reached:accesses.Access,
         watched:Sequence[Watched],
+        bank:str|None,
     ) -> bool:
         """
         Say whether an access is to be found.
@@ -261,6 +285,7 @@ class Coverage:
         Args:
             reached: the access
             watched: the ranges
+            bank: the image the code is in, or None
 
         Returns:
             True when it is in a watched range, or cannot be judged
@@ -269,16 +294,16 @@ class Coverage:
 
         match reached.kind:
             case accesses.DIRECT:
-                target:Address = self._platform.address(reached.target)
+                target:Address = self._target_of(reached.target, bank)
 
                 for each in watched:
                     if (each["span"].contains(target)):
                         ret = True
             case accesses.MOVE:
-                for bank in reached.banks:
+                for moved in reached.banks:
                     banked:AddressRange = AddressRange(
-                        self._platform.address(bank << 16),
-                        (bank << 16) + accesses.BANK_BYTES,
+                        self._target_of(moved << 16, bank),
+                        (moved << 16) + accesses.BANK_BYTES,
                     )
 
                     for each in watched:

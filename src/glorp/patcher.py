@@ -181,6 +181,19 @@ class State:
             for sha1, data in current.items():
                 self.current[sha1] = bytearray(data)
 
+    def add(self, sha1:str, data:bytes) -> None:
+        """
+        Take a file that was not given, as an image that is made.
+
+        Args:
+            sha1: its checksum
+            data: its bytes, as made
+        """
+        originals:dict[str, bytes] = dict(self.originals)
+        originals[sha1] = data
+        self.originals = originals
+        self.current[sha1] = bytearray(data)
+
     def copy(self) -> "State":
         """
         Make one that can be changed without changing this.
@@ -226,6 +239,11 @@ class Patcher:
             self._settings.update(settings)
 
         self._state:State = state.copy()
+
+        # An image that is made starts as made, in the first build it is in.
+        for sha1, data in project.made.items():
+            if (sha1 not in self._state.current):
+                self._state.add(sha1, data)
 
         image.add_segments(self._state.segments, project.segments)
 
@@ -1087,8 +1105,11 @@ class Patcher:
                 ret.append((annotation["span"].start, annotation["where"]))
 
         # The header's entries are known by definition.
-        for data in self._state.current.values():
-            ret.extend(self._project.platform.entries(bytes(data)))
+        for sha1, data in self._state.current.items():
+            ret.extend(self._project.platform.entries(
+                bytes(data),
+                self._project.bank_of(sha1),
+            ))
 
         return ret
 

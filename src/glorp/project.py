@@ -71,6 +71,24 @@ BANK_KEYS:tuple[str, ...] = (
 A bank's keys.
 """
 
+IMAGE_KEYS:tuple[str, ...] = (
+    "file",
+    "made",
+    "name",
+)
+"""
+An image's keys: its name, and the file it is or how it is made.
+"""
+
+MADE_KEYS:tuple[str, ...] = (
+    "fill",
+    "layout",
+    "size",
+)
+"""
+The keys of an image that is made and not given.
+"""
+
 OLD_PATCH:str = (
     "this is the older shape of patch. Write what: <a name in the map>, " +
     "to: <its value>, and when: <a condition>"
@@ -155,7 +173,10 @@ class Project:
         self.banks:dict[str, AddressRange] = {}
         self.segments:list[image.Segment] = []
         self.settings:dict[str, int] = dict(loader.settings)
-        self._originals:Mapping[str, bytes] = originals
+        self.images:dict[str, str] = {}
+        self.made:dict[str, bytes] = {}
+        self._image_of:dict[str, str] = {}
+        self._layouts:dict[str, str] = {}
         self._symbol_owner:dict[str, str] = {}
         self._reader:entries.Reader = entries.Reader(
             platform,
@@ -166,7 +187,10 @@ class Project:
         self._files:dict[str, str] = loader.releases[release]
 
         self._check_extras(loader.load_extra)
-        self._take_loaded(originals)
+        self._take_images(loader.images)
+        self._originals:dict[str, bytes] = dict(originals)
+        self._originals.update(self.made)
+        self._take_loaded(self._originals)
         self._take_banks(loader.banks)
         self._take_entries(loader)
         self._check_places()
@@ -188,7 +212,10 @@ class Project:
             self.entry_states,
         )
 
-        self.original:image.Image = image.Image(originals, self.segments)
+        self.original:image.Image = image.Image(
+            self._originals,
+            self.segments,
+        )
         self._warn_of_code_as_values()
 
     def function_named(self, word:str) -> entries.Function:
@@ -264,18 +291,133 @@ class Project:
                     f"{fields.shown(entry['value'])} yet"
                 )
 
-    def _take_loaded(self, originals:Mapping[str, bytes]) -> None:
+    def bank_of(self, sha1:str) -> str|None:
         """
-        Place the files that say where they load.
+        Say which image a file is, as the bank its addresses are in.
 
         Args:
-            originals: the files given
+            sha1: the file's checksum
+
+        Returns:
+            the image's name, or None when the file is no image
+        """
+        ret:str|None = self._image_of.get(sha1)
+
+        return ret
+
+    def _take_images(self, images:list[Entry]) -> None:
+        """
+        Read the images, each a bank of its own, and make those made.
+
+        Args:
+            images: meta's images
+
+        Raises:
+            ValueError: when one is misshapen or is there twice
+        """
+        for entry in images:
+            where:str = entry["where"]
+            block:dict[Any, Any] = fields.mapping(entry["value"], where)
+            fields.known_keys(block, IMAGE_KEYS, where)
+            name:str = fields.text(fields.needed(block, "name", where), where)
+            sha1:str = ""
+
+            if (name in self.images):
+                raise ValueError(f"{where}: there are two images {name}")
+
+            if (("file" in block) == ("made" in block)):
+                raise ValueError(
+                    f"{where}: an image is a file (file: its key in meta's " +
+                    "versions) or is made (made: its size, fill and " +
+                    "layout), and is one of the two"
+                )
+
+            if ("file" in block):
+                key:str = fields.text(block["file"], f"{where}, file")
+
+                if (key not in self._files):
+                    raise ValueError(
+                        f"{where}: {self.release} has no file {key!r} in " +
+                        "meta's versions"
+                    )
+
+                sha1 = self._files[key]
+            else:
+                sha1 = self._make(block["made"], name, f"{where}, made")
+
+            if (sha1 in self._image_of):
+                raise ValueError(
+                    f"{where}: {self._image_of[sha1]} is that file already"
+                )
+
+            self.images[name] = sha1
+            self._image_of[sha1] = name
+
+    def _make(self, value:Any, name:str, where:str) -> str:
+        """
+        Make an image that is not given: all one byte, of a size.
+
+        Args:
+            value: what was written
+            name: the image's name
+            where: where it was written
+
+        Returns:
+            the made bytes' checksum
+
+        Raises:
+            ValueError: when it is misshapen
+        """
+        block:dict[Any, Any] = fields.mapping(value, where)
+        fields.known_keys(block, MADE_KEYS, where)
+        size:int = fields.number(fields.needed(block, "size", where), where)
+        fill:int = fields.number(block.get("fill", 0), where)
+        layout:str = fields.text(
+            fields.needed(block, "layout", where),
+            where,
+        )
+
+        if (size <= 0):
+            raise ValueError(f"{where}: an image has at least one byte")
+
+        if ((fill < 0) or (fill > 0xFF)):
+            raise ValueError(f"{where}: a fill is one byte")
+
+        data:bytes = bytes([fill]) * size
+        ret:str = image.checksum(data)
+
+        # Two made alike are one file, which is refused by the caller.
+        self.made[ret] = data
+        self._layouts[name] = layout
+
+        return ret
+
+    def _take_loaded(self, originals:Mapping[str, bytes]) -> None:
+        """
+        Place the files that say where they load, images in their banks.
+
+        Args:
+            originals: the files given, and those made
         """
         loaded:list[image.Segment] = []
+        files:list[str] = list(self._files.values())
 
-        for sha1 in self._files.values():
+        for sha1 in self.made:
+            files.append(sha1)
+
+        for sha1 in files:
             if (sha1 in originals):
-                for position, span in self.platform.loaded(originals[sha1]):
+                bank:str|None = self._image_of.get(sha1)
+                layout:str|None = None
+
+                if (bank is not None):
+                    layout = self._layouts.get(bank)
+
+                for position, span in self.platform.loaded(
+                    originals[sha1],
+                    bank,
+                    layout,
+                ):
                     loaded.append(image.Segment(
                         sha1=sha1,
                         position=position,
@@ -305,7 +447,7 @@ class Project:
                     where,
                 )
 
-                if (name in self.banks):
+                if ((name in self.banks) or (name in self.images)):
                     raise ValueError(f"{where}: there are two banks {name}")
 
                 self.banks[name] = self._reader.bounded(block, where, name)
@@ -481,6 +623,19 @@ class Project:
                     "one), so it has to say its bank"
                 )
 
+        for segment in self.segments:
+            start:Address = segment["span"].start
+            shown:AddressRange = AddressRange(
+                Address(start.space, None, start.offset),
+                segment["span"].end,
+            )
+
+            if ((start.bank in self.images) and (span.overlaps(shown))):
+                raise ValueError(
+                    f"{where}: {span} is where the image {start.bank} " +
+                    f"loads, so it has to say bank: {start.bank}"
+                )
+
     def _check_banked(self, span:AddressRange, where:str) -> None:
         """
         Refuse what is not inside the bank it names.
@@ -494,13 +649,51 @@ class Project:
         """
         bank:str = str(span.start.bank)
 
-        if (bank not in self.banks):
+        if (bank in self.images):
+            self._check_in_image(span, where)
+        elif (bank not in self.banks):
             raise ValueError(f"{where}: there is no bank {bank!r} in meta")
+        else:
+            held:AddressRange = self.banks[bank]
 
-        held:AddressRange = self.banks[bank]
+            if ((not held.contains(span.start)) or (span.end > held.end)):
+                raise ValueError(f"{where}: {span} is not inside {held}")
 
-        if ((not held.contains(span.start)) or (span.end > held.end)):
-            raise ValueError(f"{where}: {span} is not inside {held}")
+    def _check_in_image(self, span:AddressRange, where:str) -> None:
+        """
+        Refuse what an image's bank names and the image does not load.
+
+        Args:
+            span: the range, in an image's bank
+            where: where it was written
+
+        Raises:
+            ValueError: when some of it is not loaded
+        """
+        reached:int = span.start.offset
+        found:bool = True
+
+        # Its runs may follow one another, so each is taken in turn.
+        while ((found) and (reached < span.end)):
+            found = False
+
+            for segment in self.segments:
+                held:AddressRange = segment["span"]
+                here:Address = Address(
+                    span.start.space,
+                    span.start.bank,
+                    reached,
+                )
+
+                if ((not found) and (held.contains(here))):
+                    reached = held.end
+                    found = True
+
+        if (not found):
+            raise ValueError(
+                f"{where}: {span} is not all in what the image " +
+                f"{span.start.bank} loads"
+            )
 
     def _check_free(self) -> None:
         """
