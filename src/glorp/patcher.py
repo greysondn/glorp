@@ -229,6 +229,22 @@ class State:
         return ret
 
 
+class Known:
+    """
+    What is learned of a project's originals, kept for the next build.
+
+    The originals do not change, so what was followed in them and what
+    the coverage gate said of them hold for every build over them.
+    """
+
+    def __init__(self) -> None:
+        """
+        Start knowing nothing.
+        """
+        self.graph:jumps.KnownCode|None = None
+        self.is_covered:bool = False
+
+
 def runs(state:State, sha1:str) -> list[Run]:
     """
     Give what a build wrote into one file, as runs of bytes.
@@ -278,6 +294,7 @@ class Patcher:
         project:Project,
         state:State,
         settings:Optional[Mapping[str, int]]=None,
+        known:Optional[Known]=None,
     ) -> None:
         """
         Get ready to apply a project.
@@ -286,6 +303,8 @@ class Patcher:
             project: the project
             state: what it goes over, which is not changed
             settings: values for this build, over the project's own
+            known: what an earlier build over the same project and
+                   originals learned, which this one adds to, or None
 
         Raises:
             ValueError: when the two disagree about what is where
@@ -325,6 +344,10 @@ class Patcher:
         # Known code is followed on the bytes as they are, again after any
         # write.
         self._graph:jumps.KnownCode|None = None
+        self._known:Known = Known()
+
+        if (known is not None):
+            self._known = known
 
         self._check_known_entries()
         self._check_coverage()
@@ -1070,7 +1093,9 @@ class Patcher:
                     # The rest say nothing to the gate.
                     pass
 
-        if ((len(watched) > 0) or (len(accounted) > 0)):
+        is_asked:bool = ((len(watched) > 0) or (len(accounted) > 0))
+
+        if ((is_asked) and (not self._known.is_covered)):
             look_in:list[AddressRange] = []
 
             for segment in self._state.segments:
@@ -1078,14 +1103,7 @@ class Patcher:
 
             found:list[coverage.Finding] = coverage.Coverage(
                 self._project.platform,
-                jumps.KnownCode(
-                    self._isa,
-                    self._original.read,
-                    self._project.functions,
-                    self._project.annotations,
-                    self._project.entry_states,
-                    self._known_entered(),
-                ),
+                self._original_code(),
                 self._original.read,
                 look_in,
                 data,
@@ -1110,6 +1128,8 @@ class Patcher:
                     "through pointers or unknown banks could not be " +
                     "judged: only a running game can clear those"
                 )
+
+            self._known.is_covered = True
 
     def _check_replaced(self) -> None:
         """
@@ -1187,7 +1207,10 @@ class Patcher:
         Returns:
             it
         """
-        if (self._graph is None):
+        # Nothing written, the bytes are the originals, which are known.
+        if ((self._graph is None) and (len(self._state.written) == 0)):
+            self._graph = self._original_code()
+        elif (self._graph is None):
             self._graph = jumps.KnownCode(
                 self._isa,
                 self._current.read,
@@ -1198,6 +1221,27 @@ class Patcher:
             )
 
         ret:jumps.KnownCode = self._graph
+
+        return ret
+
+    def _original_code(self) -> jumps.KnownCode:
+        """
+        Give the graph of known code in the originals, once per project.
+
+        Returns:
+            it
+        """
+        if (self._known.graph is None):
+            self._known.graph = jumps.KnownCode(
+                self._isa,
+                self._original.read,
+                self._project.functions,
+                self._project.annotations,
+                self._project.entry_states,
+                self._known_entered(),
+            )
+
+        ret:jumps.KnownCode = self._known.graph
 
         return ret
 
@@ -1760,8 +1804,25 @@ class Patcher:
         if ((record in self._state.written) and (held == code)):
             ret = UNCHANGED
         else:
+            # Before the first write the bytes are the originals, known.
+            if ((self._graph is None) and (len(self._state.written) == 0)):
+                self._graph = self._original_code()
+
+            # Asked before the bytes change, as the graph may read them.
+            is_code:bool = (
+                (self._graph is None) or
+                (self._graph.changes_code(record["span"]))
+            )
             data[place["start"]:place["end"]] = code
-            self._graph = None
+
+            # Bytes no known code is in change nothing followed, unless
+            # they say where code is entered.
+            if (
+                (is_code) or
+                (self._graph is None) or
+                (self._graph.roots() != frozenset(self._known_entered()))
+            ):
+                self._graph = None
 
             # A check that read any of this is no longer true.
             for word in self._file_words(place):

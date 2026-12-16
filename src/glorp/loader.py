@@ -7,8 +7,10 @@ docs/data-formats.md.
 """
 
 import pathlib
+from collections.abc import Mapping
 from typing import (
     Any,
+    Optional,
     TypedDict,
 )
 
@@ -26,6 +28,7 @@ FILE_KEYS:tuple[str, ...] = (
     "annotations",
     "bodies",
     "functions",
+    "imports",
     "include",
     "meta",
     "patches",
@@ -98,18 +101,31 @@ class Loader:
     Gathers a project: a data file and all that it includes.
     """
 
-    def __init__(self, path:pathlib.Path) -> None:
+    def __init__(
+        self,
+        path:pathlib.Path,
+        texts:Optional[Mapping[pathlib.Path, str]]=None,
+    ) -> None:
         """
-        Gather a project.
+        Gather a project, from files or from text held in memory.
 
         Args:
             path: the project's file
+            texts: files' text by their paths, read in place of what is on
+                   disk, or None to read only the disk. A path is as the
+                   project would find it, and is compared once resolved
 
         Raises:
             OSError: when a file cannot be read
             ValueError: when one is not shaped as a data file is
         """
         self.path:pathlib.Path = path
+        self._texts:dict[pathlib.Path, str] = {}
+
+        if (texts is not None):
+            for named, text in texts.items():
+                self._texts[pathlib.Path(named).resolve()] = text
+
         self.game:str = ""
         self.platform:str = ""
         self.releases:dict[str, dict[str, str]] = {}
@@ -122,6 +138,7 @@ class Loader:
         self.bodies:list[BodyFile] = []
         self.entries:dict[str, list[Entry]] = {}
         self.settings:dict[str, int] = {}
+        self.imports:list[Entry] = []
         self._seen:set[pathlib.Path] = set()
 
         for name in ENTRY_LISTS:
@@ -156,7 +173,10 @@ class Loader:
         if (real not in self._seen):
             self._seen.add(real)
             where:str = path.name
-            block:dict[Any, Any] = fields.mapping(_read_yaml(path), where)
+            block:dict[Any, Any] = fields.mapping(
+                _read_yaml(path, self.text_of(path)),
+                where,
+            )
             fields.known_keys(block, FILE_KEYS, where)
 
             # What is included is read first, so this file can build on it.
@@ -171,10 +191,73 @@ class Loader:
             self._take_bodies(path, block.get("bodies"), where)
             self._take_settings(block.get("settings"), f"{where}, settings")
 
+            for other in fields.listing(block.get("imports"), where):
+                self._take_imports(
+                    path.parent / fields.text(other, f"{where}, imports")
+                )
+
             for name in ENTRY_LISTS:
                 self.entries[name].extend(
                     _entries(block.get(name), f"{where}, {name}")
                 )
+
+    def text_of(self, path:pathlib.Path) -> str:
+        """
+        Read a file of the project, from memory if it was given there.
+
+        Args:
+            path: the file
+
+        Returns:
+            its text
+
+        Raises:
+            OSError: when it is not held and cannot be read
+        """
+        real:pathlib.Path = path.resolve()
+        ret:str = ""
+
+        if (real in self._texts):
+            ret = self._texts[real]
+        else:
+            ret = path.read_text(encoding=ENCODING)
+
+        return ret
+
+    def _take_imports(self, path:pathlib.Path) -> None:
+        """
+        Read a plain file of names, one to a line: a name, its address,
+        and the image it is in if it is in one. A # starts a comment.
+
+        Args:
+            path: the file
+
+        Raises:
+            ValueError: when a line is not shaped so
+        """
+        lines:list[str] = self.text_of(path).splitlines()
+
+        for number, line in enumerate(lines, start=1):
+            where:str = f"{path.name} line {number}"
+            words:list[str] = line.split("#", 1)[0].split()
+
+            if (len(words) > 0):
+                if ((len(words) < 2) or (len(words) > 3)):
+                    raise ValueError(
+                        f"{where}: a line is a name, an address and maybe " +
+                        "an image"
+                    )
+
+                held:dict[str, Any] = {
+                    "name": words[0],
+                    "address": fields.number(words[1], where),
+                    "bank": None,
+                }
+
+                if (len(words) == 3):
+                    held["bank"] = words[2]
+
+                self.imports.append(Entry(value=held, where=where))
 
     def _take_settings(self, value:Any, where:str) -> None:
         """
@@ -328,12 +411,13 @@ class Loader:
             if (body not in self.bodies):
                 self.bodies.append(body)
 
-def _read_yaml(path:pathlib.Path) -> Any:
+def _read_yaml(path:pathlib.Path, text:str) -> Any:
     """
     Read one file of YAML, building nothing but plain values.
 
     Args:
-        path: the file
+        path: the file, for a message
+        text: what is in it
 
     Returns:
         what is in it
@@ -346,7 +430,7 @@ def _read_yaml(path:pathlib.Path) -> Any:
 
     # The library's errors are not ValueErrors, and do not name the file.
     try:
-        ret = yaml.load(path.read_text(encoding=ENCODING))
+        ret = yaml.load(text)
     except YAMLError as error:
         raise ValueError(f"{path}: {error}") from error
 

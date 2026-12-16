@@ -35,7 +35,6 @@ from glorp.contract import (
 )
 from glorp.lexparse.ast import ASTFunctionDef
 from glorp.loader import (
-    ENCODING,
     Entry,
     Loader,
 )
@@ -240,6 +239,7 @@ class Project:
         self._check_free()
         self._take_bodies(loader)
         self._take_symbols()
+        self._take_imports(loader.imports)
         self._take_patches(loader.entries["patches"])
         self._bind_bodies()
         self.entry_states:dict[Address, dict[Any, Any]] = {}
@@ -333,6 +333,24 @@ class Project:
                     f"{entry['where']}: glorp has no definitions called " +
                     f"{fields.shown(entry['value'])} yet"
                 )
+
+    def files(self) -> dict[str, str]:
+        """
+        Name every file of the release and every image that is made.
+
+        Returns:
+            each one's checksum, by its image's name, or by its key in
+            meta's versions where it is no image
+        """
+        ret:dict[str, str] = {}
+
+        for key, sha1 in self._files.items():
+            ret[self._image_of.get(sha1, key)] = sha1
+
+        for name, sha1 in self.images.items():
+            ret[name] = sha1
+
+        return ret
 
     def bank_of(self, sha1:str) -> str|None:
         """
@@ -767,7 +785,7 @@ class Project:
         """
         for body_file in loader.bodies:
             path:str = body_file["path"].name
-            text:str = body_file["path"].read_text(encoding=ENCODING)
+            text:str = loader.text_of(body_file["path"])
 
             # The front end does not know which file it was given.
             try:
@@ -818,6 +836,35 @@ class Project:
                     function["found"].start,
                     function["where"],
                 )
+
+    def _take_imports(self, imports:list[Entry]) -> None:
+        """
+        Bind the names brought in from plain files.
+
+        Args:
+            imports: each name, its address and its image
+
+        Raises:
+            ValueError: when one is bound already, or is where an image
+                        loads and does not say which
+        """
+        for entry in imports:
+            held:dict[str, Any] = entry["value"]
+            where:str = entry["where"]
+            address:Address = self.platform.address(
+                held["address"],
+                bank=held["bank"],
+            )
+            span:AddressRange = AddressRange(address, address.offset + 1)
+
+            if (address.bank is None):
+                self._check_unbanked(span, where)
+            elif (address.bank in self.images):
+                self._check_in_image(span, where)
+            else:
+                self._check_banked(span, where)
+
+            self._claim(names.as_source(held["name"]), address, where)
 
     def _claim(self, symbol:str, address:Address, where:str) -> None:
         """
