@@ -23,10 +23,7 @@ from collections.abc import (
 from enum import Enum
 from typing import Any
 
-from glorp import (
-    entries,
-    flow,
-)
+from glorp import entries
 from glorp.address import (
     Address,
     AddressRange,
@@ -76,7 +73,7 @@ Effect = tuple[Any, ...]
 """
 What one step of following leaves in the graph, as a kind and its details:
 ("start", address), ("inside", address), ("sure", address),
-("loose", address) for a place whose way on is unsure, ("unsure", extent) and
+("flag",) for unsure code in no function, ("unsure", extent) and
 ("ref", source, target).
 """
 
@@ -85,6 +82,294 @@ Step = tuple[list[tuple[Address, tuple[Any, bool]]], list[Effect]]
 What following does at one place in one state: where it goes next, and the
 effects.
 """
+
+
+class Following:
+    """
+    What following the known code found, kept from one graph to the next.
+
+    Following settles the state at each place from every root, and what each
+    place leaves in the graph depends only on its settled state. When bytes
+    change, only the places that can be reached from the changed ones are
+    settled again, and the rest is kept. A change that would alter a place
+    outside them is not followed that way: everything is settled again.
+    """
+
+    def __init__(self) -> None:
+        """
+        Start with nothing followed.
+        """
+        self._given:dict[Address, Any] = {}
+        self.reset()
+
+    def reset(self) -> None:
+        """
+        Forget everything that was found.
+        """
+        self._states:dict[Address, Any] = {}
+        self._outs:dict[Address, list[tuple[Address, Any]]] = {}
+        self._preds:dict[Address, set[Address]] = {}
+        self._effects:dict[Address, list[Effect]] = {}
+        self.decoded:dict[Address, Any] = {}
+        self.starts:dict[Address, int] = {}
+        self.inside:dict[Address, int] = {}
+        self.sure:dict[Address, int] = {}
+        self.unsure:dict[AddressRange, int] = {}
+        self.loose:int = 0
+        self._refs:dict[Address, list[Address]] = {}
+        self._flat:list[tuple[Address, Address]]|None = None
+
+    def references(self) -> list[tuple[Address, Address]]:
+        """
+        List what the known instructions say outright that they go to.
+
+        Returns:
+            each instruction's address and where it goes
+        """
+        if (self._flat is None):
+            self._flat = [
+                (source, target)
+                for source, targets in self._refs.items()
+                for target in targets
+            ]
+
+        ret:list[tuple[Address, Address]] = list(self._flat)
+
+        return ret
+
+    def settle(
+        self,
+        starts:Mapping[Address, Any],
+        step:Callable[
+            [Address, Any],
+            tuple[list[tuple[Address, Any]], list[Effect], Any],
+        ],
+        join:Callable[[Any, Any], Any],
+        dirty:Collection[Address],
+    ) -> None:
+        """
+        Settle every place that is reached from the roots.
+
+        Args:
+            starts: each root and the state it is entered in
+            step: for a place and its state, says where it goes next in
+                  which states, what it leaves, and the state it was
+                  decoded in (None where nothing was)
+            join: keeps what two states agree on
+            dirty: the places whose steps may now differ, since the last
+                   time this was asked
+        """
+        if ((len(self._states) == 0) or (dict(starts) != self._given)):
+            self.reset()
+            self._given = dict(starts)
+            self._run(dict(starts), step, join, set(self._given))
+        else:
+            try:
+                self._again(step, join, dirty)
+            except _Unsettled:
+                self.reset()
+                self._run(dict(starts), step, join, set(self._given))
+
+    def _again(
+        self,
+        step:Callable[
+            [Address, Any],
+            tuple[list[tuple[Address, Any]], list[Effect], Any],
+        ],
+        join:Callable[[Any, Any], Any],
+        dirty:Collection[Address],
+    ) -> None:
+        """
+        Settle again what the changed places reach.
+
+        Args:
+            step: as for settle
+            join: as for settle
+            dirty: the places whose steps may now differ
+
+        Raises:
+            _Unsettled: when a place outside what they reach would change
+        """
+        cone:set[Address] = {
+            place
+            for place in dirty
+            if (place in self._states)
+        }
+        waiting:list[Address] = list(cone)
+
+        while (len(waiting) > 0):
+            here:Address = waiting.pop()
+
+            for target, _ in self._outs[here]:
+                if (target not in cone):
+                    cone.add(target)
+                    waiting.append(target)
+
+        # What arrives from outside, kept from the last time.
+        arrivals:list[tuple[Address, Any]] = []
+
+        for place in cone:
+            for before in self._preds.get(place, ()):
+                if (before not in cone):
+                    arrivals.extend(
+                        (target, state)
+                        for target, state in self._outs[before]
+                        if (target in cone)
+                    )
+
+        for place in cone:
+            self._drop(place)
+
+        fresh:dict[Address, Any] = {}
+
+        for root, state in self._given.items():
+            if (root in cone):
+                fresh[root] = state
+
+        for target, state in arrivals:
+            if (target in fresh):
+                fresh[target] = join(fresh[target], state)
+            else:
+                fresh[target] = state
+
+        self._run(fresh, step, join, set(fresh), strict=True)
+
+    def _run(
+        self,
+        arriving:dict[Address, Any],
+        step:Callable[
+            [Address, Any],
+            tuple[list[tuple[Address, Any]], list[Effect], Any],
+        ],
+        join:Callable[[Any, Any], Any],
+        added:set[Address],
+        strict:bool=False,
+    ) -> None:
+        """
+        Settle from places that are entered in states.
+
+        Args:
+            arriving: each place and the state it is entered in
+            step: as for settle
+            join: as for settle
+            added: the places that are not settled from before
+            strict: whether to refuse to change a place that was settled
+                    before
+
+        Raises:
+            _Unsettled: when strict and such a place would change
+        """
+        self._states.update(arriving)
+        waiting:list[Address] = list(arriving)
+
+        # A join only ever forgets, so this ends.
+        while (len(waiting) > 0):
+            here:Address = waiting.pop()
+            ways, effects, decoded = step(here, self._states[here])
+            self._drop_found(here)
+            self._outs[here] = ways
+            self._effects[here] = effects
+            self._take(here, effects)
+
+            if (decoded is not None):
+                self.decoded[here] = decoded
+
+            for target, state in ways:
+                self._preds.setdefault(target, set()).add(here)
+                held:Any = state
+
+                if (target in self._states):
+                    held = join(self._states[target], state)
+
+                is_new:bool = (target not in self._states)
+
+                if ((is_new) or (held != self._states[target])):
+                    if ((strict) and (not is_new) and (target not in added)):
+                        raise _Unsettled()
+
+                    self._states[target] = held
+                    added.add(target)
+                    waiting.append(target)
+
+    def _drop(self, place:Address) -> None:
+        """
+        Forget a place and what it left.
+
+        Args:
+            place: it
+        """
+        self._drop_found(place)
+
+        for target, _ in self._outs.pop(place, []):
+            if (target in self._preds):
+                self._preds[target].discard(place)
+
+        self._effects.pop(place, None)
+        self._states.pop(place, None)
+        self.decoded.pop(place, None)
+
+    def _drop_found(self, place:Address) -> None:
+        """
+        Take back what a place left in the graph.
+
+        Args:
+            place: it
+        """
+        for effect in self._effects.pop(place, []):
+            self._count(effect, -1)
+
+        if (place in self._refs):
+            del self._refs[place]
+            self._flat = None
+
+        self.decoded.pop(place, None)
+
+    def _take(self, place:Address, effects:list[Effect]) -> None:
+        """
+        Put what a place leaves in the graph.
+
+        Args:
+            place: it
+            effects: what it leaves
+        """
+        for effect in effects:
+            if (effect[0] == "ref"):
+                self._refs.setdefault(place, []).append(effect[2])
+                self._flat = None
+            else:
+                self._count(effect, 1)
+
+    def _count(self, effect:Effect, change:int) -> None:
+        """
+        Count one effect more or less.
+
+        Args:
+            effect: it
+            change: 1 or -1
+        """
+        kind:str = effect[0]
+
+        if (kind == "ref"):
+            pass
+        elif (kind == "flag"):
+            self.loose += change
+        else:
+            counts:dict[Any, int] = {
+                "start": self.starts,
+                "inside": self.inside,
+                "sure": self.sure,
+                "unsure": self.unsure,
+            }[kind]
+            counts[effect[1]] = counts.get(effect[1], 0) + change
+
+            if (counts[effect[1]] == 0):
+                del counts[effect[1]]
+
+
+class _Unsettled(Exception):
+    """
+    A change reaches a place that was settled and outside what was redone.
+    """
 
 
 class StepCache:
@@ -113,6 +398,8 @@ class StepCache:
         self._locate:Callable[[AddressRange], Any] = locate
         self._longest:int = longest
         self._steps:dict[tuple[Address, Any, bool], Step] = {}
+        self.following:Following = Following()
+        self.dirty:set[Address] = set()
         self._at:dict[tuple[str, int], list[tuple[Address, Any, bool]]] = {}
 
     def get(self, key:tuple[Address, Any, bool]) -> Step|None:
@@ -159,6 +446,7 @@ class StepCache:
             for offset in range(first, place["end"]):
                 for key in self._at.pop((place["sha1"], offset), []):
                     self._steps.pop(key, None)
+                    self.dirty.add(key[0])
 
 
 class KnownCode:
@@ -194,6 +482,11 @@ class KnownCode:
                    over bytes that change, or None
         """
         self._steps:StepCache|None = steps
+        self._following:Following = Following()
+
+        if (steps is not None):
+            self._following = steps.following
+
         self.varies:bool = lengths_vary(instruction_set)
         self._isa:Reader = instruction_set
         self._read:Read = read
@@ -211,7 +504,7 @@ class KnownCode:
         self._no_return:set[Address] = set()
         self._is_followed:bool = False
 
-        # What following finds.
+        # What following finds, as it was when it was followed.
         self._starts:set[Address] = set()
         self._inside:set[Address] = set()
         self._sure:set[Address] = set()
@@ -447,7 +740,21 @@ class KnownCode:
                         False,
                     )
 
-            flow.settled_from(starts, self._next_places, self._joined)
+            dirty:set[Address] = set()
+
+            if (self._steps is not None):
+                dirty = self._steps.dirty
+                self._steps.dirty = set()
+
+            found:Following = self._following
+            found.settle(starts, self._next_places, self._joined, dirty)
+            self._starts = set(found.starts)
+            self._inside = set(found.inside)
+            self._sure = set(found.sure)
+            self._unsure = set(found.unsure)
+            self._is_loose_unsure = (found.loose > 0)
+            self._references = found.references()
+            self._decoded_in = dict(found.decoded)
 
         self._is_followed = True
 
@@ -477,18 +784,18 @@ class KnownCode:
         self,
         here:Address,
         state:tuple[Any, bool],
-    ) -> list[tuple[Address, tuple[Any, bool]]]:
+    ) -> tuple[list[tuple[Address, tuple[Any, bool]]], list[Effect], Any]:
         """
-        Note what is at a place and say what is next after it.
+        Say what is next after a place, and what it leaves in the graph.
 
         Args:
             here: the place
             state: what reaches it, and whether every way passed a call
 
         Returns:
-            each next place, and the state that goes to it
+            each next place and the state that goes to it, what the place
+            leaves, and the state it was decoded in (None for data)
         """
-        ret:list[tuple[Address, tuple[Any, bool]]] = []
         past_data:Address|None = None
 
         if (here in self._past_data_memo):
@@ -500,8 +807,14 @@ class KnownCode:
 
             self._past_data_memo[here] = past_data
 
+        ret:tuple[
+            list[tuple[Address, tuple[Any, bool]]],
+            list[Effect],
+            Any,
+        ] = ([], [], None)
+
         if (past_data is not None):
-            ret.append((past_data, state))
+            ret = ([(past_data, state)], [], None)
         else:
             ret = self._after_instruction(here, state)
 
@@ -511,7 +824,7 @@ class KnownCode:
         self,
         here:Address,
         state:tuple[Any, bool],
-    ) -> list[tuple[Address, tuple[Any, bool]]]:
+    ) -> tuple[list[tuple[Address, tuple[Any, bool]]], list[Effect], Any]:
         """
         Note an instruction and say what is next after it.
 
@@ -520,8 +833,8 @@ class KnownCode:
             state: what reaches it, and whether every way passed a call
 
         Returns:
-            each next place, and the state that goes to it, or none
-            where it cannot be known what is there
+            each next place and the state that goes to it, what it leaves,
+            and the state it was decoded in
         """
         after, has_called = state
 
@@ -531,8 +844,6 @@ class KnownCode:
                 after,
             )
 
-        # The last time a place is decoded, every way to it is joined.
-        self._decoded_in[here] = after
         key:tuple[Address, Any, bool] = (here, after, has_called)
         step:Step|None = None
 
@@ -545,9 +856,7 @@ class KnownCode:
             if (self._steps is not None):
                 self._steps.keep(key, step)
 
-        self._apply(step[1])
-
-        return step[0]
+        return step[0], step[1], after
 
     def _step(self, here:Address, after:Any, has_called:bool) -> Step:
         """
@@ -566,7 +875,7 @@ class KnownCode:
         code:bytes|None = self._bytes_at(here)
 
         if (code is None):
-            effects.append(("loose", here))
+            effects.append(self._loose(here))
         else:
             # What cannot be read proves nothing, and is not guessed past.
             try:
@@ -590,31 +899,9 @@ class KnownCode:
                 ):
                     ways.append((place, (left, has_called)))
             except (LookupError, ValueError):
-                effects.append(("loose", here))
+                effects.append(self._loose(here))
 
         return ways, effects
-
-    def _apply(self, effects:list[Effect]) -> None:
-        """
-        Put what a step left in the graph.
-
-        Args:
-            effects: them, in order
-        """
-        for effect in effects:
-            match effect[0]:
-                case "start":
-                    self._starts.add(effect[1])
-                case "inside":
-                    self._inside.add(effect[1])
-                case "sure":
-                    self._sure.add(effect[1])
-                case "loose":
-                    self._mark_unsure(effect[1])
-                case "unsure":
-                    self._unsure.add(effect[1])
-                case _:
-                    self._references.append((effect[1], effect[2]))
 
     def _note(
         self,
@@ -646,7 +933,7 @@ class KnownCode:
             (self._isa.is_indirect_jump(node)) and
             (not self._is_tabled(here))
         ):
-            effects.append(("loose", here))
+            effects.append(self._loose(here))
 
     def _ways_on(
         self,
@@ -778,19 +1065,24 @@ class KnownCode:
 
         return ret
 
-    def _mark_unsure(self, address:Address) -> None:
+    def _loose(self, address:Address) -> Effect:
         """
-        Note that not every way on from a place could be followed.
+        Say what it leaves that not every way on from a place could be
+        followed.
 
         Args:
             address: the place
+
+        Returns:
+            that its function is unsure, or that code in no function is
         """
         extent:AddressRange|None = self._extent_of(address)
+        ret:Effect = ("flag",)
 
         if (extent is not None):
-            self._unsure.add(extent)
-        else:
-            self._is_loose_unsure = True
+            ret = ("unsure", extent)
+
+        return ret
 
     def _is_unsure(self, address:Address) -> bool:
         """
