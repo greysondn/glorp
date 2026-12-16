@@ -390,3 +390,39 @@ def test_the_gate_refuses_an_access_the_list_misses(
 
     with pytest.raises(ValueError, match="nothing accounts for it"):
         analysed(tmp_path, data).build(given={"stage": stage()})
+
+def test_a_write_over_the_copy_says_overwrite(
+    tmp_path:pathlib.Path,
+) -> None:
+    """
+    A build's bytes written over a table that the copy brought are refused
+    unless the patch says overwrite, and then they replace what was copied,
+    whatever the build gives.
+    """
+    data:bytes = source()
+    path:pathlib.Path = tmp_path / "transplant.yaml"
+    patch:str = (
+        "    -   name: table\n"
+        "        write: {to: {address: 0x808070, bank: target}, "
+        "value: table, length: 4}\n"
+    )
+
+    with pytest.raises(ValueError):
+        glorp.analysis.Analysis(
+            path,
+            [data],
+            texts={path: project_text(data) + patch},
+        ).build(given={"stage": stage(), "table": b"\x01\x02\x03\x04"})
+
+    analysis:Any = glorp.analysis.Analysis(
+        path,
+        [data],
+        texts={path: project_text(data) + patch + "        overwrite: true\n"},
+    )
+
+    for number in range(2):
+        runs:dict[str, Any] = analysis.build(
+            given={"stage": stage(), "table": bytes([number + 1]) * 4},
+        )
+
+        assert runs["target"][0].data[0x70:0x74] == bytes([number + 1]) * 4

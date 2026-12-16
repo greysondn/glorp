@@ -279,6 +279,90 @@ def test_load_without_its_setting_is_refused(
         value: start
     """)))
 
+@pytest.mark.parametrize("mnemonic, immediate, from_long", [
+    ("adc", 0x69, b"\x6f\x00\x20\x7e"),
+    ("and", 0x29, b"\x2f\x00\x20\x7e"),
+    ("cmp", 0xC9, b"\xcf\x00\x20\x7e"),
+    ("eor", 0x49, b"\x4f\x00\x20\x7e"),
+    ("ora", 0x09, b"\x0f\x00\x20\x7e"),
+    ("sbc", 0xE9, b"\xef\x00\x20\x7e"),
+])
+def test_load_takes_the_arithmetic_loads(
+    tmp_path:pathlib.Path,
+    mnemonic:str,
+    immediate:int,
+    from_long:bytes,
+) -> None:
+    """
+    An adc, and, cmp, eor, ora or sbc from a long address is the same
+    instruction of a number, with the immediate's opcode.
+
+    Args:
+        tmp_path: a folder
+        mnemonic: the instruction
+        immediate: the opcode of its form of a number
+        from_long: the bytes put in the game
+    """
+    data:bytes = graph_test.patched(SPARE, from_long)
+    image:bytes = applied(tmp_path, site("number", f"""
+        address: {SPARE:#x}
+        state: {{m: 1}}
+        expect: {mnemonic}
+        change: load
+        value: 7
+    """), data)
+    assert (at(image, SPARE, 4) == bytes((immediate, 7, 0xEA, 0xEA)))
+
+def test_load_changes_the_number_of_an_immediate(
+    tmp_path:pathlib.Path,
+) -> None:
+    """
+    An lda of a number becomes an lda of the build's number, in the width
+    it had.
+    """
+    data:bytes = graph_test.patched(SPARE, b"\xa9\x05")
+    image:bytes = applied(tmp_path, site("number", f"""
+        address: {SPARE:#x}
+        state: {{m: 1}}
+        expect: lda
+        change: load
+        value: start
+    """), data, settings="settings:\n    start: 0x2A\n")
+
+    assert (at(image, SPARE, 2) == b"\xa9\x2a")
+
+def test_load_of_an_immediate_has_to_fit(
+    tmp_path:pathlib.Path,
+    capsys:pytest.CaptureFixture[str],
+) -> None:
+    """
+    A number too wide for the immediate there is refused.
+    """
+    data:bytes = graph_test.patched(SPARE, b"\xa9\x05")
+
+    assert ("is not 1 bytes" in refused(tmp_path, capsys, site("number", f"""
+        address: {SPARE:#x}
+        state: {{m: 1}}
+        expect: lda
+        change: load
+        value: 0x123
+    """), data))
+
+def test_retarget_makes_a_call_a_jump(tmp_path:pathlib.Path) -> None:
+    """
+    A jsr becomes a jmp to another place in its bank, the same length.
+    """
+    data:bytes = graph_test.patched(SPARE, b"\x20\x00\x82")
+    image:bytes = applied(tmp_path, site("skip", f"""
+        address: {SPARE:#x}
+        expect: jsr
+        goes_to: {project_test.DOUBLED:#x}
+        change: retarget
+        to: 0x808400
+    """), data)
+
+    assert (at(image, SPARE, 3) == b"\x4c\x00\x84")
+
 def test_hook_names_its_way_back(tmp_path:pathlib.Path) -> None:
     """
     lda and pla become a jml, and a body can name where to come back.

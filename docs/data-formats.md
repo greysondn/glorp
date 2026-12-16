@@ -563,8 +563,10 @@ settings:
 
 - `change` is one of `no_op`, `return` (with `returns: rts` or `rtl`
   where no function's `convention` says), `retarget` (a `jmp` in its own
-  bank, `to`), `always` (a conditional branch becomes `bra`), `load`
-  (`lda`, `ldx` or `ldy` from an address becomes one of `value`), `hook`
+  bank goes to `to`, or a `jsr` becomes a `jmp` there, same length), `always` (a conditional branch becomes `bra`), `load`
+  (`lda`, `ldx`, `ldy`, `adc`, `and`, `cmp`, `eor`, `ora` or `sbc` from an
+  address becomes the same of the number `value`; the same of a number gets
+  the new number, in the width it had), `hook`
   (a `jml` to `to`), `call` (a `jsr` or `jsl` to `to`), `operand` (an
   absolute or long address becomes `to`, which the data bank in `state`
   must reach), `byte` (`byte` is the byte expected, `value` the new one,

@@ -351,6 +351,13 @@ NES and Game Boy sound drivers build to asar's bytes in
 assembled with asar, equals the bootstrap reference exactly, so that
 reference is not stale. The sound drivers' references were not checked again.
 
+**Update, 2026-12-16 (later): items 1 to 4 below are built.** `load` takes
+`adc`, `and`, `cmp`, `eor`, `ora` and `sbc`, and a load of a number (item 3)
+takes a new one in the width it had; `retarget` makes a `jsr` a `jmp`
+(item 2); and item 4 was already there: `overwrite: true` on a `write`
+patch over a copy is tested (`test_a_write_over_the_copy_says_overwrite`).
+Items 5 and 6 stand.
+
 What is left, by how sure it is:
 
 1. **Read, `sites.py`: `load` is only `lda`, `ldx` and `ldy`** (its `LOADS`).

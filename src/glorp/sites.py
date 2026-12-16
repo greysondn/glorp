@@ -71,9 +71,21 @@ NEEDS_TO:tuple[str, ...] = ("call", "hook", "operand", "retarget")
 The changes that name a place to go to or to name.
 """
 
-LOADS:dict[str, str] = {"lda": "m", "ldx": "x", "ldy": "x"}
+LOADS:dict[str, str] = {
+    "adc": "m",
+    "and": "m",
+    "cmp": "m",
+    "eor": "m",
+    "lda": "m",
+    "ldx": "x",
+    "ldy": "x",
+    "ora": "m",
+    "sbc": "m",
+}
 """
-What a load change takes, and the flag that says the number's width.
+What a load change takes, and the flag that says the number's width. They
+are the instructions that read an address and have a form that takes a
+number in its place.
 """
 
 RETURNS:tuple[str, ...] = ("rts", "rtl")
@@ -411,8 +423,8 @@ def _changed(
             ret = bytes((isa.registry.named("jml", "long").opcode,))
             ret += site["to"].offset.to_bytes(3, "little")
         case "retarget":
-            _single(site, taken, frozenset(("jmp",)), "jmp")
-            ret = _in_bank(site, first, "jumps")
+            _single(site, taken, frozenset(("jmp", "jsr")), "a jmp or jsr")
+            ret = _retarget(site, isa, first)
         case "call":
             _single(site, taken, frozenset(("jsr", "jsl")), "a call")
             ret = _call(site, first)
@@ -454,7 +466,8 @@ def _load(
     settings:Mapping[str, int],
 ) -> bytes:
     """
-    Make a load of a number where a load from an address was.
+    Make a load of a number where a load from an address was, or put
+    another number in a load of one.
 
     Args:
         site: the site
@@ -466,41 +479,83 @@ def _load(
         the new instruction
 
     Raises:
-        ValueError: when it is no load from an address, its width is not
-                    known, or the number does not fit
+        ValueError: when it is no load, its width is not known, or the
+                    number does not fit
     """
     where:str = site["where"]
     mnemonic:str = first.definition.mnemonic
 
     if (
         (mnemonic not in LOADS) or
-        (first.definition.takes not in (Takes.ABSOLUTE, Takes.LONG))
+        (first.definition.takes not in (
+            Takes.ABSOLUTE,
+            Takes.LONG,
+            Takes.VALUE,
+        ))
     ):
         raise ValueError(
-            f"{where}: a load change is made to lda, ldx or ldy from an " +
-            "address"
+            f"{where}: a load change is made to " +
+            ", ".join(sorted(LOADS)) +
+            " from an address, or of a number"
         )
 
-    flag:int|None = getattr(first.state, LOADS[mnemonic])
+    opcode:int = first.definition.opcode
+    width:int = len(first.operand)
 
-    if (flag is None):
-        raise ValueError(
-            f"{where}: how wide {mnemonic}'s number is depends on " +
-            f"{LOADS[mnemonic]}, which is not known. Say it in state"
-        )
+    if (first.definition.takes != Takes.VALUE):
+        # From an address: the number's width is the flag's.
+        flag:int|None = getattr(first.state, LOADS[mnemonic])
 
-    width:int = 2 - flag
+        if (flag is None):
+            raise ValueError(
+                f"{where}: how wide {mnemonic}'s number is depends on " +
+                f"{LOADS[mnemonic]}, which is not known. Say it in state"
+            )
+
+        width = 2 - flag
+        opcode = isa.registry.named(mnemonic, "imm").opcode
+
     number:int = _setting(site, settings)
 
     if ((number < 0) or (number >= (1 << (8 * width)))):
         raise ValueError(f"{where}: {number:#x} is not {width} bytes")
 
-    ret:bytes = bytes((isa.registry.named(mnemonic, "imm").opcode,))
+    ret:bytes = bytes((opcode,))
     ret += number.to_bytes(width, "little")
 
     return ret
 
-def _in_bank(site:Site, first:Found, does:str) -> bytes:
+def _retarget(site:Site, isa:Any, first:Found) -> bytes:
+    """
+    Point a jmp somewhere else in its bank, or make a jsr a jmp there (so
+    that what it called is skipped).
+
+    Args:
+        site: the site
+        isa: the 65816
+        first: the instruction
+
+    Returns:
+        a jmp, with its new operand
+
+    Raises:
+        ValueError: when where it is to go is in another bank
+    """
+    opcode:int = first.definition.opcode
+
+    if (first.definition.mnemonic == "jsr"):
+        opcode = isa.registry.named("jmp", "absolute").opcode
+
+    ret:bytes = _in_bank(site, first, "jumps", opcode)
+
+    return ret
+
+def _in_bank(
+    site:Site,
+    first:Found,
+    does:str,
+    opcode:int|None=None,
+) -> bytes:
     """
     Point an instruction in the program bank somewhere else in its bank.
 
@@ -508,6 +563,7 @@ def _in_bank(site:Site, first:Found, does:str) -> bytes:
         site: the site
         first: the instruction
         does: what it does, to say
+        opcode: the opcode to write, or None to keep the instruction's
 
     Returns:
         it, with its new operand
@@ -523,7 +579,10 @@ def _in_bank(site:Site, first:Found, does:str) -> bytes:
             f"its own bank, and {to} is in another"
         )
 
-    ret:bytes = bytes((first.definition.opcode,))
+    if (opcode is None):
+        opcode = first.definition.opcode
+
+    ret:bytes = bytes((opcode,))
     ret += (to.offset & 0xFFFF).to_bytes(2, "little")
 
     return ret

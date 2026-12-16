@@ -252,10 +252,11 @@ which instruction is expected there, says the change, and says why:
   65816 an instruction's length depends on that state, so a missing state is
   asked for and not guessed;
 - the change is one of: `no_op`; `return` (`rts` or `rtl`, as the processor
-  returns from there); `retarget` (a jump in its own bank goes elsewhere);
+  returns from there); `retarget` (a jump in its own bank goes elsewhere, or a call becomes a jump there);
   `always` (a conditional branch becomes an unconditional one, same offset);
   `load` (a load from an address becomes a load of a number, which may be a
-  named setting the caller gives at build time); `hook` (the instructions it
+  named setting the caller gives at build time; so does `adc`, `and`, `cmp`,
+  `eor`, `ora` and `sbc`, and a load of a number takes a new one); `hook` (the instructions it
   names become a jump to a named place, which does what they did and comes
   back); `call` (a call goes to another named place); `operand` (the
   instruction stays and names another address, which has to be reachable in
