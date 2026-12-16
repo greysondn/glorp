@@ -497,8 +497,50 @@ class Printer:
                 ret = self._reference(node)
             case ASTOperand():
                 ret = self._operand(node)
+            case ASTUnaryOperation() | ASTBinaryOperation():
+                ret = self._worked_out(node, 0)
             case _:
                 raise TypeError(f"{type(node).__name__} is not a value")
+
+        return ret
+
+    def _worked_out(self, node:ASTNode, loosest:int) -> str:
+        """
+        Print a value's arithmetic, with brackets only where needed.
+
+        Args:
+            node: the arithmetic, or a value in it
+            loosest: the loosest that can stand here without brackets
+
+        Returns:
+            its text
+        """
+        ret:str = ""
+        binding:int = ATOM_BINDING
+
+        match node:
+            case ASTUnaryOperation():
+                binding = UNARY_BINDING[node.operator]
+                ret = (
+                    f"{node.operator.value}" +
+                    f"{self._worked_out(node.operand, binding)}"
+                )
+            case ASTBinaryOperation():
+                binding = BINARY_BINDING[node.operator]
+                ret = (
+                    f"{self._worked_out(node.left, binding)} " +
+                    f"{node.operator.value} " +
+                    f"{self._worked_out(node.right, binding + 1)}"
+                )
+            case ASTReference() if (node.addend != 0):
+                # Its addend is a sum already, so it binds as one.
+                binding = BINARY_BINDING[Operator.ADD]
+                ret = self._value(node)
+            case _:
+                ret = self._value(node)
+
+        if (binding < loosest):
+            ret = f"({ret})"
 
         return ret
 

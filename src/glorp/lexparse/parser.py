@@ -7,6 +7,7 @@ from typing import Optional
 
 from . import lexer
 from .ast import (
+    ARITHMETIC,
     ASM_ROOT,
     AST,
     ASTAssignment,
@@ -67,6 +68,7 @@ UNARY_OPERATOR:dict[str, Operator] = {
 """
 The operators that go before one, by their spelling.
 """
+
 
 BLOCK_ENDS:tuple[TokenType, ...] = (TokenType.DEDENT, TokenType.EOF)
 """
@@ -997,12 +999,138 @@ class Parser:
 
         # A comma may trail, as in Python.
         while (self.current_token.type != TokenType.RPAREN):
-            ret.append(self._read_value())
+            ret.append(self._read_worked_out())
 
             if (self.current_token.type != TokenType.RPAREN):
                 self._expect(TokenType.COMMA)
 
         self._expect(TokenType.RPAREN)
+
+        return ret
+
+    def _read_worked_out(self, loosest:int=0) -> ASTNode:
+        """
+        Read a value that may be arithmetic, worked out when building.
+
+        Args:
+            loosest: the loosest operator that is still part of it
+
+        Returns:
+            the value, or the arithmetic of values
+
+        Raises:
+            ValueError: when it is none, or is too deep
+        """
+        ret:ASTNode = self._read_inverted()
+        operator:Operator|None = self._arithmetic_between(loosest)
+
+        while (operator is not None):
+            self._advance()
+            ret = self._summed(
+                operator,
+                ret,
+                self._read_worked_out(BINARY_BINDING[operator] + 1),
+            )
+            operator = self._arithmetic_between(loosest)
+
+        return ret
+
+    def _read_inverted(self) -> ASTNode:
+        """
+        Read one value of arithmetic, with a ~ or brackets about it.
+
+        Returns:
+            the value
+
+        Raises:
+            ValueError: when there are too many ~ in a row
+        """
+        ret:ASTNode|None = None
+
+        # Brackets are as deep as the lexer lets them be, but ~ is not.
+        if (self.current_token.value == Operator.INVERT.value):
+            self._depth += 1
+
+            if (self._depth > DEEPEST_EXPRESSION + 1):
+                raise ValueError(
+                    f"An expression more than {DEEPEST_EXPRESSION} deep"
+                )
+
+            self._advance()
+            ret = ASTUnaryOperation(Operator.INVERT, self._read_inverted())
+            self._depth -= 1
+        elif (self.current_token.type == TokenType.LPAREN):
+            self._advance()
+            ret = self._read_worked_out()
+            self._expect(TokenType.RPAREN)
+        else:
+            ret = self._read_value()
+
+        return ret
+
+    def _summed(
+        self,
+        operator:Operator,
+        left:ASTNode,
+        right:ASTNode,
+    ) -> ASTNode:
+        """
+        Join two values by an operator, as a reference's addend if it is one.
+
+        A name and one number added or taken away is the reference's own
+        addend, as the tree has always held it; anything else is arithmetic.
+
+        Args:
+            operator: the operator
+            left: the value before it
+            right: the value after it
+
+        Returns:
+            the reference with its addend, or the arithmetic
+        """
+        ret:ASTNode = ASTBinaryOperation(operator, left, right)
+        is_addend:bool = (
+            (operator in (Operator.ADD, Operator.SUBTRACT)) and
+            (isinstance(left, ASTReference)) and
+            (isinstance(right, ASTNumber))
+        )
+
+        if (is_addend):
+            is_addend = (
+                (left.part == Part.ALL) and
+                (left.addend == 0) and
+                (right.value >= 0)
+            )
+
+        # Keep how the number was written, for printing.
+        if (is_addend):
+            left.addend = right.value
+
+            if (operator == Operator.SUBTRACT):
+                left.addend = -right.value
+
+            if (SPELLING in right.annotations):
+                left.annotations[SPELLING] = right.annotations[SPELLING]
+
+            ret = left
+
+        return ret
+
+    def _arithmetic_between(self, loosest:int) -> Operator|None:
+        """
+        Find the operator that carries a value's arithmetic on, if one does.
+
+        Args:
+            loosest: the loosest that is still part of it
+
+        Returns:
+            the operator, or None
+        """
+        ret:Operator|None = None
+        found:Operator|None = BINARY_OPERATOR.get(self.current_token.value)
+
+        if ((found in ARITHMETIC) and (BINARY_BINDING[found] >= loosest)):
+            ret = found
 
         return ret
 
@@ -1023,7 +1151,7 @@ class Parser:
             case TokenType.NUMBER | TokenType.MINUS:
                 ret = self._read_number()
             case TokenType.STRING:
-                ret = self._read_addend(ASTLabelReference, self._read_text())
+                ret = ASTLabelReference(self._read_text())
             case TokenType.IDENTIFIER:
                 ret = self._read_named_value()
             case _:
@@ -1060,7 +1188,7 @@ class Parser:
 
             ret = ASTRegister(words[1])
         else:
-            ret = self._read_addend(ASTReference, ".".join(words))
+            ret = ASTReference(".".join(words))
 
         return ret
 
@@ -1126,45 +1254,6 @@ class Parser:
         # It is the same reference, with the part said.
         ret:ASTReference = values[0]
         ret.part = part
-
-        return ret
-
-    def _read_addend(
-        self,
-        node_class:type[ASTReference],
-        name:str,
-    ) -> ASTReference:
-        """
-        Make a reference, reading its addend if one follows.
-
-        Args:
-            node_class: which kind of reference it is
-            name: the name already read
-
-        Returns:
-            the reference
-
-        Raises:
-            ValueError: when what follows a sign is not a number
-        """
-        addend:int = 0
-        spelling:str|None = None
-
-        # One sign and one number, as more would be arithmetic.
-        if (self.current_token.type in (TokenType.PLUS, TokenType.MINUS)):
-            sign:Token = self.current_token
-            self._advance()
-            spelling = self._take(TokenType.NUMBER).value
-            addend = int(spelling, 0)
-
-            if (sign.type == TokenType.MINUS):
-                addend = -addend
-
-        # Keep how it was written, for printing.
-        ret:ASTReference = node_class(name, addend)
-
-        if (spelling is not None):
-            ret.annotations[SPELLING] = spelling
 
         return ret
 

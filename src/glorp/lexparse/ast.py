@@ -133,6 +133,19 @@ COMPARISONS:frozenset[Operator] = frozenset((
 The operators that compare.
 """
 
+ARITHMETIC:frozenset[Operator] = frozenset((
+    Operator.ADD,
+    Operator.SUBTRACT,
+    Operator.BIT_OR,
+    Operator.BIT_XOR,
+    Operator.BIT_AND,
+    Operator.SHIFT_LEFT,
+    Operator.SHIFT_RIGHT,
+))
+"""
+The operators an operand's value may use, worked out when building.
+"""
+
 BINARY_BINDING:dict[Operator, int] = {
     Operator.OR:            1,
     Operator.AND:           2,
@@ -438,6 +451,9 @@ class ASTFunctionCall(ASTNode):
         self.reference:ASTReference = reference
         self.arguments:list[ASTNode] = given
         self.depth:int = _depth_over(given)
+
+        for argument in given:
+            _check_expression(argument)
 
     @property
     def name(self) -> str:
@@ -1320,25 +1336,54 @@ def _check_plain(reference:ASTNode) -> None:
 
 def _check_expression(node:ASTNode) -> None:
     """
-    Refuse what is no portable expression.
+    Refuse what is no portable expression, looking all the way down.
 
     Args:
         node: the node
 
     Raises:
         TypeError: when it is none
-        ValueError: when it is a name with something on it
+        ValueError: when a name in it has something on it
     """
-    if (isinstance(node, ASTReference)):
-        _check_plain(node)
-    elif (not isinstance(
+    _check_term(node)
+
+    # A call checked its own arguments when it was made.
+    match node:
+        case ASTReference():
+            _check_plain(node)
+        case ASTUnaryOperation():
+            _check_expression(node.operand)
+        case ASTBinaryOperation():
+            _check_expression(node.left)
+            _check_expression(node.right)
+        case _:
+            pass
+
+def _check_term(node:ASTNode) -> None:
+    """
+    Refuse what is no term of arithmetic.
+
+    Arithmetic in an operand is worked out when building, so a name in it may
+    have an addend or part; arithmetic in a portable statement may not, and
+    the statement checks that.
+
+    Args:
+        node: the node
+
+    Raises:
+        TypeError: when it is none
+    """
+    if (not isinstance(
         node,
-        (ASTBinaryOperation, ASTFunctionCall, ASTNumber, ASTUnaryOperation),
+        (
+            ASTBinaryOperation,
+            ASTFunctionCall,
+            ASTNumber,
+            ASTReference,
+            ASTUnaryOperation,
+        ),
     )):
         raise TypeError(f"{type(node).__name__} is not a portable value")
-    else:
-        # The rest are expressions as they stand.
-        pass
 
 def _depth_over(children:list[ASTNode]) -> int:
     """
@@ -1357,7 +1402,7 @@ def _depth_over(children:list[ASTNode]) -> int:
     deepest:int = 0
 
     for child in children:
-        _check_expression(child)
+        _check_term(child)
 
         if (isinstance(
             child,
@@ -1531,6 +1576,49 @@ def _check_text(text:str, what:str) -> None:
         if (symbol in text):
             raise ValueError(f"{text!r} cannot be {what}")
 
+def _is_value(node:ASTNode) -> bool:
+    """
+    Say whether a node is a value: one thing, or arithmetic on values.
+
+    Args:
+        node: the node
+
+    Returns:
+        True if it is a value
+    """
+    ret:bool = isinstance(
+        node,
+        (ASTNumber, ASTRegister, ASTReference, ASTOperand),
+    )
+
+    # Arithmetic is a value if it is worked out of numbers and names.
+    if (isinstance(node, (ASTUnaryOperation, ASTBinaryOperation))):
+        ret = _is_worked_out(node)
+
+    return ret
+
+def _is_worked_out(node:ASTNode) -> bool:
+    """
+    Say whether a node is a number, a name, or arithmetic on those.
+
+    Args:
+        node: the node
+
+    Returns:
+        True if it is
+    """
+    ret:bool = isinstance(node, (ASTNumber, ASTReference))
+
+    match node:
+        case ASTUnaryOperation() if (node.operator == Operator.INVERT):
+            ret = _is_worked_out(node.operand)
+        case ASTBinaryOperation() if (node.operator in ARITHMETIC):
+            ret = (_is_worked_out(node.left) and _is_worked_out(node.right))
+        case _:
+            pass
+
+    return ret
+
 def _checked_values(values:list[ASTNode]|None) -> list[ASTNode]:
     """
     Copy a list of operands or values, refusing what cannot be one.
@@ -1549,10 +1637,7 @@ def _checked_values(values:list[ASTNode]|None) -> list[ASTNode]:
     # Check each, so that printing cannot fail later on.
     if (values is not None):
         for value in values:
-            if (not isinstance(
-                value,
-                (ASTNumber, ASTRegister, ASTReference, ASTOperand),
-            )):
+            if (not _is_value(value)):
                 raise TypeError(f"{value!r} is not a value node")
 
             ret.append(value)

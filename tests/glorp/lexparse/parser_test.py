@@ -376,9 +376,11 @@ def test_malformed_machine_text_is_refused() -> None:
         "asm.x(low(1))",
         "asm.x(low(high(a)))",
         "asm.x(low(a, b))",
-        "asm.x(low(a) + 1)",
-        "asm.x(a + b)",
-        "asm.x(a + 1 + 2)",
+        "asm.x(reg.a | 1)",
+        "asm.x(x(1) + 1)",
+        "asm.x(a < 1)",
+        "asm.x(-a)",
+        "asm.x(a + )",
         "asm.x(imm08(1))",
         "data(\"uint\", 4)",
         "data(uint, 4, 1)",
@@ -390,6 +392,72 @@ def test_malformed_machine_text_is_refused() -> None:
     for body in cases:
         with pytest.raises(ValueError, match="line 2"):
             machine(body)
+
+@pytest.mark.parametrize("value, printed", [
+    ("a + b", None),
+    ("a + 1 + 2", None),
+    ("low(a) + 1", None),
+    ("low(a + 1)", None),
+    ("(a + 1) << 2 | ~b", "a + 1 << 2 | ~b"),
+    ("a - (b + 2)", None),
+    ("a & (b | c)", None),
+    ("~(a ^ 0xFF)", None),
+    ("\"loop\" + 2 - c", None),
+])
+def test_operand_arithmetic_reads_back(value:str, printed:str|None) -> None:
+    """
+    Checks that arithmetic in an operand is read, printed with only the
+    brackets it needs, and read back the same.
+    """
+    def read(text:str) -> ast.AST:
+        """
+        Parse a MIPS I program.
+
+        Args:
+            text: the program
+
+        Returns:
+            the tree
+        """
+        ret:ast.AST = Parser().parse(Lexer().tokenize(text), main_isa="mips_i")
+
+        return ret
+
+    tree:ast.AST = read(f"def f():\n    asm.x(direct({value}))\n")
+    text:str = lexparse.Printer().print_tree(tree)
+
+    if (printed is None):
+        printed = value
+
+    assert (f"direct({printed})" in text)
+    assert (read(text).meaning() == tree.meaning())
+
+def test_a_name_and_a_number_are_an_addend() -> None:
+    """
+    Checks that a name with one number added is the reference's own addend,
+    as it always was, and that a part's sum is too.
+    """
+    value:Any = machine("asm.x(a - 3, low(b + 1))")[0].operands
+
+    assert (isinstance(value[0], lexparse.ASTReference))
+    assert (value[0].addend == -3)
+    assert ((value[1].addend, value[1].part) == (1, lexparse.Part.LOW))
+
+def test_too_many_inverts_are_refused() -> None:
+    """
+    Checks that ~ in a row, which no bracket limits, stops at the deepest
+    expression instead of running out of stack.
+    """
+    with pytest.raises(ValueError, match="deep"):
+        machine("asm.x(" + ("~" * 5000) + "1)")
+
+def test_a_long_sum_is_refused() -> None:
+    """
+    Checks that a sum longer than the deepest expression is refused, as each
+    operator nests the tree one deeper.
+    """
+    with pytest.raises(ValueError, match="deep"):
+        machine("asm.x(" + " + ".join(["1"] * 5000) + ")")
 
 def test_the_deepest_operand_parses() -> None:
     """
@@ -457,7 +525,7 @@ def test_imports_are_read(
     ("from nes import a as", "IDENTIFIER"),
     ("import nes.tables x", "ends its line"),
     ("def f():\n    pass\nx", "top level"),
-    ("def f():\n    a..b\n", ""),
+    ("def f():\n    a..b\n", "IDENTIFIER"),
 ])
 def test_misshapen_imports_are_refused(text:str, message:str) -> None:
     """
