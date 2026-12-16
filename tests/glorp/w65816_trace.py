@@ -4,8 +4,9 @@ A trace of a 65816, for tests, in place of an emulator.
 It runs some instructions and stops on any other, and has its own opcodes,
 so that it does not agree with glorp's table by construction. It has what
 lowered code and these tests' assembly turn on: the widths, the stack, the
-banks, and calls out to Python for functions a test makes up. It is not a
-SNES: no interrupts, DMA, timing or devices, and no emulation mode.
+banks, and calls out to Python for functions a test makes up, and the
+emulation mode and memory instructions the NES's shims use. It is not a
+SNES: no interrupts, DMA, timing or devices.
 """
 
 from collections.abc import Callable
@@ -98,6 +99,49 @@ What shifts A.
 """
 
 
+MEMORY:dict[int, tuple[str, str]] = {
+    0xAE: ("ldx", "absolute"),
+    0xAC: ("ldy", "absolute"),
+    0x9C: ("stz", "absolute"),
+    0x9E: ("stz", "absolute_x"),
+    0xEE: ("inc", "absolute"),
+    0x0C: ("tsb", "absolute"),
+    0x2C: ("bit", "absolute"),
+    0x2E: ("rol", "absolute"),
+    0x3E: ("rol", "absolute_x"),
+}
+"""
+What works on memory and not A, and where.
+"""
+
+
+def hirom_spot(address:int) -> int:
+    """
+    Give the one number for a place on a HiROM bus.
+
+    Args:
+        address: any number that reaches it
+
+    Returns:
+        the number: work RAM in bank 0x7E, the registers in bank 0, and
+        the cartridge as banks 0xC0 to 0xFF show it
+    """
+    bank:int = (address >> 16) & 0xFF
+    inside:int = address & 0xFFFF
+    ret:int = address & 0xFFFFFF
+
+    if (bank in (0x7E, 0x7F)):
+        pass
+    elif (((bank & 0x7F) < 0x40) and (inside < 0x8000)):
+        ret = inside
+
+        if (inside < 0x2000):
+            ret |= 0x7E0000
+    else:
+        ret = 0xC00000 | ((bank & 0x3F) << 16) | inside
+
+    return ret
+
 def spot(address:int) -> int:
     """
     Give the one number for a place on a LoROM bus.
@@ -138,13 +182,23 @@ class Trace:
     One processor and what it can see.
     """
 
-    def __init__(self, pc:int, stack:int) -> None:
+    def __init__(
+        self,
+        pc:int,
+        stack:int,
+        bus:Callable[[int], int]=spot,
+        emulation:bool=False,
+    ) -> None:
         """
-        Make one in native mode, with words everywhere.
+        Make one in native mode, with words everywhere, or in emulation,
+        with bytes.
 
         Args:
             pc: where it starts, with its bank
             stack: its stack pointer
+            bus: names each place, as spot does for LoROM
+            emulation: whether it is in emulation mode, where the stack is
+                       in page 1
         """
         self.pc:int = pc
         self.a:int = 0
@@ -154,12 +208,17 @@ class Trace:
         self.d:int = 0
         self.db:int = 0
         self.p:int = 0
+        self.bus:Callable[[int], int] = bus
+        self.emulation:bool = emulation
         self.memory:dict[int, int] = {}
         self.natives:dict[int, Callable[["Trace"], None]] = {}
         self.seen:list[tuple[Any, ...]] = []
 
         # As an interrupt would, at any instruction.
         self.spoils_below_stack:bool = False
+
+        if (emulation):
+            self.p = M | X
 
     def poke(self, address:int, held:bytes) -> None:
         """
@@ -170,7 +229,7 @@ class Trace:
             held: the bytes
         """
         for place, byte in enumerate(held):
-            self.memory[spot(address + place)] = byte
+            self.memory[self.bus(address + place)] = byte
 
     def peek(self, address:int, size:int) -> int:
         """
@@ -189,7 +248,7 @@ class Trace:
         ret:int = 0
 
         for place in range(size):
-            at:int = spot(address + place)
+            at:int = self.bus(address + place)
 
             assert at in self.memory, f"nothing at {at:#x}, pc {self.pc:#x}"
             ret |= self.memory[at] << (place * 8)
@@ -246,7 +305,7 @@ class Trace:
         """
         for place in reversed(range(size)):
             self.poke(self.s, bytes(((value >> (place * 8)) & 0xFF,)))
-            self.s = (self.s - 1) & 0xFFFF
+            self.s = self._stacked(self.s - 1)
 
     def pull(self, size:int) -> int:
         """
@@ -258,8 +317,28 @@ class Trace:
         Returns:
             them as one number
         """
-        ret:int = self.peek(self.s + 1, size)
-        self.s = (self.s + size) & 0xFFFF
+        ret:int = 0
+
+        for place in range(size):
+            self.s = self._stacked(self.s + 1)
+            ret |= self.peek(self.s, 1) << (place * 8)
+
+        return ret
+
+    def _stacked(self, value:int) -> int:
+        """
+        Keep the stack pointer where the mode keeps it.
+
+        Args:
+            value: what it would be
+
+        Returns:
+            what it is: in page 1, in emulation
+        """
+        ret:int = value & 0xFFFF
+
+        if (self.emulation):
+            ret = 0x100 | (ret & 0xFF)
 
         return ret
 
@@ -302,8 +381,8 @@ class Trace:
             for below in range(8):
                 self.poke(self.s - below, b"\xa5")
 
-        if (spot(self.pc) in self.natives):
-            self.natives[spot(self.pc)](self)
+        if (self.bus(self.pc) in self.natives):
+            self.natives[self.bus(self.pc)](self)
         else:
             opcode:int = self._fetch(1)
 
@@ -313,6 +392,8 @@ class Trace:
                 self._on_a(*ON_A[opcode])
             elif (opcode in SHIFTS):
                 self._shift(SHIFTS[opcode])
+            elif (opcode in MEMORY):
+                self._on_memory(*MEMORY[opcode])
             elif (not self._moved(opcode)):
                 self._other(opcode)
             else:
@@ -447,9 +528,64 @@ class Trace:
                 if (name == "sta"):
                     kind = "write"
 
-                self.seen.append((kind, spot(address), size, value))
+                self.seen.append((kind, self.bus(address), size, value))
 
         self._combine(name, value, size)
+
+    def _on_memory(self, name:str, mode:str) -> None:
+        """
+        Run what works on memory itself, or loads an index register.
+
+        Args:
+            name: what it does
+            mode: absolute or absolute_x
+        """
+        size:int = self._width(M)
+        address:int = (self.db << 16) + self._fetch(2)
+
+        if (mode == "absolute_x"):
+            address += self.x
+
+        address &= 0xFFFFFF
+
+        if (name in ("ldx", "ldy")):
+            size = self._width(X)
+
+        mask:int = (1 << (size * 8)) - 1
+        held:int = 0
+        value:int|None = None
+
+        if (name != "stz"):
+            held = self.peek(address, size)
+            self.seen.append(("read", self.bus(address), size, held))
+
+        match name:
+            case "ldx":
+                self.x = held
+                self._note(held, size)
+            case "ldy":
+                self.y = held
+                self._note(held, size)
+            case "stz":
+                value = 0
+            case "inc":
+                value = (held + 1) & mask
+                self._note(value, size)
+            case "tsb":
+                self.set_flag(Z, ((held & self.a & mask) == 0))
+                value = held | (self.a & mask)
+            case "bit":
+                self.set_flag(Z, ((held & self.a & mask) == 0))
+                self.set_flag(N, (((held >> ((size * 8) - 1)) & 1) == 1))
+                self.set_flag(V, (((held >> ((size * 8) - 2)) & 1) == 1))
+            case _:
+                value = ((held << 1) | (self.p & C)) & mask
+                self.set_flag(C, (((held >> ((size * 8) - 1)) & 1) == 1))
+                self._note(value, size)
+
+        if (value is not None):
+            self.poke(address, value.to_bytes(size, "little"))
+            self.seen.append(("write", self.bus(address), size, value))
 
     def _combine(self, name:str, value:int, size:int) -> None:
         """
@@ -588,6 +724,30 @@ class Trace:
                 self._note(self.y, size)
             case 0x8A:
                 self._set_a(self.x, self._width(M))
+            case 0x98:
+                self._set_a(self.y, self._width(M))
+            case 0x9A:
+                self.s = self._stacked(self.x)
+            case 0xA2:
+                size = self._width(X)
+                self.x = self._fetch(size)
+                self._note(self.x, size)
+            case 0x3A:
+                size = self._width(M)
+                self._set_a((self.a - 1) & ((1 << (size * 8)) - 1), size)
+            case 0xE8 | 0xC8 | 0x88:
+                size = self._width(X)
+                mask:int = (1 << (size * 8)) - 1
+
+                if (opcode == 0xE8):
+                    self.x = (self.x + 1) & mask
+                    self._note(self.x, size)
+                elif (opcode == 0xC8):
+                    self.y = (self.y + 1) & mask
+                    self._note(self.y, size)
+                else:
+                    self.y = (self.y - 1) & mask
+                    self._note(self.y, size)
             case 0xCA:
                 size = self._width(X)
                 self.x = (self.x - 1) & ((1 << (size * 8)) - 1)
@@ -632,6 +792,13 @@ class Trace:
                 self.pc = (self.pc & 0xFF0000) | inside
             case 0x5C:
                 self.pc = self._fetch(3)
+            case 0xDC:
+                self.pc = self.peek(self._fetch(2), 3)
+            case 0x78:
+                # There are no interrupts here to turn off.
+                pass
+            case 0xD8:
+                self.set_flag(DECIMAL, False)
             case 0xEA:
                 pass
             case 0xDB:

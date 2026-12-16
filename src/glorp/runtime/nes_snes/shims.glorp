@@ -1,0 +1,387 @@
+# The shims that stand in for the NES's picture and pad registers, on a SNES.
+#
+# A translated NES program runs in the 65816's emulation mode, with the data
+# bank 0x01 and the direct page 0, so work RAM and the SNES's registers show
+# at their own addresses. Each three byte access to an NES register becomes
+# a jsr to one of these, chosen by the register, the instruction and the
+# register it moves (glorp.nes.shims names them). A shim leaves A, X, Y and
+# the flags as the instruction it stands for would: a store changes none, a
+# load sets N and Z from what it loads, and bit sets N, V and Z.
+#
+# Written for glorp, after the method of snesai's docs/excitebike-notes.md,
+# section 7. What the NES registers do is from the NES's documentation;
+# nothing here is from a game.
+
+# The bank the program and these shims run in.
+NES_BANK = 0x01
+
+# PPUCTRL: the NMI at the vertical blank, the background's pattern table,
+# and the high bit of the horizontal scroll.
+PPUCTRL_NMI = 0x80
+PPUCTRL_BACKGROUND_TABLE_SHIFT = 4
+PPUCTRL_HORIZONTAL_HIGH = 0x01
+
+# PPUMASK: the background and the sprites shown. The sprites' bit is the
+# same bit as the SNES's main screen's for objects.
+PPUMASK_BACKGROUND = 0x08
+PPUMASK_SPRITES = 0x10
+PPUMASK_SHOWN = 0x18
+
+# PPUADDR: the PPU's addresses are 14 bits.
+PPUADDR_HIGH = 0x3F
+
+# The SNES's side.
+NMITIMEN_PAD = 0x01
+INIDISP_BLANK = 0x80
+INIDISP_FULL = 0x0F
+TM_BG1 = 0x01
+RDNMI_VBLANK = 0x80
+HVBJOY_READING = 0x01
+
+# The NES pad's byte, read from its top: A, B, Select, Start, Up, Down,
+# Left, Right. The SNES's high byte has Select to Right in the same bits,
+# and B and Y on top; its low byte has A and X on top.
+PAD_SAME = 0x3F
+PAD_FACE = 0xC0
+PAD_A = 0x80
+PAD_B = 0x40
+
+# What a read of an NES pad's port gives besides its bit: the bus's last
+# byte, the port's high byte, on the NES.
+PAD_OPEN_BUS = 0x20  # shifted left once, with the bit coming in
+
+# ---- What the stores do, with the value in A. They keep X and Y. ----
+
+# PPUCTRL.
+def ppuctrl_set():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.sta(absolute(nes_ppuctrl))
+    asm.and_(imm8(PPUCTRL_NMI))
+    asm.ora(imm8(NMITIMEN_PAD))
+    asm.sta(absolute(nmitimen))
+    asm.lda(absolute(nes_ppuctrl))
+    asm.lsr(reg.a)
+    asm.lsr(reg.a)
+    asm.lsr(reg.a)
+    asm.lsr(reg.a)
+    asm.and_(imm8(0x01))
+    asm.sta(absolute(bg12nba))
+    asm.jmp(absolute(nes_horizontal_apply))
+
+# The horizontal scroll, from the shadow and PPUCTRL's high bit. BG1HOFS is
+# written twice, the low byte first.
+def horizontal_apply():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.lda(absolute(nes_scroll_x))
+    asm.sta(absolute(bg1hofs))
+    asm.lda(absolute(nes_ppuctrl))
+    asm.and_(imm8(PPUCTRL_HORIZONTAL_HIGH))
+    asm.sta(absolute(bg1hofs))
+    asm.rts()
+
+# PPUMASK: nothing shown is a forced blank, as the SNES's VRAM is written
+# only then or in the vertical blank.
+def ppumask_set():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.sta(absolute(nes_ppumask))
+    asm.and_(imm8(PPUMASK_SHOWN))
+    asm.beq(relative("blank"))
+    asm.lda(imm8(INIDISP_FULL))
+    asm.bra(relative("brightness"))
+    label("blank")
+    asm.lda(imm8(INIDISP_BLANK))
+    label("brightness")
+    asm.sta(absolute(inidisp))
+    asm.lda(absolute(nes_ppumask))
+    asm.and_(imm8(PPUMASK_SPRITES))
+    asm.sta(absolute(nes_scratch))
+    asm.lda(absolute(nes_ppumask))
+    asm.and_(imm8(PPUMASK_BACKGROUND))
+    asm.beq(relative("designate"))
+    asm.lda(imm8(TM_BG1))
+    asm.tsb(absolute(nes_scratch))
+    label("designate")
+    asm.lda(absolute(nes_scratch))
+    asm.sta(absolute(tm))
+    asm.rts()
+
+# PPUSCROLL: X, then Y, by the toggle PPUSTATUS clears. The SNES shows a
+# background's line 1 first, so Y is set one less.
+def ppuscroll_set():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.sta(absolute(nes_scratch))
+    asm.lda(absolute(nes_toggle))
+    asm.bne(relative("vertical"))
+    asm.lda(absolute(nes_scratch))
+    asm.sta(absolute(nes_scroll_x))
+    asm.inc(absolute(nes_toggle))
+    asm.jmp(absolute(nes_horizontal_apply))
+    label("vertical")
+    asm.stz(absolute(nes_toggle))
+    asm.lda(absolute(nes_scratch))
+    asm.sta(absolute(nes_scroll_y))
+    asm.dec(reg.a)
+    asm.sta(absolute(bg1vofs))
+    asm.stz(absolute(bg1vofs))
+    asm.rts()
+
+# PPUADDR: the high byte, then the low, by the same toggle. Kept for
+# PPUDATA.
+def ppuaddr_set():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.sta(absolute(nes_scratch))
+    asm.lda(absolute(nes_toggle))
+    asm.bne(relative("low"))
+    asm.lda(absolute(nes_scratch))
+    asm.and_(imm8(PPUADDR_HIGH))
+    asm.sta(absolute(nes_ppu_address + 1))
+    asm.inc(absolute(nes_toggle))
+    asm.rts()
+    label("low")
+    asm.stz(absolute(nes_toggle))
+    asm.lda(absolute(nes_scratch))
+    asm.sta(absolute(nes_ppu_address))
+    asm.rts()
+
+# The pad's strobe: a write of 1 starts it, and the 0 after it latches both
+# pads from the SNES's auto read, once that is done.
+def strobe_set():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.and_(imm8(0x01))
+    asm.bne(relative("on"))
+    asm.lda(absolute(nes_strobe))
+    asm.beq(relative("done"))
+    asm.stz(absolute(nes_strobe))
+    asm.jmp(absolute(nes_latch))
+    label("on")
+    asm.sta(absolute(nes_strobe))
+    label("done")
+    asm.rts()
+
+# One pad's NES byte from the SNES's two: A or X is A, B or Y is B.
+@inline
+def latch_pad(low, high, pad):
+    asm.lda(absolute(high))
+    asm.and_(imm8(PAD_SAME))
+    asm.sta(absolute(pad))
+    asm.lda(absolute(high))
+    asm.and_(imm8(PAD_FACE))
+    asm.beq(relative("no_b"))
+    asm.lda(imm8(PAD_B))
+    asm.tsb(absolute(pad))
+    label("no_b")
+    asm.lda(absolute(low))
+    asm.and_(imm8(PAD_FACE))
+    asm.beq(relative("no_a"))
+    asm.lda(imm8(PAD_A))
+    asm.tsb(absolute(pad))
+    label("no_a")
+
+def latch():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    label("reading")
+    asm.lda(absolute(hvbjoy))
+    asm.and_(imm8(HVBJOY_READING))
+    asm.bne(relative("reading"))
+    latch_pad(joy1l, joy1h, nes_pads)
+    latch_pad(joy2l, joy2h, nes_pads + 1)
+    asm.rts()
+
+# ---- The stores, one for each register they move. ----
+
+@inline
+def store_from_a(work):
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.php()
+    asm.pha()
+    asm.jsr(absolute(work))
+    asm.pla()
+    asm.plp()
+    asm.rts()
+
+@inline
+def store_from_x(work):
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.php()
+    asm.pha()
+    asm.txa()
+    asm.jsr(absolute(work))
+    asm.pla()
+    asm.plp()
+    asm.rts()
+
+@inline
+def store_from_y(work):
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.php()
+    asm.pha()
+    asm.tya()
+    asm.jsr(absolute(work))
+    asm.pla()
+    asm.plp()
+    asm.rts()
+
+def ppuctrl_sta():
+    store_from_a(nes_ppuctrl_set)
+
+def ppuctrl_stx():
+    store_from_x(nes_ppuctrl_set)
+
+def ppuctrl_sty():
+    store_from_y(nes_ppuctrl_set)
+
+def ppumask_sta():
+    store_from_a(nes_ppumask_set)
+
+def ppumask_stx():
+    store_from_x(nes_ppumask_set)
+
+def ppumask_sty():
+    store_from_y(nes_ppumask_set)
+
+def ppuscroll_sta():
+    store_from_a(nes_ppuscroll_set)
+
+def ppuscroll_stx():
+    store_from_x(nes_ppuscroll_set)
+
+def ppuscroll_sty():
+    store_from_y(nes_ppuscroll_set)
+
+def ppuaddr_sta():
+    store_from_a(nes_ppuaddr_set)
+
+def ppuaddr_stx():
+    store_from_x(nes_ppuaddr_set)
+
+def ppuaddr_sty():
+    store_from_y(nes_ppuaddr_set)
+
+def joy1_sta():
+    store_from_a(nes_strobe_set)
+
+def joy1_stx():
+    store_from_x(nes_strobe_set)
+
+def joy1_sty():
+    store_from_y(nes_strobe_set)
+
+# ---- PPUSTATUS: the vertical blank's bit, which a read clears on both
+# machines, and the toggle cleared. The sprite's hit is not made yet. ----
+
+def status():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.stz(absolute(nes_toggle))
+    asm.lda(absolute(rdnmi))
+    asm.and_(imm8(RDNMI_VBLANK))
+    asm.rts()
+
+# and sets N and Z, and keeps the other flags, as lda does.
+def ppustatus_lda():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.jmp(absolute(nes_status))
+
+# inx then dex sets N and Z from X and keeps the carry, as ldx does.
+def ppustatus_ldx():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.pha()
+    asm.jsr(absolute(nes_status))
+    asm.tax()
+    asm.pla()
+    asm.inx()
+    asm.dex()
+    asm.rts()
+
+def ppustatus_ldy():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.pha()
+    asm.jsr(absolute(nes_status))
+    asm.tay()
+    asm.pla()
+    asm.iny()
+    asm.dey()
+    asm.rts()
+
+def ppustatus_bit():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.pha()
+    asm.jsr(absolute(nes_status))
+    asm.sta(absolute(nes_scratch))
+    asm.pla()
+    asm.bit(absolute(nes_scratch))
+    asm.rts()
+
+# ---- The pads' ports: the next button, from the top, with a 1 coming in
+# after it, as the NES's pad gives 1s after eight reads. ----
+
+@inline
+def next_button(pad):
+    asm.php()
+    asm.sec()
+    asm.rol(absolute(pad))
+    asm.lda(imm8(PAD_OPEN_BUS))
+    asm.rol(reg.a)
+    asm.sta(absolute(nes_scratch))
+
+def joy1_lda():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    next_button(nes_pads)
+    asm.plp()
+    asm.lda(absolute(nes_scratch))
+    asm.rts()
+
+def joy2_lda():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    next_button(nes_pads + 1)
+    asm.plp()
+    asm.lda(absolute(nes_scratch))
+    asm.rts()
+
+# lda $4016,x: X says the pad.
+def joy1_lda_x():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.php()
+    asm.sec()
+    asm.rol(absolute_x(nes_pads))
+    asm.lda(imm8(PAD_OPEN_BUS))
+    asm.rol(reg.a)
+    asm.sta(absolute(nes_scratch))
+    asm.plp()
+    asm.lda(absolute(nes_scratch))
+    asm.rts()
+
+def joy1_ldx():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.pha()
+    next_button(nes_pads)
+    asm.plp()
+    asm.pla()
+    asm.ldx(absolute(nes_scratch))
+    asm.rts()
+
+def joy1_ldy():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.pha()
+    next_button(nes_pads)
+    asm.plp()
+    asm.pla()
+    asm.ldy(absolute(nes_scratch))
+    asm.rts()
+
+def joy2_ldx():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.pha()
+    next_button(nes_pads + 1)
+    asm.plp()
+    asm.pla()
+    asm.ldx(absolute(nes_scratch))
+    asm.rts()
+
+def joy2_ldy():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.pha()
+    next_button(nes_pads + 1)
+    asm.plp()
+    asm.pla()
+    asm.ldy(absolute(nes_scratch))
+    asm.rts()

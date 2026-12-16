@@ -70,6 +70,19 @@ META_KEYS:tuple[str, ...] = (
 What may be in meta.
 """
 
+LIBRARY_PREFIX:str = "glorp:"
+"""
+What starts an include of a file that ships with glorp, as in
+glorp:nes_snes/shims.yaml, which is under LIBRARY.
+"""
+
+LIBRARY:pathlib.Path = pathlib.Path(__file__).parent / "runtime"
+"""
+Where the files that ship with glorp are: code that runs on the target, as
+the NES's shims on the SNES. It is always a source root, so its modules are
+named from it, as nes_snes.shims.
+"""
+
 ENCODING:str = "utf-8-sig"
 """
 How the files are read: UTF-8, with or without a mark at the start.
@@ -188,7 +201,7 @@ class Loader:
             # What is included is read first, so this file can build on it.
             for other in fields.listing(block.get("include"), where):
                 self._take_file(
-                    path.parent / fields.text(other, f"{where}, include")
+                    _included(path, fields.text(other, f"{where}, include"))
                 )
 
             if (block.get("meta") is not None):
@@ -420,7 +433,15 @@ class Loader:
             if (body not in self.bodies):
                 self.bodies.append(body)
 
-            if (path.parent.resolve() not in self._body_folders):
+            # What ships with glorp is named from its own root.
+            is_library:bool = path.resolve().is_relative_to(
+                LIBRARY.resolve()
+            )
+
+            if (
+                (not is_library) and
+                (path.parent.resolve() not in self._body_folders)
+            ):
                 self._body_folders.append(path.parent.resolve())
 
     def _take_sources(
@@ -451,12 +472,15 @@ class Loader:
 
         Returns:
             those sources names, or else the folder of each file that names
-            bodies
+            bodies, and then where what ships with glorp is
         """
         ret:list[pathlib.Path] = list(self.sources)
 
         if (len(ret) == 0):
             ret = list(self._body_folders)
+
+        if (LIBRARY.resolve() not in ret):
+            ret.append(LIBRARY.resolve())
 
         return ret
 
@@ -534,6 +558,25 @@ class Loader:
             ret = found[0]
 
         return ret
+
+def _included(path:pathlib.Path, written:str) -> pathlib.Path:
+    """
+    Find a file that another includes.
+
+    Args:
+        path: the file that includes it
+        written: what it wrote: a path from its own folder, or one that
+                 ships with glorp, after LIBRARY_PREFIX
+
+    Returns:
+        the file
+    """
+    ret:pathlib.Path = path.parent / written
+
+    if (written.startswith(LIBRARY_PREFIX)):
+        ret = LIBRARY / written[len(LIBRARY_PREFIX):]
+
+    return ret
 
 def _read_yaml(path:pathlib.Path, text:str) -> Any:
     """
