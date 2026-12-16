@@ -58,13 +58,25 @@ PATCH_KEYS:tuple[str, ...] = (
     "entry",
     "move",
     "name",
+    "overwrite",
     "site",
     "to",
     "what",
     "when",
+    "write",
 )
 """
 A patch's keys.
+"""
+
+WRITE_KEYS:tuple[str, ...] = (
+    "fill",
+    "length",
+    "to",
+    "value",
+)
+"""
+What a write of given bytes says: where, whose bytes, and how much.
 """
 
 BANK_KEYS:tuple[str, ...] = (
@@ -171,6 +183,23 @@ class Moving(TypedDict):
     keeps:bool
 
 
+class Writing(TypedDict):
+    """
+    Bytes a build is given, to be written into free space.
+
+    Keys:
+        to: where they go
+        value: the name they are given under
+        length: how much space they fill, or None for just their own
+        fill: what fills the rest
+    """
+
+    to:Address
+    value:str
+    length:int|None
+    fill:int
+
+
 class Patch(TypedDict):
     """
     What to do, resolved against the map.
@@ -187,6 +216,8 @@ class Patch(TypedDict):
         site: the site it changes, or None
         copied: the range it copies, or None
         moving: where the function it moves goes, or None
+        writing: the given bytes it writes, or None
+        overwrites: whether it may write over what earlier patches wrote
         where: where it was written
     """
 
@@ -201,6 +232,8 @@ class Patch(TypedDict):
     site:sites.Site|None
     copied:Copied|None
     moving:Moving|None
+    writing:Writing|None
+    overwrites:bool
     where:str
 
 
@@ -247,6 +280,7 @@ class Project:
         self.settings:dict[str, int] = dict(loader.settings)
         self.images:dict[str, str] = {}
         self.made:dict[str, bytes] = {}
+        self._copies:list[Copied] = []
         self._image_of:dict[str, str] = {}
         self._layouts:dict[str, str] = {}
         self._symbol_owner:dict[str, str] = {}
@@ -959,6 +993,8 @@ class Project:
                     site=None,
                     copied=None,
                     moving=None,
+                    writing=None,
+                    overwrites=False,
                     where=function["where"],
                 ))
 
@@ -986,6 +1022,8 @@ class Project:
                         accepts_pointers=False,
                         keeps=True,
                     ),
+                    writing=None,
+                    overwrites=False,
                     where=function["where"],
                 ))
 
@@ -1029,6 +1067,7 @@ class Project:
         site:sites.Site|None = None
         copied:Copied|None = None
         moving:Moving|None = None
+        writing:Writing|None = None
         variable:values.Variable|None = None
         function:entries.Function|None = None
 
@@ -1045,6 +1084,8 @@ class Project:
             copied = self._copy(block, where)
         elif ("move" in block):
             function, moving = self._move(block, where)
+        elif ("write" in block):
+            writing = self._writing(block, where)
         else:
             what:str = fields.text(fields.needed(block, "what", where), where)
             variable, function = self._target(what, where)
@@ -1057,7 +1098,11 @@ class Project:
         if (site is not None):
             # A site's change is in it.
             pass
-        elif ((copied is not None) or (moving is not None)):
+        elif (
+            (copied is not None) or
+            (moving is not None) or
+            (writing is not None)
+        ):
             if ("accept" in block):
                 needs = free_space.grade_named(
                     fields.text(block["accept"], where),
@@ -1097,6 +1142,11 @@ class Project:
             site=site,
             copied=copied,
             moving=moving,
+            writing=writing,
+            overwrites=fields.flag(
+                block.get("overwrite", False),
+                f"{where}, overwrite",
+            ),
             where=where,
         )
 
@@ -1154,11 +1204,71 @@ class Project:
             checksum=checksum,
         )
 
+        self._copies.append(ret)
+
         for span, end in ((ret["source"], "from"), (ret["to"], "to")):
             if (span.start.bank is None):
                 self._check_unbanked(span, f"{place}, {end}")
             else:
                 self._check_banked(span, f"{place}, {end}")
+
+        return ret
+
+    def _writing(self, block:dict[Any, Any], where:str) -> Writing:
+        """
+        Read a patch that writes bytes a build is given.
+
+        Args:
+            block: the patch
+            where: where it was written
+
+        Returns:
+            the write
+
+        Raises:
+            ValueError: when it is misshapen
+        """
+        for key in ("what", "to", "site"):
+            if (key in block):
+                raise ValueError(
+                    f"{where}: a write says where and what in write, not " +
+                    key
+                )
+
+        place:str = f"{where}, write"
+        held:dict[Any, Any] = fields.mapping(block["write"], place)
+        fields.known_keys(held, WRITE_KEYS, place)
+        length:int|None = None
+        fill:int = fields.number(held.get("fill", 0), f"{place}, fill")
+
+        if ("length" in held):
+            length = fields.number(held["length"], f"{place}, length")
+
+            if (length <= 0):
+                raise ValueError(f"{place}: a write has at least one byte")
+
+        if ((fill < 0) or (fill > 0xFF)):
+            raise ValueError(f"{place}: a fill is one byte")
+
+        to:Address = self._place_named(
+            fields.needed(held, "to", place),
+            f"{place}, to",
+        )
+
+        if (length is not None):
+            span:AddressRange = AddressRange(to, to.offset + length)
+
+            if (to.bank is None):
+                self._check_unbanked(span, place)
+            else:
+                self._check_banked(span, place)
+
+        ret:Writing = Writing(
+            to=to,
+            value=fields.text(fields.needed(held, "value", place), place),
+            length=length,
+            fill=fill,
+        )
 
         return ret
 
@@ -1249,6 +1359,34 @@ class Project:
 
         return ret
 
+    def _read_as_copied(self, span:AddressRange) -> bytes|None:
+        """
+        Read the user's copy as the copies listed so far will leave it.
+
+        A site in what a copy fills is checked against what is copied
+        there, which in a made image is nothing yet.
+
+        Args:
+            span: what to read
+
+        Returns:
+            the bytes, or None when they cannot be read
+        """
+        read:image.Image = image.Image(self._originals, self.segments)
+        ret:bytes|None = read.read(span)
+
+        for copied in self._copies:
+            to:AddressRange = copied["to"]
+
+            if ((to.contains(span.start)) and (span.end <= to.end)):
+                distance:int = span.start.offset - to.start.offset
+                start:Address = copied["source"].start.plus(distance)
+                ret = read.read(
+                    AddressRange(start, start.offset + span.length),
+                )
+
+        return ret
+
     def _end_of(self, held:dict[Any, Any], key:str, where:str) -> Address:
         """
         Read one end of a copy: an address, and the image it is in.
@@ -1307,11 +1445,10 @@ class Project:
         )
 
         if ((ret["label"] is not None) and (ret["change"] != "byte")):
-            read:image.Image = image.Image(self._originals, self.segments)
             taken:list[sites.Found] = sites.found(
                 ret,
                 self.platform.instruction_set,
-                read.read,
+                self._read_as_copied,
             )
             last:sites.Found = taken[-1]
             self._claim(

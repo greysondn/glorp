@@ -43,6 +43,7 @@ from glorp.project import (
     Copied,
     Moving,
     Patch,
+    Writing,
     Project,
 )
 
@@ -90,6 +91,11 @@ STAY_IN_BANK:frozenset[str] = frozenset(("rts", "phk"))
 """
 What ties code to its program bank: a return that keeps the bank, and the
 push of the bank.
+"""
+
+DATA:str = "data"
+"""
+The kind of a write of bytes a build was given.
 """
 
 GUARDED:tuple[str, ...] = (FUNCTION, SITE, MOVED, ENTRY_MOVED)
@@ -327,6 +333,7 @@ class Patcher:
         state:State,
         settings:Optional[Mapping[str, int]]=None,
         known:Optional[Known]=None,
+        given:Optional[Mapping[str, bytes]]=None,
     ) -> None:
         """
         Get ready to apply a project.
@@ -337,6 +344,7 @@ class Patcher:
             settings: values for this build, over the project's own
             known: what an earlier build over the same project and
                    originals learned, which this one adds to, or None
+            given: bytes for this build by name, for writes, or None
 
         Raises:
             ValueError: when the two disagree about what is where
@@ -347,6 +355,11 @@ class Patcher:
 
         if (settings is not None):
             self._settings.update(settings)
+
+        self._given:dict[str, bytes] = {}
+
+        if (given is not None):
+            self._given.update(given)
 
         self._state:State = state.copy()
 
@@ -373,6 +386,7 @@ class Patcher:
         self._checked:set[int] = set()
         self._accepted:set[tuple[Address, Address]] = set()
         self._pointers_accepted:int = 0
+        self._overwrites:bool = False
 
         # Known code is followed on the bytes as they are, again after any
         # write.
@@ -475,6 +489,7 @@ class Patcher:
         when:bool|None = condition.holds(patch["when"], condition.unknown)
         self._accepted = set()
         self._pointers_accepted = 0
+        self._overwrites = patch["overwrites"]
 
         if (when is None):
             raise ValueError(
@@ -487,6 +502,8 @@ class Patcher:
                 outcome = self._apply_site(patch, patch["site"])
             elif (patch["copied"] is not None):
                 outcome = self._apply_copy(patch, patch["copied"])
+            elif (patch["writing"] is not None):
+                outcome = self._apply_write(patch, patch["writing"])
             elif (patch["moving"] is not None):
                 outcome, grade = self._apply_move(
                     patch,
@@ -688,9 +705,73 @@ class Patcher:
             starts=[],
         )
 
-        if (self._current.read(to) != data):
+        # Copied in this output already, what is there now may be changed.
+        if (
+            (record not in self._state.written) and
+            (self._current.read(to) != data)
+        ):
             self._check_unwritten(record)
             ret = self._write(record, data)
+
+        return ret
+
+    def _apply_write(self, patch:Patch, writing:Writing) -> str:
+        """
+        Write bytes a build was given into free space, filling the rest.
+
+        Args:
+            patch: the patch
+            writing: what it writes, and where
+
+        Returns:
+            what became of it
+
+        Raises:
+            ValueError: when the bytes are not given, are longer than the
+                        space said, or the space is not all free
+        """
+        ret:str = UNCHANGED
+
+        if (writing["value"] not in self._given):
+            raise ValueError(
+                f"it writes the bytes {writing['value']!r}, which this " +
+                "build is not given"
+            )
+
+        data:bytes = self._given[writing["value"]]
+        length:int = len(data)
+
+        if (writing["length"] is not None):
+            length = writing["length"]
+
+        if (len(data) > length):
+            raise ValueError(
+                f"{writing['value']} is {len(data)} bytes, longer than the " +
+                f"{length} it is to fill"
+            )
+
+        to:AddressRange = AddressRange(
+            writing["to"],
+            writing["to"].offset + length,
+        )
+        room:int = free_space.room_after(
+            self._project.free,
+            to.start,
+            patch["needs"],
+        )
+
+        if (room < length):
+            raise ValueError(
+                f"{to} is not all free, graded " +
+                f"{patch['needs'].name.lower()} or surer: {room:#x} of its " +
+                f"{length:#x} bytes are"
+            )
+
+        code:bytes = data + bytes([writing["fill"]]) * (length - len(data))
+
+        if (self._current.read(to) != code):
+            self._write_checked(self._titled(patch), DATA, to, code)
+            ret = APPLIED
 
         return ret
 
@@ -1853,12 +1934,17 @@ class Patcher:
         Raises:
             ValueError: when another is there
         """
+        # A patch that says overwrite may change what others wrote.
         for other in self._state.written:
-            if (image.overlaps(record["place"], other["place"])):
+            if (
+                (image.overlaps(record["place"], other["place"])) and
+                (not self._overwrites)
+            ):
                 raise ValueError(
                     f"{record['span']} is already written by " +
                     f"{other['patch']}. To change that, build again from " +
-                    "the originals without it"
+                    "the originals without it, or say overwrite: true on " +
+                    "this patch"
                 )
 
     def _check_known_entries(self) -> None:
@@ -1922,8 +2008,10 @@ class Patcher:
         if ((is_asked) and (not self._known.is_covered)):
             look_in:list[AddressRange] = []
 
+            # A made image holds none of the game's code.
             for segment in self._state.segments:
-                look_in.append(segment["span"])
+                if (segment["sha1"] not in self._project.made):
+                    look_in.append(segment["span"])
 
             found:list[coverage.Finding] = coverage.Coverage(
                 self._project.platform,
@@ -1937,6 +2025,7 @@ class Patcher:
             for patch in self._project.patches:
                 if (patch["site"] is not None):
                     sited.add(patch["site"]["address"])
+                    sited.update(self._copied_from(patch["site"]["address"]))
 
             problems:list[str] = coverage.faults(
                 found,
@@ -1954,6 +2043,30 @@ class Patcher:
                 )
 
             self._known.is_covered = True
+
+    def _copied_from(self, address:Address) -> list[Address]:
+        """
+        Find where a place was copied from, by the project's copies.
+
+        A site in what was copied changes what the access it was copied
+        from would have done, so it accounts for that access too.
+
+        Args:
+            address: the place
+
+        Returns:
+            each place it was copied from
+        """
+        ret:list[Address] = []
+
+        for patch in self._project.patches:
+            copied:Copied|None = patch["copied"]
+
+            if ((copied is not None) and (copied["to"].contains(address))):
+                distance:int = address.offset - copied["to"].start.offset
+                ret.append(copied["source"].start.plus(distance))
+
+        return ret
 
     def _check_replaced(self) -> None:
         """
@@ -2454,12 +2567,14 @@ class Patcher:
             each
         """
         ret:list[Candidate] = []
+        known:jumps.KnownCode = self._known_code()
+        changes:bool = known.changes_code(span)
 
         for source, target in self._isa.direct_targets(
             [self._words_of(span)],
             self._current.read,
         ):
-            found:jumps.Found = self._known_code().found_in_value(source, span)
+            found:jumps.Found = known.found_in_value(source, changes)
             ret.append((source, target, found))
 
         return ret

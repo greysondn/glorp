@@ -36,7 +36,12 @@ from glorp.contract import (
 )
 from glorp.lexparse.ast import ASTInstruction
 
-DATA_KINDS:tuple[str, ...] = ("inline_data", "jump_table", "pointer")
+DATA_KINDS:tuple[str, ...] = (
+    "inline_data",
+    "jump_table",
+    "pointer",
+    "processor",
+)
 """
 The annotations that say bytes are not instructions.
 """
@@ -144,13 +149,15 @@ class KnownCode:
 
         return ret
 
-    def found_in_value(self, address:Address, span:AddressRange) -> Found:
+    def found_in_value(self, address:Address, changes:bool) -> Found:
         """
         Say what a candidate is in and around a value a patch writes.
 
         Args:
             address: where it starts
-            span: what is written
+            changes: whether the value changes known code, as
+                changes_code says; asked once for the value, as a large
+                one holds many candidates
 
         Returns:
             a jump where it starts an instruction or the value changes
@@ -160,7 +167,7 @@ class KnownCode:
 
         if (self.found_at(address) == Found.JUMP):
             ret = Found.JUMP
-        elif (self.changes_code(span)):
+        elif (changes):
             ret = Found.JUMP
         else:
             # What was inside need not be, with other bytes there.
@@ -182,11 +189,20 @@ class KnownCode:
 
         self._follow()
 
-        for distance in range(span.length):
-            here:Address = span.start.plus(distance)
+        distance:int = 0
+        known:int = len(self._starts) + len(self._inside)
 
-            if ((here in self._starts) or (here in self._inside)):
-                ret = True
+        if (known < span.length):
+            # A large value, as a copy is, is quicker asked the other way.
+            ret = any(
+                span.contains(address)
+                for address in self._starts | self._inside
+            )
+        else:
+            while ((not ret) and (distance < span.length)):
+                here:Address = span.start.plus(distance)
+                ret = ((here in self._starts) or (here in self._inside))
+                distance += 1
 
         return ret
 
