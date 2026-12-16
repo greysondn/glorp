@@ -644,7 +644,7 @@ def _operand(site:Site, platform:Platform, first:Found) -> bytes:
         reached:int = (bank << 16) | (to.offset & 0xFFFF)
 
         # Work RAM, for one, shows in the low addresses of many banks.
-        if (platform.address(reached) != to):
+        if (platform.address(reached, bank=to.bank) != to):
             raise ValueError(
                 f"{where}: with the data bank {bank:#04x}, " +
                 f"{first.definition.mnemonic} cannot reach {to}"
