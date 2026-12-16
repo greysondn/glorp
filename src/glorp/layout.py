@@ -784,6 +784,7 @@ def _reaching_states(
 
     Returns:
         each one's, where what nothing reaches knows only what is above it
+        or an assume above it says
     """
     labeled:dict[str, int] = {}
 
@@ -792,13 +793,33 @@ def _reaching_states(
             labeled.setdefault(node.name, number)
 
     step:Any = functools.partial(_next_places, body, instruction_set, labeled)
-    known:dict[int, Any] = flow.settled(
-        0,
-        entered,
+    unknown:Any = instruction_set.initial_state()
+    starts:dict[int, Any] = {0: entered}
+    known:dict[int, Any] = flow.settled_from(
+        starts,
         step,
         instruction_set.joined_state,
     )
-    unknown:Any = instruction_set.initial_state()
+    unreached:int|None = None
+
+    # A processor with no state has no assume.
+    try:
+        word:str = instruction_set.assumed({}).mnemonic
+        unreached = _first_unreached(body, word, known)
+    except ValueError:
+        word = ""
+
+    # An assume says how code is entered, so one that nothing above reaches
+    # is entered from elsewhere: what it reaches is known from it too.
+    while (unreached is not None):
+        starts[unreached] = unknown
+        known = flow.settled_from(
+            starts,
+            step,
+            instruction_set.joined_state,
+        )
+        unreached = _first_unreached(body, word, known)
+
     state:Any = unknown
     ret:list[Any] = []
 
@@ -812,6 +833,35 @@ def _reaching_states(
 
             if (not goes_on):
                 state = unknown
+
+    return ret
+
+def _first_unreached(
+    body:list[ASTNode],
+    word:str,
+    known:Mapping[int, Any],
+) -> int|None:
+    """
+    Find the first assume that nothing reaches.
+
+    Args:
+        body: the statements
+        word: the mnemonic an assume has
+        known: the state at each statement reached
+
+    Returns:
+        its number, or None when each is reached
+    """
+    ret:int|None = None
+
+    for number, node in enumerate(body):
+        if (
+            (ret is None) and
+            (isinstance(node, ASTInstruction)) and
+            (node.mnemonic == word) and
+            (number not in known)
+        ):
+            ret = number
 
     return ret
 

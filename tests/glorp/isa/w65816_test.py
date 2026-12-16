@@ -144,6 +144,13 @@ def test_every_opcode_goes_round(opcode:int) -> None:
     ("asm.lda(imm16(low(away)))", {"m": 0}, "a90090"),
     ('data("uint", 2, low(away))', None, "0090"),
     ('data("uint", 3, low(away), high(away), bank(away))', None, "009081"),
+    (
+        # An assume nothing reaches is entered: where it leads knows it.
+        "asm.rts()\nasm.assume(db(0x7E))\nasm.bra(relative(\"there\"))\n" +
+        "asm.rts()\nlabel(\"there\")\nasm.lda(absolute(held))",
+        None,
+        "60" + "8001" + "60" + "ad1000",
+    ),
 ])
 def test_known_bytes(
     lines:str,

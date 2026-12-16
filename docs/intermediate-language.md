@@ -190,7 +190,9 @@ A written width is checked against `m` and `x` as they reach it and is never
 picked. Where they are not known it is an error. A name under `absolute`
 needs a known `db` that reaches it, and one under `direct` a known `dp`:
 `low(name)` is how to say that you know. `asm.assume(m(1), x(0))` is no
-bytes: it is how an `entry_state` inside a function looks in the text.
+bytes: it is how an `entry_state` inside a function looks in the text. One
+that nothing above it reaches says where the code is entered, so what it
+leads to, branches included, knows its facts. (Built.)
 
 - **What the text does not say, the parser is given.** `asm` means the
   function's isa and a file's functions have a namespace. Both come from the
