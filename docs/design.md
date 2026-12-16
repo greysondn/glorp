@@ -1255,6 +1255,21 @@ always say it means to write aggressively.
 **Not built:** the command line writing a made image to a folder. It
 refuses a project that makes one.
 
+### Warnings
+
+**Decided (2026-12-16, by the author). Not built.** A warning is said and
+the build goes on. Which are said, and whether they stop the build, is set
+by levels, after GCC's `-W` (the command line's `-W all` and so on, and the
+same for `Analysis`):
+
+| Level | Does |
+|---|---|
+| (none) | the warnings glorp always gives, such as a constant where a place is wanted |
+| `all` | adds warnings that catch bad practice |
+| `extra` | `all`, and every other warning glorp has |
+| `error` | turns every warning given into an error, so the build is refused until it is fixed |
+| `pedantic` | adds warnings on following the coding standard in source. A stretch goal |
+
 ## What is known about memory
 
 **Decided as direction, not built.** "Memory, and talking to a live machine"

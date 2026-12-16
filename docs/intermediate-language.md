@@ -404,6 +404,63 @@ def add_gems(amount:u8) -> u32:
   An interrupt can fall between them.
 - **`address_of(name)`** is a `u32`, as no portable type is three bytes.
 
+## Constants, types and choices made when building
+
+**Decided (2026-12-16, by the author), for M6c. Not built.** What asar's
+defines, macros and conditionals did, so that `snesai`'s loader stub and
+sound drivers can be written in the intermediate form.
+
+- **A constant** is an assignment at the top level of a file, and its name
+  is in upper case: `TICK = 0x10`, or typed, `TICK:u8 = 0x10`. glorp
+  enforces the case. A top-level assignment in lower case is an error that
+  says storage belongs in the map. A constant is defined once, may be used
+  before it is defined, and may not refer to itself through others.
+- **Constant arithmetic** goes wherever a number does, after a name too:
+  `direct(P1 + DUTY)`, `absolute(table + 2 * DUTY)`. It is worked out when
+  building.
+- **A typed constant is checked where it is defined and where it is used.**
+  `TICK:u8 = 0x1FF` is an error. In portable code it is its type, and a
+  conversion is written (`u16(TICK)`). At the machine level its type has to
+  fit the field it goes in, so `imm8(TICK)` of a `u16` is an error even
+  when the value fits. An untyped constant is as a bare literal is: it takes
+  the type of what it is used with, and only its value is checked.
+- **A constant is a number, never a place.** A place has a space and a bank,
+  so it is a name in the map or in an imports file. A constant where a place
+  is wanted (`absolute(PLAY_EXIT)`) is a warning, which says to name it.
+- **`@inline`** marks a function that is laid out where it is called, as a
+  macro is. Its parameters are values known when building (numbers,
+  constants, names, labels), not arguments at run time. Each expansion has
+  its own labels. It may not call itself, has no address, and cannot be
+  placed, jumped to or named in the map. It is for the machine level: at the
+  portable level "inline" would mean inlining typed arguments, which is a
+  decision of its own.
+- **`@env_if(condition)`** keeps a function only when the condition holds.
+  "env" is the build's execution environment: the project's `settings`, with
+  the values a build is given laid over them. A setting is declared in the
+  project with its default, so there is no `defined()`. A statement kept or
+  dropped is a call to an `@inline @env_if(...)` function, which comes to
+  nothing when dropped. A call to a function that is not inline and was
+  dropped is an error. A plain `if` stays what it is in portable code: a
+  test at run time.
+
+### Types
+
+| Type | Is | When |
+|---|---|---|
+| `u8`, `s8`, `u16`, `s16`, `u32`, `s32` | integers of stated width | built |
+| `bool` | true or false: `True`, `False`; one byte, 0 or 1, where it is kept | M6c |
+| `str` | text. Where it is written into data it says its encoding, ASCII when not said; a terminator is written, never added | M6c |
+| `char` | a `str` of one character, whose byte is its encoding's | M6c |
+| fixed point | a stated width and a stated count of fraction bits | M6c |
+| `f32`, `f64` | for working out constants only: no target has floating point at run time, and a conversion to an integer or fixed type is written | when needed |
+
+A fixed-point type is written as its width and its fraction bits:
+`u16f8` is unsigned, 16 bits, of which 8 are fraction (**proposed**). A
+literal (`1.5`) has to be exact in its type, or be converted with the
+rounding said. Adding, subtracting and comparing two of one type are the
+integer instructions. Another type is a written conversion. Multiplying and
+dividing are named calls, as for integers.
+
 ## The verifier
 
 Run between passes. Each rule is an error that names the node and its origin.
