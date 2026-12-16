@@ -190,6 +190,17 @@ class KnownCode:
 
         return ret
 
+    def roots(self) -> frozenset[Address]:
+        """
+        Give the places it was told are entered, which it follows from.
+
+        Returns:
+            them
+        """
+        ret:frozenset[Address] = frozenset(self._entered)
+
+        return ret
+
     def references(self) -> list[tuple[Address, Address]]:
         """
         List what known code says outright that it jumps, branches or

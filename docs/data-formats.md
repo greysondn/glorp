@@ -9,7 +9,8 @@ is used on the 65816, where it may say `m`, `x`, `e`, `db` and `dp`, at a
 function's start or inside one. `args`, `returns` and `convention` are used
 by portable bodies
 alone, so what is in an argument is checked when a body needs its type.
-`copy` is accepted and not built: a copied function has no name in source.
+The function action `copy` is accepted and not built: a copied function
+has no name in source.
 
 Every file has the same shape, whichever layers are in it, and any of them
 can be a project.
@@ -108,6 +109,60 @@ meta:
                 space: OVERLAY.BIN
                 start: 0x20000
 ```
+
+### Images
+
+A project may name its images, when it has more than one cartridge or
+executable with the same addresses, such as a source copied from and a
+target built into (built for the SNES). Each image is a bank of its own,
+and its name is the bank its addresses say:
+
+```yaml
+meta:
+    images:
+        -   name: source
+            file: main                # a file's key in versions
+        -   name: target
+            made: {size: 0x400000, fill: 0xFF, layout: HiROM}
+    regions:
+        rom:
+            free:
+                -   {start: 0xC10000, end: 0xC20000, bank: target,
+                     grade: certain, evidence: it is made empty}
+functions:
+    -   {name: main, address: 0x808000, bank: source, length: 0x100}
+```
+
+- An image is a file of the release (`file`) or is made (`made`): `size`
+  bytes of `fill` (0 when not said), wired as `layout` (`LoROM` or
+  `HiROM`). A made image has no header, so it says its layout; a file's
+  header says its own.
+- Each image's addresses are read with its own layout, so `0x008000` is
+  `0x808000` in a LoROM image and `0xC08000` in a HiROM one.
+- An address where an image loads has to say `bank:` with the image's name,
+  and what names an image has to be in what it loads. RAM says no image.
+- Free space in a made image is declared in the map like any other.
+- A made image is given back only as runs, by a build run from Python (see
+  design.md, "A build run from Python"). The command refuses a project that
+  makes one.
+
+### Names from another tool
+
+A file may import plain files of names, one name to a line:
+
+```yaml
+imports:
+    - api.txt
+```
+
+```text
+# name          address     image (where an image loads it)
+api.hook_slot   0xC10000    target
+api.work        0x7E0200
+```
+
+A name is written as in source (`api.hook_slot`, or `api::hook_slot`) and
+is bound once, like the map's own. Addresses are hex with `0x`.
 
 ## Variables
 
@@ -429,6 +484,29 @@ settings:
 - `label` names the address after what the site covers (`label.next`) and
   where a branch in it went (`label.target`), for a body to use.
 - A site accounts, in the coverage gate, for an access at its address.
+- `bank` names the image the site is in, and the image a number in `to` or
+  `goes_to` is in.
+
+### Copies
+
+A patch may copy a range of one image into another, or into itself:
+
+```yaml
+patches:
+    -   name: the engine's bank
+        copy:
+            from: {address: 0x818000, bank: source}
+            length: 0x8000
+            to: {address: 0xC18000, bank: target}
+            checksum: <SHA-1 of the range>   # only for 0x1000 bytes or more
+        accept: unreached                     # the weakest free space
+```
+
+It is checked before anything is written: the range is all loaded, it has
+the checksum said, and where it goes is all free space of the grade the
+patch accepts (`unreached` or surer when not said). A checksum of fewer than
+0x1000 bytes is refused, as a checksum of something short is a copy of it.
+Copying a function, as an action, is not this, and is not built.
 
 ## Things to fix in the files this format came from
 

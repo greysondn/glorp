@@ -35,6 +35,7 @@ from glorp.isa.w65816.definitions import (
 
 SITE_KEYS:tuple[str, ...] = (
     "address",
+    "bank",
     "byte",
     "change",
     "expect",
@@ -196,18 +197,29 @@ def read_site(
             expect.append(fields.text(mnemonic, where).lower())
 
     to:Address|None = None
+    bank:str|None = None
+
+    if ("bank" in block):
+        bank = fields.text(block["bank"], f"{where}, bank")
 
     if (change in NEEDS_TO):
-        to = _place(fields.needed(block, "to", where), where, platform, symbols)
+        to = _place(
+            fields.needed(block, "to", where),
+            where,
+            platform,
+            symbols,
+            bank,
+        )
 
     goes_to:Address|None = None
 
     if ("goes_to" in block):
-        goes_to = _place(block["goes_to"], where, platform, symbols)
+        goes_to = _place(block["goes_to"], where, platform, symbols, bank)
 
     ret:Site = Site(
         address=platform.address(
-            fields.number(fields.needed(block, "address", where), where)
+            fields.number(fields.needed(block, "address", where), where),
+            bank=bank,
         ),
         facts=_facts(block, where),
         expect=expect,
@@ -262,8 +274,8 @@ def found(site:Site, instruction_set:Any, read:Read) -> list[Found]:
 
         if (node.mnemonic != mnemonic):
             raise ValueError(
-                f"{where}: expects {mnemonic} at {here}, and {node.mnemonic} " +
-                "is there"
+                f"{where}: expects {mnemonic} at {here}, and " +
+                f"{node.mnemonic} is there"
             )
 
         ret.append(Found(
@@ -435,7 +447,12 @@ def _single(
             f"instruction, {said}"
         )
 
-def _load(site:Site, isa:Any, first:Found, settings:Mapping[str, int]) -> bytes:
+def _load(
+    site:Site,
+    isa:Any,
+    first:Found,
+    settings:Mapping[str, int],
+) -> bytes:
     """
     Make a load of a number where a load from an address was.
 
@@ -765,6 +782,7 @@ def _place(
     where:str,
     platform:Platform,
     symbols:Mapping[str, Address],
+    bank:str|None,
 ) -> Address:
     """
     Read a place, as a number or a name.
@@ -774,6 +792,7 @@ def _place(
         where: where it was written
         platform: the machine
         symbols: the names known
+        bank: the bank (the image) a number is in, or None
 
     Returns:
         the place
@@ -787,11 +806,13 @@ def _place(
         name:str = names.as_source(value)
 
         if (name not in symbols):
-            raise LookupError(f"{where}: {value!r} is not a name that is known")
+            raise LookupError(
+                f"{where}: {value!r} is not a name that is known"
+            )
 
         ret = symbols[name]
     else:
-        ret = platform.address(fields.number(value, where))
+        ret = platform.address(fields.number(value, where), bank=bank)
 
     return ret
 

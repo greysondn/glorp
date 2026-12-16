@@ -567,21 +567,101 @@ def test_decoded_function_goes_back_the_same(
 
     assert applied(again, patches, renamed) == cartridge()
 
-def test_layouts_not_built_are_refused() -> None:
+def hirom_cartridge(size:int=0x20000) -> bytes:
     """
-    HiROM is not read as if it were LoROM, and a file that is no game is
-    no error.
+    Make a HiROM cartridge of nothing but its header.
+
+    Args:
+        size: how long it is
+
+    Returns:
+        its bytes
     """
-    platform:Any = glorp.snes.platform.Platform()
-    image:bytearray = bytearray(0x10000)
+    image:bytearray = bytearray(size)
 
     image[0xFFC0 + 0x15] = 0x21
     glorp.snes.header.write_checksum(
         image,
         glorp.snes.header.MapLayout.HIROM,
     )
+    ret:bytes = bytes(image)
 
-    with pytest.raises(NotImplementedError, match="LoROM"):
+    return ret
+
+def test_hirom_shows_whole_banks() -> None:
+    """
+    A HiROM cartridge's banks are read whole, at 0xC0 and up, in the bank
+    of the image named.
+    """
+    platform:Any = glorp.snes.platform.Platform()
+    runs:list[tuple[int, Any]] = platform.loaded(hirom_cartridge(), "target")
+    spans:list[tuple[int, int, int, str]] = []
+
+    for position, span in runs:
+        spans.append((position, span.start.offset, span.end, span.start.bank))
+
+    assert spans == [
+        (0x00000, 0xC00000, 0xC10000, "target"),
+        (0x10000, 0xC10000, 0xC20000, "target"),
+    ]
+
+@pytest.mark.parametrize("number, place", [
+    (0x008123, 0xC08123),
+    (0x808123, 0xC08123),
+    (0x400123, 0xC00123),
+    (0xC10123, 0xC10123),
+    (0x000010, 0x7E0010),
+    (0x812100, 0x002100),
+    (0x7E8000, 0x7E8000),
+])
+def test_hirom_mirrors_are_one_place(number:int, place:int) -> None:
+    """
+    On a HiROM image every view of a ROM bank is one place, in that
+    image's bank only.
+
+    Args:
+        number: as written
+        place: its one spelling
+    """
+    platform:Any = glorp.snes.platform.Platform()
+    platform.loaded(hirom_cartridge(), "target")
+
+    assert platform.address(number, bank="target").offset == place
+    assert platform.place(number, "target") == place
+
+def test_a_made_image_says_its_layout() -> None:
+    """
+    An image with no header can say its layout, and one that is no layout
+    is refused.
+    """
+    platform:Any = glorp.snes.platform.Platform()
+    runs:list[tuple[int, Any]] = platform.loaded(
+        bytes(0x10000),
+        "made",
+        "HiROM",
+    )
+
+    assert runs[0][1].start.offset == 0xC00000
+    assert platform.place(0x008000, None) == 0x808000
+
+    with pytest.raises(ValueError, match="no layout"):
+        platform.loaded(bytes(0x10000), "made", "SuperROM")
+
+def test_layouts_not_built_are_refused() -> None:
+    """
+    ExHiROM is not read as if it were another, and a file that is no game
+    is no error.
+    """
+    platform:Any = glorp.snes.platform.Platform()
+    image:bytearray = bytearray(0x410000)
+
+    image[0x40FFC0 + 0x15] = 0x25
+    glorp.snes.header.write_checksum(
+        image,
+        glorp.snes.header.MapLayout.EXHIROM,
+    )
+
+    with pytest.raises(NotImplementedError, match="ExHiROM"):
         platform.loaded(bytes(image))
 
     assert platform.loaded(b"not a game") == []

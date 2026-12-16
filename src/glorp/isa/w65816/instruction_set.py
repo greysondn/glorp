@@ -566,7 +566,7 @@ class InstructionSet:
         ret:Address = Address(
             address.space,
             address.bank,
-            self._place(number),
+            self._place(number, address.bank),
         )
 
         return ret
@@ -588,12 +588,13 @@ class InstructionSet:
 
         return ret
 
-def _as_it_is(number:int) -> int:
+def _as_it_is(number:int, bank:str|None) -> int:
     """
     Take every number as a place of its own.
 
     Args:
         number: the number
+        bank: the bank it is in, which does not matter here
 
     Returns:
         it

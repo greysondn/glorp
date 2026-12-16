@@ -25,7 +25,8 @@ How sure each statement is:
 1. **S1 to S7 are fixed** (M5a, 2026-12-16), each with a test of its
    recipe that failed before. That was not a full audit: the fuzz of the
    graph is the guard against more, and more may still be found.
-2. **Next work: M5c, images.**
+2. **Next work: M6, repointing.** M5c (images) is done: see design.md,
+   "An image is a bank" and "A build run from Python".
 3. **The decisions that blocked M6 and M7 are made.** What is left for the
    author is under "For the author".
 
@@ -39,8 +40,8 @@ How sure each statement is:
 | M5 65816 | done on a made-up LoROM and the trace |
 | M5a graph and safety bugs | done: S1 to S7 fixed, the coverage gate built, fuzzed on the trace |
 | M5b `site` | done: the ten changes on made-up code, each refused when not as expected |
-| M5c images | next |
-| M6 repoint | not started, and needs design first |
+| M5c images | done: two images in one project, a made HiROM target, a range copied and checked, runs, imported names, builds from Python over one analysis |
+| M6 repoint | next, and needs design first |
 | M6b transplant | not started |
 | M6c SPC700, `snesai`'s code in the intermediate form | not started |
 | M7 translation and sound | not started |
@@ -200,7 +201,8 @@ have had a real jump dismissed. Rebuild it from the originals.
 
 | Item | Standing |
 |---|---|
-| HiROM, ExHiROM, LoROM past 4 MB | refused. HiROM is reproduced. HiROM is built in M5c, for the transplant's target and for M7 |
+| HiROM, ExHiROM, LoROM past 4 MB | HiROM built (M5c). ExHiROM and past 4 MB refused |
+| Code run from a HiROM bank's mirror below 0xC0 | read: taken to run in the 0xC0 spelling, so a `jsr` to the lower half reads ROM where the processor reaches the system area |
 | A patched cartridge's checksum | reproduced: left wrong |
 | Jump tables of 2 byte entries, as `jmp (table,x)` uses | reproduced: refused. Only 3 byte entries can be said |
 | Lowering for code entered in emulation | reproduced: refused. M7's NES reference runs in it |
@@ -423,6 +425,7 @@ tidying translated routines (which would lose their quirks).
 |---|---|---|
 | Rename on GitHub, squash, push | rename, decide on the squash, then push | anyone else seeing this work |
 | `--isort` in the pytest config | take it out | running the tests plainly |
+| The shortest range a checksum may cover (design.md leaves it open) | 0x1000 bytes, as M5c's `copy` refuses below that | sharing a checksum of a copied range |
 
 ### Dangling outside this repo
 

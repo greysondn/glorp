@@ -98,6 +98,13 @@ def apply_command(options:argparse.Namespace) -> None:
             build.state.originals,
             options.release,
         )
+
+        if ((len(opened.made) > 0) and (options.output is not None)):
+            raise ValueError(
+                f"{source.path.name} makes an image, which only a build " +
+                "run from Python gives back so far, as runs"
+            )
+
         build.state = patcher.Patcher(opened, build.state).apply(chosen)
 
     steps:list[patcher.Step] = build.state.steps[before:]

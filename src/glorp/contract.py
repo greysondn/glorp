@@ -384,7 +384,11 @@ class Platform(Protocol):
         """
         ...
 
-    def entries(self, data:bytes) -> list[tuple[Address, str]]:
+    def entries(
+        self,
+        data:bytes,
+        bank:str|None=None,
+    ) -> list[tuple[Address, str]]:
         """
         Find where a file's header says the machine enters its code.
 
@@ -393,18 +397,31 @@ class Platform(Protocol):
 
         Args:
             data: all of the file
+            bank: the image's name, put in every address, or None
 
         Returns:
             each entry and what names it, or none when the file says none
         """
         ...
 
-    def loaded(self, data:bytes) -> list[tuple[int, AddressRange]]:
+    def loaded(
+        self,
+        data:bytes,
+        bank:str|None=None,
+        layout:str|None=None,
+    ) -> list[tuple[int, AddressRange]]:
         """
         Find what a file says about where it loads.
 
+        An image a project names is a bank of its own: its name is put in
+        every address, and the machine keeps what it learns of the image's
+        layout for the addresses it reads in that bank afterwards.
+
         Args:
             data: all of the file
+            bank: the image's name, or None
+            layout: the layout of an image that is made and says none, as
+                    the machine words it, or None to read the file
 
         Returns:
             each run's position in the file and its range

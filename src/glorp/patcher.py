@@ -12,6 +12,7 @@ from collections.abc import (
     Mapping,
 )
 from typing import (
+    NamedTuple,
     Optional,
     TypedDict,
 )
@@ -37,6 +38,7 @@ from glorp.contract import (
 )
 from glorp.lexparse.ast import ASTInstruction
 from glorp.project import (
+    Copied,
     Patch,
     Project,
 )
@@ -54,6 +56,11 @@ The kind of a write that replaces a function.
 SITE:str = "site"
 """
 The kind of a write that changes a site.
+"""
+
+COPIED:str = "copy"
+"""
+The kind of a write that copies a range from an image.
 """
 
 GUARDED:tuple[str, ...] = (FUNCTION, SITE)
@@ -132,6 +139,19 @@ class Written(TypedDict):
     starts:list[int]
 
 
+class Run(NamedTuple):
+    """
+    Bytes written into a file, at a place in it.
+
+    Fields:
+        offset: where in the file they start
+        data: the bytes
+    """
+
+    offset:int
+    data:bytes
+
+
 class Step(TypedDict):
     """
     What became of one patch.
@@ -181,6 +201,19 @@ class State:
             for sha1, data in current.items():
                 self.current[sha1] = bytearray(data)
 
+    def add(self, sha1:str, data:bytes) -> None:
+        """
+        Take a file that was not given, as an image that is made.
+
+        Args:
+            sha1: its checksum
+            data: its bytes, as made
+        """
+        originals:dict[str, bytes] = dict(self.originals)
+        originals[sha1] = data
+        self.originals = originals
+        self.current[sha1] = bytearray(data)
+
     def copy(self) -> "State":
         """
         Make one that can be changed without changing this.
@@ -196,6 +229,61 @@ class State:
         return ret
 
 
+class Known:
+    """
+    What is learned of a project's originals, kept for the next build.
+
+    The originals do not change, so what was followed in them and what
+    the coverage gate said of them hold for every build over them.
+    """
+
+    def __init__(self) -> None:
+        """
+        Start knowing nothing.
+        """
+        self.graph:jumps.KnownCode|None = None
+        self.is_covered:bool = False
+
+
+def runs(state:State, sha1:str) -> list[Run]:
+    """
+    Give what a build wrote into one file, as runs of bytes.
+
+    They are every byte written, the same as before or not, so that they
+    can be laid over another build of the file. Runs that touch are one.
+
+    Args:
+        state: the build
+        sha1: the file, by its original's checksum
+
+    Returns:
+        the runs, in the order of the file
+    """
+    ret:list[Run] = []
+    spans:list[tuple[int, int]] = []
+
+    for written in state.written:
+        place:image.Place = written["place"]
+
+        if (place["sha1"] == sha1):
+            spans.append((place["start"], place["end"]))
+
+    spans.sort()
+    joined:list[list[int]] = []
+
+    # Each is joined to the last when they touch or overlap.
+    for start, end in spans:
+        if ((len(joined) > 0) and (start <= joined[-1][1])):
+            joined[-1][1] = max(joined[-1][1], end)
+        else:
+            joined.append([start, end])
+
+    for start, end in joined:
+        ret.append(Run(start, bytes(state.current[sha1][start:end])))
+
+    return ret
+
+
 class Patcher:
     """
     Applies one project's patches to a state, all or none.
@@ -206,6 +294,7 @@ class Patcher:
         project:Project,
         state:State,
         settings:Optional[Mapping[str, int]]=None,
+        known:Optional[Known]=None,
     ) -> None:
         """
         Get ready to apply a project.
@@ -214,6 +303,8 @@ class Patcher:
             project: the project
             state: what it goes over, which is not changed
             settings: values for this build, over the project's own
+            known: what an earlier build over the same project and
+                   originals learned, which this one adds to, or None
 
         Raises:
             ValueError: when the two disagree about what is where
@@ -226,6 +317,11 @@ class Patcher:
             self._settings.update(settings)
 
         self._state:State = state.copy()
+
+        # An image that is made starts as made, in the first build it is in.
+        for sha1, data in project.made.items():
+            if (sha1 not in self._state.current):
+                self._state.add(sha1, data)
 
         image.add_segments(self._state.segments, project.segments)
 
@@ -248,6 +344,10 @@ class Patcher:
         # Known code is followed on the bytes as they are, again after any
         # write.
         self._graph:jumps.KnownCode|None = None
+        self._known:Known = Known()
+
+        if (known is not None):
+            self._known = known
 
         self._check_known_entries()
         self._check_coverage()
@@ -351,6 +451,8 @@ class Patcher:
         if (when):
             if (patch["site"] is not None):
                 outcome = self._apply_site(patch, patch["site"])
+            elif (patch["copied"] is not None):
+                outcome = self._apply_copy(patch, patch["copied"])
             elif (patch["variable"] is not None):
                 outcome = self._set_variable(patch, patch["variable"])
             else:
@@ -481,6 +583,73 @@ class Patcher:
                     patch,
                     self._jumps_in_value(planned.span),
                 )
+
+        return ret
+
+    def _apply_copy(self, patch:Patch, copied:Copied) -> str:
+        """
+        Copy a range of the user's copy of an image into free space.
+
+        It is checked first: the range is all there, has the checksum it
+        is said to have, and goes where the map says is free.
+
+        Args:
+            patch: the patch
+            copied: what it copies, and where to
+
+        Returns:
+            what became of it
+
+        Raises:
+            LookupError: when the range is not all in what is loaded
+            ValueError: when its checksum is not the one said, or where it
+                        goes is not free
+        """
+        ret:str = UNCHANGED
+        source:AddressRange = copied["source"]
+        to:AddressRange = copied["to"]
+        data:bytes|None = self._original.read(source)
+
+        if (data is None):
+            raise LookupError(f"{source} is not all in what is loaded")
+
+        if (
+            (copied["checksum"] is not None) and
+            (image.checksum(data) != copied["checksum"])
+        ):
+            raise ValueError(
+                f"{source} is not the range it was said to be: its " +
+                "checksum differs, so this is another release or another " +
+                "game"
+            )
+
+        room:int = free_space.room_after(
+            self._project.free,
+            to.start,
+            patch["needs"],
+        )
+
+        if (room < to.length):
+            raise ValueError(
+                f"{to} is not all free, graded " +
+                f"{patch['needs'].name.lower()} or surer: {room:#x} of its " +
+                f"{to.length:#x} bytes are"
+            )
+
+        record:Written = Written(
+            patch=self._titled(patch),
+            kind=COPIED,
+            span=to,
+            place=self._place_of(to),
+            runs=[to],
+            entered=[],
+            was=[to],
+            starts=[],
+        )
+
+        if (self._current.read(to) != data):
+            self._check_unwritten(record)
+            ret = self._write(record, data)
 
         return ret
 
@@ -668,15 +837,18 @@ class Patcher:
             original:bytes|None = self._original.read(extent)
 
             if (original is None):
-                raise LookupError(f"{extent} of the user's copy cannot be read")
+                raise LookupError(
+                    f"{extent} of the user's copy cannot be read"
+                )
 
             if (targets is None):
                 if (code[:len(original)] != original):
                     raise ValueError(
                         f"{function['where']} jumps through a register to " +
-                        "places nobody said, and the body changes its code, " +
-                        "so where that lands may have moved. Say its targets " +
-                        "with a jump_table it owns, or keep the code as it was"
+                        "places nobody said, and the body changes its " +
+                        "code, so where that lands may have moved. Say its " +
+                        "targets with a jump_table it owns, or keep the " +
+                        "code as it was"
                     )
             else:
                 for target in targets:
@@ -921,7 +1093,9 @@ class Patcher:
                     # The rest say nothing to the gate.
                     pass
 
-        if ((len(watched) > 0) or (len(accounted) > 0)):
+        is_asked:bool = ((len(watched) > 0) or (len(accounted) > 0))
+
+        if ((is_asked) and (not self._known.is_covered)):
             look_in:list[AddressRange] = []
 
             for segment in self._state.segments:
@@ -929,14 +1103,7 @@ class Patcher:
 
             found:list[coverage.Finding] = coverage.Coverage(
                 self._project.platform,
-                jumps.KnownCode(
-                    self._isa,
-                    self._original.read,
-                    self._project.functions,
-                    self._project.annotations,
-                    self._project.entry_states,
-                    self._known_entered(),
-                ),
+                self._original_code(),
                 self._original.read,
                 look_in,
                 data,
@@ -961,6 +1128,8 @@ class Patcher:
                     "through pointers or unknown banks could not be " +
                     "judged: only a running game can clear those"
                 )
+
+            self._known.is_covered = True
 
     def _check_replaced(self) -> None:
         """
@@ -1038,7 +1207,10 @@ class Patcher:
         Returns:
             it
         """
-        if (self._graph is None):
+        # Nothing written, the bytes are the originals, which are known.
+        if ((self._graph is None) and (len(self._state.written) == 0)):
+            self._graph = self._original_code()
+        elif (self._graph is None):
             self._graph = jumps.KnownCode(
                 self._isa,
                 self._current.read,
@@ -1049,6 +1221,27 @@ class Patcher:
             )
 
         ret:jumps.KnownCode = self._graph
+
+        return ret
+
+    def _original_code(self) -> jumps.KnownCode:
+        """
+        Give the graph of known code in the originals, once per project.
+
+        Returns:
+            it
+        """
+        if (self._known.graph is None):
+            self._known.graph = jumps.KnownCode(
+                self._isa,
+                self._original.read,
+                self._project.functions,
+                self._project.annotations,
+                self._project.entry_states,
+                self._known_entered(),
+            )
+
+        ret:jumps.KnownCode = self._known.graph
 
         return ret
 
@@ -1087,8 +1280,11 @@ class Patcher:
                 ret.append((annotation["span"].start, annotation["where"]))
 
         # The header's entries are known by definition.
-        for data in self._state.current.values():
-            ret.extend(self._project.platform.entries(bytes(data)))
+        for sha1, data in self._state.current.items():
+            ret.extend(self._project.platform.entries(
+                bytes(data),
+                self._project.bank_of(sha1),
+            ))
 
         return ret
 
@@ -1608,8 +1804,25 @@ class Patcher:
         if ((record in self._state.written) and (held == code)):
             ret = UNCHANGED
         else:
+            # Before the first write the bytes are the originals, known.
+            if ((self._graph is None) and (len(self._state.written) == 0)):
+                self._graph = self._original_code()
+
+            # Asked before the bytes change, as the graph may read them.
+            is_code:bool = (
+                (self._graph is None) or
+                (self._graph.changes_code(record["span"]))
+            )
             data[place["start"]:place["end"]] = code
-            self._graph = None
+
+            # Bytes no known code is in change nothing followed, unless
+            # they say where code is entered.
+            if (
+                (is_code) or
+                (self._graph is None) or
+                (self._graph.roots() != frozenset(self._known_entered()))
+            ):
+                self._graph = None
 
             # A check that read any of this is no longer true.
             for word in self._file_words(place):

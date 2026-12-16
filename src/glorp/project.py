@@ -35,7 +35,6 @@ from glorp.contract import (
 )
 from glorp.lexparse.ast import ASTFunctionDef
 from glorp.loader import (
-    ENCODING,
     Entry,
     Loader,
 )
@@ -48,6 +47,7 @@ The key by which one patch accepts what only may be jumps.
 PATCH_KEYS:tuple[str, ...] = (
     "accept",
     POSSIBLE_KEY,
+    "copy",
     "description",
     "name",
     "site",
@@ -71,6 +71,49 @@ BANK_KEYS:tuple[str, ...] = (
 A bank's keys.
 """
 
+IMAGE_KEYS:tuple[str, ...] = (
+    "file",
+    "made",
+    "name",
+)
+"""
+An image's keys: its name, and the file it is or how it is made.
+"""
+
+MADE_KEYS:tuple[str, ...] = (
+    "fill",
+    "layout",
+    "size",
+)
+"""
+The keys of an image that is made and not given.
+"""
+
+COPY_KEYS:tuple[str, ...] = (
+    "checksum",
+    "from",
+    "length",
+    "to",
+)
+"""
+What a copy says: where from, how long, where to, and maybe a checksum.
+"""
+
+PLACE_KEYS:tuple[str, ...] = (
+    "address",
+    "bank",
+)
+"""
+What one end of a copy says.
+"""
+
+LEAST_CHECKSUMMED:int = 0x1000
+"""
+The shortest range a copy may give a checksum of. A checksum of something
+short is a copy of it (design.md); where the line is, is open, and this is
+on the long side until the author says.
+"""
+
 OLD_PATCH:str = (
     "this is the older shape of patch. Write what: <a name in the map>, " +
     "to: <its value>, and when: <a condition>"
@@ -83,6 +126,21 @@ ALWAYS_WHEN:dict[str, str] = {"type": condition.ALWAYS}
 """
 The condition of a patch that gives none.
 """
+
+
+class Copied(TypedDict):
+    """
+    A range of one image to be copied into another, or into itself.
+
+    Keys:
+        source: what is copied
+        to: where it goes, as long
+        checksum: the SHA-1 the source has to have, or None
+    """
+
+    source:AddressRange
+    to:AddressRange
+    checksum:str|None
 
 
 class Patch(TypedDict):
@@ -99,6 +157,7 @@ class Patch(TypedDict):
         needs: the weakest free space that will do
         accepts_possible: whether what may be jumps do not stop it
         site: the site it changes, or None
+        copied: the range it copies, or None
         where: where it was written
     """
 
@@ -111,6 +170,7 @@ class Patch(TypedDict):
     needs:free_space.Grade
     accepts_possible:bool
     site:sites.Site|None
+    copied:Copied|None
     where:str
 
 
@@ -155,7 +215,10 @@ class Project:
         self.banks:dict[str, AddressRange] = {}
         self.segments:list[image.Segment] = []
         self.settings:dict[str, int] = dict(loader.settings)
-        self._originals:Mapping[str, bytes] = originals
+        self.images:dict[str, str] = {}
+        self.made:dict[str, bytes] = {}
+        self._image_of:dict[str, str] = {}
+        self._layouts:dict[str, str] = {}
         self._symbol_owner:dict[str, str] = {}
         self._reader:entries.Reader = entries.Reader(
             platform,
@@ -166,13 +229,17 @@ class Project:
         self._files:dict[str, str] = loader.releases[release]
 
         self._check_extras(loader.load_extra)
-        self._take_loaded(originals)
+        self._take_images(loader.images)
+        self._originals:dict[str, bytes] = dict(originals)
+        self._originals.update(self.made)
+        self._take_loaded(self._originals)
         self._take_banks(loader.banks)
         self._take_entries(loader)
         self._check_places()
         self._check_free()
         self._take_bodies(loader)
         self._take_symbols()
+        self._take_imports(loader.imports)
         self._take_patches(loader.entries["patches"])
         self._bind_bodies()
         self.entry_states:dict[Address, dict[Any, Any]] = {}
@@ -188,7 +255,10 @@ class Project:
             self.entry_states,
         )
 
-        self.original:image.Image = image.Image(originals, self.segments)
+        self.original:image.Image = image.Image(
+            self._originals,
+            self.segments,
+        )
         self._warn_of_code_as_values()
 
     def function_named(self, word:str) -> entries.Function:
@@ -264,18 +334,151 @@ class Project:
                     f"{fields.shown(entry['value'])} yet"
                 )
 
-    def _take_loaded(self, originals:Mapping[str, bytes]) -> None:
+    def files(self) -> dict[str, str]:
         """
-        Place the files that say where they load.
+        Name every file of the release and every image that is made.
+
+        Returns:
+            each one's checksum, by its image's name, or by its key in
+            meta's versions where it is no image
+        """
+        ret:dict[str, str] = {}
+
+        for key, sha1 in self._files.items():
+            ret[self._image_of.get(sha1, key)] = sha1
+
+        for name, sha1 in self.images.items():
+            ret[name] = sha1
+
+        return ret
+
+    def bank_of(self, sha1:str) -> str|None:
+        """
+        Say which image a file is, as the bank its addresses are in.
 
         Args:
-            originals: the files given
+            sha1: the file's checksum
+
+        Returns:
+            the image's name, or None when the file is no image
+        """
+        ret:str|None = self._image_of.get(sha1)
+
+        return ret
+
+    def _take_images(self, images:list[Entry]) -> None:
+        """
+        Read the images, each a bank of its own, and make those made.
+
+        Args:
+            images: meta's images
+
+        Raises:
+            ValueError: when one is misshapen or is there twice
+        """
+        for entry in images:
+            where:str = entry["where"]
+            block:dict[Any, Any] = fields.mapping(entry["value"], where)
+            fields.known_keys(block, IMAGE_KEYS, where)
+            name:str = fields.text(fields.needed(block, "name", where), where)
+            sha1:str = ""
+
+            if (name in self.images):
+                raise ValueError(f"{where}: there are two images {name}")
+
+            if (("file" in block) == ("made" in block)):
+                raise ValueError(
+                    f"{where}: an image is a file (file: its key in meta's " +
+                    "versions) or is made (made: its size, fill and " +
+                    "layout), and is one of the two"
+                )
+
+            if ("file" in block):
+                key:str = fields.text(block["file"], f"{where}, file")
+
+                if (key not in self._files):
+                    raise ValueError(
+                        f"{where}: {self.release} has no file {key!r} in " +
+                        "meta's versions"
+                    )
+
+                sha1 = self._files[key]
+            else:
+                sha1 = self._make(block["made"], name, f"{where}, made")
+
+            if (sha1 in self._image_of):
+                raise ValueError(
+                    f"{where}: {self._image_of[sha1]} is that file already"
+                )
+
+            self.images[name] = sha1
+            self._image_of[sha1] = name
+
+    def _make(self, value:Any, name:str, where:str) -> str:
+        """
+        Make an image that is not given: all one byte, of a size.
+
+        Args:
+            value: what was written
+            name: the image's name
+            where: where it was written
+
+        Returns:
+            the made bytes' checksum
+
+        Raises:
+            ValueError: when it is misshapen
+        """
+        block:dict[Any, Any] = fields.mapping(value, where)
+        fields.known_keys(block, MADE_KEYS, where)
+        size:int = fields.number(fields.needed(block, "size", where), where)
+        fill:int = fields.number(block.get("fill", 0), where)
+        layout:str = fields.text(
+            fields.needed(block, "layout", where),
+            where,
+        )
+
+        if (size <= 0):
+            raise ValueError(f"{where}: an image has at least one byte")
+
+        if ((fill < 0) or (fill > 0xFF)):
+            raise ValueError(f"{where}: a fill is one byte")
+
+        data:bytes = bytes([fill]) * size
+        ret:str = image.checksum(data)
+
+        # Two made alike are one file, which is refused by the caller.
+        self.made[ret] = data
+        self._layouts[name] = layout
+
+        return ret
+
+    def _take_loaded(self, originals:Mapping[str, bytes]) -> None:
+        """
+        Place the files that say where they load, images in their banks.
+
+        Args:
+            originals: the files given, and those made
         """
         loaded:list[image.Segment] = []
+        files:list[str] = list(self._files.values())
 
-        for sha1 in self._files.values():
+        for sha1 in self.made:
+            files.append(sha1)
+
+        for sha1 in files:
             if (sha1 in originals):
-                for position, span in self.platform.loaded(originals[sha1]):
+                bank:str|None = self._image_of.get(sha1)
+                layout:str|None = None
+
+                if (bank is not None):
+                    layout = self._layouts.get(bank)
+
+                for position, span in self.platform.loaded(
+                    originals[sha1],
+                    bank,
+                    layout,
+                ):
                     loaded.append(image.Segment(
                         sha1=sha1,
                         position=position,
@@ -305,7 +508,7 @@ class Project:
                     where,
                 )
 
-                if (name in self.banks):
+                if ((name in self.banks) or (name in self.images)):
                     raise ValueError(f"{where}: there are two banks {name}")
 
                 self.banks[name] = self._reader.bounded(block, where, name)
@@ -481,6 +684,19 @@ class Project:
                     "one), so it has to say its bank"
                 )
 
+        for segment in self.segments:
+            start:Address = segment["span"].start
+            shown:AddressRange = AddressRange(
+                Address(start.space, None, start.offset),
+                segment["span"].end,
+            )
+
+            if ((start.bank in self.images) and (span.overlaps(shown))):
+                raise ValueError(
+                    f"{where}: {span} is where the image {start.bank} " +
+                    f"loads, so it has to say bank: {start.bank}"
+                )
+
     def _check_banked(self, span:AddressRange, where:str) -> None:
         """
         Refuse what is not inside the bank it names.
@@ -494,13 +710,51 @@ class Project:
         """
         bank:str = str(span.start.bank)
 
-        if (bank not in self.banks):
+        if (bank in self.images):
+            self._check_in_image(span, where)
+        elif (bank not in self.banks):
             raise ValueError(f"{where}: there is no bank {bank!r} in meta")
+        else:
+            held:AddressRange = self.banks[bank]
 
-        held:AddressRange = self.banks[bank]
+            if ((not held.contains(span.start)) or (span.end > held.end)):
+                raise ValueError(f"{where}: {span} is not inside {held}")
 
-        if ((not held.contains(span.start)) or (span.end > held.end)):
-            raise ValueError(f"{where}: {span} is not inside {held}")
+    def _check_in_image(self, span:AddressRange, where:str) -> None:
+        """
+        Refuse what an image's bank names and the image does not load.
+
+        Args:
+            span: the range, in an image's bank
+            where: where it was written
+
+        Raises:
+            ValueError: when some of it is not loaded
+        """
+        reached:int = span.start.offset
+        found:bool = True
+
+        # Its runs may follow one another, so each is taken in turn.
+        while ((found) and (reached < span.end)):
+            found = False
+
+            for segment in self.segments:
+                held:AddressRange = segment["span"]
+                here:Address = Address(
+                    span.start.space,
+                    span.start.bank,
+                    reached,
+                )
+
+                if ((not found) and (held.contains(here))):
+                    reached = held.end
+                    found = True
+
+        if (not found):
+            raise ValueError(
+                f"{where}: {span} is not all in what the image " +
+                f"{span.start.bank} loads"
+            )
 
     def _check_free(self) -> None:
         """
@@ -531,7 +785,7 @@ class Project:
         """
         for body_file in loader.bodies:
             path:str = body_file["path"].name
-            text:str = body_file["path"].read_text(encoding=ENCODING)
+            text:str = loader.text_of(body_file["path"])
 
             # The front end does not know which file it was given.
             try:
@@ -582,6 +836,35 @@ class Project:
                     function["found"].start,
                     function["where"],
                 )
+
+    def _take_imports(self, imports:list[Entry]) -> None:
+        """
+        Bind the names brought in from plain files.
+
+        Args:
+            imports: each name, its address and its image
+
+        Raises:
+            ValueError: when one is bound already, or is where an image
+                        loads and does not say which
+        """
+        for entry in imports:
+            held:dict[str, Any] = entry["value"]
+            where:str = entry["where"]
+            address:Address = self.platform.address(
+                held["address"],
+                bank=held["bank"],
+            )
+            span:AddressRange = AddressRange(address, address.offset + 1)
+
+            if (address.bank is None):
+                self._check_unbanked(span, where)
+            elif (address.bank in self.images):
+                self._check_in_image(span, where)
+            else:
+                self._check_banked(span, where)
+
+            self._claim(names.as_source(held["name"]), address, where)
 
     def _claim(self, symbol:str, address:Address, where:str) -> None:
         """
@@ -638,6 +921,7 @@ class Project:
                     needs=free_space.CODE_NEEDS,
                     accepts_possible=False,
                     site=None,
+                    copied=None,
                     where=function["where"],
                 ))
 
@@ -679,11 +963,14 @@ class Project:
         fields.known_keys(block, PATCH_KEYS, where)
         name:str = fields.text(fields.needed(block, "name", where), where)
         site:sites.Site|None = None
+        copied:Copied|None = None
         variable:values.Variable|None = None
         function:entries.Function|None = None
 
         if ("site" in block):
             site = self._site(block, where)
+        elif ("copy" in block):
+            copied = self._copy(block, where)
         else:
             what:str = fields.text(fields.needed(block, "what", where), where)
             variable, function = self._target(what, where)
@@ -696,6 +983,12 @@ class Project:
         if (site is not None):
             # A site's change is in it.
             pass
+        elif (copied is not None):
+            if ("accept" in block):
+                needs = free_space.grade_named(
+                    fields.text(block["accept"], where),
+                    where,
+                )
         elif (variable is not None):
             if ("accept" in block):
                 raise ValueError(f"{where}: only code goes in free space")
@@ -728,7 +1021,98 @@ class Project:
             needs=needs,
             accepts_possible=self._accepts_possible(block, where),
             site=site,
+            copied=copied,
             where=where,
+        )
+
+        return ret
+
+    def _copy(self, block:dict[Any, Any], where:str) -> Copied:
+        """
+        Read a patch's copy.
+
+        Args:
+            block: the patch
+            where: where it was written
+
+        Returns:
+            the copy
+
+        Raises:
+            ValueError: when it is misshapen, or its checksum is of too
+                        little
+        """
+        for key in ("what", "to", "site"):
+            if (key in block):
+                raise ValueError(
+                    f"{where}: a copy says where from and to in copy, not " +
+                    key
+                )
+
+        place:str = f"{where}, copy"
+        held:dict[Any, Any] = fields.mapping(block["copy"], place)
+        fields.known_keys(held, COPY_KEYS, place)
+        length:int = fields.number(fields.needed(held, "length", place), place)
+        checksum:str|None = None
+
+        if (length <= 0):
+            raise ValueError(f"{place}: a copy has at least one byte")
+
+        if ("checksum" in held):
+            checksum = fields.text(held["checksum"], f"{place}, checksum")
+
+            if (not image.is_checksum(checksum)):
+                raise ValueError(f"{place}: {checksum!r} is no SHA-1")
+
+            if (length < LEAST_CHECKSUMMED):
+                raise ValueError(
+                    f"{place}: a checksum of {length:#x} bytes would be a " +
+                    "copy of them, so it is not shared. One is given for " +
+                    f"{LEAST_CHECKSUMMED:#x} bytes or more"
+                )
+
+        source:Address = self._end_of(held, "from", place)
+        to:Address = self._end_of(held, "to", place)
+        ret:Copied = Copied(
+            source=AddressRange(source, source.offset + length),
+            to=AddressRange(to, to.offset + length),
+            checksum=checksum,
+        )
+
+        for span, end in ((ret["source"], "from"), (ret["to"], "to")):
+            if (span.start.bank is None):
+                self._check_unbanked(span, f"{place}, {end}")
+            else:
+                self._check_banked(span, f"{place}, {end}")
+
+        return ret
+
+    def _end_of(self, held:dict[Any, Any], key:str, where:str) -> Address:
+        """
+        Read one end of a copy: an address, and the image it is in.
+
+        Args:
+            held: the copy
+            key: from or to
+            where: where it was written
+
+        Returns:
+            the place
+        """
+        place:str = f"{where}, {key}"
+        end:dict[Any, Any] = fields.mapping(
+            fields.needed(held, key, where),
+            place,
+        )
+        fields.known_keys(end, PLACE_KEYS, place)
+        bank:str|None = None
+
+        if ("bank" in end):
+            bank = fields.text(end["bank"], f"{place}, bank")
+
+        ret:Address = self.platform.address(
+            fields.number(fields.needed(end, "address", place), place),
+            bank=bank,
         )
 
         return ret
