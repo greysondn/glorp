@@ -406,27 +406,45 @@ def add_gems(amount:u8) -> u32:
 
 ## Constants, types and choices made when building
 
-**Decided (2026-12-16, by the author), for M6c. Not built.** What asar's
-defines, macros and conditionals did, so that `snesai`'s loader stub and
-sound drivers can be written in the intermediate form.
+**Decided (2026-12-16, by the author), for M6c.** What asar's defines,
+macros and conditionals did, so that `snesai`'s loader stub and sound
+drivers can be written in the intermediate form. Constants are built (the
+first four points, in `glorp/constants.py`); the types table, `@inline` and
+`@env_if` are not yet.
 
 - **A constant** is an assignment at the top level of a file, and its name
   is in upper case: `TICK = 0x10`, or typed, `TICK:u8 = 0x10`. glorp
   enforces the case. A top-level assignment in lower case is an error that
   says storage belongs in the map. A constant is defined once, may be used
   before it is defined, and may not refer to itself through others.
-- **Constant arithmetic** goes wherever a number does, after a name too:
-  `direct(P1 + DUTY)`, `absolute(table + 2 * DUTY)`. It is worked out when
-  building.
+- **Constant arithmetic** goes wherever a number does in an operand or in
+  data, after a name too: `direct(P1 + DUTY)`, `absolute(table + (DUTY <<
+  1))`. The operators are `+ - | ^ & << >>` and `~`, bound as Python binds
+  them. It is worked out when building, into a number, or into a name and
+  how far past it: arithmetic on a name that is not a constant is only
+  adding or taking away a number. A name with one number added is the
+  name's own addend, as it always was. There is no `*` yet: snesai's code
+  does not need one.
+- **A constant has no parts.** `low(TICK)` is an error that says to work
+  the byte out with `&` and `>>`. `low(table) + 1` is an error too, as it is
+  not `low(table + 1)`. A part is still only of one name and a number
+  (`low(table + 16)`): `low(table + OFFSET)` cannot be written yet.
+- **Arithmetic on typed constants** has the wider type of the two. Portable
+  code has its constants put in as typed numbers, and its arithmetic is
+  left to wrap at run time.
 - **A typed constant is checked where it is defined and where it is used.**
   `TICK:u8 = 0x1FF` is an error. In portable code it is its type, and a
   conversion is written (`u16(TICK)`). At the machine level its type has to
   fit the field it goes in, so `imm8(TICK)` of a `u16` is an error even
-  when the value fits. An untyped constant is as a bare literal is: it takes
+  when the value fits. The 65816, the SPC700 and data check this; MIPS I
+  does not yet. An untyped constant is as a bare literal is: it takes
   the type of what it is used with, and only its value is checked.
 - **A constant is a number, never a place.** A place has a space and a bank,
   so it is a name in the map or in an imports file. A constant where a place
   is wanted (`absolute(PLAY_EXIT)`) is a warning, which says to name it.
+  Each instruction set says which operand kinds name places (`places` in
+  the contract); a constant distance past a name (`absolute(table +
+  STEP)`) is no warning.
 - **`@inline`** marks a function that is laid out where it is called, as a
   macro is. Its parameters are values known when building (numbers,
   constants, names, labels), not arguments at run time. Each expansion has
