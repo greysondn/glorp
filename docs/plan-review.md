@@ -11,7 +11,7 @@ delete it here. When this page is empty, delete the page.
 | Question | Leaning | Needed by |
 |---|---|---|
 | Over what span is timing surplus eaten? | between synchronising points, so fast functions can pay for slow ones | M7 |
-| What is the least length that may have a shared checksum? | none yet. Real functions may not be measured (design.md, 2026-12-16), so decide by argument, or on made-up and `snesai`'s own code | M3 |
+| What is the least length that may have a shared checksum? | none yet. Real functions may not be measured (design.md, 2026-12-16), so decide by argument, or on made-up and `snesai`'s own code. M5c's `copy` refuses one under 0x1000 bytes until this is settled | M3 |
 | Is the proposed verifier right? | as written in [intermediate-language.md](intermediate-language.md); for M3's PS1 bodies the registry, layout and patcher keep 1, 2, 3, 6's hazards and 7. 4 and 5 are nothing on MIPS, and 8 waits for something that writes files to share. On the 65816 widths and banks are refused as each instruction is encoded | M6 |
 
 ## Holes that need design
