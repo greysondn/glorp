@@ -17,6 +17,7 @@ from typing import Any
 from glorp.lexparse.ast import (
     AST,
     ASTAssignment,
+    ASTConstant,
     ASTFunctionDef,
     ASTImport,
     ASTLabelReference,
@@ -179,6 +180,9 @@ def resolve(
             frozenset(reserved),
         )
 
+        for constant in tree.constants:
+            bindings.rewrite_constant(constant)
+
         for function in tree.body:
             bindings.rewrite(function)
 
@@ -197,7 +201,7 @@ class _Bindings:
         reserved:frozenset[str],
     ) -> None:
         """
-        Work out a module's names, from its functions and its imports.
+        Work out a module's names, from its constants, functions and imports.
 
         Args:
             module: the module
@@ -215,8 +219,8 @@ class _Bindings:
         self._names:dict[str, str] = {}
         self._modules:set[str] = set()
 
-        for function in tree.body:
-            self._bind(function.name, _joined(module, function.name))
+        for named in [*tree.constants, *tree.body]:
+            self._bind(named.name, _joined(module, named.name))
 
         for imported in tree.imports:
             self._take(imported, trees, places)
@@ -238,6 +242,19 @@ class _Bindings:
             own.add(parameter.name)
 
         _walk(function, own, self._full)
+
+    def rewrite_constant(self, constant:ASTConstant) -> None:
+        """
+        Write each name a constant is worked out of as its full name.
+
+        Args:
+            constant: the constant, changed where it stands
+
+        Raises:
+            ValueError: when it names another module's name that is not
+                        imported
+        """
+        _walk(constant.value, set(), self._full)
 
     def _full(self, name:str) -> str:
         """
@@ -455,8 +472,8 @@ def _has_name(
     ret:bool = ((module in places) and (module not in trees))
 
     if (module in trees):
-        for function in trees[module].body:
-            if (function.name == name):
+        for named in [*trees[module].constants, *trees[module].body]:
+            if (named.name == name):
                 ret = True
 
     return ret

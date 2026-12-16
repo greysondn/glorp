@@ -10,6 +10,7 @@ is the fields each class lists in MEANING. Everything noted goes in
 `annotations`, and throwing all of it away changes no meaning.
 """
 
+import re
 from enum import Enum
 from typing import (
     Any,
@@ -32,6 +33,12 @@ SPELLING:str = "spelling"
 """
 The annotation that keeps how a number was written. It is printed only
 while it still says the node's value.
+"""
+
+CONSTANT_TYPE:str = "constant_type"
+"""
+The annotation that says a number is a typed constant's, and its type. The
+field it goes in is checked against the type, not only the value.
 """
 
 ASM_ROOT:str = "asm"
@@ -801,7 +808,7 @@ class ASTData(ASTNode):
 
         # Registers and operands only mean something to an instruction.
         for value in written:
-            if (not isinstance(value, (ASTNumber, ASTReference))):
+            if (not _is_worked_out(value)):
                 raise TypeError(
                     f"Data cannot hold an {type(value).__name__}"
                 )
@@ -1118,14 +1125,75 @@ class ASTImport(ASTNode):
         self.alias:str|None = alias
 
 
+CONSTANT_NAME:re.Pattern[str] = re.compile(r"[A-Z][A-Z0-9_]*")
+"""
+How a constant's name is spelled: upper case, as Python spells one.
+"""
+
+
+class ASTConstant(ASTNode):
+    """
+    A constant: a name at the top of a module for a number worked out when
+    building.
+    """
+
+    MEANING:tuple[str, ...] = ("name", "type", "value")
+    """
+    A constant is its name, its type if it says one, and its value.
+    """
+
+    def __init__(
+        self,
+        name:str,
+        value:ASTNode,
+        type_:Optional[str]=None,
+    ) -> None:
+        """
+        Make a constant.
+
+        Args:
+            name: its name, in upper case
+            value: what it is worked out of: numbers and other constants
+            type_: its type, or None to take the type of where it is used
+
+        Raises:
+            TypeError: when the value is not arithmetic on numbers and names
+            ValueError: when the name is not upper case, the type is not
+                        one, or a name in the value is a label's or a part
+        """
+        super().__init__()
+
+        if (CONSTANT_NAME.fullmatch(name) is None):
+            raise ValueError(
+                f"{name} is assigned at the top level, so it is a constant, " +
+                "and a constant's name is in upper case. Storage belongs " +
+                "in the map"
+            )
+
+        if (not _is_worked_out(value)):
+            raise TypeError(
+                f"{name} is {type(value).__name__}: a constant is worked " +
+                "out of numbers and other constants"
+            )
+
+        _check_constant_terms(name, value)
+
+        if (type_ is not None):
+            _check_type(type_)
+
+        self.name:str = name
+        self.value:ASTNode = value
+        self.type:str|None = type_
+
+
 class AST(ASTNodeWithBody):
     """
     The root of a syntax tree: a module, which holds imports and functions.
     """
 
-    MEANING:tuple[str, ...] = ("imports", "body")
+    MEANING:tuple[str, ...] = ("imports", "constants", "body")
     """
-    A module is what it imports and its functions, in order.
+    A module is what it imports, its constants and its functions, in order.
     """
 
     def __init__(self) -> None:
@@ -1135,6 +1203,7 @@ class AST(ASTNodeWithBody):
         super().__init__()
 
         self.imports:list[ASTImport] = []
+        self.constants:list[ASTConstant] = []
 
     def add_node(self, node:ASTNode) -> None:
         """
@@ -1618,6 +1687,35 @@ def _is_worked_out(node:ASTNode) -> bool:
             pass
 
     return ret
+
+def _check_constant_terms(name:str, node:ASTNode) -> None:
+    """
+    Refuse a label or a part in what a constant is worked out of.
+
+    Args:
+        name: the constant's name, for the message
+        node: its value, or a part of it
+
+    Raises:
+        ValueError: when there is one
+    """
+    match node:
+        case ASTReference():
+            if (
+                (isinstance(node, ASTLabelReference)) or
+                (node.part != Part.ALL)
+            ):
+                raise ValueError(
+                    f"{name} names {node.name!r} with a part or as a label: " +
+                    "a constant is worked out of numbers and other constants"
+                )
+        case ASTUnaryOperation():
+            _check_constant_terms(name, node.operand)
+        case ASTBinaryOperation():
+            _check_constant_terms(name, node.left)
+            _check_constant_terms(name, node.right)
+        case _:
+            pass
 
 def _checked_values(values:list[ASTNode]|None) -> list[ASTNode]:
     """

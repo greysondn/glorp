@@ -13,6 +13,7 @@ from .ast import (
     ASTAssignment,
     ASTImport,
     ASTBinaryOperation,
+    ASTConstant,
     ASTData,
     ASTFunctionCall,
     ASTFunctionDef,
@@ -78,22 +79,47 @@ class Printer:
         Returns:
             its source, or nothing if the module is empty
         """
-        ret:str = ""
+        sections:list[str] = []
         functions:list[str] = []
         imports:str = ""
+        constants:str = ""
 
         for imported in tree.imports:
             imports += f"{self._import(imported)}\n"
+
+        for constant in tree.constants:
+            constants += f"{self._constant(constant)}\n"
 
         # Each function is a run of whole lines.
         for function in tree.body:
             functions.append(self._function(function))
 
-        # One blank line goes between them, and after the imports.
-        if ((imports != "") and (len(functions) > 0)):
-            imports += "\n"
+        # One blank line goes between each part that is there.
+        for section in (imports, constants):
+            if (section != ""):
+                sections.append(section)
 
-        ret = imports + "\n".join(functions)
+        sections.extend(functions)
+        ret:str = "\n".join(sections)
+
+        return ret
+
+    def _constant(self, node:ASTConstant) -> str:
+        """
+        Print one constant.
+
+        Args:
+            node: the constant
+
+        Returns:
+            its line, with no line break
+        """
+        name:str = node.name
+
+        if (node.type is not None):
+            name = f"{name}:{node.type}"
+
+        ret:str = f"{name} = {self._worked_out(node.value, 0)}"
 
         return ret
 

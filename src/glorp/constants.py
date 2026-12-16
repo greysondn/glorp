@@ -1,0 +1,580 @@
+"""
+Constants: worked out once every module is read, and put where they are
+used.
+
+A constant is a number with a name at the top of a module. Once every name
+is written in full, each constant is worked out from the others, checked
+against its type, and put in as a number wherever it is named. Arithmetic in
+an operand or in data is worked out too, into a number, or into a name and
+how far past it. See docs/intermediate-language.md, "Constants, types and
+choices made when building".
+"""
+
+import operator
+from collections.abc import (
+    Callable,
+    Mapping,
+)
+
+from glorp.lexparse.ast import (
+    CONSTANT_TYPE,
+    AST,
+    ASTAssignment,
+    ASTBinaryOperation,
+    ASTConstant,
+    ASTData,
+    ASTFunctionCall,
+    ASTIf,
+    ASTInstruction,
+    ASTNode,
+    ASTNumber,
+    ASTOperand,
+    ASTReference,
+    ASTReturn,
+    ASTUnaryOperation,
+    ASTWhile,
+    Operator,
+    Part,
+)
+from glorp.portable import integers
+
+WORKED_OUT:dict[Operator, Callable[[int, int], int]] = {
+    Operator.ADD:         operator.add,
+    Operator.SUBTRACT:    operator.sub,
+    Operator.BIT_OR:      operator.or_,
+    Operator.BIT_XOR:     operator.xor,
+    Operator.BIT_AND:     operator.and_,
+    Operator.SHIFT_LEFT:  operator.lshift,
+    Operator.SHIFT_RIGHT: operator.rshift,
+}
+"""
+How each operator of arithmetic in an operand is worked out.
+"""
+
+WIDEST_SHIFT:int = 64
+"""
+The furthest a number may be shifted left, so that a mistake cannot make a
+number too big to hold.
+"""
+
+
+def fold(trees:Mapping[str, AST]) -> None:
+    """
+    Work out every module's constants, and put them where they are used.
+
+    Args:
+        trees: each module's text, read, by its full name, with every name
+               in it written in full
+
+    Raises:
+        ValueError: when a constant is defined twice, refers to itself,
+                    names what is no constant, does not fit its type or is
+                    assigned to; or when arithmetic is on a place
+    """
+    known:_Known = _Known(trees)
+
+    for tree in trees.values():
+        for function in tree.body:
+            known.put_in(function.body)
+
+
+def _full_name(module:str, name:str) -> str:
+    """
+    Write a constant's name in full, as references are once resolved.
+
+    Args:
+        module: its module
+        name: its name
+
+    Returns:
+        the two with a dot
+    """
+    ret:str = f"{module}.{name}"
+
+    return ret
+
+
+def _typed(value:int, type_:str|None) -> ASTNumber:
+    """
+    Make the number a constant stands for, noting its type if it has one.
+
+    Args:
+        value: the number
+        type_: its type, or None for one that takes the type of where it
+               is used
+
+    Returns:
+        the number's node
+    """
+    ret:ASTNumber = ASTNumber(value)
+
+    if (type_ is not None):
+        ret.annotations[CONSTANT_TYPE] = type_
+
+    return ret
+
+
+def _type_of(node:ASTNumber) -> str|None:
+    """
+    Say which type a number has from a constant, if any.
+
+    Args:
+        node: the number
+
+    Returns:
+        the type, or None
+    """
+    ret:str|None = node.annotations.get(CONSTANT_TYPE)
+
+    return ret
+
+
+def _wider(first:str|None, second:str|None) -> str|None:
+    """
+    Choose the type arithmetic on two typed numbers has: the wider.
+
+    Args:
+        first: one number's type, or None
+        second: the other's, or None
+
+    Returns:
+        the wider, or the one there is, or None
+    """
+    ret:str|None = first
+
+    if (first is None):
+        ret = second
+    elif (second is not None):
+        if (integers.bits(second) > integers.bits(first)):
+            ret = second
+
+    return ret
+
+
+class _Known:
+    """
+    Every module's constants, worked out.
+    """
+
+    def __init__(self, trees:Mapping[str, AST]) -> None:
+        """
+        Work out every constant, in an order where each comes after what it
+        is worked out of.
+
+        Args:
+            trees: each module's text, read, by its full name
+
+        Raises:
+            ValueError: when one is defined twice, refers to itself, names
+                        what is no constant, or does not fit its type
+        """
+        self._defined:dict[str, ASTConstant] = {}
+        self._values:dict[str, ASTNumber] = {}
+
+        for module, tree in trees.items():
+            for constant in tree.constants:
+                name:str = _full_name(module, constant.name)
+
+                if (name in self._defined):
+                    raise ValueError(f"{name} is defined twice")
+
+                self._defined[name] = constant
+
+        self._work_out_all()
+
+    def _work_out_all(self) -> None:
+        """
+        Work out each constant once what it names is worked out.
+
+        Raises:
+            ValueError: when one refers to itself, names what is no
+                        constant, or does not fit its type
+        """
+        waiting_on:dict[str, set[str]] = {}
+        needed_by:dict[str, list[str]] = {}
+
+        for name, constant in self._defined.items():
+            waiting_on[name] = set()
+
+            for used in _names_in(constant.value):
+                if (used not in self._defined):
+                    raise ValueError(
+                        f"{name} is worked out of {used}, which is no " +
+                        "constant: a constant is worked out of numbers " +
+                        "and other constants"
+                    )
+
+                waiting_on[name].add(used)
+                needed_by.setdefault(used, []).append(name)
+
+        # Kahn's order: what waits on nothing is worked out first.
+        ready:list[str] = sorted(
+            name for name in waiting_on if (len(waiting_on[name]) == 0)
+        )
+
+        while (len(ready) > 0):
+            name:str = ready.pop()
+            self._values[name] = self._work_out(name)
+
+            for waiting in needed_by.get(name, []):
+                waiting_on[waiting].discard(name)
+
+                if (len(waiting_on[waiting]) == 0):
+                    ready.append(waiting)
+
+        stuck:list[str] = sorted(set(self._defined) - set(self._values))
+
+        if (len(stuck) > 0):
+            raise ValueError(
+                f"{', '.join(stuck)} are worked out of each other, so none " +
+                "of them has a value"
+            )
+
+    def _work_out(self, name:str) -> ASTNumber:
+        """
+        Work out one constant, whose names are all worked out.
+
+        Args:
+            name: its full name
+
+        Returns:
+            its number, with its type
+
+        Raises:
+            ValueError: when it does not fit its type
+        """
+        constant:ASTConstant = self._defined[name]
+        worked:ASTNode = self._arithmetic(constant.value)
+
+        # Every name in it is a constant, so it is a number.
+        value:int = worked.value
+
+        if (
+            (constant.type is not None) and
+            (not integers.fits(value, constant.type))
+        ):
+            raise ValueError(
+                f"{name} is {value}, which is no {constant.type}"
+            )
+
+        ret:ASTNumber = _typed(value, constant.type)
+
+        return ret
+
+    def put_in(self, block:list[ASTNode]) -> None:
+        """
+        Put constants in where a block of statements names them, and work
+        out arithmetic in its operands and data.
+
+        Args:
+            block: the statements, changed where they stand
+
+        Raises:
+            ValueError: when a constant is assigned to or called, or
+                        arithmetic is on a place
+        """
+        for statement in block:
+            match statement:
+                case ASTInstruction():
+                    statement.operands = [
+                        self._machine(value) for value in statement.operands
+                    ]
+                case ASTData():
+                    statement.values = [
+                        self._machine(value) for value in statement.values
+                    ]
+                case ASTAssignment():
+                    self._refuse_target(statement.target)
+                    statement.value = self._portable(statement.value)
+                case ASTReturn() if (statement.value is not None):
+                    statement.value = self._portable(statement.value)
+                case ASTFunctionCall():
+                    self._portable(statement)
+                case ASTIf():
+                    statement.condition = self._portable(statement.condition)
+                    self.put_in(statement.body)
+                    self.put_in(statement.otherwise)
+                case ASTWhile():
+                    statement.condition = self._portable(statement.condition)
+                    self.put_in(statement.body)
+                case _:
+                    pass
+
+    def _refuse_target(self, target:ASTReference) -> None:
+        """
+        Refuse an assignment or call to a constant.
+
+        Args:
+            target: what is assigned to or called
+
+        Raises:
+            ValueError: when it is a constant
+        """
+        if (target.name in self._defined):
+            raise ValueError(
+                f"{target.name} is a constant, so it cannot be assigned to " +
+                "or called"
+            )
+
+    def _machine(self, node:ASTNode) -> ASTNode:
+        """
+        Put constants into a value at the machine level, and work out its
+        arithmetic.
+
+        Args:
+            node: the value
+
+        Returns:
+            the value, worked out
+
+        Raises:
+            ValueError: when arithmetic is on a place
+        """
+        ret:ASTNode = node
+
+        if (isinstance(node, ASTOperand)):
+            node.values = [self._machine(value) for value in node.values]
+        else:
+            ret = self._arithmetic(node)
+
+        return ret
+
+    def _portable(self, node:ASTNode) -> ASTNode:
+        """
+        Put constants into a portable expression. Its arithmetic is left as
+        it is, as the portable level's integers wrap.
+
+        Args:
+            node: the expression
+
+        Returns:
+            the expression, with each constant a typed number
+
+        Raises:
+            ValueError: when a constant is called
+        """
+        ret:ASTNode = node
+
+        match node:
+            case ASTReference() if (node.name in self._defined):
+                ret = self._constant(node)
+            case ASTUnaryOperation():
+                node.operand = self._portable(node.operand)
+            case ASTBinaryOperation():
+                node.left = self._portable(node.left)
+                node.right = self._portable(node.right)
+            case ASTFunctionCall():
+                self._refuse_target(node.reference)
+                node.arguments = [
+                    self._portable(argument) for argument in node.arguments
+                ]
+            case _:
+                pass
+
+        return ret
+
+    def _constant(self, node:ASTReference) -> ASTNumber:
+        """
+        Make the number a reference to a constant stands for.
+
+        Args:
+            node: the reference
+
+        Returns:
+            the number, with the constant's type
+
+        Raises:
+            ValueError: when it is of a part of the constant
+        """
+        if (node.part != Part.ALL):
+            raise ValueError(
+                f"{node.part.value}({node.name}) is of a constant, which " +
+                "is a number with no parts: work it out with & and >>"
+            )
+
+        found:ASTNumber = self._values[node.name]
+        ret:ASTNumber = _typed(found.value + node.addend, _type_of(found))
+
+        return ret
+
+    def _arithmetic(self, node:ASTNode) -> ASTNode:
+        """
+        Work out arithmetic: into a number, or a name and how far past it.
+
+        Args:
+            node: a number, name, register or arithmetic
+
+        Returns:
+            a number, or a name with its addend, or the node as it was
+
+        Raises:
+            ValueError: when arithmetic is on a place, other than adding or
+                        taking away a number
+        """
+        ret:ASTNode = node
+
+        match node:
+            case ASTReference() if (node.name in self._defined):
+                ret = self._constant(node)
+            case ASTUnaryOperation():
+                operand:ASTNode = self._arithmetic(node.operand)
+
+                if (not isinstance(operand, ASTNumber)):
+                    _refuse_place(node.operator, operand)
+
+                ret = _typed(~operand.value, _type_of(operand))
+            case ASTBinaryOperation():
+                ret = _between(
+                    node.operator,
+                    self._arithmetic(node.left),
+                    self._arithmetic(node.right),
+                )
+            case _:
+                pass
+
+        return ret
+
+
+def _between(
+    operator_:Operator,
+    left:ASTNode,
+    right:ASTNode,
+) -> ASTNode:
+    """
+    Work out an operator between two values already worked out.
+
+    Args:
+        operator_: the operator
+        left: the value before it
+        right: the value after it
+
+    Returns:
+        a number, or a name with its addend
+
+    Raises:
+        ValueError: when it is on a place, other than adding or taking away
+                    a number
+    """
+    ret:ASTNode|None = None
+    both:bool = (
+        (isinstance(left, ASTNumber)) and (isinstance(right, ASTNumber))
+    )
+
+    if (both):
+        if (
+            (operator_ == Operator.SHIFT_LEFT) and
+            (right.value > WIDEST_SHIFT)
+        ):
+            raise ValueError(
+                f"A shift of {right.value} is further than {WIDEST_SHIFT}"
+            )
+
+        if (
+            (operator_ in (Operator.SHIFT_LEFT, Operator.SHIFT_RIGHT)) and
+            (right.value < 0)
+        ):
+            raise ValueError(f"A shift of {right.value} is backwards")
+
+        ret = _typed(
+            WORKED_OUT[operator_](left.value, right.value),
+            _wider(_type_of(left), _type_of(right)),
+        )
+    elif ((operator_ == Operator.ADD) and (isinstance(left, ASTNumber))):
+        ret = _moved(right, left.value, operator_)
+    elif (
+        (operator_ in (Operator.ADD, Operator.SUBTRACT)) and
+        (isinstance(right, ASTNumber))
+    ):
+        distance:int = right.value
+
+        if (operator_ == Operator.SUBTRACT):
+            distance = -distance
+
+        ret = _moved(left, distance, operator_)
+    else:
+        _refuse_place(operator_, left)
+
+    return ret
+
+
+def _moved(place:ASTNode, distance:int, operator_:Operator) -> ASTReference:
+    """
+    Make a reference further along than another.
+
+    Args:
+        place: the reference
+        distance: how much further
+        operator_: the operator, for the message
+
+    Returns:
+        a new reference, with the distance in its addend
+
+    Raises:
+        ValueError: when it is not a whole reference
+    """
+    if (not isinstance(place, ASTReference)):
+        _refuse_place(operator_, place)
+
+    if (place.part != Part.ALL):
+        raise ValueError(
+            f"{place.part.value}({place.name}) {operator_.value} a number " +
+            f"is not {place.part.value}({place.name} {operator_.value} a " +
+            "number): write the part around the sum"
+        )
+
+    ret:ASTReference = type(place)(
+        place.name,
+        place.addend + distance,
+        place.part,
+    )
+
+    return ret
+
+
+def _refuse_place(operator_:Operator, value:ASTNode) -> None:
+    """
+    Refuse arithmetic on what is not known until it is placed.
+
+    Args:
+        operator_: the operator
+        value: one of what it is on
+
+    Raises:
+        ValueError: always
+    """
+    what:str = type(value).__name__
+
+    if (isinstance(value, ASTReference)):
+        what = value.name
+
+    raise ValueError(
+        f"{operator_.value} is on {what}, which is no number when building: " +
+        "arithmetic on a name that is not a constant is only adding or " +
+        "taking away a number"
+    )
+
+
+def _names_in(node:ASTNode) -> list[str]:
+    """
+    List the names a constant's value is worked out of.
+
+    Args:
+        node: the value, or a part of it
+
+    Returns:
+        each name, in order
+    """
+    ret:list[str] = []
+
+    match node:
+        case ASTReference():
+            ret.append(node.name)
+        case ASTUnaryOperation():
+            ret.extend(_names_in(node.operand))
+        case ASTBinaryOperation():
+            ret.extend(_names_in(node.left))
+            ret.extend(_names_in(node.right))
+        case _:
+            pass
+
+    return ret

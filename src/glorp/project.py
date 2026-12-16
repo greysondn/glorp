@@ -15,6 +15,7 @@ from typing import (
 
 from glorp import (
     condition,
+    constants,
     entries,
     fields,
     free_space,
@@ -883,7 +884,9 @@ class Project:
                 except (NotImplementedError, SyntaxError, ValueError) as error:
                     raise ValueError(f"{path.name}: {error}") from error
 
+        # Constants are worked out once every name is written in full.
         modules.resolve(trees, self.namespaces(), checker.OWN_WORDS)
+        constants.fold(trees)
 
         for module, tree in trees.items():
             for function in tree.body:

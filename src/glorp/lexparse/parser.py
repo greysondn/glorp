@@ -13,6 +13,7 @@ from .ast import (
     ASTAssignment,
     ASTImport,
     ASTBinaryOperation,
+    ASTConstant,
     ASTData,
     ASTFunctionCall,
     ASTFunctionDef,
@@ -148,6 +149,8 @@ class Parser:
                 self._handle_import()
             elif (self.current_token.type == TokenType.FROM):
                 self._handle_from()
+            elif (self._at_constant()):
+                self._handle_constant()
             elif (self.current_token.type == TokenType.NEWLINE):
                 self._advance()
             elif (self.current_token.type == TokenType.EOF):
@@ -156,7 +159,8 @@ class Parser:
             else:
                 # A module holds imports and definitions, nothing else.
                 raise ValueError(
-                    "Only imports and definitions may be at the top level, " +
+                    "Only imports, constants and definitions may be at the " +
+                    "top level, " +
                     "found " +
                     self._describe_current()
                 )
@@ -352,6 +356,66 @@ class Parser:
             raise ValueError(
                 "An import ends its line, found " + self._describe_current()
             )
+
+    def _at_constant(self) -> bool:
+        """
+        Say whether a constant starts here: a name, then a colon or =.
+
+        Returns:
+            True if one does
+        """
+        ret:bool = False
+
+        # Tokens may be given without an EOF, so the next is looked for.
+        if (
+            (self.current_token.type == TokenType.IDENTIFIER) and
+            (self.position + 1 < len(self.source))
+        ):
+            ret = (self.source[self.position + 1].type in (
+                TokenType.ASSIGN,
+                TokenType.COLON,
+            ))
+
+        return ret
+
+    def _handle_constant(self) -> None:
+        """
+        Read a constant, as NAME = value or NAME:type = value.
+
+        Raises:
+            ValueError: when it is not shaped so, saying which line
+        """
+        line:int = self.current_token.line
+        type_:str|None = None
+
+        # The node checks the name and value, but cannot know of lines.
+        try:
+            name:str = self._take(TokenType.IDENTIFIER).value
+
+            if (self.current_token.type == TokenType.COLON):
+                self._advance()
+                type_ = self._take(TokenType.IDENTIFIER).value
+
+            self._expect(TokenType.ASSIGN)
+            constant:ASTConstant = ASTConstant(
+                name,
+                self._read_worked_out(),
+                type_,
+            )
+
+            if (self.current_token.type == TokenType.NEWLINE):
+                self._advance()
+            elif (self.current_token.type != TokenType.EOF):
+                raise ValueError(
+                    "A constant ends its line, found " +
+                    self._describe_current()
+                )
+        except (TypeError, ValueError) as error:
+            raise ValueError(
+                f"{error} (in the constant at line {line})"
+            ) from error
+
+        self.ast.constants.append(constant)
 
     def _handle_def(self) -> None:
         """

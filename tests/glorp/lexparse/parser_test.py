@@ -539,3 +539,41 @@ def test_misshapen_imports_are_refused(text:str, message:str) -> None:
         lexparse.Parser().parse(
             lexparse.Lexer().tokenize(f"{text}\n"),
         )
+
+def test_constants_are_read_and_printed() -> None:
+    """
+    Checks that constants are read at the top level, after the imports, and
+    print back as they were written.
+    """
+    source:str = (
+        "import a\n\n"
+        "TICK:u8 = 0x10\n"
+        "MASK = ~TICK & 0xFF\n"
+        "NEXT = a.BASE + 1\n\n"
+        "def f():\n"
+        "    pass\n"
+    )
+    tree:ast.AST = parse(source)
+
+    assert ([constant.name for constant in tree.constants] == [
+        "TICK", "MASK", "NEXT",
+    ])
+    assert (tree.constants[0].type == "u8")
+    assert (lexparse.Printer().print_tree(tree) == source)
+
+@pytest.mark.parametrize("text, message", [
+    ("tick = 1\n", "upper case"),
+    ("TICK:u9 = 1\n", "no type"),
+    ("TICK = low(A)\n", "part"),
+    ("TICK = \"loop\"\n", "label"),
+    ("TICK = reg.a\n", "worked out of"),
+    ("TICK = 1 2\n", "ends its line"),
+    ("TICK =\n", "line 1"),
+])
+def test_misshapen_constants_are_refused(text:str, message:str) -> None:
+    """
+    Checks that a constant is refused, with its line, when its name is not
+    upper case or its value is not worked out of numbers and names.
+    """
+    with pytest.raises(ValueError, match=message):
+        parse(text)
