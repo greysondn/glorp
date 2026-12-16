@@ -6,6 +6,7 @@ once or one at a time, as each is checked against what is there when its
 turn comes. See docs/design.md, "How it is run".
 """
 
+import bisect
 import functools
 from collections.abc import (
     Iterable,
@@ -390,6 +391,18 @@ class Patcher:
         )
         self._jumps:list[tuple[Address, Address]]|None = None
         self._jumps_of:dict[int, list[tuple[Address, Address]]] = {}
+
+        # The original's jumps by where they go, for finding those into a
+        # range without looking at them all: each target's offset in order,
+        # and the index of the jump it is the target of.
+        self._jump_offsets:list[int] = []
+        self._jump_indexes:list[int] = []
+        self._jumps_to:dict[Address, list[int]] = {}
+
+        # What a value's bytes hold that may be a jump, found once and kept
+        # until a write changes bytes in or around the value.
+        self._value_jumps:dict[tuple[Address, int], _Scanned] = {}
+        self._changed:list[image.Place] = []
 
         # What each check read, so that only what could change is done again.
         self._readers:dict[Word, set[int]] = {}
@@ -2444,7 +2457,11 @@ class Patcher:
         """
         ret:list[Candidate] = []
 
-        for source, target in self._original_jumps():
+        original:list[tuple[Address, Address]] = self._original_jumps()
+
+        for index in self._original_jumps_into(span):
+            source, target = original[index]
+
             if (_enters(source, target, span)):
                 if (not self._is_written(source)):
                     found:jumps.Found = self._known_code().found_at(source)
@@ -2453,7 +2470,7 @@ class Patcher:
                         ret.append((source, target, found))
 
         for number, written in enumerate(self._state.written):
-            for candidate in self._jumps_written(number, written):
+            for candidate in self._jumps_written(number, written, span):
                 if (_enters(candidate[0], candidate[1], span)):
                     ret.append(candidate)
 
@@ -2534,8 +2551,49 @@ class Patcher:
                 spans.append(segment["span"])
 
             self._jumps = self._isa.direct_targets(spans, self._original.read)
+            self._index_jumps(self._jumps)
 
         ret:list[tuple[Address, Address]] = self._jumps
+
+        return ret
+
+    def _index_jumps(self, found:list[tuple[Address, Address]]) -> None:
+        """
+        Index the original's jumps by where they go.
+
+        Args:
+            found: the jumps, in the order they were found
+        """
+        order:list[int] = sorted(
+            range(len(found)),
+            key=lambda index: found[index][1].offset,
+        )
+        self._jump_offsets = [found[index][1].offset for index in order]
+        self._jump_indexes = order
+        self._jumps_to = {}
+
+        for index, (_source, target) in enumerate(found):
+            self._jumps_to.setdefault(target, []).append(index)
+
+    def _original_jumps_into(self, span:AddressRange) -> list[int]:
+        """
+        List which of the original's jumps go to an offset past a range's
+        first byte and inside it (whatever their banks), in the order they
+        were found.
+
+        Args:
+            span: the range
+
+        Returns:
+            their indexes
+        """
+        self._original_jumps()
+        first:int = bisect.bisect_left(
+            self._jump_offsets,
+            span.start.offset + 1,
+        )
+        last:int = bisect.bisect_left(self._jump_offsets, span.end)
+        ret:list[int] = sorted(self._jump_indexes[first:last])
 
         return ret
 
@@ -2557,9 +2615,16 @@ class Patcher:
         places.add(written["span"].start)
         room:int = 2 * self._isa.alignment
 
-        for source, target in self._original_jumps():
+        original:list[tuple[Address, Address]] = self._original_jumps()
+        wanted:list[int] = []
+
+        for place in places:
+            wanted.extend(self._jumps_to.get(place, []))
+
+        for index in sorted(set(wanted)):
+            source:Address = original[index][0]
+
             if (
-                (target in places) and
                 (not written["span"].contains(source)) and
                 (not self._is_written(source))
             ):
@@ -2567,13 +2632,19 @@ class Patcher:
 
         return ret
 
-    def _jumps_written(self, number:int, written:Written) -> list[Candidate]:
+    def _jumps_written(
+        self,
+        number:int,
+        written:Written,
+        into:AddressRange|None=None,
+    ) -> list[Candidate]:
         """
         List what is or may be a jump in what one patch wrote.
 
         Args:
             number: which write
             written: the write
+            into: a range, to keep only the jumps that enter it, or None
 
         Returns:
             each
@@ -2590,30 +2661,92 @@ class Patcher:
 
             ret = _jumps_in_body(written, self._jumps_of[number])
         else:
-            ret = self._jumps_in_value(written["span"])
+            ret = self._jumps_in_value(written["span"], into)
 
         return ret
 
-    def _jumps_in_value(self, span:AddressRange) -> list[Candidate]:
+    def _jumps_in_value(
+        self,
+        span:AddressRange,
+        into:AddressRange|None=None,
+    ) -> list[Candidate]:
         """
         List what is or may be a jump in and around a value as it now is.
 
         Args:
             span: the value
+            into: a range, to keep only the jumps that enter it, or None
 
         Returns:
             each
         """
         ret:list[Candidate] = []
-        known:jumps.KnownCode = self._known_code()
-        changes:bool = known.changes_code(span)
+        scanned:list[tuple[Address, Address]] = self._scanned_value(span, into)
 
-        for source, target in self._isa.direct_targets(
-            [self._words_of(span)],
-            self._current.read,
-        ):
-            found:jumps.Found = known.found_in_value(source, changes)
-            ret.append((source, target, found))
+        if (scanned):
+            known:jumps.KnownCode = self._known_code()
+            changes:bool = known.changes_code(span)
+
+            for source, target in scanned:
+                if ((into is None) or (_enters(source, target, into))):
+                    found:jumps.Found = known.found_in_value(source, changes)
+                    ret.append((source, target, found))
+
+        return ret
+
+    def _scanned_value(
+        self,
+        span:AddressRange,
+        into:AddressRange|None=None,
+    ) -> list[tuple[Address, Address]]:
+        """
+        Find what may be a jump in the words around a value as the bytes
+        now are, as often as they have not changed since it was last asked.
+
+        Args:
+            span: the value
+            into: a range, to keep only those that go to an offset past its
+                  first byte and inside it, or None for all
+
+        Returns:
+            each one's address and where it goes, in the order found
+        """
+        key:tuple[Address, int] = (span.start, span.end)
+        kept:_Scanned|None = self._value_jumps.get(key)
+
+        if (kept is not None):
+            for each in self._changed[kept.seen:]:
+                if (image.overlaps(kept.place, each)):
+                    kept = None
+                    break
+
+            if (kept is not None):
+                kept.seen = len(self._changed)
+
+        if (kept is None):
+            words:AddressRange = self._words_of(span)
+            place:image.Place|None = self._current.place_of(words)
+            found:list[tuple[Address, Address]] = self._isa.direct_targets(
+                [words],
+                self._current.read,
+            )
+            kept = _Scanned(len(self._changed), place, found)
+
+            if (place is not None):
+                self._value_jumps[key] = kept
+
+        ret:list[tuple[Address, Address]] = kept.found
+
+        if (into is not None):
+            first:int = bisect.bisect_left(
+                kept.offsets,
+                into.start.offset + 1,
+            )
+            last:int = bisect.bisect_left(kept.offsets, into.end)
+            ret = []
+
+            for index in sorted(kept.order[first:last]):
+                ret.append(kept.found[index])
 
         return ret
 
@@ -2810,6 +2943,7 @@ class Patcher:
                 (self._graph.changes_code(record["span"]))
             )
             data[place["start"]:place["end"]] = code
+            self._changed.append(place)
 
             # Bytes no known code is in change nothing followed, unless
             # they say where code is entered.
@@ -3026,6 +3160,46 @@ def _possible_said(possible:list[Candidate]) -> str:
     )
 
     return ret
+
+class _Scanned:
+    """
+    What may be a jump in the words around a value, found at a time when no
+    byte of them had changed since.
+
+    Attributes:
+        seen: how many changes had been made then, or had been checked not to
+              touch the words since
+        place: where the words are in their file, or None
+        found: each one's address and where it goes, in the order found
+        offsets: the targets' offsets, in order
+        order: for each of them, the index in found of that one
+    """
+
+    def __init__(
+        self,
+        seen:int,
+        place:image.Place|None,
+        found:list[tuple[Address, Address]],
+    ) -> None:
+        """
+        Index what was found by where it goes.
+
+        Args:
+            seen: how many changes had been made
+            place: where the words scanned are
+            found: what was found
+        """
+        self.seen:int = seen
+        self.place:image.Place|None = place
+        self.found:list[tuple[Address, Address]] = found
+        self.order:list[int] = sorted(
+            range(len(found)),
+            key=lambda index: found[index][1].offset,
+        )
+        self.offsets:list[int] = [
+            found[index][1].offset for index in self.order
+        ]
+
 
 def _enters(source:Address, target:Address, span:AddressRange) -> bool:
     """
