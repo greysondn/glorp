@@ -25,7 +25,8 @@ How sure each statement is:
 1. **S1 to S7 are fixed** (M5a, 2026-12-16), each with a test of its
    recipe that failed before. That was not a full audit: the fuzz of the
    graph is the guard against more, and more may still be found.
-2. **Next work: M7, translation and sound.** M6c is done: glorp builds
+2. **Next work: M7a, translation's shared ground** (M7 is split in three:
+   M7a, M7b for the 6502, M7c for the SM83). M6c is done: glorp builds
    snesai's loader stub and sound drivers from the intermediate form, to
    asar's bytes (`examples/snesai`, `tests/glorp/examples/snesai_test.py`).
 3. **The decisions that blocked M6 and M7 are made.** What is left for the
@@ -45,7 +46,10 @@ How sure each statement is:
 | M6 repoint | done for the 65816: bodies and entries moved, functions copied, pointers, run the same on the trace |
 | M6b transplant | done on made-up data: banks copied into a made HiROM target, one renumbered, sites of all ten kinds in the copy, a sound program named as another processor's, a stage given to the build and written into a new bank, the engine pointed at it, and the gate refusing a planted access |
 | M6c SPC700, `snesai`'s code in the intermediate form | done: the SPC700 back end (all 256 opcodes, as asar builds them), modules and imports, constants with arithmetic in operands, `bool`/`str`/`char` and ascii data, `@inline`, `@env_if`, warning levels, fixed-point constants, part of an address in data, and an `snes_apu` platform. snesai's NES and Game Boy sound drivers and its bootstrap (both builds) are in `examples/snesai`, each built to asar's bytes exactly |
-| M7 translation and sound | not started; the drivers it brings in are rewritten (M6c), the transport is not |
+| M7a translation's shared ground | in progress: step 1 (the contract split, effects and cycles) |
+| M7b 6502 and NES sound | not started; the NES driver is rewritten (M6c), the transport is not |
+| M7c SM83 and Game Boy sound | not started; the Game Boy driver is rewritten (M6c) |
+| M8 structs and docstrings | not started (decided, 2026-12-16) |
 
 Read, in this order: this page, [plan-review.md](plan-review.md),
 [design.md](design.md), [intermediate-language.md](intermediate-language.md),
@@ -380,7 +384,8 @@ like the traces, and does not run a real game's recorded baselines.
 
 ### The work, in order (proposed)
 
-**Shared**
+**M7a: shared** (done when, proposed: a made-up translation runs through
+the pass, with effects and cycles from each back end)
 
 1. Split the contract into reading and writing, and add effects and cycles.
 2. Give a project a source and a target machine, and build a new image from
@@ -388,7 +393,7 @@ like the traces, and does not run a real game's recorded baselines.
 3. Make translation a pass: rules over a node or a label-free run, each new
    node recording its origin, and a source-to-target map out of layout.
 
-**6502, then Excitebike**
+**M7b: 6502, then Excitebike**
 
 4. Decode and follow 6502 from the vectors and map. Table jumps,
    pushed-address jumps and inline data are known or are errors.
@@ -409,7 +414,7 @@ like the traces, and does not run a real game's recorded baselines.
 8. Test on made-up NES programs, on the traces. Comparing with snesai's
    Excitebike is the long-term goal.
 
-**SM83, then Frogger**
+**M7c: SM83, then Frogger**
 
 9. HiROM, banked addresses, and decode that carries the bank.
 10. Liveness, the one register mapping, and rules over runs for the
@@ -433,6 +438,20 @@ proved on one game.
 
 Other machines, general asset conversion, recovering `if` and loops, and
 tidying translated routines (which would lose their quirks).
+
+
+## M8: structs and docstrings
+
+**Decided** (2026-12-16), to come after M7:
+
+- **Structs, never classes.** A struct defines a type: named, typed fields
+  laid out in order, each with its offset. The value a field is given in
+  the definition is its initial value. A variable of the map may be of a
+  struct's type, and code names a field as `pulse1.duty`, which is an
+  address like any other. snesai's channel structures are the case: today
+  their offsets are loose constants.
+- **Docstrings** in triple quotes, on a module and on a function, as Python
+  writes them. The lexer refuses triple quotes now.
 
 ## For the author
 
