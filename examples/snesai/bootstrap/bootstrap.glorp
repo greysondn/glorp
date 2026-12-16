@@ -1,0 +1,661 @@
+# snesai's bootstrap (asm/bootstrap.asm and asm/api.inc, at snesai 477e12d),
+# written in glorp.
+#
+# The one piece of the cartridge that never changes. It lives in bank $C0
+# (the first 64 KB of the ROM) and does five jobs:
+#
+#   1. Show a status screen so the player knows it is alive.
+#   2. Tell the loader (Python, outside the game) that it is waiting.
+#   3. Poll for the "go" flag, then jump to the state the loader wrote.
+#   4. Own the interrupt vectors and pass interrupts to whoever is active.
+#   5. Own the screen between states.
+#
+# Everything after bank $C0 is overlay space. The loader writes a state
+# there, sets the go flag last, and the bootstrap jumps to it. A state ends
+# by leaving a request in the mailbox and jumping to entry_return.
+#
+# Each routine is a function of the map, at the address asar gave it, so the
+# API table, the vectors and the other routines can name it. The map names
+# the mailbox and the hardware registers too. asar tracks no data bank or
+# direct page: where this code relies on them, it says so with an assume.
+
+# Tile attributes (the high byte of a tilemap entry).
+ATTRIBUTE_NORMAL = 0x00
+ATTRIBUTE_SELECTED = 0x04
+ATTRIBUTE_DIM = 0x08
+ATTRIBUTE_ACCENT = 0x0C
+
+# Battery RAM: HiROM shows its 64 KB as eight 8 KB windows at $6000-$7FFF of
+# banks $20-$27.
+SRAM_FIRST_BANK = 0x20
+SRAM_WINDOWS = 8
+
+# Where the mailbox is, as a direct page, to read the string pointer through.
+MAILBOX = 0x1E00
+
+# How long the generated palette and font are (palette_end - palette and
+# font_end - font in asar).
+PALETTE_BYTES = 0x0040
+FONT_BYTES = 0x0600
+
+@inline
+def enter():
+    # Save every register, then set DB = 0 and DP = 0. Leaves A 8-bit, X/Y
+    # 16-bit.
+    asm.php()
+    asm.rep(imm8(0x30))
+    asm.pha()
+    asm.phx()
+    asm.phy()
+    asm.phd()
+    asm.phb()
+    asm.pea(imm16(0x0000))
+    asm.pld()
+    asm.sep(imm8(0x20))
+    asm.lda(imm8(0x00))
+    asm.pha()
+    asm.plb()
+    asm.assume(db(0), dp(0))
+
+@inline
+def leave():
+    # Undo enter. Ends with the processor status back as it was.
+    asm.plb()
+    asm.pld()
+    asm.rep(imm8(0x30))
+    asm.ply()
+    asm.plx()
+    asm.pla()
+    asm.plp()
+
+@inline
+def print_at(text, column, row, attribute):
+    # Print a string at a tile position, through api_print. Call with DB = 0,
+    # in any register width.
+    asm.rep(imm8(0x20))
+    asm.lda(imm16(low(text)))
+    asm.sta(long(0x001E30))  # mailbox_print_pointer, through bank 0
+    asm.sep(imm8(0x20))
+    asm.lda(imm8(bank(text)))
+    asm.sta(long(0x001E32))  # mailbox_print_pointer + 2, through bank 0
+    asm.lda(imm8(column))
+    asm.sta(long(0x001E33))  # mailbox_print_x, through bank 0
+    asm.lda(imm8(row))
+    asm.sta(long(0x001E34))  # mailbox_print_y, through bank 0
+    asm.lda(imm8(attribute))
+    asm.sta(long(0x001E35))  # mailbox_print_attribute, through bank 0
+    asm.jsl(long(entry_print))
+
+@inline
+@env_if(env.standalone != 0)
+def play_at_once():
+    # The standalone build hands straight to the play state, whose entry is
+    # at $C10008.
+    asm.rep(imm8(0x20))
+    asm.lda(imm16(0x0008))
+    asm.sta(absolute(mailbox_jump))
+    asm.sep(imm8(0x20))
+    asm.lda(imm8(0xC1))
+    asm.sta(absolute(mailbox_jump + 2))
+    asm.stz(absolute(mailbox_stop))
+    asm.jmp(absolute(handoff))
+
+# The API table: states call these at fixed addresses, $C08000 on, four
+# bytes apart (asar's !api_*), with jsl, or jml to leave. Each is a
+# function of the map, as each is entered.
+def entry_return():
+    # End a state: back to the bootstrap.
+    asm.jml(long(boot_return))
+
+def entry_screen_init():
+    # Reset the screen, load the font and palette, stay blank.
+    asm.jml(long(api_screen_init))
+
+def entry_screen_on():
+    # Turn the screen and NMI on.
+    asm.jml(long(api_screen_on))
+
+def entry_print():
+    # Print a string (see mailbox_print_*).
+    asm.jml(long(api_print))
+
+def entry_wait_frame():
+    # Wait for the next frame.
+    asm.jml(long(api_wait_frame))
+
+def entry_nmi_tick():
+    # The standard NMI work: jml here from an NMI slot.
+    asm.jml(long(api_nmi_tick))
+
+def entry_clear():
+    # Blank the tile buffer.
+    asm.jml(long(api_clear))
+
+def entry_rti():
+    # Just rti: jml here from an IRQ slot.
+    asm.jml(long(api_rti))
+
+# ---- Reset: the first thing the CPU runs ----
+def reset():
+    asm.sei()
+    asm.clc()
+    asm.xce()  # out of emulation mode, into native
+    asm.rep(imm8(0x38))
+    asm.ldx(imm16(0x1FFF))
+    asm.txs()
+    asm.lda(imm16(0x0000))
+    asm.tcd()
+    asm.sep(imm8(0x20))
+    asm.lda(imm8(0x00))
+    asm.pha()
+    asm.plb()
+    asm.assume(db(0))
+
+    # Blank the battery RAM. The games we run never touch it (the
+    # transplant removes their accesses), so what is in it is ours, and
+    # Python writes it again when it connects. HiROM shows it in eight
+    # windows of 8 KB, at $6000-$7FFF of banks $20-$27, so each bank's
+    # window is cleared with the data bank pointing at it.
+    asm.sep(imm8(0x20))
+    asm.lda(imm8(SRAM_FIRST_BANK))
+    label("blank_window")
+    asm.pha()
+    asm.plb()
+    asm.rep(imm8(0x30))
+    asm.ldx(imm16(0x7FFE))
+    label("blank_word")
+    asm.stz(absolute_x(0x0000))
+    asm.dex()
+    asm.dex()
+    asm.cpx(imm16(0x5FFE))
+    asm.bne(relative("blank_word"))
+    asm.sep(imm8(0x20))
+    asm.phb()
+    asm.pla()
+    asm.inc(reg.a)
+    asm.cmp(imm8(SRAM_FIRST_BANK + SRAM_WINDOWS))
+    asm.bne(relative("blank_window"))
+
+    # Back to data bank 0.
+    asm.lda(imm8(0x00))
+    asm.pha()
+    asm.plb()
+    asm.assume(db(0))
+
+    # Clear the mailbox and the bootstrap's variables.
+    asm.rep(imm8(0x20))
+    asm.ldx(imm16(0x00FE))
+    label("clear")
+    asm.stz(absolute_x(mailbox_signature))
+    asm.dex()
+    asm.dex()
+    asm.bpl(relative("clear"))
+
+    # Say who we are.
+    asm.sep(imm8(0x20))
+    asm.lda(imm8(0x53))  # "S"
+    asm.sta(absolute(mailbox_signature))
+    asm.lda(imm8(0x41))  # "A"
+    asm.sta(absolute(mailbox_signature + 1))
+    asm.lda(imm8(0x01))
+    asm.sta(absolute(mailbox_version))
+    # Fall through: the first entry is the same as every return.
+
+# ---- Back to the bootstrap, from reset or from the end of a state ----
+def boot_return():
+    asm.sei()
+    asm.clc()
+    asm.xce()
+    asm.sep(imm8(0x20))
+    asm.lda(imm8(0x00))
+    asm.sta(long(nmitimen))  # NMI off first, so nothing lands mid-switch
+    asm.rep(imm8(0x38))
+    asm.ldx(imm16(0x1FFF))
+    asm.txs()
+    asm.lda(imm16(0x0000))
+    asm.tcd()
+    asm.sep(imm8(0x20))
+    asm.lda(imm8(0x00))
+    asm.pha()
+    asm.plb()
+    asm.assume(db(0))
+
+    # The standalone build (see standalone.py) has no loader to wait for:
+    # whenever the bootstrap is in charge, whether at power-on or after the
+    # play state has ended (a game over, the end of 8-4), it hands straight
+    # back to the play state, which starts a new game. The play state's
+    # blob is already in the cartridge.
+    play_at_once()
+    # The data bank is 0 here: what play_at_once leaves never comes back.
+    asm.assume(db(0))
+
+    # Interrupts go to the bootstrap while it is in charge.
+    asm.rep(imm8(0x20))
+    asm.lda(imm16(low(boot_nmi)))
+    asm.sta(absolute(mailbox_nmi_target))
+    asm.lda(imm16(low(api_rti)))
+    asm.sta(absolute(mailbox_irq_target))
+    asm.sep(imm8(0x20))
+    asm.lda(imm8(bank(boot_nmi)))
+    asm.sta(absolute(mailbox_nmi_target + 2))
+    asm.lda(imm8(bank(api_rti)))
+    asm.sta(absolute(mailbox_irq_target + 2))
+
+    # Draw the status screen.
+    asm.jsl(long(api_screen_init))
+    asm.jsr(absolute(draw_status))
+    asm.jsl(long(api_screen_on))
+
+    # Wait a second before the first poll, so the player sees the screen.
+    asm.rep(imm8(0x20))
+    asm.lda(imm16(60))
+    asm.sta(absolute(mailbox_delay))
+    asm.stz(absolute(mailbox_poll))
+    asm.sep(imm8(0x20))
+
+    # Tell the loader it is safe to clear and load.
+    asm.lda(imm8(0x01))
+    asm.sta(absolute(mailbox_ready))
+
+    label("main")
+    asm.wai()
+    asm.rep(imm8(0x20))
+    asm.lda(absolute(mailbox_delay))
+    asm.beq(relative("polling"))
+    asm.dec(reg.a)
+    asm.sta(absolute(mailbox_delay))
+    asm.sep(imm8(0x20))
+    asm.bra(relative("main"))
+
+    label("polling")
+    asm.lda(absolute(mailbox_poll))
+    asm.beq(relative("check"))
+    asm.dec(reg.a)
+    asm.sta(absolute(mailbox_poll))
+    asm.sep(imm8(0x20))
+    asm.bra(relative("main"))
+
+    label("check")
+    asm.lda(imm16(15))  # then poll every 15 frames
+    asm.sta(absolute(mailbox_poll))
+    asm.jsr(absolute(update_dots))
+    asm.sep(imm8(0x20))
+    asm.lda(absolute(mailbox_go))
+    asm.beq(relative("main"))
+    asm.jmp(absolute(handoff))
+
+# ---- Hand over to the state the loader wrote ----
+def handoff():
+    asm.assume(db(0))  # entered with the data bank 0
+    asm.sei()
+    asm.sep(imm8(0x20))
+    asm.lda(imm8(0x00))
+    asm.sta(absolute(nmitimen))  # NMI off while the pointers change
+    asm.stz(absolute(mailbox_go))
+    asm.stz(absolute(mailbox_ready))
+    asm.stz(absolute(mailbox_fault))
+
+    # The state's slots sit at the start of the bank it jumps into.
+    asm.lda(absolute(mailbox_jump + 2))
+    asm.sta(absolute(mailbox_nmi_target + 2))
+    asm.sta(absolute(mailbox_irq_target + 2))
+    asm.stz(absolute(mailbox_nmi_target))
+    asm.stz(absolute(mailbox_nmi_target + 1))
+    asm.lda(imm8(0x04))
+    asm.sta(absolute(mailbox_irq_target))
+    asm.stz(absolute(mailbox_irq_target + 1))
+
+    asm.jml(indirect_long(mailbox_jump))
+
+# ---- Status screen ----
+def draw_status():
+    asm.assume(db(0))  # entered with the data bank 0
+    asm.sep(imm8(0x20))
+    print_at(name_text, 13, 8, ATTRIBUTE_ACCENT)
+    print_at(bootstrap_text, 11, 10, ATTRIBUTE_DIM)
+
+    # Say something different after a fault.
+    asm.lda(absolute(mailbox_fault))
+    asm.bne(relative("fault"))
+    print_at(waiting_text, 5, 13, ATTRIBUTE_NORMAL)
+    asm.bra(relative("done"))
+    label("fault")
+    print_at(faulted_text, 4, 13, ATTRIBUTE_NORMAL)
+    label("done")
+    asm.rts()
+
+# Animate three dots so a frozen screen looks different from a live one.
+def update_dots():
+    asm.assume(db(0))  # entered with the data bank 0
+    asm.rep(imm8(0x20))
+    asm.lda(absolute(mailbox_frame))
+    asm.lsr(reg.a)
+    asm.lsr(reg.a)
+    asm.lsr(reg.a)
+    asm.lsr(reg.a)
+    asm.and_(imm16(0x0003))
+    asm.asl(reg.a)
+    asm.tax()
+    asm.lda(long_x(dot_table))
+    asm.sta(absolute(mailbox_print_pointer))
+    asm.sep(imm8(0x20))
+    asm.lda(imm8(bank(dot_table)))
+    asm.sta(absolute(mailbox_print_pointer + 2))
+    asm.lda(imm8(14))
+    asm.sta(absolute(mailbox_print_x))
+    asm.lda(imm8(16))
+    asm.sta(absolute(mailbox_print_y))
+    asm.lda(imm8(ATTRIBUTE_DIM))
+    asm.sta(absolute(mailbox_print_attribute))
+    asm.jsl(long(api_print))
+    asm.rts()
+
+# ---- Faults: a stray jump into cleared (zero) overlay runs BRK ----
+def fault_brk():
+    asm.sep(imm8(0x20))
+    asm.lda(imm8(0x01))
+    asm.bra(relative(fault_common))
+
+def fault_cop():
+    asm.sep(imm8(0x20))
+    asm.lda(imm8(0x02))
+    asm.bra(relative(fault_common))
+
+def fault_abort():
+    asm.sep(imm8(0x20))
+    asm.lda(imm8(0x03))
+    # On into fault_common.
+
+def fault_common():
+    asm.sta(long(0x001E06))  # mailbox_fault, through bank 0
+    asm.rep(imm8(0x20))
+    asm.lda(stack(0x02))  # where it happened (the stacked PC)
+    asm.sta(long(0x001E26))  # mailbox_fault_pc, through bank 0
+    asm.sep(imm8(0x20))
+    asm.lda(stack(0x04))  # and the stacked program bank
+    asm.sta(long(0x001E28))  # mailbox_fault_pc + 2, through bank 0
+    asm.jml(long(boot_return))
+
+# ---- Interrupts: hand them to whoever is active ----
+def nmi_vector():
+    asm.jml(indirect_long(mailbox_nmi_target))
+
+def irq_vector():
+    asm.jml(indirect_long(mailbox_irq_target))
+
+def boot_nmi():
+    asm.jml(long(api_nmi_tick))
+
+def api_rti():
+    asm.rti()
+
+# The standard work for every frame. The bootstrap's own NMI is this, and a
+# state can point its NMI slot here to get the same: copy the tile buffer to
+# VRAM when it changed, read the joypad, count the frame.
+def api_nmi_tick():
+    enter()
+    asm.lda(absolute(rdnmi))  # acknowledge NMI
+
+    asm.lda(absolute(mailbox_dirty))
+    asm.beq(relative("no_copy"))
+    asm.stz(absolute(mailbox_dirty))
+    asm.lda(imm8(0x80))
+    asm.sta(absolute(vmain))  # VRAM: step after the high byte
+    asm.rep(imm8(0x20))
+    asm.stz(absolute(vmadd))  # the tilemap is at VRAM word $0000
+    asm.lda(imm16(0x1801))
+    asm.sta(absolute(dmap0))  # two registers, to $2118/$2119
+    asm.lda(imm16(low(tile_buffer)))
+    asm.sta(absolute(a1t0))
+    asm.sep(imm8(0x20))
+    asm.lda(imm8(0x7E))
+    asm.sta(absolute(a1b0))
+    asm.rep(imm8(0x20))
+    asm.lda(imm16(0x0800))
+    asm.sta(absolute(das0))
+    asm.sep(imm8(0x20))
+    asm.lda(imm8(0x01))
+    asm.sta(absolute(mdmaen))
+    label("no_copy")
+
+    # Wait for the automatic joypad read to finish, then take it.
+    label("joypad")
+    asm.lda(absolute(hvbjoy))
+    asm.and_(imm8(0x01))
+    asm.bne(relative("joypad"))
+    asm.rep(imm8(0x20))
+    asm.lda(absolute(mailbox_pad))
+    asm.sta(absolute(mailbox_pad_old))
+    asm.lda(absolute(joy1))
+    asm.sta(absolute(mailbox_pad))
+    asm.eor(absolute(mailbox_pad_old))
+    asm.and_(absolute(mailbox_pad))
+    asm.sta(absolute(mailbox_pad_new))
+
+    asm.inc(absolute(mailbox_frame))
+    leave()
+    asm.rti()
+
+# Wait for the next frame.
+def api_wait_frame():
+    enter()
+    asm.rep(imm8(0x20))
+    asm.ldy(absolute(mailbox_frame))
+    label("wait")
+    asm.wai()
+    asm.cpy(absolute(mailbox_frame))
+    asm.beq(relative("wait"))
+    leave()
+    asm.rtl()
+
+# Turn the screen and NMI on.
+def api_screen_on():
+    enter()
+    asm.lda(imm8(0x81))  # NMI on, joypad auto-read on
+    asm.sta(absolute(nmitimen))
+    asm.lda(imm8(0x0F))
+    asm.sta(absolute(inidisp))  # full brightness
+    leave()
+    asm.rtl()
+
+# Blank the tile buffer. It reaches the screen on the next frame.
+def api_clear():
+    enter()
+    asm.rep(imm8(0x20))
+    asm.ldx(imm16(0x07FE))
+    label("clear")
+    asm.stz(absolute_x(tile_buffer))
+    asm.dex()
+    asm.dex()
+    asm.bpl(relative("clear"))
+    asm.sep(imm8(0x20))
+    asm.lda(imm8(0x01))
+    asm.sta(absolute(mailbox_dirty))
+    leave()
+    asm.rtl()
+
+# Set up the screen from nothing: mode 0, one 2bpp background of text, the
+# palette and the font. Leaves the screen in forced blank.
+def api_screen_init():
+    enter()
+    asm.lda(imm8(0x80))
+    asm.sta(absolute(inidisp))  # forced blank
+    asm.stz(absolute(nmitimen))  # NMI off
+    asm.stz(absolute(mdmaen))  # DMA off
+    asm.stz(absolute(hdmaen))  # HDMA off
+    asm.lda(imm8(0x00))
+    asm.sta(absolute(bgmode))  # mode 0
+    asm.sta(absolute(bg1sc))  # background 1 tilemap at VRAM word $0000
+    asm.lda(imm8(0x01))
+    asm.sta(absolute(bg12nba))  # background 1 tiles at VRAM word $1000
+    asm.sta(absolute(tm))  # show background 1 only
+    asm.stz(absolute(ts))
+    asm.stz(absolute(cgwsel))
+    asm.stz(absolute(cgadsub))
+    asm.stz(absolute(bg1hofs))  # background 1 scroll, both written twice
+    asm.stz(absolute(bg1hofs))
+    asm.stz(absolute(bg1vofs))
+    asm.stz(absolute(bg1vofs))
+
+    # Palette.
+    asm.stz(absolute(cgadd))
+    asm.ldx(imm16(0x0000))
+    label("next_colour")
+    asm.lda(long_x(palette))
+    asm.sta(absolute(cgdata))
+    asm.inx()
+    asm.cpx(imm16(PALETTE_BYTES))
+    asm.bne(relative("next_colour"))
+
+    # Font into VRAM word $1000.
+    asm.lda(imm8(0x80))
+    asm.sta(absolute(vmain))
+    asm.rep(imm8(0x20))
+    asm.lda(imm16(0x1000))
+    asm.sta(absolute(vmadd))
+    asm.lda(imm16(0x1801))
+    asm.sta(absolute(dmap0))
+    asm.lda(imm16(low(font)))
+    asm.sta(absolute(a1t0))
+    asm.sep(imm8(0x20))
+    asm.lda(imm8(bank(font)))
+    asm.sta(absolute(a1b0))
+    asm.rep(imm8(0x20))
+    asm.lda(imm16(FONT_BYTES))
+    asm.sta(absolute(das0))
+    asm.sep(imm8(0x20))
+    asm.lda(imm8(0x01))
+    asm.sta(absolute(mdmaen))
+
+    # Blank the tile buffer, then copy it over the tilemap now.
+    asm.rep(imm8(0x20))
+    asm.ldx(imm16(0x07FE))
+    label("clear")
+    asm.stz(absolute_x(tile_buffer))
+    asm.dex()
+    asm.dex()
+    asm.bpl(relative("clear"))
+    asm.sep(imm8(0x20))
+    asm.lda(imm8(0x80))
+    asm.sta(absolute(vmain))
+    asm.rep(imm8(0x20))
+    asm.stz(absolute(vmadd))
+    asm.lda(imm16(0x1801))
+    asm.sta(absolute(dmap0))
+    asm.lda(imm16(low(tile_buffer)))
+    asm.sta(absolute(a1t0))
+    asm.sep(imm8(0x20))
+    asm.lda(imm8(0x7E))
+    asm.sta(absolute(a1b0))
+    asm.rep(imm8(0x20))
+    asm.lda(imm16(0x0800))
+    asm.sta(absolute(das0))
+    asm.sep(imm8(0x20))
+    asm.lda(imm8(0x01))
+    asm.sta(absolute(mdmaen))
+    asm.stz(absolute(mailbox_dirty))
+    leave()
+    asm.rtl()
+
+# Print a zero-terminated string into the tile buffer. The string's address,
+# the position and the attribute come from the !mb_print_* variables.
+def api_print():
+    enter()
+    asm.rep(imm8(0x20))
+
+    # Work out the byte offset into the buffer: (y * 32 + x) * 2.
+    asm.lda(absolute(mailbox_print_y))
+    asm.and_(imm16(0x00FF))
+    asm.asl(reg.a)
+    asm.asl(reg.a)
+    asm.asl(reg.a)
+    asm.asl(reg.a)
+    asm.asl(reg.a)
+    asm.sta(absolute(mailbox_scratch))
+    asm.lda(absolute(mailbox_print_x))
+    asm.and_(imm16(0x00FF))
+    asm.clc()
+    asm.adc(absolute(mailbox_scratch))
+    asm.asl(reg.a)
+    asm.tax()
+
+    # The string pointer is read through the direct page, so move it.
+    asm.pea(imm16(MAILBOX))
+    asm.pld()
+    asm.assume(dp(MAILBOX))
+    asm.sep(imm8(0x20))
+    asm.ldy(imm16(0x0000))
+    label("next")
+    asm.lda(direct_indirect_long_y(mailbox_print_pointer))
+    asm.beq(relative("done"))
+    asm.sec()
+    asm.sbc(imm8(0x20))  # the font starts at the space
+    asm.sta(absolute_x(tile_buffer))
+    asm.lda(absolute(mailbox_print_attribute))
+    asm.sta(absolute_x(tile_buffer + 1))
+    asm.inx()
+    asm.inx()
+    asm.iny()
+    asm.bra(relative("next"))
+    label("done")
+    asm.lda(imm8(0x01))
+    asm.sta(absolute(mailbox_dirty))
+    leave()
+    asm.rtl()
+
+# ---- Text ----
+def name_text():
+    data("ascii", 7, "SNESAI", 0)
+
+def bootstrap_text():
+    data("ascii", 10, "BOOTSTRAP", 0)
+
+def waiting_text():
+    data("ascii", 23, "WAITING FOR THE LOADER", 0)
+
+def faulted_text():
+    data("ascii", 25, "A STATE FAULTED, WAITING", 0)
+
+def dot_table():
+    data("uint", 8, low(dot_none), low(dot_one), low(dot_two), low(dot_three))
+
+def dot_none():
+    data("ascii", 4, "   ", 0)
+
+def dot_one():
+    data("ascii", 4, ".  ", 0)
+
+def dot_two():
+    data("ascii", 4, ".. ", 0)
+
+def dot_three():
+    data("ascii", 4, "...", 0)
+
+# The cartridge header, at the end of the first bank.
+def header():
+    data("ascii", 21, "SNESAI               ")
+    data("uint", 1, 0x21)  # HiROM, slow
+    data("uint", 1, 0x02)  # ROM, RAM and a battery
+    data("uint", 1, 0x0B)  # 2 MB
+    data("uint", 1, 0x06)  # 64 KB of RAM (1 KB << 6), see SRAM_WINDOWS
+    data("uint", 1, 0x01)  # USA
+    data("uint", 1, 0x33)  # extended header, no maker
+    data("uint", 1, 0x00)  # version
+    data("uint", 4, 0x0000, 0x0000)  # checksum, filled in by the build
+
+# The vectors.
+def vectors():
+    data("uint", 4, 0, 0)  # unused
+    data("uint", 2, low(fault_cop))  # native COP
+    data("uint", 2, low(fault_brk))  # native BRK
+    data("uint", 2, low(fault_abort))  # native ABORT
+    data("uint", 2, low(nmi_vector))  # native NMI
+    data("uint", 2, 0)  # unused
+    data("uint", 2, low(irq_vector))  # native IRQ
+    data("uint", 4, 0, 0)  # unused
+    data("uint", 2, low(reset))  # emulation COP
+    data("uint", 2, 0)
+    data("uint", 2, low(reset))  # emulation ABORT
+    data("uint", 2, low(reset))  # emulation NMI
+    data("uint", 2, low(reset))  # emulation RESET
+    data("uint", 2, low(reset))  # emulation IRQ/BRK

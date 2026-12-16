@@ -18,9 +18,11 @@ from typing import Optional
 
 from glorp import (
     decoder,
+    diagnostic,
     entries,
     image,
     lexparse,
+    modules,
     output,
     patcher,
     project,
@@ -40,6 +42,7 @@ Where warnings and errors go.
 PLATFORMS:dict[str, type[Platform]] = {
     psx.platform.NAME: psx.platform.Platform,
     snes.platform.NAME: snes.platform.Platform,
+    snes.apu.NAME: snes.apu.Platform,
 }
 """
 Each machine there is, by what meta's platform calls it.
@@ -97,6 +100,7 @@ def apply_command(options:argparse.Namespace) -> None:
             source,
             build.state.originals,
             options.release,
+            options.warnings,
         )
 
         if ((len(opened.made) > 0) and (options.output is not None)):
@@ -189,6 +193,7 @@ def list_command(options:argparse.Namespace) -> None:
         _platform_of(source),
         release,
         originals,
+        options.warnings,
     )
     _warn(found)
     print(f"{source.game or source.path.stem} ({release})")
@@ -241,6 +246,7 @@ def decode_command(options:argparse.Namespace) -> None:
         source,
         _read_games(options.game),
         options.release,
+        options.warnings,
     )
     function:entries.Function = found.function_named(options.function)
     extent:AddressRange|None = function["found"]
@@ -263,6 +269,7 @@ def decode_command(options:argparse.Namespace) -> None:
     ).decode(name, extent, namespace, data, found.entry_states)
     tree:lexparse.ast.AST = lexparse.ast.AST()
     tree.add_node(body)
+    tree.imports.extend(modules.imports_for(body, found.namespaces()))
     text:str = lexparse.Printer().print_tree(tree)
 
     LOG.warning(DECODED_NOTE)
@@ -326,6 +333,7 @@ def _opened(
     source:Loader,
     originals:Mapping[str, bytes],
     wanted:str|None,
+    warning_levels:Sequence[str],
 ) -> project.Project:
     """
     Read a project for the files there are.
@@ -334,6 +342,7 @@ def _opened(
         source: the project
         originals: the files
         wanted: the release asked for, or None
+        warning_levels: the levels of warning chosen
 
     Returns:
         it
@@ -344,6 +353,7 @@ def _opened(
         _platform_of(source),
         release,
         originals,
+        warning_levels,
     )
     _warn(ret)
 
@@ -482,6 +492,7 @@ def _add_apply(commands:argparse._SubParsersAction) -> None:
     )
     command.add_argument("--release")
     command.add_argument("--dry-run", action="store_true")
+    _add_warning_levels(command)
     command.set_defaults(run=apply_command)
 
 def _add_others(commands:argparse._SubParsersAction) -> None:
@@ -507,6 +518,7 @@ def _add_others(commands:argparse._SubParsersAction) -> None:
         "-g", "--game", action="append", default=[], type=pathlib.Path,
     )
     listing.add_argument("--release")
+    _add_warning_levels(listing)
     listing.set_defaults(run=list_command)
 
     status:argparse.ArgumentParser = commands.add_parser(
@@ -530,7 +542,27 @@ def _add_others(commands:argparse._SubParsersAction) -> None:
     )
     decode.add_argument("-o", "--output", type=pathlib.Path)
     decode.add_argument("--release")
+    _add_warning_levels(decode)
     decode.set_defaults(run=decode_command)
+
+def _add_warning_levels(command:argparse.ArgumentParser) -> None:
+    """
+    Let a command that reads a project be given levels of warning.
+
+    Args:
+        command: the command
+    """
+    command.add_argument(
+        "-W",
+        dest="warnings",
+        action="append",
+        default=[],
+        choices=diagnostic.WORDS,
+        help=(
+            "give more warnings, or make them errors: all, extra, error, " +
+            "pedantic; again for each other"
+        ),
+    )
 
 def main(arguments:Optional[Sequence[str]]=None) -> None:
     """

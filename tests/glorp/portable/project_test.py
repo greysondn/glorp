@@ -90,7 +90,8 @@ def patched_game(
     project:pathlib.Path = made_up.patch_file(
         folder,
         "patch.yaml",
-        f"    - {{name: change, what: 'main::{what}', to: 'main::{body}'}}\n",
+        f"    - {{name: change, what: 'main::{what}', " +
+        f"to: 'better::{body}'}}\n",
     )
     out:pathlib.Path = folder / "out"
 
@@ -217,13 +218,14 @@ def test_body_with_no_code_is_refused(tmp_path:pathlib.Path) -> None:
     assert not (out / "GAME.EXE").exists()
 
 @pytest.mark.parametrize("bodies, reason", [
-    ("def one():\n    main.first()\n", "come back round"),
+    ("import main\ndef one():\n    main.first()\n", "come back round"),
     ("def one():\n    one()\n", "come back round"),
     (
+        "from main import first, second\n" +
         "def one():\n    second()\n\ndef two():\n    first()\n",
         "come back round",
     ),
-    ("def one():\n    second(1)\n", "list args"),
+    ("from main import second\ndef one():\n    second(1)\n", "list args"),
     ("def one() -> u8:\n    return 256\n", "does not fit"),
 ])
 def test_bad_body_is_found_when_the_project_is_read(
@@ -239,11 +241,11 @@ def test_bad_body_is_found_when_the_project_is_read(
         bodies: the bodies
         reason: some of what is said
     """
-    patches:str = "    - {name: one, what: 'main::first', to: 'main::one'}\n"
+    patches:str = "    - {name: one, what: 'main::first', to: 'better::one'}\n"
 
     if ("def two" in bodies):
         patches += (
-            "    - {name: two, what: 'main::second', to: 'main::two'}\n"
+            "    - {name: two, what: 'main::second', to: 'better::two'}\n"
         )
 
     made_up.written(tmp_path, bodies=bodies)
@@ -270,8 +272,8 @@ def test_replacing_body_says_what_a_caller_may_give(
     made_up.patch_file(
         tmp_path,
         "patch.yaml",
-        "    - {name: one, what: 'main::first', to: 'main::one'}\n" +
-        "    - {name: two, what: 'main::second', to: 'main::two'}\n",
+        "    - {name: one, what: 'main::first', to: 'better::one'}\n" +
+        "    - {name: two, what: 'main::second', to: 'better::two'}\n",
     )
 
     assert len(project_test.opened(tmp_path, "patch.yaml").patches) == 2
@@ -288,7 +290,7 @@ def test_entry_gives_the_types(tmp_path:pathlib.Path) -> None:
     project:pathlib.Path = made_up.patch_file(
         tmp_path,
         "patch.yaml",
-        "    - {name: up, what: 'main::third', to: 'main::up'}\n",
+        "    - {name: up, what: 'main::third', to: 'better::up'}\n",
     )
     out:pathlib.Path = tmp_path / "out"
 
@@ -318,9 +320,10 @@ def test_entry_gives_the_types(tmp_path:pathlib.Path) -> None:
     (
         "    -   {name: load_u16, namespace: main, address: 0x80100048," +
         " length: 8}\n",
+        "from main import load_u16\n" +
         "def it() -> u16:\n    return load_u16(0x80100040)\n",
         "first",
-        "give that another symbol",
+        "import it as another name",
     ),
 ])
 def test_entry_and_body_cannot_disagree(
@@ -344,7 +347,7 @@ def test_entry_and_body_cannot_disagree(
     made_up.patch_file(
         tmp_path,
         "patch.yaml",
-        f"    - {{name: it, what: 'main::{what}', to: 'main::it'}}\n",
+        f"    - {{name: it, what: 'main::{what}', to: 'better::it'}}\n",
     )
 
     with pytest.raises(ValueError, match=reason):

@@ -1255,6 +1255,34 @@ always say it means to write aggressively.
 **Not built:** the command line writing a made image to a folder. It
 refuses a project that makes one.
 
+### Warnings
+
+**Decided (2026-12-16, by the author). Built, but for `pedantic`.** A
+warning is said and the build goes on. Which are said, and whether they stop the build, is set
+by levels, after GCC's `-W` (the command line's `-W all` and so on, and the
+same for `Analysis`):
+
+| Level | Does |
+|---|---|
+| (none) | the warnings glorp always gives, such as a constant where a place is wanted |
+| `all` | adds warnings that catch bad practice |
+| `extra` | `all`, and every other warning glorp has |
+| `error` | turns every warning given into an error, so the build is refused until it is fixed |
+| `pedantic` | adds warnings on following the coding standard in source. A stretch goal: it is taken, and says it has no warnings yet |
+
+The warnings there are so far, in `glorp/diagnostic.py`'s terms:
+
+| Warning | From | An error from |
+|---|---|---|
+| a key the map does not know, code read as values | always | `error` |
+| a constant where a place is wanted | always | `all` (the author's ruling: an error in any "wall" mode) |
+| a constant nothing uses, an import nothing uses, an inline function nothing calls | `all` | `error` |
+| a function dropped by its `env_if` | `extra` | `error` |
+
+`apply`, `list` and `decode` take `-W`, once for each level; `Analysis`
+takes `warning_levels`. A project with an error at the levels chosen is
+refused when it is read.
+
 ## What is known about memory
 
 **Decided as direction, not built.** "Memory, and talking to a live machine"
@@ -1733,6 +1761,12 @@ jump in this sense.
 has a jump through a register, until there is an annotation to give the
 targets. A *call* through a register is let through, as it comes back to
 wherever it was made from. Its target is not followed.
+
+A body that replaces code in place and jumps through a register has to keep
+its targets where they were, or say them with a `jump_table` it owns. A
+function wholly in a made image is let through: made bytes are no one's
+code, so nothing of the game's could land in them, and the body's own
+tables point where its own labels are.
 
 **Report loudly.** Either way the report names the address and shows the
 partial trace it managed, so the annotation can often be written from the

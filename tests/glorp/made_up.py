@@ -195,7 +195,6 @@ def patch_file(folder:pathlib.Path, name:str, patches:str) -> pathlib.Path:
         "include: [game.yaml]\n" +
         "bodies:\n" +
         "    - file: better.glorp\n" +
-        "      namespace: main\n" +
         f"patches:\n{patches}",
         encoding="utf-8",
     )

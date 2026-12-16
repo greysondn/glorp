@@ -1,0 +1,394 @@
+"""
+Tests of constants: worked out, checked, and put where they are used.
+"""
+
+from typing import Any
+
+import pytest
+
+from .. import context
+from .isa import (
+    spc700_test,
+    w65816_test,
+)
+from .modules_test import read
+
+glorp = context.glorp
+ast = glorp.lexparse.ast
+Address = glorp.address.Address
+
+
+def folded(sources:dict[str, str]) -> dict[str, Any]:
+    """
+    Read modules, write their names in full and fold their constants.
+
+    Args:
+        sources: each module's text, by its full name
+
+    Returns:
+        each one, folded
+    """
+    ret:dict[str, Any] = read(sources)
+
+    glorp.modules.resolve(ret, set())
+    glorp.constants.fold(ret)
+
+    return ret
+
+def operands(tree:Any) -> list[Any]:
+    """
+    List the values in the operands of a module's first function.
+
+    Args:
+        tree: the module
+
+    Returns:
+        the values of each operand that has them, in order
+    """
+    ret:list[Any] = []
+
+    for statement in tree.body[0].body:
+        for operand in getattr(statement, "operands", []):
+            ret.extend(getattr(operand, "values", []))
+
+    return ret
+
+def test_constants_are_put_in_as_numbers() -> None:
+    """
+    Checks that constants, worked out of each other in any order and across
+    an import, are put in as numbers, with their type when they have one.
+    """
+    trees:dict[str, Any] = folded({
+        "apu.ports": "PORT:u8 = 0xF4\n",
+        "apu.driver": (
+            "from .ports import PORT\n"
+            "NEXT = PORT + STEP\n"
+            "STEP = 1 << 2\n"
+            "MASK:u16 = ~STEP & 0xFFFF\n"
+            "def f():\n"
+            "    asm.mov(direct(PORT), reg.a)\n"
+            "    asm.mov(direct(NEXT), reg.a)\n"
+            "    asm.mov(reg.a, imm8(MASK >> 8))\n"
+            "    asm.mov(direct(PORT + 1), reg.a)\n"
+        ),
+    })
+    found:list[Any] = operands(trees["apu.driver"])
+
+    assert ([value.value for value in found] == [
+        0xF4, 0xF8, 0xFF, 0xF5,
+    ])
+    assert ([
+        value.annotations.get(ast.CONSTANT_TYPE) for value in found
+    ] == ["u8", None, "u16", "u8"])
+
+def test_arithmetic_on_a_name_is_its_addend() -> None:
+    """
+    Checks that a name with numbers added or taken away is the name and its
+    addend, and that a constant taken away counts too.
+    """
+    trees:dict[str, Any] = folded({
+        "m": (
+            "BACK = 3\n"
+            "def f():\n"
+            "    asm.mov(absolute(2 + table + 1 - BACK), reg.a)\n"
+            "    asm.mov(absolute(low(table + 16)), reg.a)\n"
+        ),
+    })
+    found:list[Any] = operands(trees["m"])
+
+    assert ((found[0].name, found[0].addend) == ("table", 0))
+    assert ((found[1].addend, found[1].part) == (16, ast.Part.LOW))
+
+def test_data_is_worked_out() -> None:
+    """
+    Checks that arithmetic in data is worked out as in an operand.
+    """
+    trees:dict[str, Any] = folded({
+        "m": (
+            "V = 0x10\n"
+            "def f():\n"
+            "    data(\"uint\", 2, V + 1, V | 0x0F)\n"
+        ),
+    })
+
+    assert ([value.value for value in trees["m"].body[0].body[0].values] == [
+        0x11, 0x1F,
+    ])
+
+def test_a_portable_constant_keeps_its_arithmetic() -> None:
+    """
+    Checks that portable code has its constants put in, with their types,
+    and its arithmetic left to wrap at run time.
+    """
+    trees:dict[str, Any] = folded({
+        "m": (
+            "LIMIT:u8 = 200\n"
+            "def f(x:u8) -> u8:\n"
+            "    if (x < LIMIT):\n"
+            "        x = x + LIMIT\n"
+            "    return LIMIT\n"
+        ),
+    })
+    body:list[Any] = trees["m"].body[0].body
+
+    assert (body[0].condition.right.value == 200)
+    assert (body[0].body[0].value.right.annotations[ast.CONSTANT_TYPE] == "u8")
+    assert (isinstance(body[0].body[0].value, ast.ASTBinaryOperation))
+    assert (body[1].value.value == 200)
+
+@pytest.mark.parametrize("sources, message", [
+    ({"m": "A:u8 = 0x100\n"}, "no u8"),
+    ({"m": "A:s8 = 128\n"}, "no s8"),
+    ({"m": "A = B\nB = A + 1\n"}, "each other"),
+    ({"m": "A = A\n"}, "each other"),
+    ({"m": "A = 1 << 65\n"}, "further"),
+    ({"m": "A = 1 >> -1\n"}, "backwards"),
+    ({"m": "A = 1\n", "n": "from m import A\nA = 2\n"}, "A is n.A and m.A"),
+    ({"m": "A = table\n"}, "no constant"),
+    ({"m": "A = 1\ndef f():\n    asm.mov(direct(low(A)), reg.a)\n"},
+     "no parts"),
+    ({"m": "def f():\n    asm.mov(direct(table & 1), reg.a)\n"},
+     "only adding"),
+    ({"m": "def f():\n    asm.mov(direct(1 - table), reg.a)\n"},
+     "only adding"),
+    ({"m": "def f():\n    asm.mov(direct(~table), reg.a)\n"},
+     "only adding"),
+    ({"m": "def f():\n    asm.mov(direct(low(table) + 1), reg.a)\n"},
+     "around the sum"),
+    ({"m": "A = 1\ndef f(x:u8) -> u8:\n    A = x\n    return x\n"},
+     "assigned"),
+    ({"m": "A = 1\ndef f():\n    A()\n"}, "called"),
+])
+def test_bad_constants_are_refused(
+    sources:dict[str, str],
+    message:str,
+) -> None:
+    """
+    Checks that a constant that does not fit, refers to itself, names what
+    is no constant, or is assigned or called is refused, as is arithmetic
+    on a place other than moving along from it.
+    """
+    with pytest.raises(ValueError, match=message):
+        folded(sources)
+
+def test_a_constant_is_defined_once() -> None:
+    """
+    Checks that two constants of one name in a module are refused.
+    """
+    with pytest.raises(ValueError, match="twice"):
+        folded({"m": "A = 1\nA = 2\n"})
+
+def built(text:str) -> bytes:
+    """
+    Fold an SPC700 module's constants and lay its first function out.
+
+    Args:
+        text: the module's text
+
+    Returns:
+        the function's bytes
+    """
+    tree:Any = folded({"main": text})["main"]
+    layout:Any = glorp.layout.Layout(
+        [spc700_test.make_isa()],
+        spc700_test.SYMBOLS,
+    )
+
+    layout.add(tree.body[0], Address("apu", None, spc700_test.START))
+    ret:bytes = layout.build()[0]["code"]
+
+    return ret
+
+def test_a_typed_constant_fits_its_field() -> None:
+    """
+    Checks that a typed constant is built where its type fits the field,
+    including a narrow type in a wide field.
+    """
+    assert (built(
+        "TICK:u8 = 0x10\n"
+        "WIDE:u16 = 0x1234\n"
+        "def f():\n"
+        "    asm.mov(reg.a, imm8(TICK))\n"
+        "    asm.mov(reg.a, absolute(TICK))\n"
+        "    asm.mov(reg.a, absolute(WIDE))\n"
+        "    data(\"uint\", 2, TICK)\n"
+    ) == bytes.fromhex("e810" + "e51000" + "e53412" + "1000"))
+
+@pytest.mark.parametrize("line", [
+    "asm.mov(reg.a, imm8(WIDE))",
+    "asm.mov(reg.a, direct(WIDE))",
+    "data(\"uint\", 1, WIDE)",
+])
+def test_a_typed_constant_is_refused_a_narrower_field(line:str) -> None:
+    """
+    Checks that a u16 constant is refused an 8-bit field even though its
+    value fits, as its type says what it may be; an untyped one is not.
+    """
+    with pytest.raises(ValueError, match="wider than the 8-bit field"):
+        built(f"WIDE:u16 = 0x10\ndef f():\n    {line}\n")
+
+    assert (len(built(
+        f"WIDE = 0x10\ndef f():\n    {line}\n"
+    )) > 0)
+
+def test_the_65816_checks_a_typed_constant_too() -> None:
+    """
+    Checks that the 65816's operands are checked against a typed constant's
+    type as the SPC700's are.
+    """
+    def built_65816(text:str) -> bytes:
+        """
+        Fold a 65816 module and lay its function out with 8-bit A.
+
+        Args:
+            text: the module's text
+
+        Returns:
+            the function's bytes
+        """
+        trees:dict[str, Any] = {"main": glorp.lexparse.Parser().parse(
+            glorp.lexparse.Lexer().tokenize(text),
+            namespace="main",
+            main_isa="w65816",
+        )}
+
+        glorp.modules.resolve(trees, set())
+        glorp.constants.fold(trees)
+
+        layout:Any = glorp.layout.Layout(
+            [w65816_test.make_isa()],
+            w65816_test.SYMBOLS,
+        )
+
+        layout.add(
+            trees["main"].body[0],
+            Address("snes", None, w65816_test.START),
+            entry={"m": 1},
+        )
+        ret:bytes = layout.build()[0]["code"]
+
+        return ret
+
+    text:str = "{0} = 0x80\ndef f():\n    asm.lda(imm8(MASK))\n"
+
+    assert (built_65816(text.format("MASK:u8")) == bytes.fromhex("a980"))
+
+    with pytest.raises(ValueError, match="wider"):
+        built_65816(text.format("MASK:u16"))
+
+def test_a_constant_as_a_place_is_warned_of() -> None:
+    """
+    Checks that a constant worked out into a whole place is warned of, and
+    that a constant as a value, a bit's number or a distance past a name is
+    not.
+    """
+    trees:dict[str, Any] = read({"m": (
+        "PORT = 0xF4\n"
+        "BIT = 3\n"
+        "def f():\n"
+        "    asm.mov(direct(PORT), reg.a)\n"
+        "    asm.mov(reg.a, imm8(PORT))\n"
+        "    asm.set1(direct_bit(ports, BIT))\n"
+        "    asm.mov(reg.a, absolute(table + PORT))\n"
+    )})
+
+    glorp.modules.resolve(trees, set())
+    warnings:list[Any] = glorp.constants.fold(
+        trees,
+        {"spc700": spc700_test.make_isa().places},
+    )
+
+    assert (len(warnings) == 1)
+    assert ("direct() is a place, and m.PORT is a constant" in (
+        warnings[0].text
+    ))
+    assert (warnings[0].error_from == glorp.diagnostic.Level.ALL)
+
+def test_text_and_truth_are_built() -> None:
+    """
+    Checks that text constants and text go in ascii data with bytes, that a
+    char is its byte where a number goes, and that a bool is 0 or 1.
+    """
+    assert (built(
+        "NAME:str = \"SNESAI\"\n"
+        "UNTYPED = \"AB\"\n"
+        "LETTER:char = \"A\"\n"
+        "DEBUG:bool = True\n"
+        "def f():\n"
+        "    data(\"ascii\", 7, NAME, 0)\n"
+        "    data(\"ascii\", 4, UNTYPED, LETTER, 0)\n"
+        "    data(\"ascii\", 2, \"hi\")\n"
+        "    asm.mov(reg.a, imm8(LETTER))\n"
+        "    asm.mov(reg.a, imm8(DEBUG))\n"
+        "    asm.mov(reg.a, imm8(False))\n"
+    ) == (
+        b"SNESAI\0" + b"ABA\0" + b"hi" +
+        bytes.fromhex("e841" + "e801" + "e800")
+    ))
+
+@pytest.mark.parametrize("text, message", [
+    ("A:char = \"AB\"\n", "one character, not 2"),
+    ("A:u8 = \"A\"\n", "is text, which is no u8"),
+    ("A:str = 1\n", "is a number, which is no str"),
+    ("A:bool = 2\n", "no bool"),
+    ("A = \"A\" + 1\n", "no arithmetic on text"),
+    ("A = ~\"A\"\n", "no arithmetic on text"),
+    ("A = \"AB\"\ndef f():\n    asm.mov(reg.a, imm8(A))\n", "goes in data"),
+    ("A = \"AB\"\ndef f():\n    data(\"uint\", 1, A)\n", "goes in data"),
+    ("A = \"AB\"\ndef f():\n    data(\"ascii\", 3, A)\n",
+     "2 bytes, not the 3"),
+    ("def f():\n    data(\"ascii\", 1, 256)\n", "does not fit|not in"),
+    ("A = \"\u00e9\"\ndef f():\n    data(\"ascii\", 1, A)\n", "not all ascii"),
+])
+def test_bad_text_is_refused(text:str, message:str) -> None:
+    """
+    Checks that text is refused where its type, its length or its place
+    says it cannot be.
+    """
+    with pytest.raises(ValueError, match=message):
+        if ("def f" not in text):
+            text += "def f():\n    asm.nop()\n"
+
+        built(text)
+
+def test_fixed_point_constants_are_their_bits() -> None:
+    """
+    Checks that a fixed-point constant is its value times two to its
+    fraction bits, in the type it is held in, worked out exactly from
+    others.
+    """
+    assert (built(
+        "RATE:u16f8 = 1.5\n"
+        "STEP:u8f4 = 0.25\n"
+        "NEG:s16f8 = -RATE\n"
+        "SUM:u16f8 = RATE + 0.125 - 1\n"
+        "WHOLE:u8f4 = 2\n"
+        "def f():\n"
+        "    data(\"uint\", 2, RATE)\n"
+        "    data(\"uint\", 1, STEP)\n"
+        "    data(\"int\", 2, NEG)\n"
+        "    data(\"uint\", 2, SUM)\n"
+        "    asm.mov(reg.a, imm8(WHOLE))\n"
+    ) == bytes.fromhex("8001" + "04" + "80fe" + "a000" + "e820"))
+
+@pytest.mark.parametrize("text, message", [
+    ("A:u16f8 = 1.001\n", "not exact in u16f8: it is a multiple of 1/256"),
+    ("A:u8f4 = 16\n", "no u8f4"),
+    ("A = 1.5\n", "give it a fixed-point type"),
+    ("A:u16 = 1.5\n", "give it a fixed-point type"),
+    ("A:u16f8 = 1.5 << 1\n", "only \\+ and -"),
+    ("A:u16f8 = ~1.5\n", "only \\+ and -"),
+    ("def f():\n    asm.mov(reg.a, imm8(1.5))\n", "constant of a fixed"),
+    ("A:u16f8 = 1.5\ndef f():\n    asm.mov(reg.a, imm8(A))\n",
+     "wider than the 8-bit field"),
+])
+def test_bad_fixed_point_is_refused(text:str, message:str) -> None:
+    """
+    Checks that a fixed-point constant that is not exact or does not fit is
+    refused, as is a fraction with no fixed-point type to be held in.
+    """
+    with pytest.raises(ValueError, match=message):
+        if ("def f" not in text):
+            text += "def f():\n    asm.nop()\n"
+
+        built(text)

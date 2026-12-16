@@ -347,7 +347,8 @@ class Patcher:
             given: bytes for this build by name, for writes, or None
 
         Raises:
-            ValueError: when the two disagree about what is where
+            ValueError: when the two disagree about what is where, or a
+                        setting an env_if read is given another value
         """
         self._project:Project = project
         self._isa:InstructionSet = project.platform.instruction_set
@@ -355,6 +356,15 @@ class Patcher:
 
         if (settings is not None):
             self._settings.update(settings)
+
+        # A choice of env_if was made when the project was read.
+        for name in sorted(project.env_read):
+            if (self._settings.get(name) != project.settings.get(name)):
+                raise ValueError(
+                    f"The setting {name} is read by an env_if, which was " +
+                    "worked out when the project was read: set it in the " +
+                    "project's settings, not for one build"
+                )
 
         self._given:dict[str, bytes] = {}
 
@@ -1668,7 +1678,9 @@ class Patcher:
         outcome:str = UNCHANGED
 
         if (not self._is_already(record, code)):
-            self._check_offsets_kept(function, placed, code)
+            # Made bytes are no one's code, so nothing could land in them.
+            if (not self._is_made(span)):
+                self._check_offsets_kept(function, placed, code)
             self._check_unwritten(record)
             self._check_not_entered(patch, function, span)
             self._check_jumps_out(patch, _jumps_in_body(
@@ -1696,6 +1708,31 @@ class Patcher:
                 grade = used.name.lower()
 
         ret:tuple[str, str|None] = (outcome, grade)
+
+        return ret
+
+    def _is_made(self, span:AddressRange) -> bool:
+        """
+        Say whether all of a stretch is in images that are made.
+
+        Args:
+            span: the stretch
+
+        Returns:
+            True when each segment it overlaps is of a made image, and it
+            overlaps one
+        """
+        ret:bool = False
+        is_all_made:bool = True
+
+        for segment in self._state.segments:
+            if (segment["span"].overlaps(span)):
+                ret = True
+
+                if (segment["sha1"] not in self._project.made):
+                    is_all_made = False
+
+        ret = ((ret) and (is_all_made))
 
         return ret
 

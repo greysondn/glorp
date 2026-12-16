@@ -16,6 +16,7 @@ AVOID_TYPES:list[TokenType] = [
     TokenType.INDENT,
     TokenType.NEWLINE,
     TokenType.NUMBER,
+    TokenType.DECIMAL,
     TokenType.STRING,
 ]
 """
@@ -45,9 +46,19 @@ WHOLE_NUMBER:re.Pattern[str] = re.compile(
 Every spelling Python allows for a whole number, and no other.
 """
 
-DOT_CANNOT_PRECEDE:str = ".0123456789"
+DECIMAL_NUMBER:re.Pattern[str] = re.compile(
+    r"(0|[1-9](_?[0-9])*)\.[0-9](_?[0-9])*"
+)
 """
-Characters that would make a dot part of an ellipsis or a float.
+A number with a fraction, as 1.5: digits on both sides of the dot. It is
+for constants of fixed-point types, worked out exactly.
+"""
+
+DOT_CANNOT_PRECEDE:str = "0123456789"
+"""
+Characters that would make a dot part of a float. Dots may follow each
+other, as a relative import starts with them; an ellipsis is three dots
+that nothing but an import takes.
 """
 
 DEEPEST_BRACKETS:int = 100
@@ -280,6 +291,8 @@ class Lexer:
                 self._handle_close_bracket()
             case ",":
                 self._emit_single(TokenType.COMMA)
+            case "@":
+                self._emit_single(TokenType.AT)
             case ".":
                 self._handle_dot()
             case "\"":
@@ -421,7 +434,7 @@ class Lexer:
         Read a dot between names.
 
         Raises:
-            SyntaxError: when the dot would start a float or an ellipsis
+            SyntaxError: when the dot would start a float
         """
         # Stash where it was, then look past it.
         start_column:int = self.column
@@ -431,7 +444,7 @@ class Lexer:
         if (self.position < len(self.source)):
             if (self.current_symbol in DOT_CANNOT_PRECEDE):
                 raise SyntaxError(
-                    "Floats and ellipses are not supported! See: " +
+                    "Floats are not supported! See: " +
                     f"line {self.line}, column {start_column}"
                 )
 
@@ -474,10 +487,11 @@ class Lexer:
 
     def _handle_number(self) -> None:
         """
-        Read a whole number that starts at the current character.
+        Read a number that starts at the current character: whole, or with
+        a fraction.
 
         Raises:
-            SyntaxError: when what was read is not a whole number
+            SyntaxError: when what was read is not a number
         """
         # Stash where it starts.
         start_position:int = self.position
@@ -485,19 +499,32 @@ class Lexer:
 
         # Take everything touching it, so "12ab" is not two good tokens.
         self._skip_word()
-        text:str = self.source[start_position:self.position]
+        type_:TokenType = TokenType.NUMBER
 
+        # A dot and digits make a fraction.
         if (
-            (WHOLE_NUMBER.fullmatch(text) is None) or
-            (self._is_at("."))
+            (self._is_at(".")) and
+            (self.position + 1 < len(self.source)) and
+            (self.source[self.position + 1] in DOT_CANNOT_PRECEDE)
         ):
+            self._advance()
+            self._skip_word()
+            type_ = TokenType.DECIMAL
+
+        text:str = self.source[start_position:self.position]
+        shape:re.Pattern[str] = WHOLE_NUMBER
+
+        if (type_ == TokenType.DECIMAL):
+            shape = DECIMAL_NUMBER
+
+        if ((shape.fullmatch(text) is None) or (self._is_at("."))):
             raise SyntaxError(
-                f"Not a whole number: {text!r} at " +
+                f"Not a number: {text!r} at " +
                 f"line {self.line}, column {start_column}"
             )
 
         # The spelling is kept, as it says which base to print in.
-        self._emit(TokenType.NUMBER, text, start_column)
+        self._emit(type_, text, start_column)
 
     def _handle_string(self) -> None:
         """

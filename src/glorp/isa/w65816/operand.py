@@ -4,6 +4,7 @@ A 65816 operand, between what is written, the number and the bytes.
 
 from collections.abc import Callable
 
+from glorp import constants
 from glorp.address import Address
 from glorp.contract import (
     Lookup,
@@ -521,16 +522,17 @@ class Reader:
             ValueError: when it does not fit
         """
         value:int = 0
+        bits:int = width * BYTE_BITS
 
         match node:
             case ASTNumber():
+                constants.check_field(node, bits)
                 value = node.value
             case ASTReference():
-                value = _part_of(lookup(node).offset, node.part, width)
+                value = part_of(lookup(node).offset, node.part, width)
             case _:
                 raise ValueError("An operand holds a number or a name")
 
-        bits:int = width * BYTE_BITS
         lowest:int = 0
 
         # Only a value can be below zero.
@@ -547,7 +549,7 @@ class Reader:
 
         return ret
 
-def _part_of(value:int, part:Part, width:int) -> int:
+def part_of(value:int, part:Part, width:int) -> int:
     """
     Take the part of an address that is asked.
 

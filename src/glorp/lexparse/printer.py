@@ -6,12 +6,17 @@ nodes let be built. Parsing what it prints, given the same entries, gives a
 tree with the same meaning.
 """
 
+from fractions import Fraction
+
 from . import lexer
 from .ast import (
     ASM_ROOT,
     AST,
     ASTAssignment,
+    ASTImport,
     ASTBinaryOperation,
+    ASTConstant,
+    ASTDecimal,
     ASTData,
     ASTFunctionCall,
     ASTFunctionDef,
@@ -25,6 +30,7 @@ from .ast import (
     ASTReference,
     ASTRegister,
     ASTReturn,
+    ASTText,
     ASTUnaryOperation,
     ASTWhile,
     BINARY_BINDING,
@@ -36,7 +42,10 @@ from .ast import (
     Part,
     REGISTER_ROOT,
     SOURCE_WORD,
+    ENV_IF_WORD,
+    INLINE_WORD,
     SPELLING,
+    TRUTHS,
     UNARY_BINDING,
 )
 
@@ -77,15 +86,78 @@ class Printer:
         Returns:
             its source, or nothing if the module is empty
         """
-        ret:str = ""
+        sections:list[str] = []
         functions:list[str] = []
+        imports:str = ""
+        constants:str = ""
+
+        for imported in tree.imports:
+            imports += f"{self._import(imported)}\n"
+
+        for constant in tree.constants:
+            constants += f"{self._constant(constant)}\n"
 
         # Each function is a run of whole lines.
         for function in tree.body:
             functions.append(self._function(function))
 
-        # One blank line goes between them.
-        ret = "\n".join(functions)
+        # One blank line goes between each part that is there.
+        for section in (imports, constants):
+            if (section != ""):
+                sections.append(section)
+
+        sections.extend(functions)
+        ret:str = "\n".join(sections)
+
+        return ret
+
+    def _constant(self, node:ASTConstant) -> str:
+        """
+        Print one constant.
+
+        Args:
+            node: the constant
+
+        Returns:
+            its line, with no line break
+        """
+        name:str = node.name
+
+        if (node.type is not None):
+            name = f"{name}:{node.type}"
+
+        ret:str = f"{name} = {self._worked_out(node.value, 0)}"
+
+        return ret
+
+    def _import(self, node:ASTImport) -> str:
+        """
+        Print one import.
+
+        Args:
+            node: the import
+
+        Returns:
+            its line, with no line break
+        """
+        ret:str = f"import {node.module}"
+
+        if (node.alias is not None):
+            ret += f" as {node.alias}"
+
+        if (node.names is not None):
+            taken:list[str] = []
+
+            for name, alias in node.names:
+                if (alias is None):
+                    taken.append(name)
+                else:
+                    taken.append(f"{name} as {alias}")
+
+            ret = (
+                f"from {'.' * node.level}{node.module} import " +
+                ", ".join(taken)
+            )
 
         return ret
 
@@ -122,6 +194,16 @@ class Printer:
             its lines, each with its line break
         """
         lines:list[str] = self._comments(function, "")
+
+        # Decorators come before the def, inline first.
+        if (function.inline):
+            lines.append(f"@{INLINE_WORD}")
+
+        if (function.env_if is not None):
+            lines.append(
+                f"@{ENV_IF_WORD}({self._expression(function.env_if)})"
+            )
+
         lines.append(f"def {function.name}{self._signature(function)}:")
         lines.extend(self._block(function.body, INDENT))
 
@@ -458,8 +540,55 @@ class Printer:
                 ret = self._reference(node)
             case ASTOperand():
                 ret = self._operand(node)
+            case ASTUnaryOperation() | ASTBinaryOperation():
+                ret = self._worked_out(node, 0)
+            case ASTDecimal():
+                ret = self._decimal(node)
+            case ASTText():
+                # Only where a string is text is text written.
+                ret = f"\"{node.text}\""
             case _:
                 raise TypeError(f"{type(node).__name__} is not a value")
+
+        return ret
+
+    def _worked_out(self, node:ASTNode, loosest:int) -> str:
+        """
+        Print a value's arithmetic, with brackets only where needed.
+
+        Args:
+            node: the arithmetic, or a value in it
+            loosest: the loosest that can stand here without brackets
+
+        Returns:
+            its text
+        """
+        ret:str = ""
+        binding:int = ATOM_BINDING
+
+        match node:
+            case ASTUnaryOperation():
+                binding = UNARY_BINDING[node.operator]
+                ret = (
+                    f"{node.operator.value}" +
+                    f"{self._worked_out(node.operand, binding)}"
+                )
+            case ASTBinaryOperation():
+                binding = BINARY_BINDING[node.operator]
+                ret = (
+                    f"{self._worked_out(node.left, binding)} " +
+                    f"{node.operator.value} " +
+                    f"{self._worked_out(node.right, binding + 1)}"
+                )
+            case ASTReference() if (node.addend != 0):
+                # Its addend is a sum already, so it binds as one.
+                binding = BINARY_BINDING[Operator.ADD]
+                ret = self._value(node)
+            case _:
+                ret = self._value(node)
+
+        if (binding < loosest):
+            ret = f"({ret})"
 
         return ret
 
@@ -535,6 +664,32 @@ class Printer:
         if (lexer.WHOLE_NUMBER.fullmatch(digits) is not None):
             if (int(spelling, 0) == value):
                 ret = spelling
+        elif (TRUTHS.get(spelling) == value):
+            ret = spelling
+
+        return ret
+
+    def _decimal(self, node:ASTDecimal) -> str:
+        """
+        Print a number with a fraction as it was written, if that is still
+        true, or else in as many decimal places as it needs.
+
+        Args:
+            node: the number
+
+        Returns:
+            its text
+        """
+        spelling:str = str(node.annotations.get(SPELLING, ""))
+        ret:str = spelling
+
+        # Written decimals end, so a power of ten makes it whole.
+        digits:str = spelling.removeprefix("-")
+
+        if (lexer.DECIMAL_NUMBER.fullmatch(digits) is None):
+            ret = _decimal_text(node.value)
+        elif (Fraction(spelling.replace("_", "")) != node.value):
+            ret = _decimal_text(node.value)
 
         return ret
 
@@ -557,3 +712,29 @@ class Printer:
             ret = f"{value:#x}"
 
         return ret
+
+
+def _decimal_text(value:Fraction) -> str:
+    """
+    Write a number with a fraction in decimal, exactly where it can be.
+
+    Args:
+        value: the number
+
+    Returns:
+        its text, with at least one digit after the dot
+    """
+    places:int = 1
+
+    # The node allows only a fraction that ends in decimal.
+    while ((value * (10 ** places)).denominator != 1):
+        places += 1
+
+    whole:int = round(abs(value) * (10 ** places))
+    digits:str = str(whole).rjust(places + 1, "0")
+    ret:str = f"{digits[:-places]}.{digits[-places:]}"
+
+    if (value < 0):
+        ret = f"-{ret}"
+
+    return ret

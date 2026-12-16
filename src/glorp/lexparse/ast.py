@@ -10,7 +10,9 @@ is the fields each class lists in MEANING. Everything noted goes in
 `annotations`, and throwing all of it away changes no meaning.
 """
 
+import re
 from enum import Enum
+from fractions import Fraction
 from typing import (
     Any,
     Optional,
@@ -34,6 +36,12 @@ The annotation that keeps how a number was written. It is printed only
 while it still says the node's value.
 """
 
+CONSTANT_TYPE:str = "constant_type"
+"""
+The annotation that says a number is a typed constant's, and its type. The
+field it goes in is checked against the type, not only the value.
+"""
+
 ASM_ROOT:str = "asm"
 """
 The word instructions are written under.
@@ -42,6 +50,23 @@ The word instructions are written under.
 REGISTER_ROOT:str = "reg"
 """
 The word registers are written under.
+"""
+
+ENV_ROOT:str = "env"
+"""
+What a setting of the build's execution environment is named under, as
+env.debug: the project's settings, with the values a build is given.
+"""
+
+INLINE_WORD:str = "inline"
+"""
+The decorator of a function laid out where it is called.
+"""
+
+ENV_IF_WORD:str = "env_if"
+"""
+The decorator of a function kept only when a condition on the environment
+holds.
 """
 
 LABEL_WORD:str = "label"
@@ -83,6 +108,37 @@ Every part, by the word it is written with.
 INTEGER_TYPES:tuple[str, ...] = ("u8", "s8", "u16", "s16", "u32", "s32")
 """
 The portable level's types: signed or not, and how many bits.
+"""
+
+TEXT_TYPES:tuple[str, ...] = ("str", "char")
+"""
+The types of text: a string, and a string of one character.
+"""
+
+BOOL_TYPE:str = "bool"
+"""
+The type of true or false.
+"""
+
+CONSTANT_TYPES:tuple[str, ...] = (*INTEGER_TYPES, BOOL_TYPE, *TEXT_TYPES)
+"""
+The types a constant may say it is.
+"""
+
+FIXED_TYPE:re.Pattern[str] = re.compile(r"([us])(8|16|32)f([1-9][0-9]*)")
+"""
+How a fixed-point type is spelled: signed or not, its width, then "f" and
+how many of its bits are fraction, as u16f8.
+"""
+
+TRUTHS:dict[str, int] = {"True": 1, "False": 0}
+"""
+How true and false are written, and the number each is.
+"""
+
+TEXT_FORMATS:tuple[str, ...] = ("ascii",)
+"""
+The formats of data that hold text, each named by its encoding.
 """
 
 DEEPEST_EXPRESSION:int = 64
@@ -131,6 +187,27 @@ COMPARISONS:frozenset[Operator] = frozenset((
 ))
 """
 The operators that compare.
+"""
+
+ARITHMETIC:frozenset[Operator] = frozenset((
+    Operator.ADD,
+    Operator.SUBTRACT,
+    Operator.BIT_OR,
+    Operator.BIT_XOR,
+    Operator.BIT_AND,
+    Operator.SHIFT_LEFT,
+    Operator.SHIFT_RIGHT,
+))
+"""
+The operators an operand's value may use, worked out when building.
+"""
+
+WORKED_OUT_UNARY:frozenset[Operator] = frozenset((
+    Operator.INVERT,
+    Operator.SUBTRACT,
+))
+"""
+The operators an operand's value may have before it: ~ and -.
 """
 
 BINARY_BINDING:dict[Operator, int] = {
@@ -224,6 +301,43 @@ class ASTNumber(ASTNode):
         super().__init__()
 
         self.value:int = value
+
+
+class ASTDecimal(ASTNode):
+    """
+    A number with a fraction written out, as 1.5. It is worked out exactly,
+    for a constant of a fixed-point type.
+    """
+
+    MEANING:tuple[str, ...] = ("value",)
+    """
+    A number with a fraction is its value, exactly.
+    """
+
+    def __init__(self, value:Fraction) -> None:
+        """
+        Make a number with a fraction.
+
+        Args:
+            value: the number, exactly
+
+        Raises:
+            ValueError: when it has no end in decimal, so cannot be written
+        """
+        super().__init__()
+
+        exact:Fraction = Fraction(value)
+        bottom:int = exact.denominator
+
+        # Only 2s and 5s under it make it end, as 10 is made of them.
+        for factor in (2, 5):
+            while (bottom % factor == 0):
+                bottom //= factor
+
+        if (bottom != 1):
+            raise ValueError(f"{exact} has no end in decimal")
+
+        self.value:Fraction = exact
 
 
 class ASTRegister(ASTNode):
@@ -438,6 +552,9 @@ class ASTFunctionCall(ASTNode):
         self.reference:ASTReference = reference
         self.arguments:list[ASTNode] = given
         self.depth:int = _depth_over(given)
+
+        for argument in given:
+            _check_expression(argument)
 
     @property
     def name(self) -> str:
@@ -696,6 +813,33 @@ class ASTParameter(ASTNode):
         self.type:str|None = type_
 
 
+class ASTText(ASTNode):
+    """
+    Text: in data of a text format, or a constant of type str or char.
+    """
+
+    MEANING:tuple[str, ...] = ("text",)
+    """
+    Text is its characters. Its bytes are its data's encoding's.
+    """
+
+    def __init__(self, text:str) -> None:
+        """
+        Make text.
+
+        Args:
+            text: its characters
+
+        Raises:
+            ValueError: when a string could not hold it
+        """
+        super().__init__()
+
+        _check_text(text, "text")
+
+        self.text:str = text
+
+
 class ASTLabel(ASTNode):
     """
     A place in a function, named.
@@ -783,9 +927,14 @@ class ASTData(ASTNode):
                     "of a source"
                 )
 
-        # Registers and operands only mean something to an instruction.
+        # Registers and operands only mean something to an instruction,
+        # and text only to data that has an encoding.
         for value in written:
-            if (not isinstance(value, (ASTNumber, ASTReference))):
+            is_text:bool = (
+                (isinstance(value, ASTText)) and (format_ in TEXT_FORMATS)
+            )
+
+            if ((not _is_worked_out(value)) and (not is_text)):
                 raise TypeError(
                     f"Data cannot hold an {type(value).__name__}"
                 )
@@ -929,11 +1078,13 @@ class ASTFunctionDef(ASTNodeWithBody):
         "parameters",
         "result",
         "isa",
+        "inline",
+        "env_if",
         "body",
     )
     """
     A function is its full name, its signature as written, its processor
-    if tied to one, and its body.
+    if tied to one, its decorators, and its body.
     """
 
     def __init__(
@@ -943,6 +1094,8 @@ class ASTFunctionDef(ASTNodeWithBody):
         isa:Optional[str]=None,
         parameters:Optional[list[ASTParameter]]=None,
         result:Optional[str]=None,
+        inline:bool=False,
+        env_if:Optional[ASTNode]=None,
     ) -> None:
         """
         Make a definition with an empty body.
@@ -953,8 +1106,12 @@ class ASTFunctionDef(ASTNodeWithBody):
             isa: the instruction set its entry gives it, or None for none
             parameters: its parameters, in order
             result: the type of what it gives back, where the text says it
+            inline: whether it is laid out where it is called
+            env_if: the condition on the environment it is kept on, or None
+                    to keep it always
 
         Raises:
+            TypeError: when the condition is no expression
             ValueError: when the name would not lex as a name, a parameter
                         is there twice, or the result is no type
         """
@@ -978,11 +1135,16 @@ class ASTFunctionDef(ASTNodeWithBody):
         if (result is not None):
             _check_type(result)
 
+        if (env_if is not None):
+            _check_expression(env_if)
+
         self.name:str = name
         self.namespace:str = namespace
         self.entry_isa:str|None = isa
         self.parameters:list[ASTParameter] = given
         self.result:str|None = result
+        self.inline:bool = inline
+        self.env_if:ASTNode|None = env_if
 
     def add_node(self, node:ASTNode) -> None:
         """
@@ -1053,10 +1215,138 @@ class ASTFunctionDef(ASTNodeWithBody):
         return ret
 
 
+class ASTImport(ASTNode):
+    """
+    An import at the top of a module: of a module, or of names in one.
+    """
+
+    MEANING:tuple[str, ...] = ("module", "level", "names", "alias")
+    """
+    An import is what it names and how it renames it.
+    """
+
+    def __init__(
+        self,
+        module:str,
+        level:int=0,
+        names:Optional[list[tuple[str, str|None]]]=None,
+        alias:Optional[str]=None,
+    ) -> None:
+        """
+        Make an import.
+
+        Args:
+            module: the module's name with dots, empty for "from . import"
+            level: how many dots it starts with: 0 for an absolute import
+            names: each name taken from it and what it is renamed, or None
+                   for an import of the module itself
+            alias: what the module itself is renamed, or None
+
+        Raises:
+            ValueError: when it names nothing, or renames both ways
+        """
+        super().__init__()
+
+        if ((module == "") and (level == 0)):
+            raise ValueError("An import names a module")
+
+        if ((names is not None) and (alias is not None)):
+            raise ValueError("A from import renames each name, not the module")
+
+        if ((names is None) and (level > 0)):
+            raise ValueError(
+                "A relative import is written from . import name"
+            )
+
+        self.module:str = module
+        self.level:int = level
+        self.names:list[tuple[str, str|None]]|None = names
+        self.alias:str|None = alias
+
+
+CONSTANT_NAME:re.Pattern[str] = re.compile(r"[A-Z][A-Z0-9_]*")
+"""
+How a constant's name is spelled: upper case, as Python spells one.
+"""
+
+
+class ASTConstant(ASTNode):
+    """
+    A constant: a name at the top of a module for a number worked out when
+    building.
+    """
+
+    MEANING:tuple[str, ...] = ("name", "type", "value")
+    """
+    A constant is its name, its type if it says one, and its value.
+    """
+
+    def __init__(
+        self,
+        name:str,
+        value:ASTNode,
+        type_:Optional[str]=None,
+    ) -> None:
+        """
+        Make a constant.
+
+        Args:
+            name: its name, in upper case
+            value: what it is worked out of: numbers and other constants,
+                   or text
+            type_: its type, or None to take the type of where it is used
+
+        Raises:
+            TypeError: when the value is not arithmetic on numbers and names
+            ValueError: when the name is not upper case, the type is not
+                        one, or a name in the value is a label's or a part
+        """
+        super().__init__()
+
+        if (CONSTANT_NAME.fullmatch(name) is None):
+            raise ValueError(
+                f"{name} is assigned at the top level, so it is a constant, " +
+                "and a constant's name is in upper case. Storage belongs " +
+                "in the map"
+            )
+
+        if ((not _is_worked_out(value)) and (not isinstance(value, ASTText))):
+            raise TypeError(
+                f"{name} is {type(value).__name__}: a constant is worked " +
+                "out of numbers and other constants, or is text"
+            )
+
+        _check_constant_terms(name, value)
+
+        if ((type_ is not None) and (not is_constant_type(type_))):
+            raise ValueError(
+                f"{type_!r} is no type of constant. They are " +
+                ", ".join(CONSTANT_TYPES) + ", and fixed point, as u16f8"
+            )
+
+        self.name:str = name
+        self.value:ASTNode = value
+        self.type:str|None = type_
+
+
 class AST(ASTNodeWithBody):
     """
-    The root of a syntax tree: a module, which holds functions.
+    The root of a syntax tree: a module, which holds imports and functions.
     """
+
+    MEANING:tuple[str, ...] = ("imports", "constants", "body")
+    """
+    A module is what it imports, its constants and its functions, in order.
+    """
+
+    def __init__(self) -> None:
+        """
+        Make an empty module.
+        """
+        super().__init__()
+
+        self.imports:list[ASTImport] = []
+        self.constants:list[ASTConstant] = []
 
     def add_node(self, node:ASTNode) -> None:
         """
@@ -1258,25 +1548,60 @@ def _check_plain(reference:ASTNode) -> None:
 
 def _check_expression(node:ASTNode) -> None:
     """
-    Refuse what is no portable expression.
+    Refuse what is no portable expression, looking all the way down.
 
     Args:
         node: the node
 
     Raises:
         TypeError: when it is none
-        ValueError: when it is a name with something on it
+        ValueError: when a name in it has something on it
     """
-    if (isinstance(node, ASTReference)):
-        _check_plain(node)
-    elif (not isinstance(
+    _check_term(node)
+
+    # A call checked its own arguments when it was made.
+    match node:
+        case ASTReference():
+            _check_plain(node)
+        case ASTUnaryOperation():
+            _check_expression(node.operand)
+        case ASTBinaryOperation():
+            _check_expression(node.left)
+            _check_expression(node.right)
+        case _:
+            pass
+
+def _check_term(node:ASTNode) -> None:
+    """
+    Refuse what is no term of arithmetic.
+
+    Arithmetic in an operand is worked out when building, so a name in it may
+    have an addend or part; arithmetic in a portable statement may not, and
+    the statement checks that.
+
+    Args:
+        node: the node
+
+    Raises:
+        TypeError: when it is none
+    """
+    if (isinstance(node, ASTText)):
+        raise TypeError(
+            f"\"{node.text}\" is text: there is no arithmetic on text"
+        )
+
+    if (not isinstance(
         node,
-        (ASTBinaryOperation, ASTFunctionCall, ASTNumber, ASTUnaryOperation),
+        (
+            ASTBinaryOperation,
+            ASTDecimal,
+            ASTFunctionCall,
+            ASTNumber,
+            ASTReference,
+            ASTUnaryOperation,
+        ),
     )):
         raise TypeError(f"{type(node).__name__} is not a portable value")
-    else:
-        # The rest are expressions as they stand.
-        pass
 
 def _depth_over(children:list[ASTNode]) -> int:
     """
@@ -1295,7 +1620,7 @@ def _depth_over(children:list[ASTNode]) -> int:
     deepest:int = 0
 
     for child in children:
-        _check_expression(child)
+        _check_term(child)
 
         if (isinstance(
             child,
@@ -1469,6 +1794,124 @@ def _check_text(text:str, what:str) -> None:
         if (symbol in text):
             raise ValueError(f"{text!r} cannot be {what}")
 
+def _is_value(node:ASTNode) -> bool:
+    """
+    Say whether a node is a value: one thing, or arithmetic on values.
+
+    Args:
+        node: the node
+
+    Returns:
+        True if it is a value
+    """
+    ret:bool = isinstance(
+        node,
+        (
+            ASTNumber,
+            ASTDecimal,
+            ASTRegister,
+            ASTReference,
+            ASTOperand,
+            ASTText,
+        ),
+    )
+
+    # Arithmetic is a value if it is worked out of numbers and names.
+    if (isinstance(node, (ASTUnaryOperation, ASTBinaryOperation))):
+        ret = _is_worked_out(node)
+
+    return ret
+
+def _is_worked_out(node:ASTNode) -> bool:
+    """
+    Say whether a node is a number, a name, or arithmetic on those.
+
+    Args:
+        node: the node
+
+    Returns:
+        True if it is
+    """
+    ret:bool = isinstance(node, (ASTNumber, ASTDecimal, ASTReference))
+
+    match node:
+        case ASTUnaryOperation() if (node.operator in WORKED_OUT_UNARY):
+            ret = _is_worked_out(node.operand)
+        case ASTBinaryOperation() if (node.operator in ARITHMETIC):
+            ret = (_is_worked_out(node.left) and _is_worked_out(node.right))
+        case _:
+            pass
+
+    return ret
+
+def fixed_parts(type_:str) -> tuple[str, int]|None:
+    """
+    Take a fixed-point type apart.
+
+    Args:
+        type_: a type's name
+
+    Returns:
+        the integer type it is held in and how many bits are fraction, or
+        None when it is no fixed-point type
+    """
+    ret:tuple[str, int]|None = None
+    found:re.Match[str]|None = FIXED_TYPE.fullmatch(type_)
+
+    # The fraction is some of the bits, never more.
+    if (found is not None):
+        fraction:int = int(found.group(3))
+
+        if (fraction <= int(found.group(2))):
+            ret = (f"{found.group(1)}{found.group(2)}", fraction)
+
+    return ret
+
+def is_constant_type(type_:str) -> bool:
+    """
+    Say whether a constant may be of a type.
+
+    Args:
+        type_: the type's name
+
+    Returns:
+        True when it is one of the constant types or a fixed-point type
+    """
+    ret:bool = (
+        (type_ in CONSTANT_TYPES) or (fixed_parts(type_) is not None)
+    )
+
+    return ret
+
+def _check_constant_terms(name:str, node:ASTNode) -> None:
+    """
+    Refuse a label or a part in what a constant is worked out of.
+
+    Args:
+        name: the constant's name, for the message
+        node: its value, or a part of it
+
+    Raises:
+        ValueError: when there is one
+    """
+    match node:
+        case ASTReference():
+            if (
+                (isinstance(node, ASTLabelReference)) or
+                (node.part != Part.ALL)
+            ):
+                raise ValueError(
+                    f"{name} names {node.name!r} with a part or as a label: " +
+                    "a constant is worked out of numbers and other constants"
+                )
+        case ASTUnaryOperation():
+            _check_constant_terms(name, node.operand)
+        case ASTBinaryOperation():
+            _check_constant_terms(name, node.left)
+            _check_constant_terms(name, node.right)
+        case _:
+            pass
+
 def _checked_values(values:list[ASTNode]|None) -> list[ASTNode]:
     """
     Copy a list of operands or values, refusing what cannot be one.
@@ -1487,10 +1930,7 @@ def _checked_values(values:list[ASTNode]|None) -> list[ASTNode]:
     # Check each, so that printing cannot fail later on.
     if (values is not None):
         for value in values:
-            if (not isinstance(
-                value,
-                (ASTNumber, ASTRegister, ASTReference, ASTOperand),
-            )):
+            if (not _is_value(value)):
                 raise TypeError(f"{value!r} is not a value node")
 
             ret.append(value)

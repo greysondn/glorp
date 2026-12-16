@@ -62,6 +62,16 @@ STORE_START:str = "store_"
 How the named calls that write at a computed address start.
 """
 
+OWN_WORDS:frozenset[str] = frozenset(
+    (ADDRESS_OF,) +
+    INTEGER_TYPES +
+    tuple(f"{LOAD_START}{type_}" for type_ in INTEGER_TYPES) +
+    tuple(f"{STORE_START}{type_}" for type_ in INTEGER_TYPES)
+)
+"""
+The level's own words, which a module may not take as a name of its own.
+"""
+
 CONDITION_OPERATORS:frozenset[Operator] = frozenset((
     Operator.AND,
     Operator.OR,

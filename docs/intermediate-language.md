@@ -190,7 +190,9 @@ A written width is checked against `m` and `x` as they reach it and is never
 picked. Where they are not known it is an error. A name under `absolute`
 needs a known `db` that reaches it, and one under `direct` a known `dp`:
 `low(name)` is how to say that you know. `asm.assume(m(1), x(0))` is no
-bytes: it is how an `entry_state` inside a function looks in the text.
+bytes: it is how an `entry_state` inside a function looks in the text. One
+that nothing above it reaches says where the code is entered, so what it
+leads to, branches included, knows its facts. (Built.)
 
 - **What the text does not say, the parser is given.** `asm` means the
   function's isa and a file's functions have a namespace. Both come from the
@@ -217,13 +219,22 @@ bytes: it is how an `entry_state` inside a function looks in the text.
 - **An addend** is one number after the name: `game.table + 4`,
   `"wait" - 2`. Part words go round that and nothing else:
   `low(game.table + 4)`. They are never operand kinds.
-- **A string** where a value is wanted is one of the function's own labels.
+- **A string** where a value is wanted is one of the function's own labels,
+  except in a constant and in data of a text format, where it is text.
 - **A statement** that is not an instruction, `label` or `data` is a call.
   A body with nothing in it is a lone `pass`.
 - **Data** is `data("uint", 4, game.table + 8)` for what the user wrote and
   `data("bytes", 0x10, source(0x100, 0x110))` for a range of their copy,
   its end exclusive. The length is bytes in the whole run. Whether values
-  fit that format and length is the encoder's check.
+  fit that format and length is the encoder's check. A part of an address
+  is data too, meaning what it means in the function's processor's
+  operands, for a value that wide: on the 65816 `data("uint", 2,
+  low(reset))` is the address in its bank, as asar's `dw reset&$FFFF`.
+  (Built.)
+- **Text data** is a format named by its encoding: `data("ascii", 7,
+  "SNESAI", 0)`. Each string is its characters' bytes and each number one
+  byte. A terminator is written, never added. `ascii` is the only encoding
+  so far.
 - **A source range is in its function's own space and bank.** One that is
   not says where, after the numbers: `source(0x100, 0x110, "gb", "5")`.
   (Decided. The parser takes only the two numbers so far.)
@@ -403,6 +414,124 @@ def add_gems(amount:u8) -> u32:
 - **32 bits are two accesses,** low first, as the processor has no wider.
   An interrupt can fall between them.
 - **`address_of(name)`** is a `u32`, as no portable type is three bytes.
+
+## Constants, types and choices made when building
+
+**Decided (2026-12-16, by the author), for M6c.** What asar's defines,
+macros and conditionals did, so that `snesai`'s loader stub and sound
+drivers can be written in the intermediate form. Constants are built (in
+`glorp/constants.py`), and `@inline` and `@env_if` (in `glorp/inline.py`).
+Of the types table, `bool`, `str` and `char` are built, and fixed point
+for constants.
+
+- **A constant** is an assignment at the top level of a file, and its name
+  is in upper case: `TICK = 0x10`, or typed, `TICK:u8 = 0x10`. glorp
+  enforces the case. A top-level assignment in lower case is an error that
+  says storage belongs in the map. A constant is defined once, may be used
+  before it is defined, and may not refer to itself through others.
+- **Constant arithmetic** goes wherever a number does in an operand or in
+  data, after a name too: `direct(P1 + DUTY)`, `absolute(table + (DUTY <<
+  1))`. The operators are `+ - | ^ & << >>`, and `~` and `-` before a
+  value, bound as Python binds them. It is worked out when building, into a number, or into a name and
+  how far past it: arithmetic on a name that is not a constant is only
+  adding or taking away a number. A name with one number added is the
+  name's own addend, as it always was. There is no `*` yet: snesai's code
+  does not need one.
+- **A constant has no parts.** `low(TICK)` is an error that says to work
+  the byte out with `&` and `>>`. `low(table) + 1` is an error too, as it is
+  not `low(table + 1)`. A part is still only of one name and a number
+  (`low(table + 16)`): `low(table + OFFSET)` cannot be written yet.
+- **Arithmetic on typed constants** has the wider type of the two. Portable
+  code has its constants put in as typed numbers, and its arithmetic is
+  left to wrap at run time.
+- **A typed constant is checked where it is defined and where it is used.**
+  `TICK:u8 = 0x1FF` is an error. In portable code it is its type, and a
+  conversion is written (`u16(TICK)`). At the machine level its type has to
+  fit the field it goes in, so `imm8(TICK)` of a `u16` is an error even
+  when the value fits. The 65816, the SPC700 and data check this; MIPS I
+  does not yet. An untyped constant is as a bare literal is: it takes
+  the type of what it is used with, and only its value is checked.
+- **A constant is a number, never a place.** A place has a space and a bank,
+  so it is a name in the map or in an imports file. A constant where a place
+  is wanted (`absolute(PLAY_EXIT)`) is a warning, which says to name it.
+  Each instruction set says which operand kinds name places (`places` in
+  the contract); a constant distance past a name (`absolute(table +
+  STEP)`) is no warning.
+- **`@inline`** marks a function that is laid out where it is called, as a
+  macro is. Its parameters are values known when building (numbers,
+  constants, names, labels), not arguments at run time. Each expansion has
+  its own labels. It may not call itself, has no address, and cannot be
+  placed, jumped to or named in the map. It is for the machine level: at the
+  portable level "inline" would mean inlining typed arguments, which is a
+  decision of its own. A parameter written with an addend (`v + 4`) or a
+  part (`low(v)`) takes them onto its argument; a part needs a name.
+  Arguments are read as a call's are, so they are numbers, names and their
+  arithmetic, not registers or labels. Each copy's labels are named
+  `label@n`.
+- **`@env_if(condition)`** keeps a function only when the condition holds.
+  "env" is the build's execution environment: the project's `settings`, with
+  the values a build is given laid over them. A setting is declared in the
+  project with its default, so there is no `defined()`. A statement kept or
+  dropped is a call to an `@inline @env_if(...)` function, which comes to
+  nothing when dropped. A call to a function that is not inline and was
+  dropped is an error. A plain `if` stays what it is in portable code: a
+  test at run time. A setting is written `env.name`. The condition is
+  worked out when the project is read, on the project's own settings; a
+  build given another value for a setting an `env_if` read is refused, so
+  that what was built is never out of step with what was chosen. Working
+  the choice out again for each build is left until it is needed.
+
+### Modules and imports
+
+**Decided (2026-12-16, by the author), and built.** A file is a module,
+and a name of another module is reached only through an import:
+
+- `import nes.apu_tables` finds and reads that module, and its names are
+  written `nes.apu_tables.PITCH_LO`. `from nes.apu_tables import PITCH_LO`
+  names one, and `as` renames either. `import *` is an error.
+- **Relative imports** are as Python's: `from . import tables`, `from
+  ..shared import voices`. They are counted from the importing module's
+  folder, and one that goes above its source root is an error.
+- **A name of another module that is not imported is an error.** Nothing
+  reaches across.
+- **An import says what a module uses; it runs nothing.** Two modules may
+  import each other, as code refers both ways, and order does not matter.
+- **The map is a module too.** A namespace of the map (`main`) is imported
+  as a file is: `from main import first`. A namespace of the map and a
+  module of one name is an error. A name in the map with no namespace is the
+  game's own and is reached from every module with no import, as Python's
+  builtins are (the implementer's choice, to be confirmed).
+- A function of the map whose action is `replace` names its body, as no
+  body shares its full name any more.
+- A module's name comes from its path, so the parser is given it, as it is
+  given the main processor.
+- A module may not take one of the language's own words (`u16`,
+  `load_u16`, `address_of` and the rest) as a name, by a function or an
+  import, as a call of it could mean either. `as` gives it another.
+- After imports are read, every reference is written as its full name
+  (`glorp.modules`), so nothing later knows of imports. A decoded function
+  is printed with an import of each namespace of the map it names.
+
+### Types
+
+| Type | Is | When |
+|---|---|---|
+| `u8`, `s8`, `u16`, `s16`, `u32`, `s32` | integers of stated width | built |
+| `bool` | true or false: `True`, `False`; one byte, 0 or 1, where it is kept | built for constants: `True` and `False` are 1 and 0 anywhere, as in Python |
+| `str` | text. Where it is written into data it says its encoding, ASCII when not said; a terminator is written, never added | built for constants: it goes only in data of a text format. An untyped constant of text is a `str` |
+| `char` | a `str` of one character, whose byte is its encoding's | built for constants: a `u8` where a number goes |
+| fixed point | a stated width and a stated count of fraction bits | built for constants: where used, a constant is its bits, a number of the type it is held in |
+| `f32`, `f64` | for working out constants only: no target has floating point at run time, and a conversion to an integer or fixed type is written | when needed |
+
+A fixed-point type is written as its width and its fraction bits:
+`u16f8` is unsigned, 16 bits, of which 8 are fraction (**proposed**, and
+built so; the author has not said otherwise). A literal (`1.5`) has to be
+exact in its type, or be converted with the rounding said (rounding is not
+built). A number with a fraction is written only in a constant, which needs
+a fixed-point type; it has `+` and `-`, and other constants are their exact
+values in it. `RATE:u16f8 = 1.5` is `0x180` where it is used. Adding, subtracting and comparing two of one type are the
+integer instructions. Another type is a written conversion. Multiplying and
+dividing are named calls, as for integers.
 
 ## The verifier
 

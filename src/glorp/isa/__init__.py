@@ -8,6 +8,7 @@ from . import (
     mips_i,
     mos6502,
     sm83,
+    spc700,
     w65816,
 )
 
@@ -17,5 +18,6 @@ __all__ = [
     "mips_i",
     "mos6502",
     "sm83",
+    "spc700",
     "w65816",
 ]

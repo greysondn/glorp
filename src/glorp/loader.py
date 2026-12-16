@@ -33,10 +33,16 @@ FILE_KEYS:tuple[str, ...] = (
     "meta",
     "patches",
     "settings",
+    "sources",
     "variables",
 )
 """
 What may be at the top of a file.
+"""
+
+MODULE_SUFFIX:str = ".glorp"
+"""
+What a file of bodies' name ends in.
 """
 
 ENTRY_LISTS:tuple[str, ...] = (
@@ -85,15 +91,13 @@ class Entry(TypedDict):
 
 class BodyFile(TypedDict):
     """
-    One file of bodies.
+    One file of bodies, a module a build starts from.
 
     Keys:
         path: the file
-        namespace: what its functions are in
     """
 
     path:pathlib.Path
-    namespace:str
 
 
 class Loader:
@@ -136,6 +140,8 @@ class Loader:
         self.labeled:list[Entry] = []
         self.load_extra:list[Entry] = []
         self.bodies:list[BodyFile] = []
+        self.sources:list[pathlib.Path] = []
+        self._body_folders:list[pathlib.Path] = []
         self.entries:dict[str, list[Entry]] = {}
         self.settings:dict[str, int] = {}
         self.imports:list[Entry] = []
@@ -188,6 +194,7 @@ class Loader:
             if (block.get("meta") is not None):
                 self._take_meta(block["meta"], f"{where}, meta")
 
+            self._take_sources(path, block.get("sources"), where)
             self._take_bodies(path, block.get("bodies"), where)
             self._take_settings(block.get("settings"), f"{where}, settings")
 
@@ -394,22 +401,139 @@ class Loader:
         for entry in _entries(value, f"{where}, bodies"):
             place:str = entry["where"]
             held:dict[Any, Any] = fields.mapping(entry["value"], place)
-            fields.known_keys(held, ("file", "namespace"), place)
-            namespace:str = ""
+            # A module's name is its path, so the file cannot say another.
+            if ("namespace" in held):
+                raise ValueError(
+                    f"{place}: a file of bodies is the module its path " +
+                    "names under a source root, so it says no namespace. " +
+                    "Move the file, or name its root in sources"
+                )
 
-            if (held.get("namespace") is not None):
-                namespace = fields.text(held["namespace"], place)
-
+            fields.known_keys(held, ("file",), place)
             body:BodyFile = BodyFile(
                 path=(
                     path.parent /
                     fields.text(fields.needed(held, "file", place), place)
                 ).resolve(),
-                namespace=namespace,
             )
 
             if (body not in self.bodies):
                 self.bodies.append(body)
+
+            if (path.parent.resolve() not in self._body_folders):
+                self._body_folders.append(path.parent.resolve())
+
+    def _take_sources(
+        self,
+        path:pathlib.Path,
+        value:Any,
+        where:str,
+    ) -> None:
+        """
+        Note the folders modules are found in.
+
+        Args:
+            path: the file that names them
+            value: what was written
+            where: where it was written
+        """
+        for folder in fields.listing(value, where):
+            root:pathlib.Path = (
+                path.parent / fields.text(folder, f"{where}, sources")
+            ).resolve()
+
+            if (root not in self.sources):
+                self.sources.append(root)
+
+    def roots(self) -> list[pathlib.Path]:
+        """
+        Give the folders modules are found in.
+
+        Returns:
+            those sources names, or else the folder of each file that names
+            bodies
+        """
+        ret:list[pathlib.Path] = list(self.sources)
+
+        if (len(ret) == 0):
+            ret = list(self._body_folders)
+
+        return ret
+
+    def module_of(self, path:pathlib.Path) -> str:
+        """
+        Name the module a file is.
+
+        Args:
+            path: the file
+
+        Returns:
+            its path under the root it is in, with dots, and no suffix
+
+        Raises:
+            ValueError: when it is under no root, under two as two names,
+                        or not a file of bodies
+        """
+        real:pathlib.Path = path.resolve()
+        found:list[str] = []
+
+        if (real.suffix != MODULE_SUFFIX):
+            raise ValueError(
+                f"{path.name}: a file of bodies ends in {MODULE_SUFFIX}"
+            )
+
+        for root in self.roots():
+            if (real.is_relative_to(root)):
+                parts:tuple[str, ...] = real.relative_to(root).parts
+                found.append(".".join(parts)[:-len(MODULE_SUFFIX)])
+
+        if (len(found) == 0):
+            raise ValueError(
+                f"{path}: is under no source root. They are " +
+                ", ".join(str(root) for root in self.roots())
+            )
+
+        # The deepest root is the one meant: sources may nest.
+        ret:str = min(found, key=len)
+
+        return ret
+
+    def find_module(self, module:str) -> pathlib.Path|None:
+        """
+        Find the file of a module under the roots.
+
+        Args:
+            module: its full name
+
+        Returns:
+            the file, or None where no root has it
+
+        Raises:
+            ValueError: when two roots have it
+        """
+        found:list[pathlib.Path] = []
+        relative:pathlib.Path = pathlib.Path(
+            *module.split(".")
+        ).with_suffix(MODULE_SUFFIX)
+
+        for root in self.roots():
+            candidate:pathlib.Path = (root / relative).resolve()
+
+            if ((candidate in self._texts) or (candidate.is_file())):
+                found.append(candidate)
+
+        if (len(found) > 1):
+            raise ValueError(
+                f"{module} is in two source roots: " +
+                ", ".join(str(path) for path in found)
+            )
+
+        ret:pathlib.Path|None = None
+
+        if (len(found) == 1):
+            ret = found[0]
+
+        return ret
 
 def _read_yaml(path:pathlib.Path, text:str) -> Any:
     """

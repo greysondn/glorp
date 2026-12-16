@@ -33,6 +33,8 @@ from glorp.isa.mips_i.asm.definition import (
 )
 from glorp.isa.mips_i.asm.instruction import Instruction
 from glorp.isa.mips_i.asm.operand import (
+    HALF_BITS,
+    HALF_MASK,
     SpecialCode,
     WORD_BYTES,
 )
@@ -40,6 +42,7 @@ from glorp.isa.mips_i.context.context import Context
 from glorp.lexparse.ast import (
     ASTFunctionDef,
     ASTInstruction,
+    Part,
 )
 from glorp.portable.checker import Checked
 
@@ -56,6 +59,11 @@ The ends a word can start from. The PlayStation's is little.
 POINTER_TYPE:str = "u32"
 """
 The portable type that holds an address.
+"""
+
+HALF_BYTES:int = 2
+"""
+How many bytes hold half an address.
 """
 
 CALLS:frozenset[str] = frozenset(("jal", "jalr"))
@@ -99,6 +107,10 @@ class InstructionSet:
         self.longest:int = WORD_BYTES
         self.byte_order:str = byte_order
         self.pointer_type:str = POINTER_TYPE
+
+        # Its operands are registers and numbers, with no kind that says a
+        # number is a place.
+        self.places:dict[str, tuple[int, ...]] = {}
 
         # Each back end's registry is its own to add to.
         self.registry:registry.Registry = definitions.make_registry()
@@ -375,6 +387,46 @@ class InstructionSet:
 
         word:bytes = int(STOP).to_bytes(WORD_BYTES, self.byte_order)
         ret:bytes = word * (length // WORD_BYTES)
+
+        return ret
+
+    def part_of(self, value:int, part:Part, width:int) -> int:
+        """
+        Take part of an address, as MIPS I's operands mean it, for data of
+        that width.
+
+        Args:
+            value: the address
+            part: which part
+            width: how many bytes it fills
+
+        Returns:
+            the part
+
+        Raises:
+            ValueError: for a part MIPS I has not, or data that is no
+                        half word
+        """
+        ret:int = 0
+
+        # Only a half word holds half an address.
+        if (width != HALF_BYTES):
+            raise ValueError(
+                f"Part of an address is a half word, not {width} bytes"
+            )
+
+        match part:
+            case Part.LOW:
+                ret = value & HALF_MASK
+            case Part.HIGH:
+                ret = (value >> HALF_BITS) & HALF_MASK
+            case Part.CARRIED_HIGH:
+                # One more, when the low half will be read as negative.
+                ret = (
+                    (value + (1 << (HALF_BITS - 1))) >> HALF_BITS
+                ) & HALF_MASK
+            case _:
+                raise ValueError(f"MIPS I addresses have no {part.value} part")
 
         return ret
 

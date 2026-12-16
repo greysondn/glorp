@@ -38,6 +38,7 @@ from glorp.lexparse.ast import (
     ASTLabelReference,
     ASTNumber,
     ASTOperand,
+    Part,
 )
 from glorp.portable.checker import Checked
 
@@ -92,6 +93,7 @@ class InstructionSet:
         self.longest:int = LONGEST
         self.byte_order:str = "little"
         self.pointer_type:str = POINTER_TYPE
+        self.places:dict[str, tuple[int, ...]] = definitions.make_places()
         self.registry:definitions.Registry = definitions.make_registry()
         self._place:operand.Place = _as_it_is
 
@@ -463,6 +465,26 @@ class InstructionSet:
             that many
         """
         ret:bytes = bytes((STOP,)) * length
+
+        return ret
+
+    def part_of(self, value:int, part:Part, width:int) -> int:
+        """
+        Take part of an address, as the 65816's operands mean it, for data of
+        that width.
+
+        Args:
+            value: the address
+            part: which part
+            width: how many bytes it fills
+
+        Returns:
+            the part
+
+        Raises:
+            ValueError: for a part the 65816 has not
+        """
+        ret:int = operand.part_of(value, part, width)
 
         return ret
 

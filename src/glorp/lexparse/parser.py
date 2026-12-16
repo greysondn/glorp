@@ -3,14 +3,19 @@ The glorp parser: turns a list of tokens into a syntax tree.
 """
 
 import re
+from fractions import Fraction
 from typing import Optional
 
 from . import lexer
 from .ast import (
+    ARITHMETIC,
     ASM_ROOT,
     AST,
     ASTAssignment,
+    ASTImport,
     ASTBinaryOperation,
+    ASTConstant,
+    ASTDecimal,
     ASTData,
     ASTFunctionCall,
     ASTFunctionDef,
@@ -25,6 +30,9 @@ from .ast import (
     ASTReference,
     ASTRegister,
     ASTReturn,
+    ASTText,
+    ENV_IF_WORD,
+    INLINE_WORD,
     ASTUnaryOperation,
     ASTWhile,
     BINARY_BINDING,
@@ -37,6 +45,8 @@ from .ast import (
     Operator,
     PART_BY_WORD,
     Part,
+    TEXT_FORMATS,
+    TRUTHS,
     REGISTER_ROOT,
     SOURCE_WORD,
     SPELLING,
@@ -67,6 +77,7 @@ UNARY_OPERATOR:dict[str, Operator] = {
 The operators that go before one, by their spelling.
 """
 
+
 BLOCK_ENDS:tuple[TokenType, ...] = (TokenType.DEDENT, TokenType.EOF)
 """
 What ends the statements of a block.
@@ -94,6 +105,7 @@ class Parser:
         self.isas:dict[str, str] = {}
         self._depth:int = 0
         self._blocks:int = 0
+        self._strings_are_text:bool = False
 
     def parse(
         self,
@@ -141,13 +153,25 @@ class Parser:
             if (self.current_token.type == TokenType.DEF):
                 # This leaves the position just after the definition.
                 self._handle_def()
+            elif (self.current_token.type == TokenType.AT):
+                self._handle_decorated()
+            elif (self.current_token.type == TokenType.IMPORT):
+                self._handle_import()
+            elif (self.current_token.type == TokenType.FROM):
+                self._handle_from()
+            elif (self._at_constant()):
+                self._handle_constant()
+            elif (self.current_token.type == TokenType.NEWLINE):
+                self._advance()
             elif (self.current_token.type == TokenType.EOF):
                 # We can just throw that away, reckon.
                 self._expect(TokenType.EOF)
             else:
-                # A module holds definitions and nothing else.
+                # A module holds imports and definitions, nothing else.
                 raise ValueError(
-                    "Only definitions may be at the top level, found " +
+                    "Only imports, constants and definitions may be at the " +
+                    "top level, " +
+                    "found " +
                     self._describe_current()
                 )
 
@@ -177,6 +201,7 @@ class Parser:
         self.isas = {}
         self._depth = 0
         self._blocks = 0
+        self._strings_are_text = False
 
     def _advance(self) -> None:
         """
@@ -256,9 +281,208 @@ class Parser:
 
         return ret
 
-    def _handle_def(self) -> None:
+    def _handle_import(self) -> None:
+        """
+        Read an import of a module, as import a.b or import a.b as c.
+
+        Raises:
+            ValueError: when it is not shaped so
+        """
+        self._expect(TokenType.IMPORT)
+        module:str = ".".join(self._read_dotted())
+        alias:str|None = self._read_alias()
+
+        self._end_import()
+        self.ast.imports.append(ASTImport(module, alias=alias))
+
+    def _handle_from(self) -> None:
+        """
+        Read an import of names, as from a.b import c, or from . import c.
+
+        Raises:
+            ValueError: when it is not shaped so, or imports every name
+        """
+        self._expect(TokenType.FROM)
+        level:int = 0
+        module:str = ""
+
+        while (self.current_token.type == TokenType.DOT):
+            level += 1
+            self._advance()
+
+        if (self.current_token.type == TokenType.IDENTIFIER):
+            module = ".".join(self._read_dotted())
+
+        self._expect(TokenType.IMPORT)
+
+        # The lexer refuses import *, as it refuses every star.
+        taken:list[tuple[str, str|None]] = []
+        bracketed:bool = (self.current_token.type == TokenType.LPAREN)
+
+        if (bracketed):
+            self._advance()
+
+        name:str = self._take(TokenType.IDENTIFIER).value
+        taken.append((name, self._read_alias()))
+
+        while (self.current_token.type == TokenType.COMMA):
+            self._advance()
+
+            # A bracketed list may end in a comma.
+            if (self.current_token.type == TokenType.IDENTIFIER):
+                name = self._take(TokenType.IDENTIFIER).value
+                taken.append((name, self._read_alias()))
+
+        if (bracketed):
+            self._expect(TokenType.RPAREN)
+
+        self._end_import()
+        self.ast.imports.append(ASTImport(module, level, taken))
+
+    def _read_alias(self) -> str|None:
+        """
+        Read what an import renames to, if it says.
+
+        Returns:
+            the name after as, or None
+        """
+        ret:str|None = None
+
+        if (self.current_token.type == TokenType.AS):
+            self._advance()
+            ret = self._take(TokenType.IDENTIFIER).value
+
+        return ret
+
+    def _end_import(self) -> None:
+        """
+        Eat the end of an import's line.
+
+        Raises:
+            ValueError: when more follows on it
+        """
+        if (self.current_token.type == TokenType.NEWLINE):
+            self._advance()
+        elif (self.current_token.type != TokenType.EOF):
+            raise ValueError(
+                "An import ends its line, found " + self._describe_current()
+            )
+
+    def _at_constant(self) -> bool:
+        """
+        Say whether a constant starts here: a name, then a colon or =.
+
+        Returns:
+            True if one does
+        """
+        ret:bool = False
+
+        # Tokens may be given without an EOF, so the next is looked for.
+        if (
+            (self.current_token.type == TokenType.IDENTIFIER) and
+            (self.position + 1 < len(self.source))
+        ):
+            ret = (self.source[self.position + 1].type in (
+                TokenType.ASSIGN,
+                TokenType.COLON,
+            ))
+
+        return ret
+
+    def _handle_constant(self) -> None:
+        """
+        Read a constant, as NAME = value or NAME:type = value.
+
+        Raises:
+            ValueError: when it is not shaped so, saying which line
+        """
+        line:int = self.current_token.line
+        type_:str|None = None
+
+        # The node checks the name and value, but cannot know of lines.
+        try:
+            name:str = self._take(TokenType.IDENTIFIER).value
+
+            if (self.current_token.type == TokenType.COLON):
+                self._advance()
+                type_ = self._take(TokenType.IDENTIFIER).value
+
+            # A label means nothing in a constant, so a string is text.
+            self._expect(TokenType.ASSIGN)
+            self._strings_are_text = True
+            constant:ASTConstant = ASTConstant(
+                name,
+                self._read_worked_out(),
+                type_,
+            )
+            self._strings_are_text = False
+
+            if (self.current_token.type == TokenType.NEWLINE):
+                self._advance()
+            elif (self.current_token.type != TokenType.EOF):
+                raise ValueError(
+                    "A constant ends its line, found " +
+                    self._describe_current()
+                )
+        except (TypeError, ValueError) as error:
+            raise ValueError(
+                f"{error} (in the constant at line {line})"
+            ) from error
+
+        self.ast.constants.append(constant)
+
+    def _handle_decorated(self) -> None:
+        """
+        Read decorators, each on its own line, then the definition they are
+        of.
+
+        Raises:
+            ValueError: when one is not @inline or @env_if(condition), is
+                        there twice, or no definition follows
+        """
+        inline:bool = False
+        env_if:ASTNode|None = None
+        line:int = self.current_token.line
+
+        while (self.current_token.type == TokenType.AT):
+            self._advance()
+            word:str = self._take(TokenType.IDENTIFIER).value
+
+            if ((word == INLINE_WORD) and (not inline)):
+                inline = True
+            elif ((word == ENV_IF_WORD) and (env_if is None)):
+                self._expect(TokenType.LPAREN)
+                env_if = self._read_expression()
+                self._expect(TokenType.RPAREN)
+            else:
+                raise ValueError(
+                    f"@{word} at line {line} is no decorator, or is there " +
+                    f"twice: they are @{INLINE_WORD} and " +
+                    f"@{ENV_IF_WORD}(condition)"
+                )
+
+            self._expect(TokenType.NEWLINE)
+            line = self.current_token.line
+
+        if (self.current_token.type != TokenType.DEF):
+            raise ValueError(
+                "A decorator is of a definition, found " +
+                self._describe_current()
+            )
+
+        self._handle_def(inline, env_if)
+
+    def _handle_def(
+        self,
+        inline:bool=False,
+        env_if:ASTNode|None=None,
+    ) -> None:
         """
         Read a function definition and add it to the tree.
+
+        Args:
+            inline: whether its decorators say it is inline
+            env_if: the condition its decorators say it is kept on, or None
 
         Raises:
             NotImplementedError: on a token the body cannot hold yet
@@ -287,8 +511,10 @@ class Parser:
                 isa=self.isas.get(name, self.main_isa),
                 parameters=parameters,
                 result=result,
+                inline=inline,
+                env_if=env_if,
             )
-        except ValueError as error:
+        except (TypeError, ValueError) as error:
             raise ValueError(
                 f"{error} (in the definition at line {name_token.line})"
             ) from error
@@ -652,8 +878,11 @@ class Parser:
         length:int = self._read_number().value
         self._expect(TokenType.COMMA)
 
-        # What follows is written values, or the one range.
+        # What follows is written values, or the one range. In a format of
+        # text, a string is text, not a label.
+        self._strings_are_text = (format_ in TEXT_FORMATS)
         values:list[ASTNode] = self._read_to_close()
+        self._strings_are_text = False
         source:tuple[int, int]|None = None
 
         if ((len(values) == 1) and (isinstance(values[0], ASTOperand))):
@@ -854,6 +1083,8 @@ class Parser:
         match self.current_token.type:
             case TokenType.NUMBER:
                 ret = self._read_number()
+            case TokenType.TRUE | TokenType.FALSE:
+                ret = self._read_truth()
             case TokenType.LPAREN:
                 self._advance()
                 ret = self._read_expression()
@@ -902,12 +1133,154 @@ class Parser:
 
         # A comma may trail, as in Python.
         while (self.current_token.type != TokenType.RPAREN):
-            ret.append(self._read_value())
+            ret.append(self._read_worked_out())
 
             if (self.current_token.type != TokenType.RPAREN):
                 self._expect(TokenType.COMMA)
 
         self._expect(TokenType.RPAREN)
+
+        return ret
+
+    def _read_worked_out(self, loosest:int=0) -> ASTNode:
+        """
+        Read a value that may be arithmetic, worked out when building.
+
+        Args:
+            loosest: the loosest operator that is still part of it
+
+        Returns:
+            the value, or the arithmetic of values
+
+        Raises:
+            ValueError: when it is none, or is too deep
+        """
+        ret:ASTNode = self._read_inverted()
+        operator:Operator|None = self._arithmetic_between(loosest)
+
+        while (operator is not None):
+            self._advance()
+            ret = self._summed(
+                operator,
+                ret,
+                self._read_worked_out(BINARY_BINDING[operator] + 1),
+            )
+            operator = self._arithmetic_between(loosest)
+
+        return ret
+
+    def _read_inverted(self) -> ASTNode:
+        """
+        Read one value of arithmetic, with a ~ or - before it or brackets
+        about it.
+
+        Returns:
+            the value
+
+        Raises:
+            ValueError: when there are too many ~ in a row
+        """
+        ret:ASTNode|None = None
+
+        # A minus before a number is its sign, and before anything else
+        # takes it away from nothing.
+        operator:Operator|None = None
+
+        if (self.current_token.value == Operator.INVERT.value):
+            operator = Operator.INVERT
+        elif (
+            (self.current_token.type == TokenType.MINUS) and
+            (self.source[self.position + 1].type not in (
+                TokenType.NUMBER,
+                TokenType.DECIMAL,
+            ))
+        ):
+            operator = Operator.SUBTRACT
+
+        # Brackets are as deep as the lexer lets them be, but ~ is not.
+        if (operator is not None):
+            self._depth += 1
+
+            if (self._depth > DEEPEST_EXPRESSION + 1):
+                raise ValueError(
+                    f"An expression more than {DEEPEST_EXPRESSION} deep"
+                )
+
+            self._advance()
+            ret = ASTUnaryOperation(operator, self._read_inverted())
+            self._depth -= 1
+        elif (self.current_token.type == TokenType.LPAREN):
+            self._advance()
+            ret = self._read_worked_out()
+            self._expect(TokenType.RPAREN)
+        else:
+            ret = self._read_value()
+
+        return ret
+
+    def _summed(
+        self,
+        operator:Operator,
+        left:ASTNode,
+        right:ASTNode,
+    ) -> ASTNode:
+        """
+        Join two values by an operator, as a reference's addend if it is one.
+
+        A name and one number added or taken away is the reference's own
+        addend, as the tree has always held it; anything else is arithmetic.
+
+        Args:
+            operator: the operator
+            left: the value before it
+            right: the value after it
+
+        Returns:
+            the reference with its addend, or the arithmetic
+        """
+        ret:ASTNode = ASTBinaryOperation(operator, left, right)
+        is_addend:bool = (
+            (operator in (Operator.ADD, Operator.SUBTRACT)) and
+            (isinstance(left, ASTReference)) and
+            (isinstance(right, ASTNumber))
+        )
+
+        if (is_addend):
+            is_addend = (
+                (left.part == Part.ALL) and
+                (left.addend == 0) and
+                (right.value >= 0)
+            )
+
+        # Keep how the number was written, for printing.
+        if (is_addend):
+            left.addend = right.value
+
+            if (operator == Operator.SUBTRACT):
+                left.addend = -right.value
+
+            if (SPELLING in right.annotations):
+                left.annotations[SPELLING] = right.annotations[SPELLING]
+
+            ret = left
+
+        return ret
+
+    def _arithmetic_between(self, loosest:int) -> Operator|None:
+        """
+        Find the operator that carries a value's arithmetic on, if one does.
+
+        Args:
+            loosest: the loosest that is still part of it
+
+        Returns:
+            the operator, or None
+        """
+        ret:Operator|None = None
+        found:Operator|None = BINARY_OPERATOR.get(self.current_token.value)
+
+        if ((found in ARITHMETIC) and (BINARY_BINDING[found] >= loosest)):
+            ret = found
 
         return ret
 
@@ -925,10 +1298,20 @@ class Parser:
 
         # The first token says which.
         match self.current_token.type:
+            case TokenType.MINUS if (
+                self.source[self.position + 1].type == TokenType.DECIMAL
+            ):
+                ret = self._read_decimal()
+            case TokenType.DECIMAL:
+                ret = self._read_decimal()
             case TokenType.NUMBER | TokenType.MINUS:
                 ret = self._read_number()
+            case TokenType.TRUE | TokenType.FALSE:
+                ret = self._read_truth()
+            case TokenType.STRING if (self._strings_are_text):
+                ret = ASTText(self._read_text())
             case TokenType.STRING:
-                ret = self._read_addend(ASTLabelReference, self._read_text())
+                ret = ASTLabelReference(self._read_text())
             case TokenType.IDENTIFIER:
                 ret = self._read_named_value()
             case _:
@@ -965,7 +1348,7 @@ class Parser:
 
             ret = ASTRegister(words[1])
         else:
-            ret = self._read_addend(ASTReference, ".".join(words))
+            ret = ASTReference(".".join(words))
 
         return ret
 
@@ -1034,42 +1417,37 @@ class Parser:
 
         return ret
 
-    def _read_addend(
-        self,
-        node_class:type[ASTReference],
-        name:str,
-    ) -> ASTReference:
+    def _read_decimal(self) -> ASTDecimal:
         """
-        Make a reference, reading its addend if one follows.
-
-        Args:
-            node_class: which kind of reference it is
-            name: the name already read
+        Read a number with a fraction, which may have one minus before it.
 
         Returns:
-            the reference
-
-        Raises:
-            ValueError: when what follows a sign is not a number
+            the number, exactly, noting how it was written
         """
-        addend:int = 0
-        spelling:str|None = None
+        spelling:str = ""
 
-        # One sign and one number, as more would be arithmetic.
-        if (self.current_token.type in (TokenType.PLUS, TokenType.MINUS)):
-            sign:Token = self.current_token
-            self._advance()
-            spelling = self._take(TokenType.NUMBER).value
-            addend = int(spelling, 0)
+        if (self.current_token.type == TokenType.MINUS):
+            spelling = self._take(TokenType.MINUS).value
 
-            if (sign.type == TokenType.MINUS):
-                addend = -addend
+        spelling += self._take(TokenType.DECIMAL).value
 
-        # Keep how it was written, for printing.
-        ret:ASTReference = node_class(name, addend)
+        ret:ASTDecimal = ASTDecimal(Fraction(spelling.replace("_", "")))
+        ret.annotations[SPELLING] = spelling
 
-        if (spelling is not None):
-            ret.annotations[SPELLING] = spelling
+        return ret
+
+    def _read_truth(self) -> ASTNumber:
+        """
+        Read True or False, which are 1 and 0, as in Python.
+
+        Returns:
+            the number, noting how it was written
+        """
+        spelling:str = self.current_token.value
+        self._advance()
+
+        ret:ASTNumber = ASTNumber(TRUTHS[spelling])
+        ret.annotations[SPELLING] = spelling
 
         return ret
 

@@ -82,13 +82,22 @@ meta:
 ```yaml
 include:
     - game.yaml
+sources:
+    - src                      # where modules are found; left out, this file's folder
 bodies:
-    -   file: better.glorp
-        namespace: main
+    -   file: src/better.glorp # a module the build starts from
 ```
 
 Paths are from the file they are written in. What is included is read
 first, and once. A name defined twice is an error.
+
+- A file of bodies is a module, named by its path under the source root it
+  is in: `src/nes/apu_tables.glorp` is `nes.apu_tables`. A file under no
+  root, or one module name under two roots, is an error.
+- `bodies` names the modules a build starts from. What they import comes
+  with them, so it is not listed.
+- `namespace` on a file of bodies is an error that says to move the file:
+  its path is its name. (Decided 2026-12-16, the owner, and built.)
 
 ### Addresses in a file
 
@@ -145,6 +154,13 @@ functions:
 - A made image is given back only as runs, by a build run from Python (see
   design.md, "A build run from Python"). The command refuses a project that
   makes one.
+- A release of no files (`versions: {built: {files: {}}}`) is all made: it
+  is the release when no file of the project is given. A program built from
+  nothing is such a project.
+- The SNES's sound processor is a platform of its own, `snes_apu`: its
+  space is `apu`, sound RAM, and a made image of it says `layout: ram` and
+  is at most 64 KB. A program for it is built into made sound RAM, for the
+  main processor's code to copy in.
 
 ### Names from another tool
 

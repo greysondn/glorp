@@ -1,0 +1,267 @@
+"""
+Tests of modules: imports bound, and every name written in full.
+"""
+
+import pathlib
+from typing import Any
+
+import pytest
+
+from .. import context
+from . import (
+    cli_test,
+    made_up,
+)
+
+glorp = context.glorp
+
+
+def read(sources:dict[str, str]) -> dict[str, Any]:
+    """
+    Read modules from their text.
+
+    Args:
+        sources: each module's text, by its full name
+
+    Returns:
+        each one read
+    """
+    ret:dict[str, Any] = {}
+
+    for module, text in sources.items():
+        ret[module] = glorp.lexparse.Parser().parse(
+            glorp.lexparse.Lexer().tokenize(text),
+            namespace=module,
+            main_isa="spc700",
+        )
+
+    return ret
+
+def names_in(tree:Any) -> list[str]:
+    """
+    List the references in a module's first function, in order.
+
+    Args:
+        tree: the module
+
+    Returns:
+        their names
+    """
+    ret:list[str] = []
+
+    for statement in tree.body[0].body:
+        for operand in getattr(statement, "operands", []):
+            for value in getattr(operand, "values", []):
+                ret.append(value.name)
+
+    return ret
+
+TABLES:str = "def pitch():\n    pass\n"
+"""
+A module of a table, for others to import.
+"""
+
+def test_each_kind_of_import_is_written_in_full() -> None:
+    """
+    A name of the module, of an imported module, of a renamed one, of a
+    name taken from one, and from a namespace of the map, are written in
+    full; a label and a name nothing binds are left.
+    """
+    trees:dict[str, Any] = read({
+        "nes.tables": TABLES,
+        "nes.driver": (
+            "import nes.tables\n"
+            "import nes.tables as t\n"
+            "from .tables import pitch as p\n"
+            "from main import first\n"
+            "def entry():\n"
+            "    asm.call(absolute(entry))\n"
+            "    asm.call(absolute(nes.tables.pitch))\n"
+            "    asm.call(absolute(t.pitch))\n"
+            "    asm.call(absolute(p))\n"
+            "    asm.call(absolute(first))\n"
+            "    asm.call(absolute(game_wide))\n"
+            "    asm.bra(relative(\"here\"))\n"
+            "    label(\"here\")\n"
+        ),
+    })
+
+    glorp.modules.resolve(trees, ["main"])
+
+    assert names_in(trees["nes.driver"]) == [
+        "nes.driver.entry",
+        "nes.tables.pitch",
+        "nes.tables.pitch",
+        "nes.tables.pitch",
+        "main.first",
+        "game_wide",
+        "here",
+    ]
+
+def test_relative_imports_count_from_the_folder() -> None:
+    """
+    One dot is the module's folder, two the one above.
+    """
+    trees:dict[str, Any] = read({
+        "shared.voices": "def voice():\n    pass\n",
+        "nes.sound.driver": (
+            "from ...shared import voices\n"
+            "def entry():\n"
+            "    asm.call(absolute(voices.voice))\n"
+        ),
+    })
+
+    glorp.modules.resolve(trees, [])
+
+    assert names_in(trees["nes.sound.driver"]) == ["shared.voices.voice"]
+    assert glorp.modules.wanted(
+        "nes.sound.driver",
+        trees["nes.sound.driver"],
+    ) == ["shared", "shared.voices"]
+
+@pytest.mark.parametrize("sources, message", [
+    ({"a": "def f():\n    asm.call(absolute(b.g))\n",
+      "b": "def g():\n    pass\n"}, "b, which is not imported"),
+    ({"a": "import c\ndef f():\n    pass\n"}, "no module c"),
+    ({"a": "from b import h\ndef f():\n    pass\n",
+      "b": "def g():\n    pass\n"}, "b has no h"),
+    ({"a": "from .. import b\ndef f():\n    pass\n"}, "above its source root"),
+    ({"main": "def f():\n    pass\n"}, "a module and a namespace"),
+    ({"a": "from b import g as f\ndef f():\n    pass\n",
+      "b": "def g():\n    pass\n"}, "a.f and b.g"),
+])
+def test_what_does_not_resolve_is_refused(
+    sources:dict[str, str],
+    message:str,
+) -> None:
+    """
+    Reaching across without an import, importing what is not there, going
+    above the root, and two meanings of one name are refused.
+
+    Args:
+        sources: the modules
+        message: some of what is said
+    """
+    with pytest.raises(ValueError, match=message):
+        glorp.modules.resolve(read(sources), ["main"])
+
+def test_locals_and_parameters_are_their_own() -> None:
+    """
+    A parameter or local that shares a function's name in the module is the
+    function's own, and is not written as the module's.
+    """
+    trees:dict[str, Any] = read({
+        "a": (
+            "def count(total:u8) -> u8:\n"
+            "    count:u8 = total\n"
+            "    return count\n"
+            "def total() -> u8:\n"
+            "    return 0\n"
+        ),
+    })
+
+    glorp.modules.resolve(trees, [])
+
+    statements:list[Any] = trees["a"].body[0].body
+
+    assert statements[0].target.name == "count"
+    assert statements[0].value.name == "total"
+    assert statements[1].value.name == "count"
+
+def project_over(
+    folder:pathlib.Path,
+    sources:dict[str, str],
+    head:str,
+    patches:str,
+) -> pathlib.Path:
+    """
+    Write the made-up game, files of bodies and a project over them.
+
+    Args:
+        folder: where
+        sources: each file's text, by its path from the folder
+        head: what the project says before its patches
+        patches: the patches, indented under patches
+
+    Returns:
+        the project
+    """
+    made_up.written(folder)
+
+    for name, text in sources.items():
+        path:pathlib.Path = folder / name
+
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    ret:pathlib.Path = folder / "patch.yaml"
+    ret.write_text(
+        f"include: [game.yaml]\n{head}patches:\n{patches}",
+        encoding="utf-8",
+    )
+
+    return ret
+
+def test_a_module_brings_what_it_imports(tmp_path:pathlib.Path) -> None:
+    """
+    A body in a module that only a relative import reaches is found, under
+    the source root the project names.
+    """
+    project:pathlib.Path = project_over(
+        tmp_path,
+        {
+            "src/patches/start.glorp": "from . import shared\n",
+            "src/patches/shared.glorp": made_up.BODIES,
+        },
+        "sources: [src]\nbodies:\n    - file: src/patches/start.glorp\n",
+        "    - {name: it, what: 'main::first', " +
+        "to: 'patches::shared::better'}\n",
+    )
+    out:pathlib.Path = tmp_path / "out"
+
+    assert cli_test.run(
+        "apply", project, "-g", tmp_path / "GAME.EXE", "-o", out,
+    ) == 0
+    assert (out / "GAME.EXE").exists()
+
+@pytest.mark.parametrize("sources, head, message", [
+    ({"better.glorp": made_up.BODIES},
+     "bodies:\n    - {file: better.glorp, namespace: main}\n",
+     "says no namespace"),
+    ({"elsewhere/better.glorp": made_up.BODIES},
+     "sources: [src]\nbodies:\n    - file: elsewhere/better.glorp\n",
+     "under no source root"),
+    ({"a/start.glorp": "import shared\n", "a/shared.glorp": "",
+      "b/shared.glorp": ""},
+     "sources: [a, b]\nbodies:\n    - file: a/start.glorp\n",
+     "in two source roots"),
+    ({"start.glorp": "import missing\n"},
+     "bodies:\n    - file: start.glorp\n",
+     "no module missing"),
+])
+def test_modules_that_cannot_be_found_are_refused(
+    tmp_path:pathlib.Path,
+    sources:dict[str, str],
+    head:str,
+    message:str,
+) -> None:
+    """
+    A file that says its namespace, one under no root, a module two roots
+    have and an import of nothing are refused.
+
+    Args:
+        tmp_path: a folder
+        sources: the files of bodies
+        head: what the project says of them
+        message: some of what is said
+    """
+    project:pathlib.Path = project_over(tmp_path, sources, head, "    []\n")
+    data:bytes = (tmp_path / "GAME.EXE").read_bytes()
+
+    with pytest.raises(ValueError, match=message):
+        glorp.project.Project(
+            glorp.loader.Loader(project),
+            glorp.psx.platform.Platform(),
+            "usa",
+            {glorp.image.checksum(data): data},
+        )

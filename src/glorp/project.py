@@ -5,7 +5,11 @@ Everything that can be known wrong before a byte is written is found here.
 See docs/design.md, "Putting code into a game".
 """
 
-from collections.abc import Mapping
+import pathlib
+from collections.abc import (
+    Iterable,
+    Mapping,
+)
 from typing import (
     Any,
     Optional,
@@ -14,13 +18,17 @@ from typing import (
 
 from glorp import (
     condition,
+    constants,
+    diagnostic,
     entries,
     fields,
     free_space,
     image,
+    inline,
     jumps,
     lexparse,
     lowering,
+    modules,
     names,
     sites,
     values,
@@ -33,7 +41,11 @@ from glorp.contract import (
     InstructionSet,
     Platform,
 )
-from glorp.lexparse.ast import ASTFunctionDef
+from glorp.lexparse.ast import (
+    ENV_ROOT,
+    ASTFunctionDef,
+)
+from glorp.portable import checker
 from glorp.loader import (
     Entry,
     Loader,
@@ -248,6 +260,7 @@ class Project:
         platform:Platform,
         release:str,
         originals:Mapping[str, bytes],
+        warning_levels:Iterable[str]=(),
     ) -> None:
         """
         Read a project for a release.
@@ -257,6 +270,7 @@ class Project:
             platform: the machine
             release: the release
             originals: the files given, as they came, by checksum
+            warning_levels: the levels of warning chosen, as -W gives them
 
         Raises:
             LookupError: when it names what is not there
@@ -267,6 +281,8 @@ class Project:
         self.release:str = release
         self.title:str = loader.path.stem
         self.warnings:list[str] = []
+        self._choice:diagnostic.Choice = diagnostic.Choice(warning_levels)
+        self._diagnostics:list[diagnostic.Diagnostic] = []
         self.variables:list[values.Variable] = []
         self.functions:list[entries.Function] = []
         self.annotations:list[entries.Annotation] = []
@@ -278,6 +294,7 @@ class Project:
         self.banks:dict[str, AddressRange] = {}
         self.segments:list[image.Segment] = []
         self.settings:dict[str, int] = dict(loader.settings)
+        self.env_read:set[str] = set()
         self.images:dict[str, str] = {}
         self.made:dict[str, bytes] = {}
         self._copies:list[Copied] = []
@@ -324,6 +341,29 @@ class Project:
             self.segments,
         )
         self._warn_of_code_as_values()
+        self._give_warnings()
+
+    def _give_warnings(self) -> None:
+        """
+        Give the warnings of the levels chosen, and refuse the project if
+        any is an error.
+
+        Raises:
+            ValueError: when a warning given is an error at those levels
+        """
+        every:list[diagnostic.Diagnostic] = [
+            diagnostic.Diagnostic(text) for text in self.warnings
+        ]
+        every.extend(self._diagnostics)
+        given, errors = self._choice.sort(every)
+
+        if (len(errors) > 0):
+            raise ValueError(
+                "Warnings that are errors at the levels chosen: " +
+                "; ".join(errors)
+            )
+
+        self.warnings = given
 
     def function_named(self, word:str) -> entries.Function:
         """
@@ -839,35 +879,96 @@ class Project:
 
     def _take_bodies(self, loader:Loader) -> None:
         """
-        Parse the files of bodies.
+        Read the modules a build starts from, and what they import.
 
         Args:
             loader: the project's files
 
         Raises:
-            ValueError: when one does not parse, or a body is there twice
+            ValueError: when one does not parse or resolve, or a body is
+                        there twice
         """
+        waiting:list[tuple[str, pathlib.Path]] = []
+        trees:dict[str, lexparse.ast.AST] = {}
+        files:dict[str, str] = {}
+
         for body_file in loader.bodies:
-            path:str = body_file["path"].name
-            text:str = loader.text_of(body_file["path"])
+            waiting.append((
+                loader.module_of(body_file["path"]),
+                body_file["path"],
+            ))
 
-            # The front end does not know which file it was given.
-            try:
-                tree:lexparse.ast.AST = lexparse.Parser().parse(
-                    lexparse.Lexer().tokenize(text),
-                    namespace=body_file["namespace"],
-                    main_isa=self.platform.instruction_set.name,
-                )
-            except (NotImplementedError, SyntaxError, ValueError) as error:
-                raise ValueError(f"{path}: {error}") from error
+        while (len(waiting) > 0):
+            module, path = waiting.pop(0)
 
+            if (module not in trees):
+                files[module] = path.name
+
+                # The front end does not know which file it was given.
+                try:
+                    trees[module] = lexparse.Parser().parse(
+                        lexparse.Lexer().tokenize(loader.text_of(path)),
+                        namespace=module,
+                        main_isa=self.platform.instruction_set.name,
+                    )
+
+                    for name in modules.wanted(module, trees[module]):
+                        found:pathlib.Path|None = loader.find_module(name)
+
+                        if (found is not None):
+                            waiting.append((name, found))
+                except (NotImplementedError, SyntaxError, ValueError) as error:
+                    raise ValueError(f"{path.name}: {error}") from error
+
+        # Choices and constants are worked out once every name is written
+        # in full, choices first, as an argument may be a constant.
+        self._diagnostics.extend(modules.resolve(
+            trees,
+            self.namespaces(),
+            (*checker.OWN_WORDS, ENV_ROOT),
+        ))
+        self.env_read, dropped = inline.expand(trees, self.settings)
+        self._diagnostics.extend(dropped)
+        isa:InstructionSet = self.platform.instruction_set
+        self._diagnostics.extend(
+            constants.fold(trees, {isa.name: isa.places})
+        )
+
+        for module, tree in trees.items():
             for function in tree.body:
                 name:str = names.qualified(function.namespace, function.name)
 
                 if (name in self.bodies):
-                    raise ValueError(f"{path}: {name} has a body already")
+                    raise ValueError(
+                        f"{files[module]}: {name} has a body already"
+                    )
 
                 self.bodies[name] = function
+
+    def namespaces(self) -> set[str]:
+        """
+        List the map's namespaces, which modules import as they do modules.
+
+        Returns:
+            each, as source writes it
+        """
+        ret:set[str] = set()
+        symbols:list[str|None] = []
+
+        for function in self.functions:
+            symbols.append(function["symbol"])
+
+        for variable in self.variables:
+            symbols.append(variable["symbol"])
+
+        for annotation in self.annotations:
+            symbols.append(annotation["symbol"])
+
+        for symbol in symbols:
+            if ((symbol is not None) and ("." in symbol)):
+                ret.add(symbol.rsplit(".", 1)[0])
+
+        return ret
 
     def _take_symbols(self) -> None:
         """
@@ -1720,10 +1821,15 @@ def release_of(
     # Another project's files may be in the same build.
     ours:set[str] = given & known
 
+    # A release of no files is all made, so it is had with none given.
     for release, files in loader.releases.items():
-        if ((len(ours) > 0) and (ours <= set(files.values()))):
-            if (wanted in (None, release)):
-                found.append(release)
+        is_had:bool = (len(ours) > 0) and (ours <= set(files.values()))
+
+        if ((len(files) == 0) and (len(ours) == 0)):
+            is_had = True
+
+        if ((is_had) and (wanted in (None, release))):
+            found.append(release)
 
     if (len(found) == 0):
         raise LookupError(

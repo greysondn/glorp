@@ -1,0 +1,882 @@
+# NES sound on the SNES sound chip: snesai's SPC700 driver
+# (asm/nes/apu_driver.asm, at snesai 477e12d), written in glorp.
+#
+# The main CPU forwards every write to a NES sound register as (register,
+# value) through the ports. This program keeps the NES register state, runs the
+# NES frame counter (the quarter-frame and half-frame clocks) from timer 0, and
+# drives four DSP voices from it: the two pulses (voices 0 and 1), the triangle
+# (voice 2) and the noise (voice 3).
+#
+# Ports: port0 is the register number ($00-$17 for $4000-$4017), port1 the
+# value, port2 a counter the CPU changes after it wrote the other two. The chip
+# answers on port0 with the counter it has taken.
+#
+# The map names the zero page, the ports and the tables. Asar picked the direct
+# (8-bit) address modes for the zero page, and the whole ones for labels; here
+# each is written as asar built it.
+
+# Where each NES register's state is, in each channel's structure.
+REGISTER0 = 0
+REGISTER1 = 1
+TIMER_LOW = 2
+TIMER_HIGH = 3
+LENGTH = 4
+ENVELOPE_START = 5
+ENVELOPE_DIVIDER = 6
+ENVELOPE_LEVEL = 7
+SWEEP_DIVIDER = 8
+SWEEP_RELOAD = 9
+ENABLED = 10
+DUTY = 11
+# The triangle's own, in place of the envelope's.
+LINEAR_COUNTER = 5
+LINEAR_RELOAD = 6
+
+# The DSP's main volume, both sides (snesai's apu_consts.asm).
+MASTER_VOLUME = 27
+
+@inline
+def voice(base, sample):
+    # The DSP's setup of one voice: volume 0, GAIN direct at the top, ADSR off,
+    # and its sample.
+#
+    # Args:
+        # base: the voice's first DSP register sample: its sample's number in
+        # the directory
+    data("uint", 2, base, 0x00)
+    data("uint", 2, base + 0x01, 0x00)
+    data("uint", 2, base + 0x02, 0x00)
+    data("uint", 2, base + 0x03, 0x10)
+    data("uint", 2, base + 0x04, sample)
+    data("uint", 2, base + 0x05, 0x00)
+    data("uint", 2, base + 0x06, 0x00)
+    data("uint", 2, base + 0x07, 0x7F)
+
+@inline
+@env_if(env.debug != 0)
+def dump_after_event():
+    # In a debug build, copy the DSP's registers after every frame counter
+    # event.
+    asm.call(absolute("debug_dump"))
+
+@inline
+@env_if(env.debug != 0)
+def debug_dump():
+    # In a debug build: copy DSP registers $00-$3F (voices 0-3), then FLG, KON,
+    # NON and EDL, to dsp_copy, to be read from an emulator's sound RAM.
+    asm.mov(reg.x, imm8(0x00))
+    label("copy")
+    asm.mov(reg.a, reg.x)
+    asm.mov(direct(dsp_address), reg.a)
+    asm.mov(reg.a, direct(dsp_data))
+    asm.mov(direct_x(dsp_copy), reg.a)
+    asm.inc(reg.x)
+    asm.cmp(reg.x, imm8(0x40))
+    asm.bne(relative("copy"))
+    asm.mov(direct(dsp_address), imm8(0x6C))
+    asm.mov(reg.a, direct(dsp_data))
+    asm.mov(direct(dsp_copy + 0x40), reg.a)
+    asm.mov(direct(dsp_address), imm8(0x3D))
+    asm.mov(reg.a, direct(dsp_data))
+    asm.mov(direct(dsp_copy + 0x41), reg.a)
+    asm.mov(direct(dsp_address), imm8(0x4C))
+    asm.mov(reg.a, direct(dsp_data))
+    asm.mov(direct(dsp_copy + 0x42), reg.a)
+    asm.mov(direct(dsp_address), imm8(0x7C))
+    asm.mov(reg.a, direct(dsp_data))
+    asm.mov(direct(dsp_copy + 0x43), reg.a)
+    asm.ret()
+
+def driver():
+    # The driver: the sample directory, then the program from entry, then its
+    # DSP setup. The sample directory (DSP DIR = $02): the four duties, the
+    # triangle, the short noise. Each loops from its own start.
+    label("directory")
+    data("uint", 4, pulse_wave0, pulse_wave0)
+    data("uint", 4, pulse_wave1, pulse_wave1)
+    data("uint", 4, pulse_wave2, pulse_wave2)
+    data("uint", 4, pulse_wave3, pulse_wave3)
+    data("uint", 4, triangle, triangle)
+    data("uint", 4, noise_short, noise_short)
+
+    label("entry")
+    asm.clrp()
+    asm.mov(reg.x, imm8(0xEF))
+    asm.mov(reg.sp, reg.x)
+
+    # Clear the variables.
+    asm.mov(reg.a, imm8(0x00))
+    asm.mov(reg.x, imm8(0x7F))
+    label("entry_back1")
+    asm.mov(direct_x(0x00), reg.a)
+    asm.dec(reg.x)
+    asm.bne(relative("entry_back1"))
+
+    asm.mov(reg.a, imm8(0xFF))
+    asm.mov(direct(mixer_scale), reg.a)
+    asm.mov(direct(pulse1 + DUTY), reg.a)
+    asm.mov(direct(pulse2 + DUTY), reg.a)
+    asm.mov(direct(noise_mode), reg.a)
+
+    # The counter the CPU changes next is whatever its port holds now; the
+    # answer port says that one is taken (the CPU sends the next command when
+    # the answer equals its own counter).
+    asm.mov(reg.a, direct(port2))
+    asm.mov(direct(last_counter), reg.a)
+    asm.mov(direct(port0), reg.a)
+
+    # DSP: reset, set up, key the four voices on, unmute.
+    asm.mov(reg.x, imm8(0x00))
+    label("entry_back2")
+    asm.mov(reg.a, absolute_x("dsp_init"))
+    asm.cmp(reg.a, imm8(0xFF))
+    asm.beq(relative("entry_on1"))
+    asm.mov(direct(dsp_address), reg.a)
+    asm.inc(reg.x)
+    asm.mov(reg.a, absolute_x("dsp_init"))
+    asm.mov(direct(dsp_data), reg.a)
+    asm.inc(reg.x)
+    asm.bra(relative("entry_back2"))
+    label("entry_on1")
+
+    # Timer 0 at 8 kHz, counting from now.
+    asm.mov(direct(timer0), imm8(0x01))
+    asm.mov(direct(control), imm8(0x01))
+
+    # The main loop: take clock ticks from timer 0, take a command from the
+    # ports, and when nothing else is waiting bring one voice up to date (a
+    # command only changes the register state and marks its voice dirty, so the
+    # chip answers the CPU quickly and several writes to a voice cost one
+    # update).
+    label("main")
+    asm.mov(reg.a, direct(counter0))
+    asm.beq(relative("main_on1"))
+    asm.clrc()
+    asm.adc(reg.a, direct(tick))
+    asm.mov(direct(tick), reg.a)
+    asm.call(absolute("sequencer"))
+    label("main_on1")
+    asm.mov(reg.a, direct(port2))
+    asm.cmp(reg.a, direct(last_counter))
+    asm.bne(relative("main_command"))
+    asm.mov(reg.a, direct(dirty))
+    asm.beq(relative("main"))
+    asm.call(absolute("update_one"))
+    asm.bra(relative("main"))
+    label("main_command")
+    asm.mov(direct(last_counter), reg.a)
+    asm.mov(direct(port0), reg.a)
+    asm.mov(reg.a, direct(port0))
+    asm.mov(reg.y, direct(port1))
+    asm.cmp(reg.a, imm8(0x18))
+    asm.bcs(relative("main"))
+    asm.asl(reg.a)
+    asm.mov(reg.x, reg.a)
+    asm.mov(reg.a, reg.y)
+    asm.jmp(indexed_indirect("jump_table"))
+
+    # Update the lowest-numbered dirty voice and clear its mark.
+    label("update_one")
+    asm.mov(reg.a, direct(dirty))
+    asm.lsr(reg.a)
+    asm.bcc(relative("update_one_on1"))
+    asm.and_(direct(dirty), imm8(0xFE))
+    asm.jmp(absolute("update_pulse1"))
+    label("update_one_on1")
+    asm.lsr(reg.a)
+    asm.bcc(relative("update_one_on2"))
+    asm.and_(direct(dirty), imm8(0xFD))
+    asm.jmp(absolute("update_pulse2"))
+    label("update_one_on2")
+    asm.lsr(reg.a)
+    asm.bcc(relative("update_one_on3"))
+    asm.and_(direct(dirty), imm8(0xFB))
+    asm.jmp(absolute("update_triangle"))
+    label("update_one_on3")
+    asm.and_(direct(dirty), imm8(0xF7))
+    asm.jmp(absolute("update_noise"))
+
+    label("jump_table")
+    data("uint", 8, "w4000", "w4001", "w4002", "w4003")
+    data("uint", 8, "w4004", "w4005", "w4006", "w4007")
+    data("uint", 8, "w4008", "ignore", "w400a", "w400b")
+    data("uint", 8, "w400c", "ignore", "w400e", "w400f")
+    data("uint", 8, "ignore", "w4011", "ignore", "ignore")
+    data("uint", 8, "ignore", "w4015", "ignore", "w4017")
+
+    label("ignore")
+    asm.jmp(absolute("main"))
+
+    # ---- register writes (A = the value) ------------------------------------
+
+    label("w4000")
+    asm.mov(direct(pulse1 + REGISTER0), reg.a)
+    asm.or_(direct(dirty), imm8(0x01))
+    asm.jmp(absolute("main"))
+
+    label("w4001")
+    asm.mov(direct(pulse1 + REGISTER1), reg.a)
+    asm.mov(reg.a, imm8(0x01))
+    asm.mov(direct(pulse1 + SWEEP_RELOAD), reg.a)
+    asm.or_(direct(dirty), imm8(0x01))
+    asm.jmp(absolute("main"))
+
+    label("w4002")
+    asm.mov(direct(pulse1 + TIMER_LOW), reg.a)
+    asm.or_(direct(dirty), imm8(0x01))
+    asm.jmp(absolute("main"))
+
+    label("w4003")
+    asm.mov(reg.x, imm8(0x00))
+    asm.call(absolute("write_high"))
+    asm.or_(direct(dirty), imm8(0x01))
+    asm.jmp(absolute("main"))
+
+    label("w4004")
+    asm.mov(direct(pulse2 + REGISTER0), reg.a)
+    asm.or_(direct(dirty), imm8(0x02))
+    asm.jmp(absolute("main"))
+
+    label("w4005")
+    asm.mov(direct(pulse2 + REGISTER1), reg.a)
+    asm.mov(reg.a, imm8(0x01))
+    asm.mov(direct(pulse2 + SWEEP_RELOAD), reg.a)
+    asm.or_(direct(dirty), imm8(0x02))
+    asm.jmp(absolute("main"))
+
+    label("w4006")
+    asm.mov(direct(pulse2 + TIMER_LOW), reg.a)
+    asm.or_(direct(dirty), imm8(0x02))
+    asm.jmp(absolute("main"))
+
+    label("w4007")
+    asm.mov(reg.x, imm8(12))
+    asm.call(absolute("write_high"))
+    asm.or_(direct(dirty), imm8(0x02))
+    asm.jmp(absolute("main"))
+
+    label("w4008")
+    asm.mov(direct(triangle_channel + REGISTER0), reg.a)
+    asm.or_(direct(dirty), imm8(0x04))
+    asm.jmp(absolute("main"))
+
+    label("w400a")
+    asm.mov(direct(triangle_channel + TIMER_LOW), reg.a)
+    asm.or_(direct(dirty), imm8(0x04))
+    asm.jmp(absolute("main"))
+
+    label("w400b")
+    asm.mov(reg.x, imm8(0x18))
+    asm.call(absolute("write_high_triangle"))
+    asm.or_(direct(dirty), imm8(0x04))
+    asm.jmp(absolute("main"))
+
+    label("w400c")
+    asm.mov(direct(noise_channel + REGISTER0), reg.a)
+    asm.or_(direct(dirty), imm8(0x08))
+    asm.jmp(absolute("main"))
+
+    label("w400e")
+    asm.mov(direct(noise_channel + REGISTER1), reg.a)
+    asm.or_(direct(dirty), imm8(0x08))
+    asm.jmp(absolute("main"))
+
+    label("w400f")
+    asm.mov(direct(scratch), reg.a)
+    asm.mov(reg.x, imm8(0x24))
+    asm.call(absolute("load_length"))
+    asm.mov(reg.a, imm8(0x01))
+    asm.mov(direct(noise_channel + ENVELOPE_START), reg.a)
+    asm.or_(direct(dirty), imm8(0x08))
+    asm.jmp(absolute("main"))
+
+    # $4011: the DMC's 7-bit level. Games use it as a slowly changing offset;
+    # its only audible effect here is that the NES's non-linear mixer
+    # compresses the triangle and the noise while the level is high: the driver
+    # scales their volumes by a table (see nes_sound.py).
+    label("w4011")
+    asm.lsr(reg.a)
+    asm.lsr(reg.a)
+    asm.mov(reg.y, reg.a)
+    asm.mov(reg.a, absolute_y(mixer_scales))
+    asm.mov(direct(mixer_scale), reg.a)
+    asm.mov(direct(dirty), imm8(0x0F))
+    asm.jmp(absolute("main"))
+
+    # $4015: the channel enables. A cleared bit also empties the length
+    # counter.
+    label("w4015")
+    asm.mov(direct(scratch), reg.a)
+    asm.mov(reg.x, imm8(0x00))
+    asm.mov(reg.a, imm8(0x01))
+    asm.call(absolute("enable_bit"))
+    asm.mov(reg.x, imm8(12))
+    asm.mov(reg.a, imm8(0x02))
+    asm.call(absolute("enable_bit"))
+    asm.mov(reg.x, imm8(0x18))
+    asm.mov(reg.a, imm8(0x04))
+    asm.call(absolute("enable_bit"))
+    asm.mov(reg.x, imm8(0x24))
+    asm.mov(reg.a, imm8(0x08))
+    asm.call(absolute("enable_bit"))
+    asm.mov(direct(dirty), imm8(0x0F))
+    asm.jmp(absolute("main"))
+
+    # $4017: a write restarts the frame counter; mode 1 (bit 7) clocks the
+    # quarter and half frame units at once.
+    label("w4017")
+    asm.and_(reg.a, imm8(0x80))
+    asm.mov(direct(five_step), reg.a)
+    asm.mov(reg.a, imm8(0x00))
+    asm.mov(direct(tick), reg.a)
+    asm.mov(direct(step), reg.a)
+    asm.mov(reg.a, direct(five_step))
+    asm.beq(relative("w4017_on1"))
+    asm.call(absolute("clock_quarter"))
+    asm.call(absolute("clock_half"))
+    asm.mov(direct(dirty), imm8(0x0F))
+    label("w4017_on1")
+    asm.jmp(absolute("main"))
+
+    # A = the $4003/$4007 value, X = the pulse's structure offset: the timer's
+    # high bits, the length counter, and the envelope restarts.
+    label("write_high")
+    asm.mov(direct(scratch), reg.a)
+    asm.and_(reg.a, imm8(0x07))
+    asm.mov(direct_x(pulse1 + TIMER_HIGH), reg.a)
+    asm.call(absolute("load_length"))
+    asm.mov(reg.a, imm8(0x01))
+    asm.mov(direct_x(pulse1 + ENVELOPE_START), reg.a)
+    asm.ret()
+
+    # The triangle's $400B: the same, but the linear counter reloads.
+    label("write_high_triangle")
+    asm.mov(direct(scratch), reg.a)
+    asm.and_(reg.a, imm8(0x07))
+    asm.mov(direct_x(pulse1 + TIMER_HIGH), reg.a)
+    asm.call(absolute("load_length"))
+    asm.mov(reg.a, imm8(0x01))
+    asm.mov(direct_x(pulse1 + LINEAR_RELOAD), reg.a)
+    asm.ret()
+
+    # Load the length counter of the structure at X from the written value
+    # (scratch, index in bits 7-3), when the channel is enabled. A disabled
+    # channel's counter stays at zero.
+    label("load_length")
+    asm.mov(reg.a, direct_x(pulse1 + ENABLED))
+    asm.beq(relative("load_length_on1"))
+    asm.mov(reg.a, direct(scratch))
+    asm.lsr(reg.a)
+    asm.lsr(reg.a)
+    asm.lsr(reg.a)
+    asm.mov(reg.y, reg.a)
+    asm.mov(reg.a, absolute_y(length_table))
+    asm.mov(direct_x(pulse1 + LENGTH), reg.a)
+    label("load_length_on1")
+    asm.ret()
+
+    # $4015 helper: A = the bit mask, X = structure offset, scratch = the value
+    # written. Sets EN and zeroes the length when the bit is clear.
+    label("enable_bit")
+    asm.and_(reg.a, direct(scratch))
+    asm.beq(relative("enable_bit_on1"))
+    asm.mov(reg.a, imm8(0x01))
+    asm.mov(direct_x(pulse1 + ENABLED), reg.a)
+    asm.ret()
+    label("enable_bit_on1")
+    asm.mov(reg.a, imm8(0x00))
+    asm.mov(direct_x(pulse1 + ENABLED), reg.a)
+    asm.mov(direct_x(pulse1 + LENGTH), reg.a)
+    asm.ret()
+
+    # ---- the frame counter --------------------------------------------------
+
+    # Ticks (8 kHz) are in tick. The steps are at 3728.5 APU cycles apart
+    # (4-step: ends at 133, 5-step: ends at 167 ticks): quarter at each, half
+    # at the second and the last.
+    label("sequencer")
+    label("sequencer_back1")
+    asm.mov(reg.a, direct(five_step))
+    asm.beq(relative("sequencer_on1"))
+    asm.mov(reg.a, imm8(0x04))
+    label("sequencer_on1")
+    asm.clrc()
+    asm.adc(reg.a, direct(step))
+    asm.mov(reg.x, reg.a)
+    asm.mov(reg.a, absolute_x(thresholds))
+    asm.mov(direct(threshold), reg.a)
+    asm.mov(reg.a, direct(tick))
+    asm.cmp(reg.a, direct(threshold))
+    asm.bcc(relative("sequencer_done"))
+
+    asm.call(absolute("clock_quarter"))
+    asm.mov(reg.a, direct(step))
+    asm.and_(reg.a, imm8(0x01))
+    asm.beq(relative("sequencer_on2"))
+    asm.call(absolute("clock_half"))
+    label("sequencer_on2")
+    asm.mov(direct(dirty), imm8(0x0F))
+    dump_after_event()
+
+    asm.inc(direct(step))
+    asm.mov(reg.a, direct(step))
+    asm.cmp(reg.a, imm8(0x04))
+    asm.bne(relative("sequencer_back1"))
+    asm.mov(reg.a, imm8(0x00))
+    asm.mov(direct(step), reg.a)
+    asm.mov(reg.a, direct(tick))
+    asm.setc()
+    asm.sbc(reg.a, direct(threshold))
+    asm.mov(direct(tick), reg.a)
+    asm.bra(relative("sequencer_back1"))
+    label("sequencer_done")
+    asm.ret()
+
+    # Quarter frame: envelopes (pulses, noise), the triangle's linear counter.
+    label("clock_quarter")
+    asm.mov(reg.x, imm8(0x00))
+    asm.call(absolute("envelope"))
+    asm.mov(reg.x, imm8(12))
+    asm.call(absolute("envelope"))
+    asm.mov(reg.x, imm8(0x24))
+    asm.call(absolute("envelope"))
+
+    asm.mov(reg.a, direct(triangle_channel + LINEAR_RELOAD))
+    asm.beq(relative("clock_quarter_on1"))
+    asm.mov(reg.a, direct(triangle_channel + REGISTER0))
+    asm.and_(reg.a, imm8(0x7F))
+    asm.mov(direct(triangle_channel + LINEAR_COUNTER), reg.a)
+    asm.bra(relative("clock_quarter_control"))
+    label("clock_quarter_on1")
+    asm.mov(reg.a, direct(triangle_channel + LINEAR_COUNTER))
+    asm.beq(relative("clock_quarter_control"))
+    asm.dec(direct(triangle_channel + LINEAR_COUNTER))
+    label("clock_quarter_control")
+    asm.mov(reg.a, direct(triangle_channel + REGISTER0))
+    asm.and_(reg.a, imm8(0x80))
+    asm.bne(relative("clock_quarter_on2"))
+    asm.mov(direct(triangle_channel + LINEAR_RELOAD), reg.a)
+    label("clock_quarter_on2")
+    asm.ret()
+
+    # The envelope unit of the channel at X (pulse or noise).
+    label("envelope")
+    asm.mov(reg.a, direct_x(pulse1 + ENVELOPE_START))
+    asm.beq(relative("envelope_running"))
+    asm.mov(reg.a, imm8(0x00))
+    asm.mov(direct_x(pulse1 + ENVELOPE_START), reg.a)
+    asm.mov(reg.a, imm8(0x0F))
+    asm.mov(direct_x(pulse1 + ENVELOPE_LEVEL), reg.a)
+    asm.mov(reg.a, direct_x(pulse1 + REGISTER0))
+    asm.and_(reg.a, imm8(0x0F))
+    asm.mov(direct_x(pulse1 + ENVELOPE_DIVIDER), reg.a)
+    asm.ret()
+    label("envelope_running")
+    asm.mov(reg.a, direct_x(pulse1 + ENVELOPE_DIVIDER))
+    asm.bne(relative("envelope_count"))
+    asm.mov(reg.a, direct_x(pulse1 + REGISTER0))
+    asm.and_(reg.a, imm8(0x0F))
+    asm.mov(direct_x(pulse1 + ENVELOPE_DIVIDER), reg.a)
+    asm.mov(reg.a, direct_x(pulse1 + ENVELOPE_LEVEL))
+    asm.bne(relative("envelope_down"))
+    asm.mov(reg.a, direct_x(pulse1 + REGISTER0))
+    asm.and_(reg.a, imm8(0x20))
+    asm.beq(relative("envelope_end"))
+    asm.mov(reg.a, imm8(0x0F))
+    asm.mov(direct_x(pulse1 + ENVELOPE_LEVEL), reg.a)
+    label("envelope_end")
+    asm.ret()
+    label("envelope_down")
+    asm.dec(direct_x(pulse1 + ENVELOPE_LEVEL))
+    asm.ret()
+    label("envelope_count")
+    asm.dec(direct_x(pulse1 + ENVELOPE_DIVIDER))
+    asm.ret()
+
+    # Half frame: length counters, the pulses' sweeps.
+    label("clock_half")
+    asm.mov(reg.x, imm8(0x00))
+    asm.call(absolute("length_pulse"))
+    asm.call(absolute("sweep"))
+    asm.mov(reg.x, imm8(12))
+    asm.call(absolute("length_pulse"))
+    asm.call(absolute("sweep"))
+
+    asm.mov(reg.a, direct(triangle_channel + REGISTER0))
+    asm.and_(reg.a, imm8(0x80))
+    asm.bne(relative("clock_half_on1"))
+    asm.mov(reg.a, direct(triangle_channel + LENGTH))
+    asm.beq(relative("clock_half_on1"))
+    asm.dec(direct(triangle_channel + LENGTH))
+    label("clock_half_on1")
+    asm.mov(reg.a, direct(noise_channel + REGISTER0))
+    asm.and_(reg.a, imm8(0x20))
+    asm.bne(relative("clock_half_on2"))
+    asm.mov(reg.a, direct(noise_channel + LENGTH))
+    asm.beq(relative("clock_half_on2"))
+    asm.dec(direct(noise_channel + LENGTH))
+    label("clock_half_on2")
+    asm.ret()
+
+    label("length_pulse")
+    asm.mov(reg.a, direct_x(pulse1 + REGISTER0))
+    asm.and_(reg.a, imm8(0x20))
+    asm.bne(relative("length_pulse_on1"))
+    asm.mov(reg.a, direct_x(pulse1 + LENGTH))
+    asm.beq(relative("length_pulse_on1"))
+    asm.dec(direct_x(pulse1 + LENGTH))
+    label("length_pulse_on1")
+    asm.ret()
+
+    # The sweep unit of the pulse at X.
+    label("sweep")
+    asm.mov(direct(scratch), reg.x)
+    asm.call(absolute("sweep_target"))
+    asm.mov(reg.a, direct_x(pulse1 + SWEEP_DIVIDER))
+    asm.bne(relative("sweep_counting"))
+
+    # The divider is zero: apply the target if the sweep is on and the channel
+    # is not muted by it.
+    asm.mov(reg.a, direct_x(pulse1 + REGISTER1))
+    asm.and_(reg.a, imm8(0x80))
+    asm.beq(relative("sweep_reload"))
+    asm.mov(reg.a, direct_x(pulse1 + REGISTER1))
+    asm.and_(reg.a, imm8(0x07))
+    asm.beq(relative("sweep_reload"))
+    asm.mov(reg.a, direct(sweep_mutes))
+    asm.bne(relative("sweep_reload"))
+    asm.mov(reg.a, direct(target))
+    asm.mov(direct_x(pulse1 + TIMER_LOW), reg.a)
+    asm.mov(reg.a, direct(target + 1))
+    asm.mov(direct_x(pulse1 + TIMER_HIGH), reg.a)
+    label("sweep_reload")
+    asm.mov(reg.a, direct_x(pulse1 + REGISTER1))
+    asm.xcn(reg.a)
+    asm.and_(reg.a, imm8(0x07))
+    asm.mov(direct_x(pulse1 + SWEEP_DIVIDER), reg.a)
+    asm.mov(reg.a, imm8(0x00))
+    asm.mov(direct_x(pulse1 + SWEEP_RELOAD), reg.a)
+    asm.ret()
+    label("sweep_counting")
+    asm.mov(reg.a, direct_x(pulse1 + SWEEP_RELOAD))
+    asm.bne(relative("sweep_reload"))
+    asm.dec(direct_x(pulse1 + SWEEP_DIVIDER))
+    asm.ret()
+
+    # The sweep's target period of the pulse at X, into target, and sweep_mutes
+    # = 1 when the sweep mutes the channel (period under 8, or target over
+    # $7FF).
+    label("sweep_target")
+    asm.mov(reg.a, direct_x(pulse1 + TIMER_LOW))
+    asm.mov(direct(target), reg.a)
+    asm.mov(direct(delta_low), reg.a)
+    asm.mov(reg.a, direct_x(pulse1 + TIMER_HIGH))
+    asm.mov(direct(target + 1), reg.a)
+    asm.mov(direct(delta_high), reg.a)
+    asm.mov(reg.a, direct_x(pulse1 + REGISTER1))
+    asm.and_(reg.a, imm8(0x07))
+    asm.mov(reg.y, reg.a)
+    asm.beq(relative("sweep_target_shifted"))
+    label("sweep_target_back1")
+    asm.lsr(direct(delta_high))
+    asm.ror(direct(delta_low))
+    asm.dbnz(reg.y, relative("sweep_target_back1"))
+    label("sweep_target_shifted")
+    asm.mov(reg.a, direct_x(pulse1 + REGISTER1))
+    asm.and_(reg.a, imm8(0x08))
+    asm.bne(relative("sweep_target_negate"))
+
+    asm.clrc()
+    asm.mov(reg.a, direct(target))
+    asm.adc(reg.a, direct(delta_low))
+    asm.mov(direct(target), reg.a)
+    asm.mov(reg.a, direct(target + 1))
+    asm.adc(reg.a, direct(delta_high))
+    asm.mov(direct(target + 1), reg.a)
+    asm.bra(relative("sweep_target_check"))
+    label("sweep_target_negate")
+    # Pulse 1 subtracts one more than pulse 2 (one's complement).
+    asm.mov(reg.a, direct(scratch))
+    asm.beq(relative("sweep_target_ones"))
+    asm.setc()
+    asm.bra(relative("sweep_target_sub"))
+    label("sweep_target_ones")
+    asm.clrc()
+    label("sweep_target_sub")
+    asm.mov(reg.a, direct(target))
+    asm.sbc(reg.a, direct(delta_low))
+    asm.mov(direct(target), reg.a)
+    asm.mov(reg.a, direct(target + 1))
+    asm.sbc(reg.a, direct(delta_high))
+    asm.mov(direct(target + 1), reg.a)
+    asm.bcs(relative("sweep_target_check"))
+    asm.mov(reg.a, imm8(0x00))
+    asm.mov(direct(target), reg.a)
+    asm.mov(direct(target + 1), reg.a)
+    label("sweep_target_check")
+    asm.mov(reg.a, imm8(0x00))
+    asm.mov(direct(sweep_mutes), reg.a)
+    asm.mov(reg.a, direct_x(pulse1 + TIMER_HIGH))
+    asm.bne(relative("sweep_target_on1"))
+    asm.mov(reg.a, direct_x(pulse1 + TIMER_LOW))
+    asm.cmp(reg.a, imm8(0x08))
+    asm.bcs(relative("sweep_target_on1"))
+    asm.inc(direct(sweep_mutes))
+    label("sweep_target_on1")
+    asm.mov(reg.a, direct(target + 1))
+    asm.cmp(reg.a, imm8(0x08))
+    asm.bcc(relative("sweep_target_on2"))
+    asm.inc(direct(sweep_mutes))
+    label("sweep_target_on2")
+    asm.ret()
+
+    # ---- DSP output ---------------------------------------------------------
+
+    label("update_pulse1")
+    asm.mov(reg.x, imm8(0x00))
+    asm.mov(reg.y, imm8(0x00))
+    asm.jmp(absolute("update_pulse"))
+
+    label("update_pulse2")
+    asm.mov(reg.x, imm8(12))
+    asm.mov(reg.y, imm8(0x10))
+    asm.jmp(absolute("update_pulse"))
+
+    # Pulse at X (structure offset), voice at Y (DSP base: $00 or $10).
+    label("update_pulse")
+    asm.mov(direct(voice_base), reg.y)
+    asm.mov(direct(scratch), reg.x)
+    asm.mov(reg.a, direct_x(pulse1 + ENABLED))
+    asm.beq(relative("update_pulse_silent"))
+    asm.mov(reg.a, direct_x(pulse1 + LENGTH))
+    asm.beq(relative("update_pulse_silent"))
+    asm.call(absolute("sweep_target"))
+    asm.mov(reg.a, direct(sweep_mutes))
+    asm.bne(relative("update_pulse_silent"))
+
+    # The volume: constant (bit 4) or the envelope's level.
+    asm.mov(reg.a, direct_x(pulse1 + REGISTER0))
+    asm.and_(reg.a, imm8(0x10))
+    asm.beq(relative("update_pulse_on1"))
+    asm.mov(reg.a, direct_x(pulse1 + REGISTER0))
+    asm.and_(reg.a, imm8(0x0F))
+    asm.bra(relative("update_pulse_level"))
+    label("update_pulse_on1")
+    asm.mov(reg.a, direct_x(pulse1 + ENVELOPE_LEVEL))
+    label("update_pulse_level")
+    asm.mov(reg.y, reg.a)
+    asm.mov(reg.a, absolute_y(volume_pulse))
+    asm.call(absolute("set_volume"))
+
+    # The pitch from the period, then a new duty restarts the voice.
+    asm.call(absolute("lookup_pitch"))
+    asm.call(absolute("set_pitch"))
+    asm.mov(reg.a, direct_x(pulse1 + REGISTER0))
+    asm.and_(reg.a, imm8(0xC0))
+    asm.cmp(reg.a, direct_x(pulse1 + DUTY))
+    asm.beq(relative("update_pulse_done"))
+    asm.mov(direct_x(pulse1 + DUTY), reg.a)
+    asm.xcn(reg.a)
+    asm.lsr(reg.a)
+    asm.lsr(reg.a)
+    asm.call(absolute("restart_voice"))
+    label("update_pulse_done")
+    asm.ret()
+    label("update_pulse_silent")
+    asm.mov(reg.a, imm8(0x00))
+    asm.call(absolute("set_volume"))
+    asm.ret()
+
+    label("update_triangle")
+    asm.mov(reg.x, imm8(0x18))
+    asm.mov(reg.a, imm8(0x20))
+    asm.mov(direct(voice_base), reg.a)
+    asm.mov(reg.a, direct(triangle_channel + ENABLED))
+    asm.beq(relative("update_triangle_silent"))
+    asm.mov(reg.a, direct(triangle_channel + LENGTH))
+    asm.beq(relative("update_triangle_silent"))
+    asm.mov(reg.a, direct(triangle_channel + LINEAR_COUNTER))
+    asm.beq(relative("update_triangle_silent"))
+    asm.mov(reg.a, direct(triangle_channel + TIMER_HIGH))
+    asm.bne(relative("update_triangle_on1"))
+    asm.mov(reg.a, direct(triangle_channel + TIMER_LOW))
+    asm.cmp(reg.a, imm8(0x02))
+    asm.bcc(relative("update_triangle_silent"))
+    label("update_triangle_on1")
+    asm.mov(reg.a, absolute(triangle_volume))
+    asm.call(absolute("scale_tnd"))
+    asm.call(absolute("set_volume"))
+    asm.call(absolute("lookup_pitch"))
+    asm.lsr(direct(pitch_high_now))
+    asm.ror(direct(pitch_low_now))
+    asm.call(absolute("set_pitch"))
+    asm.ret()
+    label("update_triangle_silent")
+    asm.mov(reg.a, imm8(0x00))
+    asm.call(absolute("set_volume"))
+    asm.ret()
+
+    label("update_noise")
+    asm.mov(reg.a, imm8(0x30))
+    asm.mov(direct(voice_base), reg.a)
+    asm.mov(reg.a, direct(noise_channel + ENABLED))
+    asm.beq(relative("update_noise_silent"))
+    asm.mov(reg.a, direct(noise_channel + LENGTH))
+    asm.beq(relative("update_noise_silent"))
+    asm.mov(reg.a, direct(noise_channel + REGISTER0))
+    asm.and_(reg.a, imm8(0x10))
+    asm.beq(relative("update_noise_on1"))
+    asm.mov(reg.a, direct(noise_channel + REGISTER0))
+    asm.and_(reg.a, imm8(0x0F))
+    asm.bra(relative("update_noise_level"))
+    label("update_noise_on1")
+    asm.mov(reg.a, direct(noise_channel + ENVELOPE_LEVEL))
+    label("update_noise_level")
+    asm.mov(reg.y, reg.a)
+    asm.mov(reg.a, absolute_y(volume_noise))
+    asm.call(absolute("scale_tnd"))
+    asm.call(absolute("set_volume"))
+
+    # Short mode: the looping sample, at the period's pitch. Long mode: the DSP
+    # noise generator, at the nearest rate.
+    asm.mov(reg.a, direct(noise_channel + REGISTER1))
+    asm.and_(reg.a, imm8(0x0F))
+    asm.mov(reg.y, reg.a)
+    asm.mov(reg.a, direct(noise_channel + REGISTER1))
+    asm.and_(reg.a, imm8(0x80))
+    asm.bne(relative("update_noise_short"))
+    asm.mov(reg.a, direct(noise_mode))
+    asm.beq(relative("update_noise_on2"))
+    asm.mov(reg.a, imm8(0x00))
+    asm.mov(direct(noise_mode), reg.a)
+    asm.mov(reg.a, imm8(0x3D))
+    asm.mov(direct(dsp_address), reg.a)
+    asm.mov(direct(dsp_data), imm8(0x08))
+    label("update_noise_on2")
+    asm.mov(reg.a, absolute_y(noise_rate))
+    asm.or_(reg.a, imm8(0x20))
+    asm.mov(direct(dsp_address), imm8(0x6C))
+    asm.mov(direct(dsp_data), reg.a)
+    asm.ret()
+    label("update_noise_short")
+    asm.mov(reg.a, absolute_y(noise_pitch_low))
+    asm.mov(direct(pitch_low_now), reg.a)
+    asm.mov(reg.a, absolute_y(noise_pitch_high))
+    asm.mov(direct(pitch_high_now), reg.a)
+    asm.call(absolute("set_pitch"))
+    asm.mov(reg.a, direct(noise_mode))
+    asm.cmp(reg.a, imm8(0x01))
+    asm.beq(relative("update_noise_done"))
+    asm.mov(reg.a, imm8(0x01))
+    asm.mov(direct(noise_mode), reg.a)
+    asm.mov(direct(dsp_address), imm8(0x3D))
+    asm.mov(direct(dsp_data), imm8(0x00))
+    asm.mov(reg.a, imm8(0x05))
+    asm.call(absolute("restart_voice"))
+    label("update_noise_done")
+    asm.ret()
+    label("update_noise_silent")
+    asm.mov(reg.a, imm8(0x00))
+    asm.call(absolute("set_volume"))
+    asm.ret()
+
+    # A = a volume: scale it by the mixer compression of the DMC level (volume
+    # times mixer_scale over 256).
+    label("scale_tnd")
+    asm.mov(reg.y, direct(mixer_scale))
+    asm.mul(reg.ya)
+    asm.mov(reg.a, reg.y)
+    asm.ret()
+
+    # A = volume (0-127) for the voice at voice_base, both sides.
+    label("set_volume")
+    asm.mov(reg.y, reg.a)
+    asm.mov(reg.a, direct(voice_base))
+    asm.mov(direct(dsp_address), reg.a)
+    asm.mov(direct(dsp_data), reg.y)
+    asm.inc(reg.a)
+    asm.mov(direct(dsp_address), reg.a)
+    asm.mov(direct(dsp_data), reg.y)
+    asm.ret()
+
+    # pitch_low_now, pitch_high_now = the pitch, for the voice at voice_base.
+    label("set_pitch")
+    asm.mov(reg.a, direct(voice_base))
+    asm.or_(reg.a, imm8(0x02))
+    asm.mov(direct(dsp_address), reg.a)
+    asm.mov(reg.a, direct(pitch_low_now))
+    asm.mov(direct(dsp_data), reg.a)
+    asm.inc(direct(dsp_address))
+    asm.mov(reg.a, direct(pitch_high_now))
+    asm.mov(direct(dsp_data), reg.a)
+    asm.ret()
+
+    # The pitch of the period in the structure at X (TLO, THI): pitch_low_now,
+    # pitch_high_now, from the two tables of 2048 bytes (page aligned, one page
+    # per high value).
+    label("lookup_pitch")
+    asm.mov(reg.a, imm8(high(pitch_low)))
+    asm.clrc()
+    asm.adc(reg.a, direct_x(pulse1 + TIMER_HIGH))
+    asm.mov(direct(pointer + 1), reg.a)
+    asm.mov(reg.a, imm8(0x00))
+    asm.mov(direct(pointer), reg.a)
+    asm.mov(reg.a, direct_x(pulse1 + TIMER_LOW))
+    asm.mov(reg.y, reg.a)
+    asm.mov(reg.a, direct_indirect_y(pointer))
+    asm.mov(direct(pitch_low_now), reg.a)
+    asm.mov(reg.a, imm8(high(pitch_high)))
+    asm.clrc()
+    asm.adc(reg.a, direct_x(pulse1 + TIMER_HIGH))
+    asm.mov(direct(pointer + 1), reg.a)
+    asm.mov(reg.a, direct_indirect_y(pointer))
+    asm.mov(direct(pitch_high_now), reg.a)
+    asm.ret()
+
+    # A = sample number: point the voice at voice_base at it and key it on
+    # again.
+    label("restart_voice")
+    asm.mov(reg.y, reg.a)
+    asm.mov(reg.a, direct(voice_base))
+    asm.or_(reg.a, imm8(0x04))
+    asm.mov(direct(dsp_address), reg.a)
+    asm.mov(direct(dsp_data), reg.y)
+    asm.mov(reg.a, direct(voice_base))
+    asm.xcn(reg.a)
+    asm.mov(reg.y, reg.a)
+    asm.mov(reg.a, absolute_y("voice_bits"))
+    asm.mov(direct(dsp_address), imm8(0x4C))
+    asm.mov(direct(dsp_data), reg.a)
+    asm.ret()
+
+    label("voice_bits")
+    data("uint", 4, 0x01, 0x02, 0x04, 0x08)
+
+    label("debug_dump")
+    debug_dump()
+
+
+    # Register, value pairs for the DSP, ending in $FF. Reset and mute first,
+    # the four voices (volume 0, GAIN direct at the top, ADSR off), key on,
+    # unmute.
+    label("dsp_init")
+    data("uint", 2, 0x6C, 0xE0)
+    data("uint", 2, 0x5C, 0x00)
+    data("uint", 2, 0x5D, 0x02)
+    data("uint", 2, 0x0C, MASTER_VOLUME)
+    data("uint", 2, 0x1C, MASTER_VOLUME)
+    data("uint", 2, 0x2C, 0x00)
+    data("uint", 2, 0x3C, 0x00)
+    data("uint", 2, 0x4D, 0x00)
+    data("uint", 2, 0x2D, 0x00)
+    data("uint", 2, 0x3D, 0x00)
+    data("uint", 2, 0x0D, 0x00)
+    voice(0x00, 2)
+    voice(0x10, 2)
+    voice(0x20, 4)
+    voice(0x30, 5)
+    data("uint", 2, 0x4C, 0x0F)
+    data("uint", 2, 0x6C, 0x20)
+    data("uint", 1, 0xFF)
+
+    label("driver_end")

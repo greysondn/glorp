@@ -93,6 +93,12 @@ class InstructionSet(Protocol):
     The most bytes one instruction takes.
     """
 
+    places:Mapping[str, tuple[int, ...]]
+    """
+    Each operand kind whose values name places, and which of its values do:
+    a constant there is a warning, as a constant is a number, not a place.
+    """
+
     def lower(
         self,
         checked:Checked,
@@ -267,6 +273,25 @@ class InstructionSet(Protocol):
 
         Returns:
             that many
+        """
+        ...
+
+    def part_of(self, value:int, part:Any, width:int) -> int:
+        """
+        Take part of an address, as the processor's operands mean it, for
+        data of that width.
+
+        Args:
+            value: the address
+            part: which part (a lexparse Part)
+            width: how many bytes it fills
+
+        Returns:
+            the part
+
+        Raises:
+            ValueError: for a part the processor has not, or a width that
+                        cannot hold it
         """
         ...
 

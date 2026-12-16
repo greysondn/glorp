@@ -1,0 +1,66 @@
+# What both builds of snesai's bootstrap share: a 64 KB HiROM bank made
+# from nothing, and the names of work RAM and the hardware registers.
+# tests/glorp/examples/snesai_test.py checks each build against asar's.
+meta:
+    game: snesai bootstrap
+    platform: snes
+    versions:
+        built: {files: {}}
+    images:
+        -   name: rom
+            made: {size: 0x10000, fill: 0, layout: HiROM}
+variables:
+    # Work RAM, as banks $00-$3F show it (asar's api.inc).
+    -   {name: tile_buffer, address: 0x001000, length: 0x800}
+    # The mailbox, read and written by Python as well.
+    -   {name: mailbox_signature, address: 0x001E00, length: 2}
+    -   {name: mailbox_version, address: 0x001E02, length: 1}
+    -   {name: mailbox_ready, address: 0x001E04, length: 1}
+    -   {name: mailbox_go, address: 0x001E05, length: 1}
+    -   {name: mailbox_fault, address: 0x001E06, length: 1}
+    -   {name: mailbox_jump, address: 0x001E08, length: 3}
+    -   {name: mailbox_request, address: 0x001E0C, length: 2}
+    -   {name: mailbox_nmi_target, address: 0x001E10, length: 3}
+    -   {name: mailbox_irq_target, address: 0x001E13, length: 3}
+    -   {name: mailbox_frame, address: 0x001E18, length: 2}
+    -   {name: mailbox_pad, address: 0x001E1A, length: 2}
+    -   {name: mailbox_pad_new, address: 0x001E1C, length: 2}
+    -   {name: mailbox_pad_old, address: 0x001E1E, length: 2}
+    -   {name: mailbox_delay, address: 0x001E20, length: 2}
+    -   {name: mailbox_poll, address: 0x001E22, length: 2}
+    -   {name: mailbox_dirty, address: 0x001E24, length: 1}
+    -   {name: mailbox_fault_pc, address: 0x001E26, length: 3}
+    -   {name: mailbox_print_pointer, address: 0x001E30, length: 3}
+    -   {name: mailbox_print_x, address: 0x001E33, length: 1}
+    -   {name: mailbox_print_y, address: 0x001E34, length: 1}
+    -   {name: mailbox_print_attribute, address: 0x001E35, length: 1}
+    -   {name: mailbox_scratch, address: 0x001E38, length: 2}
+    -   {name: mailbox_stop, address: 0x001E3C, length: 1}
+    # The hardware registers this code uses.
+    -   {name: inidisp, address: 0x002100, length: 1}
+    -   {name: bgmode, address: 0x002105, length: 1}
+    -   {name: bg1sc, address: 0x002107, length: 1}
+    -   {name: bg12nba, address: 0x00210B, length: 1}
+    -   {name: bg1hofs, address: 0x00210D, length: 1}
+    -   {name: bg1vofs, address: 0x00210E, length: 1}
+    -   {name: vmain, address: 0x002115, length: 1}
+    -   {name: vmadd, address: 0x002116, length: 2}
+    -   {name: cgadd, address: 0x002121, length: 1}
+    -   {name: cgdata, address: 0x002122, length: 1}
+    -   {name: tm, address: 0x00212C, length: 1}
+    -   {name: ts, address: 0x00212D, length: 1}
+    -   {name: cgwsel, address: 0x002130, length: 1}
+    -   {name: cgadsub, address: 0x002131, length: 1}
+    -   {name: nmitimen, address: 0x004200, length: 1}
+    -   {name: mdmaen, address: 0x00420B, length: 1}
+    -   {name: hdmaen, address: 0x00420C, length: 1}
+    -   {name: rdnmi, address: 0x004210, length: 1}
+    -   {name: hvbjoy, address: 0x004212, length: 1}
+    -   {name: joy1, address: 0x004218, length: 2}
+    -   {name: dmap0, address: 0x004300, length: 2}
+    -   {name: a1t0, address: 0x004302, length: 2}
+    -   {name: a1b0, address: 0x004304, length: 1}
+    -   {name: das0, address: 0x004305, length: 2}
+bodies:
+    -   file: bootstrap.glorp
+    -   file: generated.glorp

@@ -3,6 +3,7 @@ Tests for the glorp parser.
 """
 
 import time
+from typing import Any
 
 import pytest
 
@@ -366,7 +367,7 @@ def test_malformed_machine_text_is_refused() -> None:
         "label(\"a\", \"b\")",
         "asm.x(,)",
         "asm.x(1 2)",
-        "asm.x(--1)",
+        "asm.x(1 -)",
         "asm.x(reg)",
         "asm.x(reg.a.b)",
         "asm.x(reg.a + 1)",
@@ -375,9 +376,10 @@ def test_malformed_machine_text_is_refused() -> None:
         "asm.x(low(1))",
         "asm.x(low(high(a)))",
         "asm.x(low(a, b))",
-        "asm.x(low(a) + 1)",
-        "asm.x(a + b)",
-        "asm.x(a + 1 + 2)",
+        "asm.x(reg.a | 1)",
+        "asm.x(x(1) + 1)",
+        "asm.x(a < 1)",
+        "asm.x(a + )",
         "asm.x(imm08(1))",
         "data(\"uint\", 4)",
         "data(uint, 4, 1)",
@@ -389,6 +391,72 @@ def test_malformed_machine_text_is_refused() -> None:
     for body in cases:
         with pytest.raises(ValueError, match="line 2"):
             machine(body)
+
+@pytest.mark.parametrize("value, printed", [
+    ("a + b", None),
+    ("a + 1 + 2", None),
+    ("low(a) + 1", None),
+    ("low(a + 1)", None),
+    ("(a + 1) << 2 | ~b", "a + 1 << 2 | ~b"),
+    ("a - (b + 2)", None),
+    ("a & (b | c)", None),
+    ("~(a ^ 0xFF)", None),
+    ("\"loop\" + 2 - c", None),
+])
+def test_operand_arithmetic_reads_back(value:str, printed:str|None) -> None:
+    """
+    Checks that arithmetic in an operand is read, printed with only the
+    brackets it needs, and read back the same.
+    """
+    def read(text:str) -> ast.AST:
+        """
+        Parse a MIPS I program.
+
+        Args:
+            text: the program
+
+        Returns:
+            the tree
+        """
+        ret:ast.AST = Parser().parse(Lexer().tokenize(text), main_isa="mips_i")
+
+        return ret
+
+    tree:ast.AST = read(f"def f():\n    asm.x(direct({value}))\n")
+    text:str = lexparse.Printer().print_tree(tree)
+
+    if (printed is None):
+        printed = value
+
+    assert (f"direct({printed})" in text)
+    assert (read(text).meaning() == tree.meaning())
+
+def test_a_name_and_a_number_are_an_addend() -> None:
+    """
+    Checks that a name with one number added is the reference's own addend,
+    as it always was, and that a part's sum is too.
+    """
+    value:Any = machine("asm.x(a - 3, low(b + 1))")[0].operands
+
+    assert (isinstance(value[0], lexparse.ASTReference))
+    assert (value[0].addend == -3)
+    assert ((value[1].addend, value[1].part) == (1, lexparse.Part.LOW))
+
+def test_too_many_inverts_are_refused() -> None:
+    """
+    Checks that ~ in a row, which no bracket limits, stops at the deepest
+    expression instead of running out of stack.
+    """
+    with pytest.raises(ValueError, match="deep"):
+        machine("asm.x(" + ("~" * 5000) + "1)")
+
+def test_a_long_sum_is_refused() -> None:
+    """
+    Checks that a sum longer than the deepest expression is refused, as each
+    operator nests the tree one deeper.
+    """
+    with pytest.raises(ValueError, match="deep"):
+        machine("asm.x(" + " + ".join(["1"] * 5000) + ")")
 
 def test_the_deepest_operand_parses() -> None:
     """
@@ -411,3 +479,133 @@ def test_a_long_word_is_read_quickly() -> None:
     machine(f"asm.x({word}())")
 
     assert (time.monotonic() - started < 2.0)
+
+@pytest.mark.parametrize("text, module, level, names, alias", [
+    ("import nes.tables", "nes.tables", 0, None, None),
+    ("import nes.tables as tables", "nes.tables", 0, None, "tables"),
+    ("from nes.tables import PITCH", "nes.tables", 0, [("PITCH", None)],
+     None),
+    ("from . import voices", "", 1, [("voices", None)], None),
+    ("from ..shared import (a, b as c,)", "shared", 2,
+     [("a", None), ("b", "c")], None),
+])
+def test_imports_are_read(
+    text:str,
+    module:str,
+    level:int,
+    names:Any,
+    alias:Any,
+) -> None:
+    """
+    Every shape of import is read, and printed back the same.
+
+    Args:
+        text: the import
+        module: the module it names
+        level: its dots
+        names: what it takes
+        alias: what it renames the module
+    """
+    tree:Any = lexparse.Parser().parse(
+        lexparse.Lexer().tokenize(f"{text}\n\ndef f():\n    pass\n"),
+    )
+    imported:Any = tree.imports[0]
+    printed:str = lexparse.Printer().print_tree(tree)
+    again:Any = lexparse.Parser().parse(
+        lexparse.Lexer().tokenize(printed),
+    )
+
+    assert (imported.module, imported.level) == (module, level)
+    assert (imported.names, imported.alias) == (names, alias)
+    assert again.meaning() == tree.meaning()
+
+@pytest.mark.parametrize("text, message", [
+    ("import . as x", "IDENTIFIER"),
+    ("from nes import a as", "IDENTIFIER"),
+    ("import nes.tables x", "ends its line"),
+    ("def f():\n    pass\nx", "top level"),
+    ("def f():\n    a..b\n", "IDENTIFIER"),
+])
+def test_misshapen_imports_are_refused(text:str, message:str) -> None:
+    """
+    An import not shaped as one, and dots in a row but in one, are refused.
+
+    Args:
+        text: the source
+        message: some of what is said
+    """
+    with pytest.raises(ValueError, match=message):
+        lexparse.Parser().parse(
+            lexparse.Lexer().tokenize(f"{text}\n"),
+        )
+
+def test_constants_are_read_and_printed() -> None:
+    """
+    Checks that constants are read at the top level, after the imports, and
+    print back as they were written.
+    """
+    source:str = (
+        "import a\n\n"
+        "TICK:u8 = 0x10\n"
+        "MASK = ~TICK & 0xFF\n"
+        "NEXT = a.BASE + 1\n\n"
+        "def f():\n"
+        "    pass\n"
+    )
+    tree:ast.AST = parse(source)
+
+    assert ([constant.name for constant in tree.constants] == [
+        "TICK", "MASK", "NEXT",
+    ])
+    assert (tree.constants[0].type == "u8")
+    assert (lexparse.Printer().print_tree(tree) == source)
+
+@pytest.mark.parametrize("text, message", [
+    ("tick = 1\n", "upper case"),
+    ("TICK:u9 = 1\n", "no type"),
+    ("TICK = low(A)\n", "part"),
+    ("TICK = \"loop\" + 1\n", "no arithmetic on text"),
+    ("TICK = reg.a\n", "worked out of"),
+    ("TICK = 1 2\n", "ends its line"),
+    ("TICK =\n", "line 1"),
+])
+def test_misshapen_constants_are_refused(text:str, message:str) -> None:
+    """
+    Checks that a constant is refused, with its line, when its name is not
+    upper case or its value is not worked out of numbers and names.
+    """
+    with pytest.raises(ValueError, match=message):
+        parse(text)
+
+def test_decorators_are_read_and_printed() -> None:
+    """
+    Checks that @inline and @env_if are read onto their definition and
+    print back as they were written.
+    """
+    source:str = (
+        "@inline\n"
+        "@env_if(env.debug != 0 and not env.standalone)\n"
+        "def dump(v):\n"
+        "    pass\n"
+    )
+    tree:ast.AST = parse(source)
+
+    assert (tree.body[0].inline)
+    assert (isinstance(tree.body[0].env_if, ast.ASTBinaryOperation))
+    assert (lexparse.Printer().print_tree(tree) == source)
+
+@pytest.mark.parametrize("text, message", [
+    ("@foo\ndef f():\n    pass\n", "no decorator"),
+    ("@inline\n@inline\ndef f():\n    pass\n", "twice"),
+    ("@inline\nX = 1\n", "of a definition"),
+    ("@env_if\ndef f():\n    pass\n", "LPAREN"),
+    ("@inline def f():\n    pass\n", "NEWLINE"),
+    ("@env_if(\"a\")\ndef f():\n    pass\n", "Expected a value"),
+])
+def test_misshapen_decorators_are_refused(text:str, message:str) -> None:
+    """
+    Checks that a decorator glorp has not, one there twice, or one not
+    before a definition is refused.
+    """
+    with pytest.raises(ValueError, match=message):
+        parse(text)

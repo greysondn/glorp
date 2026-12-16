@@ -87,6 +87,8 @@ middle, were an instruction to start there. It is reached, so none does.
 """
 
 BODIES:str = """
+from main import bumped, doubled, seen
+
 def twice(value:u16) -> u16:
     return value + value
 
@@ -155,21 +157,21 @@ What is said of the widths.
 """
 
 PORTABLE_PATCH:str = (
-    "    - {name: twice, what: 'main::doubled', to: 'main::twice'}\n"
+    "    - {name: twice, what: 'main::doubled', to: 'better::twice'}\n"
 )
 """
 A portable body over the function called by jsr.
 """
 
 MACHINE_PATCH:str = (
-    "    - {name: more, what: 'main::bumped', to: 'main::by_more'}\n"
+    "    - {name: more, what: 'main::bumped', to: 'better::by_more'}\n"
 )
 """
 A machine body over the function called by jsl.
 """
 
 CALLING_PATCH:str = (
-    "    - {name: again, what: 'main::main', to: 'main::rewritten'}\n"
+    "    - {name: again, what: 'main::main', to: 'better::rewritten'}\n"
 )
 """
 A portable body over the function that calls both.
@@ -184,7 +186,7 @@ A body with nothing in it.
 """
 
 QUIET_PATCH:str = (
-    "    - {name: quiet, what: 'main::main', to: 'main::quiet'}\n"
+    "    - {name: quiet, what: 'main::main', to: 'better::quiet'}\n"
 )
 """
 It over the game's first function, which makes that function's middle fill.
@@ -284,7 +286,6 @@ def written(
         "include: [game.yaml]\n" +
         "bodies:\n" +
         "    - file: better.glorp\n" +
-        "      namespace: main\n" +
         f"patches:\n{patches}",
         encoding="utf-8",
     )
@@ -560,7 +561,7 @@ def test_decoded_function_goes_back_the_same(
     renamed:str = text.replace(f"def {function}(", "def as_it_was(")
     patches:str = (
         f"    - {{name: same, what: 'main::{function}', "
-        "to: 'main::as_it_was'}\n"
+        "to: 'better::as_it_was'}\n"
     )
 
     again.mkdir()

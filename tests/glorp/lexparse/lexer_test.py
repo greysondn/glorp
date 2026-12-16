@@ -315,14 +315,29 @@ def test_whole_numbers() -> None:
         assert (result[0].type == TokenType.NUMBER)
         assert (result[0].value == source)
 
-def test_what_is_not_a_whole_number_is_refused() -> None:
+def test_what_is_not_a_number_is_refused() -> None:
     """
-    Checks that malformed numbers and floats are errors, and are never
-    split into tokens that are each fine alone.
+    Checks that malformed numbers, and floats Python has that glorp has
+    not, are errors, and are never split into tokens that are each fine
+    alone.
     """
-    for source in ("012", "0x", "12ab", "1__0", "1_", "1.5", "1.", ".5"):
+    for source in (
+        "012", "0x", "12ab", "1__0", "1_", "1.", ".5", "1.5e3", "0x1.5",
+        "01.5", "1._5", "1.5_", "1.5.5",
+    ):
         with pytest.raises(SyntaxError):
             types_of(source)
+
+def test_numbers_with_a_fraction() -> None:
+    """
+    Checks that a number with digits each side of its dot is one token,
+    keeping its spelling.
+    """
+    for source in ("1.5", "0.25", "1_000.000_1"):
+        result:list[Token] = Lexer().tokenize(source)
+
+        assert (result[0].type == TokenType.DECIMAL)
+        assert (result[0].value == source)
 
 def test_a_string_keeps_its_source_text() -> None:
     """
@@ -360,14 +375,15 @@ def test_words_spelled_like_token_types_are_identifiers() -> None:
     for word in ("number", "string", "identifier"):
         assert (types_of(word)[0] == TokenType.IDENTIFIER)
 
-def test_dots_in_a_row_are_refused() -> None:
+def test_dots_in_a_row_are_dots() -> None:
     """
-    Checks that dots in a row are an error, as Python reads three of them
-    as one token of another meaning.
+    Checks that dots in a row are each a dot, as a relative import starts
+    with them, and that a dot before a digit, a float, is still refused.
     """
-    for source in ("a..b", "..."):
-        with pytest.raises(SyntaxError):
-            types_of(source)
+    assert types_of("...")[0:3] == [TokenType.DOT] * 3
+
+    with pytest.raises(SyntaxError, match="Floats"):
+        types_of("a.5")
 
 def test_a_bad_name_reports_its_column() -> None:
     """

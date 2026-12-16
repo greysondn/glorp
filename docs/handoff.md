@@ -25,10 +25,9 @@ How sure each statement is:
 1. **S1 to S7 are fixed** (M5a, 2026-12-16), each with a test of its
    recipe that failed before. That was not a full audit: the fuzz of the
    graph is the guard against more, and more may still be found.
-2. **Next work: M6c, the SPC700 and `snesai`'s code in the intermediate
-   form.** M6b (the transplant on made-up data) is done: see
-   `tests/glorp/snes/transplant_test.py` and design.md, "A build run from
-   Python".
+2. **Next work: M7, translation and sound.** M6c is done: glorp builds
+   snesai's loader stub and sound drivers from the intermediate form, to
+   asar's bytes (`examples/snesai`, `tests/glorp/examples/snesai_test.py`).
 3. **The decisions that blocked M6 and M7 are made.** What is left for the
    author is under "For the author".
 
@@ -45,8 +44,8 @@ How sure each statement is:
 | M5c images | done: two images in one project, a made HiROM target, a range copied and checked, runs, imported names, builds from Python over one analysis |
 | M6 repoint | done for the 65816: bodies and entries moved, functions copied, pointers, run the same on the trace |
 | M6b transplant | done on made-up data: banks copied into a made HiROM target, one renumbered, sites of all ten kinds in the copy, a sound program named as another processor's, a stage given to the build and written into a new bank, the engine pointed at it, and the gate refusing a planted access |
-| M6c SPC700, `snesai`'s code in the intermediate form | next |
-| M7 translation and sound | not started |
+| M6c SPC700, `snesai`'s code in the intermediate form | done: the SPC700 back end (all 256 opcodes, as asar builds them), modules and imports, constants with arithmetic in operands, `bool`/`str`/`char` and ascii data, `@inline`, `@env_if`, warning levels, fixed-point constants, part of an address in data, and an `snes_apu` platform. snesai's NES and Game Boy sound drivers and its bootstrap (both builds) are in `examples/snesai`, each built to asar's bytes exactly |
+| M7 translation and sound | not started; the drivers it brings in are rewritten (M6c), the transport is not |
 
 Read, in this order: this page, [plan-review.md](plan-review.md),
 [design.md](design.md), [intermediate-language.md](intermediate-language.md),
@@ -317,8 +316,8 @@ programs, translated, run the same on a trace of their own processor and on
 the 65816 trace, and each translation rule matches a model of the source
 processor from many starting states. Matching snesai's Excitebike and
 Frogger needs the real games and an emulator, so it is part of the
-long-term goal and no longer the test. The sound steps wait on M6c (no
-asar); the translation of logic does not. Two images, a made target and
+long-term goal and no longer the test. M6c built what the sound steps
+waited on (no asar). Two images, a made target and
 HiROM come from M5c.
 
 Read first: "Translating between processors" in intermediate-language.md,
@@ -360,7 +359,7 @@ translator tests are off unless `SNESAI_SLOW_TESTS=1`.
   banks, and has to be found or said.
 - **HiROM,** for Frogger, and **emulation-mode shims,** for Excitebike.
 - **An SPC700 back end.** snesai uses asar, an outside program, which is
-  not acceptable. M6c builds it.
+  not acceptable. M6c built it, and snesai's drivers build on it.
 - **A judge.** `tests/glorp/w65816_trace.py` is a small test trace.
   snesai's interpreter counts cycles but has native mode only, 8 bit A and
   no decimal mode, so it cannot judge the NES translation.
@@ -397,10 +396,16 @@ like the traces, and does not run a real game's recorded baselines.
    length so that nothing moves.
 6. Port the picture, pad and boot shims, cut free of the game. The game's
    site table stays data for that game.
-7. Bring in the NES driver and transport as M6c rewrote them, cut free of
-   snesai's image builder. Read "What went wrong on the way" in its sound
-   notes before changing the transport. DMC sample playback is not built
-   there.
+7. Bring in the NES driver, cut free of snesai's image builder. M6c
+   rewrote it (`examples/snesai/nes_sound`, built to asar's bytes as a
+   project of made sound RAM). What is left is putting it in a translated
+   game's image and uploading it. Its tables are snesai's generators'
+   output, pasted in: porting the generators is for when the sound is
+   tuned again. DMC sample playback is not built there.
+7a. Write the transport in glorp: the CPU side that uploads a driver over
+   the IPL and forwards register writes (snesai's `asm/nes/boot.asm` and
+   `asm/nes/shims.asm`, not yet translated). Read "What went wrong on the
+   way" in snesai's sound notes before changing it.
 8. Test on made-up NES programs, on the traces. Comparing with snesai's
    Excitebike is the long-term goal.
 
@@ -413,8 +418,9 @@ like the traces, and does not run a real game's recorded baselines.
 11. Accesses classed exact, region or dynamic, computed jumps through a
     dispatch that stops loudly on a miss, and native block routines bound
     by name.
-12. Port the picture layer and pad, and bring in the Game Boy driver as
-    M6c rewrote it.
+12. Port the picture layer and pad, and bring in the Game Boy driver
+    (`examples/snesai/gb_sound`, rewritten in M6c) with the transport of
+    7a.
 13. Test on made-up Game Boy programs, on the traces, and measure speed
     there with everything on. Comparing by pass with snesai's Frogger is
     the long-term goal.
@@ -435,6 +441,8 @@ tidying translated routines (which would lose their quirks).
 | Rename on GitHub, squash, push | rename, decide on the squash, then push | anyone else seeing this work |
 | `--isort` in the pytest config | take it out | running the tests plainly |
 | The shortest range a checksum may cover (design.md leaves it open) | 0x1000 bytes, as M5c's `copy` refuses below that | sharing a checksum of a copied range |
+| How to write a long address through a mirror by name (asar's `sta.l $001E30`, where a name is `$7E1E30`) | a part word, as `long(bank0(mailbox_print_pointer))`; the bootstrap writes numbers until then | names in eight of the bootstrap's long accesses |
+| The fixed-point spelling `u16f8` (width, then fraction bits) | keep it: it is built so | nothing; confirm or rename |
 
 ### Dangling outside this repo
 
