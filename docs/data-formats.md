@@ -327,6 +327,12 @@ annotations:
     -   address: 0x8200
         kind: inline_data          # bytes after a call that are not instructions
         length: 4
+    -   address: 0x700000
+        kind: watched              # every access here is accounted for
+        length: 0xE0000
+        label: battery ram
+    -   address: 0x808123
+        kind: accounted            # the access here is handled
     -   address: 0x4016
         kind: register
         device: joypad_port_1

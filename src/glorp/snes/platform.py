@@ -145,6 +145,41 @@ class Platform:
 
         return ret
 
+    def entries(self, data:bytes) -> list[tuple[Address, str]]:
+        """
+        Find where a cartridge's vectors say the processor enters it.
+
+        Every vector is one, as the header gives them, the reset vector
+        among them. They are all in bank 0.
+
+        Args:
+            data: all of the file, with or without a copier header
+
+        Returns:
+            each vector's address and its name, or none when the file has
+            no header that holds together
+        """
+        ret:list[tuple[Address, str]] = []
+        found:header.SnesHeader|None = None
+
+        # A file that is no cartridge just does not say.
+        try:
+            found = header.find_header(data)
+        except ValueError:
+            found = None
+
+        if (found is not None):
+            skipped:int = header.copier_header_size(data)
+            vectors:dict[str, int] = header.read_vectors(
+                data[skipped:],
+                found["layout"],
+            )
+
+            for name, number in vectors.items():
+                ret.append((self.address(number), f"the {name} vector"))
+
+        return ret
+
     def loaded(self, data:bytes) -> list[tuple[int, AddressRange]]:
         """
         Find where a cartridge's banks show.

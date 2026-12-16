@@ -93,6 +93,7 @@ The keys of a labeled or free stretch.
 """
 
 ANNOTATION_KEYS:dict[str, tuple[str, ...]] = {
+    "accounted":   ("label",),
     "entry_state": ("state",),
     "inline_data": ("length",),
     "inner_entry": ("name", "namespace", "symbol"),
@@ -100,6 +101,7 @@ ANNOTATION_KEYS:dict[str, tuple[str, ...]] = {
     "no_return":   (),
     "register":    ("device",),
     "timing":      ("checkpoints", "original_cycles"),
+    "watched":     ("label", "length"),
 }
 """
 Each kind of annotation, and the keys that only it has.
@@ -156,6 +158,8 @@ class Annotation(TypedDict):
         owner: the function a jump table belongs to, or None
         count: how many entries a jump table has, or 0
         state: the facts an entry_state gives, or None
+        label: what a watched range is called, or what an account says,
+               or None
         where: where it was written
     """
 
@@ -165,6 +169,7 @@ class Annotation(TypedDict):
     owner:str|None
     count:int
     state:dict[Any, Any]|None
+    label:str|None
     where:str
 
 
@@ -448,6 +453,11 @@ class Reader:
             if ("count" in block):
                 count = fields.number(block["count"], where)
 
+            label:str|None = None
+
+            if ("label" in block):
+                label = fields.text(block["label"], where)
+
             ret = Annotation(
                 kind=kind,
                 span=self._sized(
@@ -459,6 +469,7 @@ class Reader:
                 owner=owner,
                 count=count,
                 state=state,
+                label=label,
                 where=where,
             )
 
@@ -667,7 +678,7 @@ class Reader:
                 fields.needed(block, "count", where),
                 where,
             )
-        elif (kind == "inline_data"):
+        elif (kind in ("inline_data", "watched")):
             ret = fields.number(fields.needed(block, "length", where), where)
         else:
             ret = 1

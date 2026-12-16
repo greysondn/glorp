@@ -3,9 +3,11 @@
 Written 2026-12-15 at `8953c41`, and rewritten the same day after reading the
 code on both sides. The first version of this page was made from the docs
 alone. Several of its needs were wrong, and some are now gone (see "What the
-first version got wrong"). **Everything here is proposed.** Nothing is decided
-until the author moves it into design.md, except the `site` action, which the
-author did decide.
+first version got wrong"). **On 2026-12-16 the author took the needs into the
+milestones** of [plan-review.md](plan-review.md), in a different order and
+with different letters from "Changes to the plan" below, which is kept as it
+was proposed. The `site` action is decided in design.md. The rest is the
+reading behind those decisions.
 
 How sure each statement is:
 
@@ -251,8 +253,9 @@ separate and wrong in places (S1 to S5).
 - **a gate that fails a build on a finding nobody accounted for,** and on an
   account with no finding;
 - **indirect accesses are only reported.** snesai clears them by watching
-  the range while the game is played. That is an emulator, which glorp's
-  rules do not allow yet. The gate has to say so and not pretend.
+  the range while the game is played. That is an emulator, which glorp
+  will not run for the foreseeable future. The gate has to say so and not
+  pretend.
 
 ### 9. Copying banks, and checking what was copied
 
@@ -316,51 +319,25 @@ stage compiler stays in snesai, and glorp is given its bytes.
 
 ## Changes to the plan
 
-All proposed.
+**Taken in, 2026-12-16.** The plan as it stands is the milestone table in
+[plan-review.md](plan-review.md). What changed from the proposal that was
+here:
 
-### Before M6
-
-- **Fix S1 to S7.** The gate (8) and the site checks both stand on the walk
-  that S1 to S5 are about.
-- **Decide about an emulator.** It is the only way to clear indirect
-  accesses (8), and the milestones' "done when" need it.
-
-### M5b: images (new, before M6)
-
-Done when a made-up LoROM source and a made-up HiROM target can be named in
-one project, with their addresses told apart, a copy of a bank from one to the
-other can be checked, and the result comes out as runs:
-
-- two images in one project (1) and a made target (2);
-- HiROM in `loaded` and `place` (3);
-- the result as runs (5);
-- names from outside (6, imports);
-- a project built in memory, and a build with arguments (7).
-
-### M5c: sites (new, before M6)
-
-Done when the ten kinds work, each on made-up code, each refused when the
-expected instruction is not there. They move nothing, so they need nothing
-from M6 (4, 6).
-
-### M6: repoint
-
-- **Step 1, the graph, also answers 8:** the query, the sweep, the gate. It
-  is cheaper built in than added.
-- **Step 3 (`copy`) copies a range to another image** (9).
-- **Step 4 (moving)** moves data too, with pointers (11).
-
-### M6b: transplant (new, after M6)
-
-Done when, on the author's machine only, glorp builds from the user's copy
-the same segments that `transplant.py` builds, byte for byte, for a stage and
-for the default. Nothing it reads or writes may go into any repo (snesai's
-`rom_leak_check.py` is the check). Made-up data is the rest of the test, as
-the rules say.
-
-### M7: unchanged, with a note
-
-It needs the SPC700 (10) and HiROM (3).
+- The graph (M6 step 1) comes first, as **M5a**, with the gate (8) built
+  into it, because it is what fixes S1 to S5 and sites stand on it.
+- Sites come before images: **M5b** is sites (4, 6's `site.next` and
+  `site.target`), **M5c** is images (1, 2, 3, 5, 6's imports, 7). The
+  proposal had the two letters the other way round.
+- **M6** takes the range copy into another image (9), data moved with its
+  pointers (11), and a region named as another processor's (10).
+- **M6b**, the transplant, is tested on made-up data shaped like snesai's,
+  and not on the author's copy: no real game data is used (design.md, "The
+  legal line"). Whether snesai builds through glorp is snesai's decision.
+- **M6c** is new: an SPC700 back end, and snesai's loader stub and sound
+  drivers rewritten in the intermediate form and assembled by glorp. asar
+  is not acceptable (design.md, 2026-12-16).
+- The emulator question is answered: none, for the foreseeable future.
+  Traces are good enough, and emulator testing is a long-term goal.
 
 ## What I did not check
 

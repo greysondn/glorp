@@ -92,6 +92,29 @@ every value in about a second. Both were tried. So:
 
 **Open:** the least length that may have a checksum.
 
+**Decided (2026-12-16, by the author): no real game data in the work.**
+Glorp reads the user's copy when it runs, as above. Building and testing
+glorp does not: tests, checks and measurements use made-up games and traces,
+and real games' files are not read to try something out. The read-only runs
+over real files listed in the handoff were made before this ruling and are
+not repeated. The only outside code known to be fine to use is `snesai`'s
+own: its loader stub and its sound drivers, which hold no game's code or
+data (see "The larger project this serves").
+
+### Testing without an emulator
+
+**Decided (2026-12-16, by the author).** No emulator runs in this project
+for the foreseeable future. The traces (`tests/glorp/mips_trace.py`,
+`tests/glorp/w65816_trace.py`, and one for each processor added) stand in
+for one, and **a test on a trace is good enough to call a milestone done.**
+Where this document asks for a recorded run, the same comparison is made
+between traces of the original and the changed code, on made-up games.
+
+**Long-term goal:** testing on an emulator. Recorded runs of real play,
+a transport to a running game (BizHawk first, SNI for the SNES), and
+evidence of free space from play all wait on it. Nothing is designed
+around their absence that would have to be undone to add them.
+
 ## One language for every machine
 
 **Decided.** The Pythonic subset in `glorp.lexparse` is the common language
@@ -290,6 +313,10 @@ Each level may do more than the one before:
 
 Only the last needs to know who calls a function. The first is what is wanted
 now.
+
+**Decided (2026-12-16, by the author):** repointing moves a function's body
+first, leaving a jump at the old entry (the chaining level), and moves
+entries themselves after that.
 
 ### Entries that may not move, and space that is free
 
@@ -861,8 +888,8 @@ vary in length, each byte of the game could start one. The scan tries every
 byte, and what it finds is one of three:
 
 - **A jump:** an instruction starts there, in a body glorp wrote or reached
-  by following a function of the map from where it is entered. A value
-  written over a reached instruction counts too. Always refused.
+  by following known code (below). A value written over a reached
+  instruction counts too. Always refused.
 - **Inside an instruction:** in a body glorp wrote, or reached before any
   call in a function that could all be followed. Left out.
 - **Possible:** all else, including what merely follows a return, what
@@ -871,6 +898,22 @@ byte, and what it finds is one of three:
   says `accept_possible_jumps: true` (the author's decision, 2026-12-15).
   Its step says how many it accepted. A later map that makes one known is
   refused, as the word never covered that.
+
+**Built (M5a, 2026-12-16; the design delegated): one graph of known
+code** (`glorp.jumps.KnownCode`). It follows every root at once: every
+entry the map gives (functions, `inner_entry`, `no_return`), every target
+of a jump table, and the header's entries, wherever they are. A known jump
+or call out of a function is followed into wherever it lands, so what one
+function enters in another is known. It works on the bytes as they now
+are, and is built again after any write, and every replaced function is
+checked again after each write, so a value that shifts code into a jump is
+caught. Each reference it meets (source and target) is kept, and so is the
+state each instruction was decoded in, for the coverage gate. Running off
+the end of a mapped function, an indirect jump with no table it owns, and
+what cannot be decoded each make that function unsure, and code in no
+function makes all such code unsure: nothing in what is unsure is ever
+"inside". It replaces `jumps.Walk`; `glorp.decoder` still has its own walk,
+for turning a function into source.
 
 A linear decode proves nothing here: a byte of data after an `rtl` puts it
 out of step and hides a real jump. After a call neither does flow, as a
@@ -882,9 +925,48 @@ In a real 2.5 MB LoROM with no functions mapped, 41% of 16 byte spans had
 something possible, 70% of 64 and 83% of 256, and so did 530 of the 589
 places that two or more `jsl`s go to, at 128 bytes.
 
-**Open:** what a pointer enters is not seen unless the map says so. That
-includes the cartridge's own interrupt vectors
-([plan-review.md](plan-review.md)).
+**Decided (2026-12-16, by the author): a header's entries are known
+entries,** by definition. The cartridge's interrupt and reset vectors and
+a PS-X EXE's initial program counter are given by the `Platform`, and are
+treated as an `entry` of the map would be: a replacement they land in the
+middle of is refused, and no opt-in covers them. **Built** (M5a):
+`Platform.entries`, every SNES vector by name and a PS-X EXE's initial PC,
+roots of the graph and entries for every check, a later map's included.
+
+**Built (M5a): an edited body keeps what is jumped through to.** A body
+with an indirect jump is refused unless each target, inside the function,
+of a jump table the function owns holds the same instruction at the same
+place. With no table, the body's code has to be unchanged. Moving those
+targets is M6's. **And a caller's slot is checked:** on MIPS the hazard
+check of a replaced function takes in each jump or call of the game's own
+code into it, with its delay slot, and excuses only what the user's copy
+already did there.
+
+### The coverage gate
+
+**Built (M5a, 2026-12-16; the design delegated, for `snesai`).** A map
+can say that every access to a range of memory has to be accounted for:
+
+- `watched` names a range (`label`, `address`, `length`);
+- `accounted` names the place of one instruction whose access is handled;
+- what is data is said with `inline_data`, as for the graph.
+
+The gate looks at the user's copy before any patch. In known code it
+decodes each instruction in the state the graph reached it in; in all else
+it sweeps straight through, in bytes unless told, which is a search and
+not a proof, and finds data that only looks like code. An instruction
+whose address is in a watched range (data bank, program bank, bank zero or
+long, as its mode says; mirrors are one place) is a **direct** access, and
+a block move naming a watched bank is a **move**. Either, with no account,
+refuses the build, and so does an account with no access at its place.
+**Indirect** accesses, and **unbanked** ones (an absolute address where the
+data bank is not known, a direct page one where the page is not), cannot be
+judged from bytes: they are counted in the refusal and do not cause it.
+Only a running game can clear them, which this project does not have.
+Built for the 65816 only. M5b's sites will be accounts of their own.
+
+**Open:** what any other pointer enters is not seen unless the map says so
+(the `pointer` annotation of M6).
 
 **Proposed.** A call is a segment that picks its form once its target is
 resolved: `jal` for a target in range, loading the address into a register
@@ -964,7 +1046,8 @@ Built** (`glorp.project`, `glorp.patcher`, `glorp.output`, `glorp.cli` and
 `glorp.psx.live`), and how to use it is in [command.md](command.md).
 **Not built:** a transport to a running game, so the command cannot write
 to one, and conditions that look at memory. **Never run on an emulator or a
-console:** the author ruled emulators out for now, so running code is
+console:** the author ruled emulators out for the foreseeable future (see
+"Testing without an emulator"), so running code is
 tested on a trace of a MIPS in `tests/glorp/mips_trace.py`, which has an
 instruction cache and no interrupts, DMA, timing or devices. These were the
 holes in the way of M3. The spellings are in
@@ -1185,7 +1268,8 @@ claim. That section says what free permits. This one is how it is earned.
 On the PlayStation the first source of free space is recorded input: complete
 playthroughs of the game replayed in BizHawk with every RAM address watched
 for reads, writes and execution. Whatever was never touched is a free
-*candidate*.
+*candidate*. This waits on the long-term goal of testing on an emulator;
+until then free space is what the layout and the map say.
 
 That is *not observed touched under this coverage*, which is a confidence
 and not a proof. A complete playthrough covers what the game's designers made,
@@ -1354,6 +1438,15 @@ principles and hold no game's code or data. As they stand:
 - they are assembled with asar, and the builders import `snesai`'s NES image
   builder, which has to be cut away when they are ported.
 
+**Decided (2026-12-16, by the author): asar is not acceptable.** Glorp
+does not call an outside assembler. It is to mature until, with some
+rewriting, it assembles `snesai`'s own code (the loader stub, the sound
+drivers and what goes with them) from the intermediate form. The long-term
+plan is to translate that code of `snesai`'s into the intermediate form so
+that this can be done. It needs an SPC700 back end for the drivers.
+asar may be run on the author's machine only to make a reference build to
+test glorp's output against. Glorp itself never calls it.
+
 ### What comes from snesai
 
 **Decided.** `snesai` has working translators and the tools around them. A
@@ -1362,7 +1455,8 @@ where it is and is used as a reference. Nothing is ported ahead of need.
 
 | Piece | Standing |
 |---|---|
-| Sound drivers, their transport and comparison tools | keep |
+| Sound drivers, their transport and comparison tools | keep, rewritten in the intermediate form and assembled by glorp |
+| Loader stub | keep, rewritten in the intermediate form and assembled by glorp |
 | 65816 cycle-counting interpreter | likely keep, as a test oracle |
 | 65816 assembler's branch relaxation | reference: it is one bank, with fixed widths |
 | SM83 flag liveness, register mapping, differential tests | likely keep, behind the translation rules |
@@ -1609,7 +1703,9 @@ game's observable state in step, frame by frame. The comparison is of memory
 the project already knows the meaning of, not pixels. It is a *diagnostic*,
 not a promise for every function: demanding exact parity on everything is
 more than the project needs, and the expensive cases are where players
-genuinely depend on timing.
+genuinely depend on timing. Until an emulator may run, the comparison is
+made between traces of the original and the changed code, on made-up games
+(see "Testing without an emulator").
 
 Two things break that parity even for a perfectly faithful translation, and
 both come from being *faster*:
@@ -1692,6 +1788,8 @@ proved to fit. No decision; this is still being explored.
 
 ## Other things on the list
 
+- **Testing on an emulator**, a long-term goal (see "Testing without an
+  emulator").
 - **Assets**: graphics, then audio, after code. `glorp.machine.tiles` and
   `color` are the first part.
 - **More machines**: see "Adding a machine" in machines.md.
