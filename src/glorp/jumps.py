@@ -113,6 +113,7 @@ class KnownCode:
         self._unsure:set[AddressRange] = set()
         self._is_loose_unsure:bool = False
         self._references:list[tuple[Address, Address]] = []
+        self._decoded_in:dict[Address, Any] = {}
 
         self._take_map(functions, annotations)
 
@@ -213,6 +214,25 @@ class KnownCode:
         self._follow()
 
         ret:frozenset[Address] = frozenset(self._starts)
+
+        return ret
+
+    def state_at(self, address:Address) -> Any:
+        """
+        Give the state a known instruction was decoded in.
+
+        Args:
+            address: where it starts
+
+        Returns:
+            the state, once every way to it is joined
+
+        Raises:
+            KeyError: when no known instruction starts there
+        """
+        self._follow()
+
+        ret:Any = self._decoded_in[address]
 
         return ret
 
@@ -345,6 +365,9 @@ class KnownCode:
                 self._isa.assumed(self._said[here]),
                 after,
             )
+
+        # The last time a place is decoded, every way to it is joined.
+        self._decoded_in[here] = after
 
         if (code is None):
             self._mark_unsure(here)

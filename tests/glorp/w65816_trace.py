@@ -127,6 +127,12 @@ def spot(address:int) -> int:
     return ret
 
 
+class Stopped(Exception):
+    """
+    The processor ran a stp, as it does in what a replacement fills.
+    """
+
+
 class Trace:
     """
     One processor and what it can see.
@@ -621,6 +627,15 @@ class Trace:
                 after:int = (self.pc - 1) & 0xFFFF
                 self.push((self.pc & 0xFF0000) | after, 3)
                 self.pc = target
+            case 0x4C:
+                inside = self._fetch(2)
+                self.pc = (self.pc & 0xFF0000) | inside
+            case 0x5C:
+                self.pc = self._fetch(3)
+            case 0xEA:
+                pass
+            case 0xDB:
+                raise Stopped(f"stp at {(self.pc - 1) & 0xFFFFFF:#x}")
             case 0x60:
                 self.back(False)
             case 0x6B:

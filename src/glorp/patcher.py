@@ -18,6 +18,7 @@ from typing import (
 
 from glorp import (
     condition,
+    coverage,
     entries,
     free_space,
     image,
@@ -222,6 +223,7 @@ class Patcher:
         self._graph:jumps.KnownCode|None = None
 
         self._check_known_entries()
+        self._check_coverage()
 
     def apply(self, chosen:Optional[Iterable[str]]=None) -> State:
         """
@@ -777,6 +779,67 @@ class Patcher:
                 # With one length, none was ever only possible.
                 if (self._known_code().varies):
                     self._check_known_jumps(written)
+
+    def _check_coverage(self) -> None:
+        """
+        Refuse a map whose watched ranges have accesses nobody accounted
+        for, or accounts with no access.
+
+        It looks at the user's copy, as accounts are of the game's own code.
+
+        Raises:
+            ValueError: when the gate does not pass, saying why and how
+                        much could not be judged
+        """
+        watched:list[coverage.Watched] = []
+        accounted:dict[Address, str] = {}
+        data:list[AddressRange] = []
+
+        for annotation in self._project.annotations:
+            match annotation["kind"]:
+                case "watched":
+                    watched.append(coverage.Watched(
+                        name=annotation["label"] or annotation["where"],
+                        span=annotation["span"],
+                        where=annotation["where"],
+                    ))
+                case "accounted":
+                    accounted[annotation["span"].start] = annotation["where"]
+                case kind if (kind in jumps.DATA_KINDS):
+                    data.append(annotation["span"])
+                case _:
+                    # The rest say nothing to the gate.
+                    pass
+
+        if ((len(watched) > 0) or (len(accounted) > 0)):
+            look_in:list[AddressRange] = []
+
+            for segment in self._state.segments:
+                look_in.append(segment["span"])
+
+            found:list[coverage.Finding] = coverage.Coverage(
+                self._project.platform,
+                jumps.KnownCode(
+                    self._isa,
+                    self._original.read,
+                    self._project.functions,
+                    self._project.annotations,
+                    self._project.entry_states,
+                    self._known_entered(),
+                ),
+                self._original.read,
+                look_in,
+                data,
+            ).findings(watched)
+            problems:list[str] = coverage.faults(found, watched, accounted)
+
+            if (len(problems) > 0):
+                raise ValueError(
+                    "the coverage gate refuses: " + "; ".join(problems) +
+                    f". Besides, {coverage.unjudged(found)} accesses " +
+                    "through pointers or unknown banks could not be " +
+                    "judged: only a running game can clear those"
+                )
 
     def _check_replaced(self) -> None:
         """
