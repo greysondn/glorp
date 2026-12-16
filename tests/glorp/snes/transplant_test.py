@@ -5,9 +5,10 @@ A made-up three bank LoROM source (an engine, a bank of its own, and a
 sound program for another processor) goes into a made HiROM target: banks
 copied, one renumbered, sites of all ten kinds in the copied engine (each
 saying overwrite, as it changes what a copy wrote), and a stage the build
-is given written into a new bank. The runs that come out are checked
-against runs worked out here by hand, and the coverage gate
-refuses an access to battery RAM that the site list misses.
+is given written into a new bank, which the engine is pointed at. The
+runs that come out are checked against runs worked out here by hand, and
+the coverage gate refuses an access to battery RAM that the site list
+misses.
 
 Every address, name and byte is invented.
 """
@@ -48,6 +49,10 @@ def quitter():
     asm.plp()
     asm.rtl()
 
+def reader():
+    asm.lda(long(0x7F8010))
+    asm.rtl()
+
 def far():
     asm.lda(imm8(1))
     asm.rtl()
@@ -61,6 +66,7 @@ STARTS:dict[str, int] = {
     "tail": 0x808020,
     "alt": 0x808030,
     "quitter": 0x808040,
+    "reader": 0x808060,
     "far": 0x818000,
 }
 """
@@ -152,9 +158,12 @@ SITES:tuple[tuple[str, str], ...] = (
     ("quit", "address: 0x808040, expect: [php, plp], change: return, "
      "returns: rtl"),
     ("data", "address: 0x808050, change: byte, byte: 0x07, value: 0x09"),
+    ("stage read", "address: 0x808060, expect: lda, change: operand, "
+     "to: 0xC60010"),
 )
 """
-One site of each kind, in the copied engine.
+One site of each kind, in the copied engine, and one that points the
+engine at the stage.
 """
 
 EDITS:tuple[tuple[int, bytes], ...] = (
@@ -167,6 +176,7 @@ EDITS:tuple[tuple[int, bytes], ...] = (
     (0x20, bytes.fromhex("5c00a0c5eaeaeaea")),
     (0x40, bytes.fromhex("6bea")),
     (0x50, bytes.fromhex("09")),
+    (0x60, bytes.fromhex("af1000c6")),
 )
 """
 What the sites leave, worked out by hand from the manual: where in the

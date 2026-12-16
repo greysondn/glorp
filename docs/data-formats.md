@@ -390,6 +390,10 @@ annotations:
         kind: accounted            # the access here is handled
     -   address: 0x80F800
         kind: pointer              # a whole address held in data
+    -   address: 0x828000
+        kind: processor            # bytes another processor runs
+        isa: spc700
+        length: 0x1000
     -   address: 0x4016
         kind: register
         device: joypad_port_1
@@ -406,6 +410,10 @@ annotations:
   the SNES). A move of an entry writes one that names it again, and a move
   is refused when one names the middle of what moves. Narrower pointers,
   which need a bank, are not built.
+- A `processor` range is a program for another processor, such as the
+  sound processor's, carried in the image. It is data to this one: never
+  decoded, and a function may hold it as it holds `inline_data`. `isa`
+  names the processor it is for.
 
 ## Plan
 
@@ -437,6 +445,10 @@ patches:
   is for that patch only, of a function or a variable: the later of two
   patches is the one that answers. It never covers a known jump, and is an
   error on a processor where every jump found is known, as on MIPS.
+- `overwrite: true` lets a patch write over what an earlier patch in the
+  same build wrote, as a site in a copied bank does. Left out, writing
+  twice to a byte is refused, so that two patches never quietly fight.
+  It answers only that: the checks on known code and jumps still apply.
 - The older shape (`value`, and a `guard` on a patch) is an error that says
   what to write: it named no variable, and called its condition a guard.
 
@@ -492,6 +504,10 @@ settings:
 - A site accounts, in the coverage gate, for an access at its address.
 - `bank` names the image the site is in, and the image a number in `to` or
   `goes_to` is in.
+- A site in a copy is checked against the bytes copied there, and in the
+  coverage gate it accounts for the access in the range it was copied
+  from as well. A site there says `overwrite: true`, as it changes what
+  the copy wrote.
 
 ### Copies
 
@@ -513,6 +529,28 @@ the checksum said, and where it goes is all free space of the grade the
 patch accepts (`unreached` or surer when not said). A checksum of fewer than
 0x1000 bytes is refused, as a checksum of something short is a copy of it.
 Copying a function, as an action, is not this: see "Moves" below.
+
+### Writes
+
+A patch may write bytes that are not in any image, given to the build by
+name when it is run from Python (see
+[design.md](design.md#a-build-run-from-python)):
+
+```yaml
+patches:
+    -   name: the stage
+        write:
+            to: {address: 0xC60000, bank: target}
+            value: stage           # the name the build is given it by
+            length: 0x10000        # left out: as long as what is given
+            fill: 0xFF             # what follows it to the length; 0 if not said
+        accept: unreached
+```
+
+The bytes go in as they are, then the fill to `length`. Where they go has
+to be all free space of the grade the patch accepts. A build not given the
+name, or given more bytes than `length`, is refused. Each build of one
+analysis may be given different bytes.
 
 ### Moves
 
