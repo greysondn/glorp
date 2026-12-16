@@ -273,8 +273,11 @@ encoding, fill and parts of addresses, as layout needs all of reading.
 `effects` gives the registers and flags read and written, whether memory is
 read or written (the stack aside), and the bytes pushed or pulled, `None`
 where the state does not say. The 65816's are data
-(`glorp.isa.w65816.effects`). The SPC700 and MIPS I say theirs are not built
-yet. `cycles` gives the processor's cycles as a range, the fewest and the
+(`glorp.isa.w65816.effects`). The SPC700's are worked out from its opcode
+table, each operand saying what it touches and each mnemonic which operands
+it reads and writes (`glorp.isa.spc700.effects`), and its cycles are the
+manual's, by opcode, with two more for a branch taken
+(`glorp.isa.spc700.cycles`). MIPS I says its are not built yet. `cycles` gives the processor's cycles as a range, the fewest and the
 most (`None` for no bound, as a block move or `wai`), from the state: on
 the 65816 the manual's extras for 16 bit registers, a direct page off a
 page's start, an indexed read across a page, a branch taken and native mode
