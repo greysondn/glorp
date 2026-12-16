@@ -3,8 +3,8 @@ Tests of snesai's code written in glorp (examples/snesai), each against
 asar's build of snesai's own source, stored beside this file.
 
 The references were made once with asar from snesai 477e12d, its generated
-includes written by snesai's nes_sound.py and gb_sound.py. glorp never
-calls asar.
+includes written by snesai's nes_sound.py, gb_sound.py and rom_build.py.
+glorp never calls asar.
 """
 
 import pathlib
@@ -32,29 +32,30 @@ REFERENCES:pathlib.Path = pathlib.Path(__file__).resolve().parent / "snesai"
 Where asar's builds are.
 """
 
-def sound_ram(folder:pathlib.Path, length:int) -> bytes:
+def made_image(project:pathlib.Path, image:str, length:int) -> bytes:
     """
-    Build a project of made sound RAM, and read its start.
+    Build a project of one made image, and read its start.
 
     Args:
-        folder: the project's folder
-        length: how many bytes to read from 0
+        project: the project's file
+        image: the image's name
+        length: how many bytes to read from its start
 
     Returns:
         those bytes of the image, with what no run wrote as 0
     """
-    analysis:Any = glorp.analysis.Analysis(folder / "project.yaml", [])
-    image:bytearray = bytearray(length)
+    analysis:Any = glorp.analysis.Analysis(project, [])
+    built:bytearray = bytearray(length)
 
     assert (analysis.project.warnings == [])
 
-    for run in analysis.build()["ram"]:
+    for run in analysis.build()[image]:
         end:int = min(run.offset + len(run.data), length)
 
         if (run.offset < length):
-            image[run.offset:end] = run.data[:end - run.offset]
+            built[run.offset:end] = run.data[:end - run.offset]
 
-    ret:bytes = bytes(image)
+    ret:bytes = bytes(built)
 
     return ret
 
@@ -85,7 +86,7 @@ def test_the_nes_sound_driver_is_asars(
     )
     expected:bytes = (REFERENCES / reference).read_bytes()
 
-    assert (sound_ram(tmp_path, len(expected)) == expected)
+    assert (made_image(project, "ram", len(expected)) == expected)
 
 def test_the_game_boy_sound_driver_is_asars() -> None:
     """
@@ -94,4 +95,29 @@ def test_the_game_boy_sound_driver_is_asars() -> None:
     """
     expected:bytes = (REFERENCES / "gb_sound.bin").read_bytes()
 
-    assert (sound_ram(EXAMPLES / "gb_sound", len(expected)) == expected)
+    assert (made_image(
+        EXAMPLES / "gb_sound" / "project.yaml",
+        "ram",
+        len(expected),
+    ) == expected)
+
+@pytest.mark.parametrize(("project", "reference"), [
+    ("project.yaml", "bootstrap.bin"),
+    ("standalone.yaml", "bootstrap_standalone.bin"),
+])
+def test_the_bootstrap_is_asars(project:str, reference:str) -> None:
+    """
+    Checks that the bootstrap's bank, its header and vectors included,
+    builds to asar's bytes, with standalone and without.
+
+    Args:
+        project: the map of that build
+        reference: asar's build
+    """
+    expected:bytes = (REFERENCES / reference).read_bytes()
+
+    assert (made_image(
+        EXAMPLES / "bootstrap" / project,
+        "rom",
+        len(expected),
+    ) == expected)

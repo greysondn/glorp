@@ -1,0 +1,88 @@
+# The standalone build's bootstrap, which hands
+# straight to the play state: snesai's asm/bootstrap.asm, with
+# standalone defined. Each routine is at asar's address for
+# this build. What the builds share is in shared.yaml.
+include: [shared.yaml]
+functions:
+    -   {name: entry_return, address: 0xC08000, bank: rom, length: 4,
+        action: {type: replace, body: bootstrap::entry_return}}
+    -   {name: entry_screen_init, address: 0xC08004, bank: rom, length: 4,
+        action: {type: replace, body: bootstrap::entry_screen_init}}
+    -   {name: entry_screen_on, address: 0xC08008, bank: rom, length: 4,
+        action: {type: replace, body: bootstrap::entry_screen_on}}
+    -   {name: entry_print, address: 0xC0800C, bank: rom, length: 4,
+        action: {type: replace, body: bootstrap::entry_print}}
+    -   {name: entry_wait_frame, address: 0xC08010, bank: rom, length: 4,
+        action: {type: replace, body: bootstrap::entry_wait_frame}}
+    -   {name: entry_nmi_tick, address: 0xC08014, bank: rom, length: 4,
+        action: {type: replace, body: bootstrap::entry_nmi_tick}}
+    -   {name: entry_clear, address: 0xC08018, bank: rom, length: 4,
+        action: {type: replace, body: bootstrap::entry_clear}}
+    -   {name: entry_rti, address: 0xC0801C, bank: rom, length: 4,
+        action: {type: replace, body: bootstrap::entry_rti}}
+    -   {name: reset, address: 0xC08020, bank: rom, length: 0x52,
+        action: {type: replace, body: bootstrap::reset}}
+    -   {name: boot_return, address: 0xC08072, bank: rom, length: 0x97,
+        action: {type: replace, body: bootstrap::boot_return}}
+    -   {name: handoff, address: 0xC08109, bank: rom, length: 0x2B,
+        action: {type: replace, body: bootstrap::handoff}}
+    -   {name: draw_status, address: 0xC08134, bank: rom, length: 0xA6,
+        action: {type: replace, body: bootstrap::draw_status}}
+    -   {name: update_dots, address: 0xC081DA, bank: rom, length: 0x30,
+        action: {type: replace, body: bootstrap::update_dots}}
+    -   {name: fault_brk, address: 0xC0820A, bank: rom, length: 0x6,
+        action: {type: replace, body: bootstrap::fault_brk}}
+    -   {name: fault_cop, address: 0xC08210, bank: rom, length: 0x6,
+        action: {type: replace, body: bootstrap::fault_cop}}
+    -   {name: fault_abort, address: 0xC08216, bank: rom, length: 4,
+        action: {type: replace, body: bootstrap::fault_abort}}
+    -   {name: fault_common, address: 0xC0821A, bank: rom, length: 0x18,
+        action: {type: replace, body: bootstrap::fault_common}}
+    -   {name: nmi_vector, address: 0xC08232, bank: rom, length: 0x3,
+        action: {type: replace, body: bootstrap::nmi_vector}}
+    -   {name: irq_vector, address: 0xC08235, bank: rom, length: 0x3,
+        action: {type: replace, body: bootstrap::irq_vector}}
+    -   {name: boot_nmi, address: 0xC08238, bank: rom, length: 4,
+        action: {type: replace, body: bootstrap::boot_nmi}}
+    -   {name: api_rti, address: 0xC0823C, bank: rom, length: 0x1,
+        action: {type: replace, body: bootstrap::api_rti}}
+    -   {name: api_nmi_tick, address: 0xC0823D, bank: rom, length: 0x73,
+        action: {type: replace, body: bootstrap::api_nmi_tick}}
+    -   {name: api_wait_frame, address: 0xC082B0, bank: rom, length: 0x26,
+        action: {type: replace, body: bootstrap::api_wait_frame}}
+    -   {name: api_screen_on, address: 0xC082D6, bank: rom, length: 0x25,
+        action: {type: replace, body: bootstrap::api_screen_on}}
+    -   {name: api_clear, address: 0xC082FB, bank: rom, length: 0x2E,
+        action: {type: replace, body: bootstrap::api_clear}}
+    -   {name: api_screen_init, address: 0xC08329, bank: rom, length: 0xCD,
+        action: {type: replace, body: bootstrap::api_screen_init}}
+    -   {name: api_print, address: 0xC083F6, bank: rom, length: 0x5A,
+        action: {type: replace, body: bootstrap::api_print}}
+    -   {name: name_text, address: 0xC08450, bank: rom, length: 0x7,
+        action: {type: replace, body: bootstrap::name_text}}
+    -   {name: bootstrap_text, address: 0xC08457, bank: rom, length: 0xA,
+        action: {type: replace, body: bootstrap::bootstrap_text}}
+    -   {name: waiting_text, address: 0xC08461, bank: rom, length: 0x17,
+        action: {type: replace, body: bootstrap::waiting_text}}
+    -   {name: faulted_text, address: 0xC08478, bank: rom, length: 0x19,
+        action: {type: replace, body: bootstrap::faulted_text}}
+    -   {name: dot_table, address: 0xC08491, bank: rom, length: 0x8,
+        action: {type: replace, body: bootstrap::dot_table}}
+    -   {name: dot_none, address: 0xC08499, bank: rom, length: 4,
+        action: {type: replace, body: bootstrap::dot_none}}
+    -   {name: dot_one, address: 0xC0849D, bank: rom, length: 4,
+        action: {type: replace, body: bootstrap::dot_one}}
+    -   {name: dot_two, address: 0xC084A1, bank: rom, length: 4,
+        action: {type: replace, body: bootstrap::dot_two}}
+    -   {name: dot_three, address: 0xC084A5, bank: rom, length: 4,
+        action: {type: replace, body: bootstrap::dot_three}}
+    -   {name: palette, address: 0xC084A9, bank: rom, length: 0x40,
+        action: {type: replace, body: generated::palette}}
+    -   {name: font, address: 0xC084E9, bank: rom, length: 0x600,
+        action: {type: replace, body: generated::font}}
+    -   {name: header, address: 0xC0FFC0, bank: rom, length: 0x20,
+        action: {type: replace, body: bootstrap::header}}
+    -   {name: vectors, address: 0xC0FFE0, bank: rom, length: 0x20,
+        action: {type: replace, body: bootstrap::vectors}}
+settings:
+    standalone: 1
