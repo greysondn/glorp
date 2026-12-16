@@ -275,3 +275,28 @@ def test_the_65816_checks_a_typed_constant_too() -> None:
 
     with pytest.raises(ValueError, match="wider"):
         built_65816(text.format("MASK:u16"))
+
+def test_a_constant_as_a_place_is_warned_of() -> None:
+    """
+    Checks that a constant worked out into a whole place is warned of, and
+    that a constant as a value, a bit's number or a distance past a name is
+    not.
+    """
+    trees:dict[str, Any] = read({"m": (
+        "PORT = 0xF4\n"
+        "BIT = 3\n"
+        "def f():\n"
+        "    asm.mov(direct(PORT), reg.a)\n"
+        "    asm.mov(reg.a, imm8(PORT))\n"
+        "    asm.set1(direct_bit(ports, BIT))\n"
+        "    asm.mov(reg.a, absolute(table + PORT))\n"
+    )})
+
+    glorp.modules.resolve(trees, set())
+    warnings:list[str] = glorp.constants.fold(
+        trees,
+        {"spc700": spc700_test.make_isa().places},
+    )
+
+    assert (len(warnings) == 1)
+    assert ("direct() is a place, and m.PORT is a constant" in warnings[0])

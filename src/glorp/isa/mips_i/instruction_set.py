@@ -100,6 +100,10 @@ class InstructionSet:
         self.byte_order:str = byte_order
         self.pointer_type:str = POINTER_TYPE
 
+        # Its operands are registers and numbers, with no kind that says a
+        # number is a place.
+        self.places:dict[str, tuple[int, ...]] = {}
+
         # Each back end's registry is its own to add to.
         self.registry:registry.Registry = definitions.make_registry()
 

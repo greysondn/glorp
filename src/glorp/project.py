@@ -886,7 +886,8 @@ class Project:
 
         # Constants are worked out once every name is written in full.
         modules.resolve(trees, self.namespaces(), checker.OWN_WORDS)
-        constants.fold(trees)
+        isa:InstructionSet = self.platform.instruction_set
+        self.warnings.extend(constants.fold(trees, {isa.name: isa.places}))
 
         for module, tree in trees.items():
             for function in tree.body:

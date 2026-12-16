@@ -58,24 +58,37 @@ number too big to hold.
 """
 
 
-def fold(trees:Mapping[str, AST]) -> None:
+def fold(
+    trees:Mapping[str, AST],
+    places:Mapping[str, Mapping[str, tuple[int, ...]]]|None=None,
+) -> list[str]:
     """
     Work out every module's constants, and put them where they are used.
 
     Args:
         trees: each module's text, read, by its full name, with every name
                in it written in full
+        places: for each instruction set by name, each operand kind whose
+                values name places and which do; None for none
+
+    Returns:
+        a warning for each constant used as a place, which is a number
 
     Raises:
         ValueError: when a constant is defined twice, refers to itself,
                     names what is no constant, does not fit its type or is
                     assigned to; or when arithmetic is on a place
     """
-    known:_Known = _Known(trees)
+    known:_Known = _Known(trees, places or {})
 
     for tree in trees.values():
         for function in tree.body:
+            known.function = function.name
             known.put_in(function.body)
+
+    ret:list[str] = known.warnings
+
+    return ret
 
 
 def check_field(node:ASTNode, bits:int) -> None:
@@ -180,13 +193,19 @@ class _Known:
     Every module's constants, worked out.
     """
 
-    def __init__(self, trees:Mapping[str, AST]) -> None:
+    def __init__(
+        self,
+        trees:Mapping[str, AST],
+        places:Mapping[str, Mapping[str, tuple[int, ...]]],
+    ) -> None:
         """
         Work out every constant, in an order where each comes after what it
         is worked out of.
 
         Args:
             trees: each module's text, read, by its full name
+            places: for each instruction set, the operand kinds that name
+                    places and which of their values do
 
         Raises:
             ValueError: when one is defined twice, refers to itself, names
@@ -194,6 +213,9 @@ class _Known:
         """
         self._defined:dict[str, ASTConstant] = {}
         self._values:dict[str, ASTNumber] = {}
+        self._places:Mapping[str, Mapping[str, tuple[int, ...]]] = places
+        self.function:str = ""
+        self.warnings:list[str] = []
 
         for module, tree in trees.items():
             for constant in tree.constants:
@@ -301,11 +323,12 @@ class _Known:
             match statement:
                 case ASTInstruction():
                     statement.operands = [
-                        self._machine(value) for value in statement.operands
+                        self._machine(value, statement.isa)
+                        for value in statement.operands
                     ]
                 case ASTData():
                     statement.values = [
-                        self._machine(value) for value in statement.values
+                        self._arithmetic(value) for value in statement.values
                     ]
                 case ASTAssignment():
                     self._refuse_target(statement.target)
@@ -340,28 +363,66 @@ class _Known:
                 "or called"
             )
 
-    def _machine(self, node:ASTNode) -> ASTNode:
+    def _machine(self, node:ASTNode, isa:str) -> ASTNode:
         """
-        Put constants into a value at the machine level, and work out its
+        Put constants into an instruction's operand, and work out its
         arithmetic.
 
         Args:
-            node: the value
+            node: the operand
+            isa: the instruction set it is of
 
         Returns:
-            the value, worked out
+            the operand, worked out
 
         Raises:
             ValueError: when arithmetic is on a place
         """
-        ret:ASTNode = node
+        ret:ASTNode = self._arithmetic(node)
 
+        # An operand's kind says which of its values are places.
         if (isinstance(node, ASTOperand)):
-            node.values = [self._machine(value) for value in node.values]
-        else:
-            ret = self._arithmetic(node)
+            taken:tuple[int, ...] = self._places.get(isa, {}).get(
+                node.kind,
+                (),
+            )
+            worked:list[ASTNode] = []
+
+            for index, value in enumerate(node.values):
+                worked.append(self._arithmetic(value))
+
+                if (index in taken):
+                    self._warn_of_place(node.kind, value, worked[-1])
+
+            node.values = worked
+            ret = node
 
         return ret
+
+    def _warn_of_place(
+        self,
+        kind:str,
+        written:ASTNode,
+        worked:ASTNode,
+    ) -> None:
+        """
+        Warn of a place that is worked out of constants alone, as a
+        constant is a number and a place belongs in the map.
+
+        Args:
+            kind: the operand's kind
+            written: the value as it was written
+            worked: the value worked out
+        """
+        named:list[str] = [
+            name for name in _names_in(written) if (name in self._defined)
+        ]
+
+        if ((len(named) > 0) and (isinstance(worked, ASTNumber))):
+            self.warnings.append(
+                f"{self.function}: {kind}() is a place, and {named[0]} is " +
+                "a constant, which is a number: name the place in the map"
+            )
 
     def _portable(self, node:ASTNode) -> ASTNode:
         """

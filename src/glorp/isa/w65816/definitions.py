@@ -126,6 +126,18 @@ SHAPES:dict[AddressMode, tuple[str|None, Takes]] = {
 How each mode is written, and what its operand is.
 """
 
+PLACE_TAKES:frozenset[Takes] = frozenset((
+    Takes.ABSOLUTE,
+    Takes.LONG,
+    Takes.DIRECT,
+    Takes.PROGRAM,
+    Takes.BANK_ZERO,
+    Takes.RELATIVE,
+))
+"""
+What an operand is when it names a place.
+"""
+
 FLAG_BY_MODE:dict[AddressMode, str] = {
     AddressMode.IMMEDIATE_BY_M: "m",
     AddressMode.IMMEDIATE_BY_X: "x",
@@ -339,5 +351,21 @@ def _flow_of(mnemonic:str, kind:str|None) -> Flow:
     else:
         # All others go on to what is after them.
         ret = Flow.NEXT
+
+    return ret
+
+
+def make_places() -> dict[str, tuple[int, ...]]:
+    """
+    List each operand kind that names a place: its one value does.
+
+    Returns:
+        the kinds, each with the place of its value
+    """
+    ret:dict[str, tuple[int, ...]] = {}
+
+    for kind, takes in [*SHAPES.values(), *SPECIAL_OPERANDS.values()]:
+        if ((kind is not None) and (takes in PLACE_TAKES)):
+            ret[kind] = (0,)
 
     return ret

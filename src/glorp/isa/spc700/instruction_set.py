@@ -132,6 +132,27 @@ KINDS:dict[str, str] = {
 Each operand the manual writes that is not a register, by the kind written.
 """
 
+PLACES:dict[str, tuple[int, ...]] = {
+    "direct": (0,),
+    "direct_x": (0,),
+    "direct_y": (0,),
+    "absolute": (0,),
+    "absolute_x": (0,),
+    "absolute_y": (0,),
+    "direct_indexed_indirect": (0,),
+    "direct_indirect_y": (0,),
+    "indexed_indirect": (0,),
+    "relative": (0,),
+    "direct_bit": (0,),
+    "bit": (0,),
+    "not_bit": (0,),
+    "upper_page": (0,),
+}
+"""
+Each kind whose values name places, and which do. A bit's number and a
+vector's are not places.
+"""
+
 BYTES:dict[str, int] = {
     "#i": 1, "d": 1, "d+x": 1, "d+y": 1, "!a": 2, "!a+x": 2, "!a+y": 2,
     "[d+x]": 1, "[d]+y": 1, "[!a+x]": 2, "r": 1, "d.n": 1, "m.b": 2,
@@ -191,6 +212,7 @@ class InstructionSet:
         self.longest:int = LONGEST
         self.byte_order:str = "little"
         self.pointer_type:str = "u16"
+        self.places:dict[str, tuple[int, ...]] = dict(PLACES)
         self._by_shape:dict[Shape, Definition] = {}
 
         for definition in TABLE:
