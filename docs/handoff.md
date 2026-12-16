@@ -25,8 +25,8 @@ How sure each statement is:
 1. **S1 to S7 are fixed** (M5a, 2026-12-16), each with a test of its
    recipe that failed before. That was not a full audit: the fuzz of the
    graph is the guard against more, and more may still be found.
-2. **Next work: M6, repointing.** M5c (images) is done: see design.md,
-   "An image is a bank" and "A build run from Python".
+2. **Next work: M6b, the transplant on made-up data.** M6 (moving) is
+   done for the 65816: see design.md, "Three levels of injection".
 3. **The decisions that blocked M6 and M7 are made.** What is left for the
    author is under "For the author".
 
@@ -41,8 +41,8 @@ How sure each statement is:
 | M5a graph and safety bugs | done: S1 to S7 fixed, the coverage gate built, fuzzed on the trace |
 | M5b `site` | done: the ten changes on made-up code, each refused when not as expected |
 | M5c images | done: two images in one project, a made HiROM target, a range copied and checked, runs, imported names, builds from Python over one analysis |
-| M6 repoint | next, and needs design first |
-| M6b transplant | not started |
+| M6 repoint | done for the 65816: bodies and entries moved, functions copied, pointers, run the same on the trace |
+| M6b transplant | next |
 | M6c SPC700, `snesai`'s code in the intermediate form | not started |
 | M7 translation and sound | not started |
 
@@ -229,7 +229,11 @@ game runs the same on the trace as the original, on memory the map knows;
 moving it back gives the original bytes; every kind of reference has a test
 that planting a miss fails.
 
-Step 1 below is now M5a, and is done before M5b and M5c. M6 also takes a
+**Built (2026-12-16) for the 65816:** steps 2 to 5 below, step 6 by the
+patcher's own checks (all or nothing, places in the receipt, a later map
+checked against what was moved), and step 7 on the made-up game of
+`tests/glorp/snes/move_test.py`. MIPS moves are not built. Step 1 below is
+now M5a, and is done before M5b and M5c. M6 also takes a
 range copy into another image, data moved with its pointers, and a region
 named as another processor's (transplant-needs.md, 9 to 11).
 
@@ -237,18 +241,21 @@ Read first in design.md: "Three levels of injection", "Addresses are
 logical, not file offsets", "The one address type", "Jumps whose target is
 not in the instruction" and "Occupancy: touched, free, unknown".
 
-### To settle before code (all proposed)
+### Settled before code
 
-| Question | Suggestion |
+**Decided (2026-12-16, delegated by the author, who adopted these as
+proposed).**
+
+| Question | Answer |
 |---|---|
-| What is moved first? | **Decided (2026-12-16, by the author):** the body, with a jump left at the old entry (the chaining level). It works with fixed entries, and an unseen reference to the entry still arrives. Entries themselves move after that |
+| What is moved first? | The body, with a jump left at the old entry (the chaining level). It works with fixed entries, and an unseen reference to the entry still arrives. Entries themselves move after that |
 | What is at the old place? | That jump, then the stopping fill. Once an entry itself moves, only the fill, so that a miss is loud |
 | Where may it go? | Only free space of the grade the patch takes. Growing images and handing out banks are a separate, later piece |
 | How are pointers in data known? | By the map, with a new `pointer` annotation giving width and bank. A scan may report candidates and never rewrites one |
-| What of a candidate nobody confirmed? | Refuse, with a per-patch acceptance like `accept_possible_jumps`, counted in the receipt |
-| What does a person write? | A patch naming the function, and at most the space. Glorp finds the references. That is "identify it once" |
-| Interrupts? | Open in plan-review.md, due at M6: who may clobber what, and re-entry |
-| The verifier? | Agree on its eight rules, due at M6. Rules 5 and 7 carry most of the weight here |
+| What of a candidate nobody confirmed? | Refused, with a per-patch acceptance like `accept_possible_jumps`, counted in the receipt |
+| What does a person write? | A patch naming the function, and at most the space. Glorp finds the references |
+| Interrupts? | Nothing, for builds into files: vectors are fixed entries and nothing is running. Who may clobber what is for live moves, which are not built |
+| The verifier? | As written in intermediate-language.md |
 
 ### The work, in order (proposed)
 

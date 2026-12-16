@@ -12,6 +12,7 @@ from collections.abc import (
     Mapping,
 )
 from typing import (
+    Any,
     NamedTuple,
     Optional,
     TypedDict,
@@ -36,9 +37,11 @@ from glorp.contract import (
     InstructionSet,
     Read,
 )
+from glorp.isa.w65816 import relocate
 from glorp.lexparse.ast import ASTInstruction
 from glorp.project import (
     Copied,
+    Moving,
     Patch,
     Project,
 )
@@ -63,7 +66,33 @@ COPIED:str = "copy"
 The kind of a write that copies a range from an image.
 """
 
-GUARDED:tuple[str, ...] = (FUNCTION, SITE)
+MOVED:str = "moved"
+"""
+The kind of a write over where a body was: a jump to it, then fill.
+"""
+
+ENTRY_MOVED:str = "entry moved"
+"""
+The kind of a write over where a body and its entry were: only fill.
+"""
+
+PLACED:str = "placed"
+"""
+The kind of a write of a moved body at its new place.
+"""
+
+REPOINTED:str = "repointed"
+"""
+The kind of a write of a reference to what moved, written again.
+"""
+
+STAY_IN_BANK:frozenset[str] = frozenset(("rts", "phk"))
+"""
+What ties code to its program bank: a return that keeps the bank, and the
+push of the bank.
+"""
+
+GUARDED:tuple[str, ...] = (FUNCTION, SITE, MOVED, ENTRY_MOVED)
 """
 The kinds of write whose middle nothing may jump into.
 """
@@ -162,6 +191,8 @@ class Step(TypedDict):
         outcome: applied, unchanged or skipped
         grade: the weakest free space its code was given, or None
         possible_jumps: how many of what may be jumps it accepted
+        possible_pointers: how many numbers that may name what it moved
+                           it accepted
     """
 
     patch:str
@@ -169,6 +200,7 @@ class Step(TypedDict):
     outcome:str
     grade:str|None
     possible_jumps:int
+    possible_pointers:int
 
 
 class State:
@@ -340,6 +372,7 @@ class Patcher:
         self._readers:dict[Word, set[int]] = {}
         self._checked:set[int] = set()
         self._accepted:set[tuple[Address, Address]] = set()
+        self._pointers_accepted:int = 0
 
         # Known code is followed on the bytes as they are, again after any
         # write.
@@ -441,6 +474,7 @@ class Patcher:
         grade:str|None = None
         when:bool|None = condition.holds(patch["when"], condition.unknown)
         self._accepted = set()
+        self._pointers_accepted = 0
 
         if (when is None):
             raise ValueError(
@@ -453,6 +487,12 @@ class Patcher:
                 outcome = self._apply_site(patch, patch["site"])
             elif (patch["copied"] is not None):
                 outcome = self._apply_copy(patch, patch["copied"])
+            elif (patch["moving"] is not None):
+                outcome, grade = self._apply_move(
+                    patch,
+                    patch["function"],
+                    patch["moving"],
+                )
             elif (patch["variable"] is not None):
                 outcome = self._set_variable(patch, patch["variable"])
             else:
@@ -468,6 +508,7 @@ class Patcher:
             outcome=outcome,
             grade=grade,
             possible_jumps=len(self._accepted),
+            possible_pointers=self._pointers_accepted,
         ))
 
     def _set_variable(self, patch:Patch, variable:values.Variable) -> str:
@@ -652,6 +693,789 @@ class Patcher:
             ret = self._write(record, data)
 
         return ret
+
+    def _apply_move(
+        self,
+        patch:Patch,
+        function:entries.Function,
+        moving:Moving,
+    ) -> tuple[str, str|None]:
+        """
+        Move a function's body into free space, and leave a jump to it at
+        the old entry, or move its entry too and point every known
+        reference at the new one.
+
+        Every byte of the body is a known instruction or data the map
+        says. Instructions keep their lengths, so each is the same
+        distance on, and what each names is written again for the new
+        place.
+
+        Args:
+            patch: the patch
+            function: what it moves
+            moving: where to, and whether the entry goes
+
+        Returns:
+            what became of it, and the grade of the space it was given
+
+        Raises:
+            ValueError: when it cannot be moved: something enters its
+                        middle, something in it cannot be bound from the
+                        new place, a number may name it and is not
+                        accepted, or there is no room
+        """
+        extent:AddressRange = function["found"]
+        title:str = self._titled(patch)
+        outcome:str = UNCHANGED
+        grade:str|None = None
+        is_done:bool = False
+
+        # Done in this output already, what was there is not there now.
+        for other in self._state.written:
+            if (
+                (other["kind"] in (MOVED, ENTRY_MOVED, PLACED)) and
+                (other["patch"] == title)
+            ):
+                is_done = True
+
+        if (not is_done):
+            pieces:list[tuple[Address, int, Any]] = self._pieces_of(function)
+
+            # A copy leaves the original as it is, entered as it was.
+            if (not moving["keeps"]):
+                self._check_moved_whole(function, moving["entry"])
+
+            planned:tuple[AddressRange, bytes, list[int]] = self._moved_to(
+                patch,
+                function,
+                pieces,
+                moving,
+            )
+            new_span, code, maybe = planned
+
+            if ((len(maybe) > 0) and (not moving["accepts_pointers"])):
+                shown:list[str] = []
+
+                for number in maybe:
+                    shown.append(f"{number:#x}")
+
+                raise ValueError(
+                    f"{function['name']} has numbers that may be addresses " +
+                    f"in it ({', '.join(shown)}), which a move would not " +
+                    "follow. If none is, say accept_possible_pointers: true"
+                )
+
+            self._pointers_accepted = len(maybe)
+            self._write_checked(title, PLACED, new_span, code)
+
+            if (not moving["keeps"]):
+                self._leave_behind(title, function, new_span, moving["entry"])
+                self._repoint_tables(
+                    title,
+                    function,
+                    new_span,
+                    moving["entry"],
+                )
+
+            if (moving["entry"]):
+                self._repoint_callers(title, extent, new_span)
+
+            outcome = APPLIED
+            used:free_space.Grade|None = free_space.weakest_used(
+                self._project.free,
+                new_span,
+                patch["needs"],
+            )
+
+            if (used is not None):
+                grade = used.name.lower()
+
+        ret:tuple[str, str|None] = (outcome, grade)
+
+        return ret
+
+    def _pieces_of(
+        self,
+        function:entries.Function,
+    ) -> list[tuple[Address, int, Any]]:
+        """
+        Split a function into its known instructions and its data.
+
+        Args:
+            function: the function
+
+        Returns:
+            each piece's place, length, and decoding state, which is None
+            for data
+
+        Raises:
+            ValueError: when a byte is neither
+        """
+        graph:jumps.KnownCode = self._known_code()
+        starts:frozenset[Address] = graph.starts()
+        extent:AddressRange = function["found"]
+        data:list[AddressRange] = []
+        ret:list[tuple[Address, int, Any]] = []
+        here:Address = extent.start
+
+        for annotation in self._project.annotations:
+            if (annotation["kind"] in jumps.DATA_KINDS):
+                data.append(annotation["span"])
+
+        while (here.offset < extent.end):
+            state:Any = None
+            length:int = 0
+
+            for span in data:
+                if (span.contains(here)):
+                    length = min(span.end, extent.end) - here.offset
+
+            if ((length == 0) and (here in starts)):
+                state = graph.state_at(here)
+                length = self._length_at(here, state)
+
+            if (length == 0):
+                raise ValueError(
+                    f"{here}, in {function['name']}, is neither a known " +
+                    "instruction nor data the map says, so it cannot be " +
+                    "moved. Say what is there (inline_data, or an " +
+                    "entry_state that reaches it)"
+                )
+
+            if (here.offset + length > extent.end):
+                raise ValueError(
+                    f"the instruction at {here} runs past the end of " +
+                    function["name"]
+                )
+
+            ret.append((here, length, state))
+            here = here.plus(length)
+
+        return ret
+
+    def _length_at(self, here:Address, state:Any) -> int:
+        """
+        Say how long the instruction at a place is.
+
+        Args:
+            here: where
+            state: what is known there
+
+        Returns:
+            its length
+
+        Raises:
+            LookupError: when it cannot be read
+        """
+        held:bytes|None = self._current.read(
+            AddressRange(here, here.offset + self._isa.longest),
+        )
+
+        # Near an end of what is loaded, less may be there.
+        if (held is None):
+            held = self._current.read(AddressRange(here, here.offset + 1))
+
+        if (held is None):
+            raise LookupError(f"{here} cannot be read")
+
+        ret:int = self._isa.decode(held, here, state, lambda _: None)[1]
+
+        return ret
+
+    def _check_moved_whole(
+        self,
+        function:entries.Function,
+        is_entry:bool,
+    ) -> None:
+        """
+        Refuse to move what is entered anywhere but its entry, or whose
+        entry a vector names when the entry is to move.
+
+        Args:
+            function: the function
+            is_entry: whether its entry moves
+
+        Raises:
+            ValueError: when something enters it so
+        """
+        extent:AddressRange = function["found"]
+        tables:set[Address] = set()
+
+        for source, target in self._known_code().references():
+            if (
+                (extent.contains(target)) and
+                (target != extent.start) and
+                (not extent.contains(source))
+            ):
+                raise ValueError(
+                    f"what is at {source} jumps to {target}, inside " +
+                    f"{function['name']}, so only its whole can move. " +
+                    "Moving entries in the middle is not built"
+                )
+
+        for address, where in self._entry_points():
+            is_own:bool = self._is_own_entry(address, function, where)
+            is_start:bool = (address == extent.start)
+
+            if (
+                (extent.contains(address)) and
+                (not is_own) and
+                ((not is_start) or (is_entry))
+            ):
+                raise ValueError(
+                    f"{where} enters {function['name']} at {address}, so " +
+                    "that place cannot become fill"
+                )
+
+        for table in self._project.annotations:
+            if (
+                (table["kind"] in ("jump_table", "pointer")) and
+                (table["owner"] != function["symbol"])
+            ):
+                held:bytes|None = self._current.read(table["span"])
+
+                if (held is None):
+                    raise LookupError(f"{table['where']} cannot be read")
+
+                for target in self._pointed_at(
+                    held,
+                    table["span"].start.bank,
+                ):
+                    is_middle:bool = (
+                        (extent.contains(target)) and
+                        (target != extent.start)
+                    )
+
+                    if (is_middle):
+                        tables.add(target)
+
+                if (len(tables) > 0):
+                    raise ValueError(
+                        f"{table['where']} points inside " +
+                        f"{function['name']} and is not its own, so only " +
+                        "what owns it can move with it"
+                    )
+
+    def _is_own_entry(
+        self,
+        address:Address,
+        function:entries.Function,
+        where:str,
+    ) -> bool:
+        """
+        Say whether an entry point is the function's own, from the map.
+
+        Args:
+            address: the entry point
+            function: the function
+            where: what says it is entered
+
+        Returns:
+            True when it is the function's own entry, which may move
+        """
+        ret:bool = (
+            (address == function["found"].start) and
+            (where == function["where"])
+        )
+
+        return ret
+
+    def _moved_to(
+        self,
+        patch:Patch,
+        function:entries.Function,
+        pieces:list[tuple[Address, int, Any]],
+        moving:Moving,
+    ) -> tuple[AddressRange, bytes, list[int]]:
+        """
+        Choose where a body goes, and write it for that place.
+
+        Args:
+            patch: the patch
+            function: the function
+            pieces: its instructions and data
+            moving: where it is asked to go
+
+        Returns:
+            the new range, the body's bytes there, and the numbers that
+            only may name it
+
+        Raises:
+            ValueError: when no place will do, saying why the last did not
+        """
+        extent:AddressRange = function["found"]
+        places:list[Address] = self._places_for(patch, extent, moving)
+        problem:str = (
+            f"there is no free space for {function['name']}'s " +
+            f"{extent.length} bytes, graded " +
+            f"{patch['needs'].name.lower()} or surer, in its image"
+        )
+        ret:tuple[AddressRange, bytes, list[int]]|None = None
+
+        for start in places:
+            if (ret is None):
+                span:AddressRange = AddressRange(
+                    start,
+                    start.offset + extent.length,
+                )
+
+                # A place that will not do is the reason, if none will.
+                try:
+                    self._check_room_at(patch, span)
+                    code, maybe = self._body_at(function, pieces, span)
+                    ret = (span, code, maybe)
+                except ValueError as error:
+                    problem = str(error)
+
+        if (ret is None):
+            raise ValueError(problem)
+
+        return ret
+
+    def _places_for(
+        self,
+        patch:Patch,
+        extent:AddressRange,
+        moving:Moving,
+    ) -> list[Address]:
+        """
+        List where a body may go: where it is asked, or the starts of free
+        space in its image and after what is written there, its own bank
+        first.
+
+        Args:
+            patch: the patch
+            extent: where the body is
+            moving: where it is asked to go
+
+        Returns:
+            the places to try, in order
+        """
+        ret:list[Address] = []
+
+        if (moving["to"] is not None):
+            ret.append(moving["to"])
+        else:
+            found:list[tuple[bool, int, Address]] = []
+
+            for stretch in self._project.free:
+                span:AddressRange = stretch["span"]
+
+                if (
+                    (span.start.bank == extent.start.bank) and
+                    (span.start.space == extent.start.space) and
+                    (stretch["grade"] >= patch["needs"])
+                ):
+                    starts:list[Address] = [span.start]
+
+                    for written in self._state.written:
+                        after:Address = written["span"].start.plus(
+                            written["span"].length,
+                        )
+
+                        if (span.contains(after)):
+                            starts.append(after)
+
+                    for start in starts:
+                        is_other:bool = (
+                            (start.offset >> 16) != (extent.start.offset >> 16)
+                        )
+                        found.append((is_other, start.offset, start))
+
+            found.sort(key=lambda each: (each[0], each[1]))
+
+            for _, _, start in found:
+                ret.append(start)
+
+        return ret
+
+    def _check_room_at(self, patch:Patch, span:AddressRange) -> None:
+        """
+        Refuse a place that is not all free, or is written already.
+
+        Args:
+            patch: the patch
+            span: the place
+
+        Raises:
+            ValueError: when it is not room
+        """
+        room:int = free_space.room_after(
+            self._project.free,
+            span.start,
+            patch["needs"],
+        )
+
+        if (room < span.length):
+            raise ValueError(
+                f"{span} is not all free, graded " +
+                f"{patch['needs'].name.lower()} or surer"
+            )
+
+        if ((span.start.offset >> 16) != ((span.end - 1) >> 16)):
+            raise ValueError(f"{span} crosses a bank, and code cannot")
+
+        place:image.Place = self._place_of(span)
+
+        for other in self._state.written:
+            if (image.overlaps(place, other["place"])):
+                raise ValueError(f"{span} is written by {other['patch']}")
+
+    def _body_at(
+        self,
+        function:entries.Function,
+        pieces:list[tuple[Address, int, Any]],
+        span:AddressRange,
+    ) -> tuple[bytes, list[int]]:
+        """
+        Write a body again for a new place.
+
+        Args:
+            function: the function
+            pieces: its instructions and data
+            span: where it goes
+
+        Returns:
+            its bytes there, and the numbers that only may name it
+
+        Raises:
+            ValueError: when something in it cannot be bound from there
+        """
+        extent:AddressRange = function["found"]
+        shift:int = span.start.offset - extent.start.offset
+        is_other_bank:bool = (
+            (span.start.offset >> 16) != (extent.start.offset >> 16)
+        )
+        place:relocate.Place = functools.partial(
+            self._project.platform.place,
+            bank=extent.start.bank,
+        )
+        code:bytearray = bytearray()
+        maybe:list[int] = []
+
+        def moved(number:int) -> int|None:
+            """
+            Say where a place in the body went.
+
+            Args:
+                number: the place, on the bus
+
+            Returns:
+                its new place, or None when it is not in the body
+            """
+            ret:int|None = None
+
+            if ((number >= extent.start.offset) and (number < extent.end)):
+                ret = number + shift
+
+            return ret
+
+        for here, length, state in pieces:
+            held:bytes|None = self._current.read(
+                AddressRange(here, here.offset + length),
+            )
+
+            if (held is None):
+                raise LookupError(f"{here} cannot be read")
+
+            if (state is None):
+                code.extend(held)
+            else:
+                definition:Any = self._isa.registry.find(held[0])
+
+                if ((is_other_bank) and (definition.mnemonic in STAY_IN_BANK)):
+                    raise ValueError(
+                        f"{function['name']} has {definition.mnemonic} at " +
+                        f"{here}, which is about its own bank, so it moves " +
+                        "only inside that bank"
+                    )
+
+                relocated:relocate.Relocated = relocate.relocated(
+                    definition,
+                    held[1:],
+                    here.offset,
+                    here.offset + shift,
+                    state,
+                    moved,
+                    place,
+                )
+                code.append(held[0])
+                code.extend(relocated.operand)
+                maybe.extend(relocated.candidates)
+
+        self._move_own_tables(function, code, moved)
+        ret:tuple[bytes, list[int]] = (bytes(code), maybe)
+
+        return ret
+
+    def _move_own_tables(
+        self,
+        function:entries.Function,
+        code:bytearray,
+        moved:relocate.Moved,
+    ) -> None:
+        """
+        Point the jump tables inside a body at where its code went.
+
+        Args:
+            function: the function
+            code: its bytes at the new place, which are changed
+            moved: where each place in it went
+        """
+        extent:AddressRange = function["found"]
+        width:int = self._project.platform.pointer_bytes
+
+        for table in self._project.annotations:
+            span:AddressRange = table["span"]
+
+            if (
+                (table["kind"] == "jump_table") and
+                (extent.contains(span.start))
+            ):
+                first:int = span.start.offset - extent.start.offset
+
+                for start in range(first, first + span.length, width):
+                    number:int = int.from_bytes(
+                        code[start:start + width],
+                        self._isa.byte_order,
+                    )
+                    goes:int|None = moved(
+                        self._project.platform.place(
+                            number,
+                            extent.start.bank,
+                        )
+                    )
+
+                    if (goes is not None):
+                        code[start:start + width] = goes.to_bytes(
+                            width,
+                            self._isa.byte_order,
+                        )
+
+    def _write_checked(
+        self,
+        title:str,
+        kind:str,
+        span:AddressRange,
+        code:bytes,
+    ) -> None:
+        """
+        Write bytes that no other patch wrote.
+
+        Args:
+            title: the patch
+            kind: what kind of write it is
+            span: where
+            code: the bytes
+        """
+        record:Written = Written(
+            patch=title,
+            kind=kind,
+            span=span,
+            place=self._place_of(span),
+            runs=[span],
+            entered=[],
+            was=[span],
+            starts=[],
+        )
+
+        self._check_unwritten(record)
+        self._write(record, code)
+
+    def _leave_behind(
+        self,
+        title:str,
+        function:entries.Function,
+        new_span:AddressRange,
+        is_entry:bool,
+    ) -> None:
+        """
+        Fill where a body was, after a jump to where it went unless its
+        entry went too.
+
+        Args:
+            title: the patch
+            function: the function
+            new_span: where it went
+            is_entry: whether its entry went
+
+        Raises:
+            ValueError: when the jump does not fit
+        """
+        extent:AddressRange = function["found"]
+        jump:bytes = b""
+        kind:str = ENTRY_MOVED
+
+        if (not is_entry):
+            kind = MOVED
+            jump = self._jump_to(extent.start, new_span.start)
+
+            if (len(jump) > extent.length):
+                raise ValueError(
+                    f"{function['name']} is {extent.length} bytes, too " +
+                    f"short for the {len(jump)} byte jump to where it went"
+                )
+
+        code:bytes = jump + self._isa.fill(extent.length - len(jump))
+        self._write_checked(title, kind, extent, code)
+
+    def _jump_to(self, here:Address, target:Address) -> bytes:
+        """
+        Make a jump from one place to another: in its bank if it can be.
+
+        Args:
+            here: where the jump is
+            target: where it goes
+
+        Returns:
+            its bytes
+        """
+        ret:bytes = b""
+
+        if ((here.offset >> 16) == (target.offset >> 16)):
+            ret = bytes((self._isa.registry.named("jmp", "absolute").opcode,))
+            ret += (target.offset & 0xFFFF).to_bytes(2, "little")
+        else:
+            ret = bytes((self._isa.registry.named("jml", "long").opcode,))
+            ret += target.offset.to_bytes(3, "little")
+
+        return ret
+
+    def _repoint_tables(
+        self,
+        title:str,
+        function:entries.Function,
+        new_span:AddressRange,
+        is_entry:bool,
+    ) -> None:
+        """
+        Point the tables outside a body that it owns at where it went, and
+        every table at its new entry, when that moved.
+
+        Args:
+            title: the patch
+            function: the function
+            new_span: where it went
+            is_entry: whether its entry went
+        """
+        extent:AddressRange = function["found"]
+        width:int = self._project.platform.pointer_bytes
+        shift:int = new_span.start.offset - extent.start.offset
+
+        for table in self._project.annotations:
+            span:AddressRange = table["span"]
+            is_own:bool = (table["owner"] == function["symbol"])
+
+            if (
+                (table["kind"] in ("jump_table", "pointer")) and
+                ((is_own) or (is_entry)) and
+                (not extent.contains(span.start))
+            ):
+                held:bytes|None = self._current.read(span)
+
+                if (held is None):
+                    raise LookupError(f"{table['where']} cannot be read")
+
+                code:bytearray = bytearray(held)
+
+                for start, target in enumerate(
+                    self._pointed_at(held, span.start.bank),
+                ):
+                    is_moved:bool = (
+                        ((is_own) and (extent.contains(target))) or
+                        (target == extent.start)
+                    )
+
+                    if (is_moved):
+                        at:int = start * width
+                        code[at:at + width] = (
+                            target.offset + shift
+                        ).to_bytes(width, self._isa.byte_order)
+
+                if (bytes(code) != held):
+                    self._write_checked(title, REPOINTED, span, bytes(code))
+
+    def _repoint_callers(
+        self,
+        title:str,
+        extent:AddressRange,
+        new_span:AddressRange,
+    ) -> None:
+        """
+        Write every known jump and call to an entry again, to where it went.
+
+        Args:
+            title: the patch
+            extent: where the body was
+            new_span: where it went
+
+        Raises:
+            ValueError: when a caller cannot reach the new entry
+        """
+        graph:jumps.KnownCode = self._known_code()
+        shift:int = new_span.start.offset - extent.start.offset
+        place:relocate.Place = functools.partial(
+            self._project.platform.place,
+            bank=extent.start.bank,
+        )
+
+        def moved(number:int) -> int|None:
+            """
+            Say where the entry went.
+
+            Args:
+                number: a place, on the bus
+
+            Returns:
+                the new entry for the old, else None
+            """
+            ret:int|None = None
+
+            if (number == extent.start.offset):
+                ret = number + shift
+
+            return ret
+
+        callers:list[Address] = []
+
+        for source, target in graph.references():
+            if ((target == extent.start) and (not extent.contains(source))):
+                callers.append(source)
+
+        for source in callers:
+            state:Any = graph.state_at(source)
+            length:int = self._length_at(source, state)
+            span:AddressRange = AddressRange(source, source.offset + length)
+            held:bytes|None = self._current.read(span)
+
+            if (held is None):
+                raise LookupError(f"{source} cannot be read")
+
+            definition:Any = self._isa.registry.find(held[0])
+
+            # It names the entry where it is, and does not move.
+            try:
+                relocated:relocate.Relocated = relocate.relocated(
+                    definition,
+                    held[1:],
+                    source.offset,
+                    source.offset,
+                    state,
+                    moved,
+                    place,
+                )
+            except ValueError as error:
+                raise ValueError(
+                    f"{definition.mnemonic} at {source} cannot reach the " +
+                    f"new entry: {error}"
+                ) from error
+
+            self._write_checked(
+                title,
+                REPOINTED,
+                span,
+                bytes((held[0],)) + relocated.operand,
+            )
 
     def _returns_at(self, address:Address) -> str|None:
         """
@@ -892,7 +1716,7 @@ class Patcher:
                 if (ret is None):
                     ret = []
 
-                for target in self._pointed_at(held):
+                for target in self._pointed_at(held, table["span"].start.bank):
                     if (extent.contains(target)):
                         ret.append(target)
 
@@ -1146,6 +1970,22 @@ class Patcher:
                 if (written["kind"] in GUARDED):
                     self._check_known_jumps(written)
 
+        # Where an entry moved away, nothing known may still arrive.
+        for written in self._state.written:
+            if (written["kind"] == ENTRY_MOVED):
+                for source, target in self._known_code().references():
+                    if (
+                        (target == written["span"].start) and
+                        (not self._is_data(source))
+                    ):
+                        raise ValueError(
+                            f"what is at {source} still goes to {target}, " +
+                            f"the entry {written['patch']} moved away. A " +
+                            "body that names the function is built before " +
+                            "the move is known: move the entry in a later " +
+                            "project, or move only the body"
+                        )
+
     def _check_tables_into(self, written:Written) -> None:
         """
         Refuse a jump table that points into the middle of what is replaced.
@@ -1172,7 +2012,7 @@ class Patcher:
                         f"into what {written['patch']} replaced"
                     )
 
-                for target in self._pointed_at(held):
+                for target in self._pointed_at(held, table["span"].start.bank):
                     if (_is_inside(target, written["span"])):
                         raise ValueError(
                             f"{table['where']} points to {target}, inside " +
@@ -1306,16 +2146,19 @@ class Patcher:
 
                 # One that cannot be read is refused where it would matter.
                 if (held is not None):
-                    ret.update(self._pointed_at(held))
+                    ret.update(
+                        self._pointed_at(held, table["span"].start.bank)
+                    )
 
         return ret
 
-    def _pointed_at(self, held:bytes) -> list[Address]:
+    def _pointed_at(self, held:bytes, bank:str|None) -> list[Address]:
         """
         Read a jump table's bytes as addresses.
 
         Args:
             held: the bytes
+            bank: the bank (the image) the table is in, whose code it names
 
         Returns:
             each address
@@ -1328,7 +2171,7 @@ class Patcher:
                 held[start:start + width],
                 self._isa.byte_order,
             )
-            ret.append(self._project.platform.address(number))
+            ret.append(self._project.platform.address(number, bank=bank))
 
         return ret
 
@@ -1432,7 +2275,7 @@ class Patcher:
                         "into what is being replaced"
                     )
 
-                for target in self._pointed_at(held):
+                for target in self._pointed_at(held, table["span"].start.bank):
                     ret.append((target, table["where"]))
 
         return ret
@@ -1691,7 +2534,7 @@ class Patcher:
         ret:bool = False
 
         for annotation in self._project.annotations:
-            if (annotation["kind"] in ("inline_data", "jump_table")):
+            if (annotation["kind"] in jumps.DATA_KINDS):
                 if (annotation["span"].contains(address)):
                     ret = True
 

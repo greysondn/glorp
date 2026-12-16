@@ -179,6 +179,9 @@ class Build:
                 if (step["possible_jumps"] == 0):
                     del kept["possible_jumps"]
 
+                if (step["possible_pointers"] == 0):
+                    del kept["possible_pointers"]
+
                 steps.append(kept)
 
         stream:io.BytesIO = io.BytesIO()
@@ -513,6 +516,10 @@ def _take_history(receipt:dict[Any, Any], state:patcher.State) -> None:
                 step.get("possible_jumps", 0),
                 f"{where}, possible_jumps",
             ),
+            possible_pointers=fields.number(
+                step.get("possible_pointers", 0),
+                f"{where}, possible_pointers",
+            ),
         ))
 
 def _range_out(span:AddressRange) -> list[Any]:
@@ -623,6 +630,10 @@ def _written_in(block:dict[Any, Any]) -> patcher.Written:
         patcher.FUNCTION,
         patcher.SITE,
         patcher.COPIED,
+        patcher.MOVED,
+        patcher.ENTRY_MOVED,
+        patcher.PLACED,
+        patcher.REPOINTED,
     )):
         raise ValueError(f"{where}: {kind!r} is no kind of write")
 

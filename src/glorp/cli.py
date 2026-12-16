@@ -435,6 +435,12 @@ def _print_step(step:patcher.Step) -> None:
         # It had none to accept.
         pass
 
+    if (step["possible_pointers"] > 0):
+        note += (
+            f", accepting {step['possible_pointers']} number(s) that may " +
+            "point into what moved"
+        )
+
     print(f"{step['outcome']}: {step['patch']} ({step['release']}){note}")
 
 def _add_apply(commands:argparse._SubParsersAction) -> None:

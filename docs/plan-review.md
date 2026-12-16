@@ -12,14 +12,11 @@ delete it here. When this page is empty, delete the page.
 |---|---|---|
 | Over what span is timing surplus eaten? | between synchronising points, so fast functions can pay for slow ones | M7 |
 | What is the least length that may have a shared checksum? | none yet. Real functions may not be measured (design.md, 2026-12-16), so decide by argument, or on made-up and `snesai`'s own code. M5c's `copy` refuses one under 0x1000 bytes until this is settled | M3 |
-| Is the proposed verifier right? | as written in [intermediate-language.md](intermediate-language.md); for M3's PS1 bodies the registry, layout and patcher keep 1, 2, 3, 6's hazards and 7. 4 and 5 are nothing on MIPS, and 8 waits for something that writes files to share. On the 65816 widths and banks are refused as each instruction is encoded | M6 |
 
 ## Holes that need design
 
 | Hole | Why it matters | Needed by |
 |---|---|---|
-| Data references | moving code misses pointers held in data, which the graph never sees | M6 |
-| Interrupts | who may clobber what and re-entry. M5 settled only lowering's side: nothing live below the stack pointer, and a handler must not assume the data bank | M6 |
 | Feasibility gate | "can outrun the original" is false for measured double-speed GBC games; load decides | M7 |
 
 ## Where the code differs from the plan
@@ -58,7 +55,7 @@ design.md). Made-up games only.
 | M5a | One graph of known code and references, and the safety bugs | **done** (2026-12-16): the recipe of each of S1 to S7 in the handoff is refused; a fuzz run with several made-up functions that enter each other, and writes into code, finds no jump that was let through; the gate refuses a made-up access nobody accounted for, and an account with no access |
 | M5b | `site` | **done** (2026-12-16): each of the ten kinds of change works on made-up code, on the trace, and each is refused when the expected instruction is not there or a known entry lands in it |
 | M5c | Images | **done** (2026-12-16): a made-up LoROM source and a made-up HiROM target are named in one project with their addresses told apart; a bank is copied from one to the other and checked; the result comes out as runs; the build is run from Python, with values and imported names, several times over one analysis |
-| M6 | Repoint | a function moved in a made-up game runs the same on the trace as the original, on memory the map knows; moving it back gives the original bytes; every kind of reference has a test that planting a miss fails |
+| M6 | Repoint | **done** (2026-12-16) for the 65816: a function moved in a made-up game runs the same on the trace as the original, on memory the map knows; moving it back gives the original bytes; every kind of reference has a test that planting a miss fails |
 | M6b | Transplant | a made-up source cartridge and made-up site lists, shaped like `snesai`'s (banks copied into a HiROM target, a bank renumbered, sites of all ten kinds, a sound program region, a stage in a new bank with its pointers), give the runs worked out for them by hand, and the gate refuses a planted access the lists miss |
 | M6c | SPC700, and `snesai`'s code in the intermediate form | glorp assembles `snesai`'s loader stub and sound drivers, rewritten in the intermediate form, with no asar, and what it builds matches asar's build of the originals or differs only in ways that are explained |
 | M7 | Translation and sound, 6502 and then SM83 | made-up 6502 and SM83 programs, translated, run the same on a trace of their own processor and on the 65816 trace, and each translation rule matches a model of the source processor from many starting states |

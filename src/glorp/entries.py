@@ -99,6 +99,7 @@ ANNOTATION_KEYS:dict[str, tuple[str, ...]] = {
     "inner_entry": ("name", "namespace", "symbol"),
     "jump_table":  ("count", "entry_size", "owner"),
     "no_return":   (),
+    "pointer":     ("length",),
     "register":    ("device",),
     "timing":      ("checkpoints", "original_cycles"),
     "watched":     ("label", "length"),
@@ -129,6 +130,7 @@ class Function(TypedDict):
         fixed_entry: whether its entry must stay put
         action: use, copy or replace
         body: the body that replaces it, in source's dots, or None
+        copy_to: where a copy of it goes, or None
         args: its arguments as written, or None if it does not say
         returns: what it gives back as written, or None if it does not say
         convention: its calling convention, or None for the usual one
@@ -141,6 +143,7 @@ class Function(TypedDict):
     fixed_entry:bool
     action:str
     body:str|None
+    copy_to:Address|None
     args:list[Any]|None
     returns:Any
     convention:str|None
@@ -375,7 +378,7 @@ class Reader:
             if ("fixed_entry" in block):
                 fixed_entry = fields.flag(block["fixed_entry"], where)
 
-            action, body = _action(block, where)
+            action, body, copy_to = _action(block, where)
 
             if ((action != "use") and (found is None)):
                 raise ValueError(
@@ -389,6 +392,7 @@ class Reader:
                 fixed_entry=fixed_entry,
                 action=action,
                 body=body,
+                copy_to=self._copied_to(copy_to, found),
                 args=listed,
                 returns=block.get("returns"),
                 convention=convention,
@@ -639,6 +643,28 @@ class Reader:
 
         return ret
 
+    def _copied_to(
+        self,
+        number:int|None,
+        found:AddressRange|None,
+    ) -> Address|None:
+        """
+        Place where a copy of a function goes, in its own image.
+
+        Args:
+            number: where, as written, or None
+            found: where the function is
+
+        Returns:
+            the place, or None
+        """
+        ret:Address|None = None
+
+        if ((number is not None) and (found is not None)):
+            ret = self._platform.address(number, bank=found.start.bank)
+
+        return ret
+
     def _annotated_length(
         self,
         block:dict[Any, Any],
@@ -680,6 +706,18 @@ class Reader:
             )
         elif (kind in ("inline_data", "watched")):
             ret = fields.number(fields.needed(block, "length", where), where)
+        elif (kind == "pointer"):
+            ret = self._platform.pointer_bytes
+
+            if ("length" in block):
+                ret = fields.number(block["length"], where)
+
+            if (ret != self._platform.pointer_bytes):
+                raise NotImplementedError(
+                    f"{where}: only pointers of " +
+                    f"{self._platform.pointer_bytes} bytes, the whole " +
+                    "address, can be read yet"
+                )
         else:
             ret = 1
 
@@ -802,7 +840,10 @@ def _guards(block:dict[Any, Any], where:str) -> list[dict[Any, Any]]:
 
     return ret
 
-def _action(block:dict[Any, Any], where:str) -> tuple[str, str|None]:
+def _action(
+    block:dict[Any, Any],
+    where:str,
+) -> tuple[str, str|None, int|None]:
     """
     Take a function's action.
 
@@ -811,18 +852,20 @@ def _action(block:dict[Any, Any], where:str) -> tuple[str, str|None]:
         where: where it was written
 
     Returns:
-        the action, and the body if it names one
+        the action, the body if it names one, and where a copy goes if it
+        says
 
     Raises:
         ValueError: when it is not one of the three
     """
     action:str = "use"
     body:str|None = None
+    to:int|None = None
 
     if (block.get("action") is not None):
         place:str = f"{where}, action"
         held:dict[Any, Any] = fields.mapping(block["action"], place)
-        fields.known_keys(held, ("body", "type"), place)
+        fields.known_keys(held, ("body", "to", "type"), place)
         action = fields.text(fields.needed(held, "type", place), place)
 
         if (action not in ACTIONS):
@@ -840,6 +883,11 @@ def _action(block:dict[Any, Any], where:str) -> tuple[str, str|None]:
         else:
             body = None
 
-    ret:tuple[str, str|None] = (action, body)
+        if ((action == "copy") and ("to" in held)):
+            to = fields.number(held["to"], f"{place}, to")
+        elif ("to" in held):
+            raise ValueError(f"{place}: only copy takes to")
+
+    ret:tuple[str, str|None, int|None] = (action, body, to)
 
     return ret
