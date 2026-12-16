@@ -1872,7 +1872,7 @@ For now, and each can be added when something needs it:
 - The questions and holes in [plan-review.md](plan-review.md).
 - The least length of data that may have a shared checksum.
 - The parts of [intermediate-language.md](intermediate-language.md) marked
-  proposed, the verifier among them.
+  proposed. The verifier was agreed as written (2026-12-16, delegated).
 - Folding an address-building pair, or noting it. (Leaning: note.)
 - Exactly what the descriptions in the variable map should say; Archipelago
   needs them as much as glorp does.
