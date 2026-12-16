@@ -406,6 +406,22 @@ class InstructionSet:
             "What instructions read and write is not built for MIPS I yet"
         )
 
+    def cycles(self, node:ASTInstruction, state:Any) -> Any:
+        """
+        Say how many cycles an instruction takes. Not built for MIPS I
+        yet.
+
+        Args:
+            node: the instruction
+            state: what reaches it
+
+        Raises:
+            NotImplementedError: always
+        """
+        raise NotImplementedError(
+            "Cycles are not built for MIPS I yet"
+        )
+
     def part_of(self, value:int, part:Part, width:int) -> int:
         """
         Take part of an address, as MIPS I's operands mean it, for data of

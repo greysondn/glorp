@@ -290,6 +290,25 @@ class Reader(Protocol):
         ...
 
 
+    def cycles(
+        self,
+        node:ASTInstruction,
+        state:Any,
+    ) -> tuple[int, int|None]:
+        """
+        Say how many of the processor's cycles an instruction takes, as far
+        as the state reaching it shows. What a cycle costs in time, by the
+        memory it touches, is the platform's.
+
+        Args:
+            node: the instruction
+            state: what reaches it
+
+        Returns:
+            the fewest and the most, the most None where there is no bound
+        """
+        ...
+
 class InstructionSet(Reader, Protocol):
     """
     One processor that is written to as well: lowering, laying out and

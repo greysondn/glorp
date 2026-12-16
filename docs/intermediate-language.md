@@ -268,8 +268,13 @@ encoding, fill and parts of addresses, as layout needs all of reading.
 read or written (the stack aside), and the bytes pushed or pulled, `None`
 where the state does not say. The 65816's are data
 (`glorp.isa.w65816.effects`). The SPC700 and MIPS I say theirs are not built
-yet. Cycles are not built: on the 65816 they depend on m, x, the direct
-page's alignment and memory speed, so they will be a range from the state.
+yet. `cycles` gives the processor's cycles as a range, the fewest and the
+most (`None` for no bound, as a block move or `wai`), from the state: on
+the 65816 the manual's extras for 16 bit registers, a direct page off a
+page's start, an indexed read across a page, a branch taken and native mode
+are taken where the state says and are the range where it does not
+(`glorp.isa.w65816.cycles`). What a cycle costs in time by the memory it
+touches is the platform's, and is not built.
 
 ## Translating between processors
 
