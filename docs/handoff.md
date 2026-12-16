@@ -229,7 +229,11 @@ game runs the same on the trace as the original, on memory the map knows;
 moving it back gives the original bytes; every kind of reference has a test
 that planting a miss fails.
 
-Step 1 below is now M5a, and is done before M5b and M5c. M6 also takes a
+**Built (2026-12-16) for the 65816:** steps 2 to 5 below, step 6 by the
+patcher's own checks (all or nothing, places in the receipt, a later map
+checked against what was moved), and step 7 on the made-up game of
+`tests/glorp/snes/move_test.py`. MIPS moves are not built. Step 1 below is
+now M5a, and is done before M5b and M5c. M6 also takes a
 range copy into another image, data moved with its pointers, and a region
 named as another processor's (transplant-needs.md, 9 to 11).
 
