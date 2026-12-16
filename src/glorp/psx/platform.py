@@ -155,12 +155,17 @@ class Platform:
 
         return ret
 
-    def entries(self, data:bytes) -> list[tuple[Address, str]]:
+    def entries(
+        self,
+        data:bytes,
+        bank:Optional[str]=None,
+    ) -> list[tuple[Address, str]]:
         """
         Find where an executable's header says it starts.
 
         Args:
             data: all of the file
+            bank: the image's name, or None
 
         Returns:
             its initial program counter, or none when it is no executable
@@ -170,34 +175,47 @@ class Platform:
         if ((data.startswith(MAGIC)) and (len(data) >= HEADER_BYTES)):
             number:int = struct.unpack_from("<I", data, PC_FIELD)[0]
             ret.append((
-                self.address(number),
+                self.address(number, bank=bank),
                 "the PS-X EXE's initial program counter",
             ))
 
         return ret
 
-    def loaded(self, data:bytes) -> list[tuple[int, AddressRange]]:
+    def loaded(
+        self,
+        data:bytes,
+        bank:Optional[str]=None,
+        layout:Optional[str]=None,
+    ) -> list[tuple[int, AddressRange]]:
         """
         Find what a file says about where it loads.
 
         Args:
             data: all of the file
+            bank: the image's name, or None
+            layout: must be None, as the PlayStation has one layout
 
         Returns:
             each run's position in the file and its range, or none when
             the file does not say
 
         Raises:
+            NotImplementedError: when a layout is given
             ValueError: when it is an executable that does not hold up
         """
         ret:list[tuple[int, AddressRange]] = []
+
+        if (layout is not None):
+            raise NotImplementedError(
+                "A made image on the PlayStation is not built"
+            )
 
         if (data.startswith(MAGIC)):
             if (len(data) < HEADER_BYTES):
                 raise ValueError("The PS-X EXE ends inside its header")
 
             load, size = struct.unpack_from("<II", data, LOAD_FIELD)
-            start:Address = self.address(load)
+            start:Address = self.address(load, bank=bank)
             end:int = start.offset + size
 
             if (HEADER_BYTES + size > len(data)):

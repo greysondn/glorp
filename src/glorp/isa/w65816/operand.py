@@ -46,10 +46,11 @@ BUS_END:int = 1 << 24
 One past the last address.
 """
 
-Place = Callable[[int], int]
+Place = Callable[[int, str|None], int]
 """
 Answers the one spelling of a number on the bus, mirrors being the same
-place. It is the machine's to say, as the processor has no mirrors.
+place, given the bank (the image) it is in. It is the machine's to say, as
+the processor has no mirrors.
 """
 
 
@@ -304,7 +305,7 @@ class Reader:
         reached:int|None = self._reached(number)
 
         if (reached is not None):
-            placed:int = self._place(reached)
+            placed:int = self._place(reached, self._address.bank)
             same:bool = True
 
             # A long number is written whole, so a mirror is not the same.
@@ -323,6 +324,22 @@ class Reader:
 
                 if (found is not None):
                     ret = found
+
+        return ret
+
+    def _is_apart(self, first:int, second:int) -> bool:
+        """
+        Tell whether two numbers are two places, in this one's bank.
+
+        Args:
+            first: a number on the bus
+            second: another
+
+        Returns:
+            True when they are not one place
+        """
+        bank:str|None = self._address.bank
+        ret:bool = (self._place(first, bank) != self._place(second, bank))
 
         return ret
 
@@ -427,7 +444,7 @@ class Reader:
 
         reached:int|None = self._reached(ret)
 
-        if (self._place(reached) != self._place(wanted)):
+        if (self._is_apart(reached, wanted)):
             raise ValueError(
                 f"{node.name} is at {wanted:#x}, which is not in the bank " +
                 f"that {self._definition.mnemonic} reaches from here " +
@@ -466,7 +483,7 @@ class Reader:
         reached:int = bank | (target & IN_BANK)
 
         # Part of a bank can be a mirror, whose one spelling is another bank.
-        if (self._place(reached) != self._place(target)):
+        if (self._is_apart(reached, target)):
             raise ValueError(f"A branch cannot leave its bank for {target:#x}")
 
         bits:int = width * BYTE_BITS
