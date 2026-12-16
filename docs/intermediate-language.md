@@ -217,13 +217,18 @@ bytes: it is how an `entry_state` inside a function looks in the text.
 - **An addend** is one number after the name: `game.table + 4`,
   `"wait" - 2`. Part words go round that and nothing else:
   `low(game.table + 4)`. They are never operand kinds.
-- **A string** where a value is wanted is one of the function's own labels.
+- **A string** where a value is wanted is one of the function's own labels,
+  except in a constant and in data of a text format, where it is text.
 - **A statement** that is not an instruction, `label` or `data` is a call.
   A body with nothing in it is a lone `pass`.
 - **Data** is `data("uint", 4, game.table + 8)` for what the user wrote and
   `data("bytes", 0x10, source(0x100, 0x110))` for a range of their copy,
   its end exclusive. The length is bytes in the whole run. Whether values
   fit that format and length is the encoder's check.
+- **Text data** is a format named by its encoding: `data("ascii", 7,
+  "SNESAI", 0)`. Each string is its characters' bytes and each number one
+  byte. A terminator is written, never added. `ascii` is the only encoding
+  so far.
 - **A source range is in its function's own space and bank.** One that is
   not says where, after the numbers: `source(0x100, 0x110, "gb", "5")`.
   (Decided. The parser takes only the two numbers so far.)
@@ -497,9 +502,9 @@ and a name of another module is reached only through an import:
 | Type | Is | When |
 |---|---|---|
 | `u8`, `s8`, `u16`, `s16`, `u32`, `s32` | integers of stated width | built |
-| `bool` | true or false: `True`, `False`; one byte, 0 or 1, where it is kept | M6c |
-| `str` | text. Where it is written into data it says its encoding, ASCII when not said; a terminator is written, never added | M6c |
-| `char` | a `str` of one character, whose byte is its encoding's | M6c |
+| `bool` | true or false: `True`, `False`; one byte, 0 or 1, where it is kept | built for constants: `True` and `False` are 1 and 0 anywhere, as in Python |
+| `str` | text. Where it is written into data it says its encoding, ASCII when not said; a terminator is written, never added | built for constants: it goes only in data of a text format. An untyped constant of text is a `str` |
+| `char` | a `str` of one character, whose byte is its encoding's | built for constants: a `u8` where a number goes |
 | fixed point | a stated width and a stated count of fraction bits | M6c |
 | `f32`, `f64` | for working out constants only: no target has floating point at run time, and a conversion to an integer or fixed type is written | when needed |
 
