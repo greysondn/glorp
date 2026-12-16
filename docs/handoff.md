@@ -427,7 +427,7 @@ so the made-up program is the test)
    game's image and uploading it. Its tables are snesai's generators'
    output, pasted in: porting the generators is for when the sound is
    tuned again. DMC sample playback is not built there.
-7a. Write the transport in glorp: the CPU side that uploads a driver over
+7a. (built 2026-12-16; see data-formats.md) Write the transport in glorp: the CPU side that uploads a driver over
    the IPL and forwards register writes (snesai's `asm/nes/boot.asm` and
    `asm/nes/shims.asm`, not yet translated). Read "What went wrong on the
    way" in snesai's sound notes before changing it.

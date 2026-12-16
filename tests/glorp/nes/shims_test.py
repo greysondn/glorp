@@ -248,7 +248,7 @@ def test_the_nmi_jumps_through_the_programs_vector() -> None:
     """
     trace:Trace = machine()
     trace.poke(0x0810, bytes.fromhex("34c201"))
-    trace.pc = 0x008080
+    trace.pc = built()[1]["nes_nmi"] & 0xFFFF
     trace.run(0x01C234)
 
 @pytest.mark.parametrize("flags", FLAGS)
@@ -492,7 +492,9 @@ def test_reads_by_x_and_of_the_second_pad() -> None:
     ("sta", "absolute", 0x2003, "nes_oamaddr_sta"),
     ("sta", "absolute", 0x2004, None),
     ("lda", "absolute", 0x2007, None),
-    ("sta", "absolute", 0x4017, None),
+    ("sta", "absolute", 0x4017, "nes_joy2_sta"),
+    ("sta", "absolute_x", 0x4000, "nes_sq1_vol_sta_x"),
+    ("lda", "absolute", 0x4015, None),
     ("lda", "absolute_y", 0x4016, None),
     ("inc", "absolute", 0x2000, None),
 ])

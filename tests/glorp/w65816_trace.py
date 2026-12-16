@@ -64,6 +64,7 @@ Each conditional branch, with the flag and what it has to be.
 ON_A:dict[int, tuple[str, str]] = {
     0xA9: ("lda", "immediate"),
     0xA3: ("lda", "stack"),
+    0xB7: ("lda", "direct_indirect_long_y"),
     0xBF: ("lda", "long_x"),
     0xAF: ("lda", "long"),
     0xBD: ("lda", "absolute_x"),
@@ -116,6 +117,7 @@ MEMORY:dict[int, tuple[str, str]] = {
     0x2C: ("bit", "absolute"),
     0x2E: ("rol", "absolute"),
     0x4E: ("lsr", "absolute"),
+    0xCE: ("dec", "absolute"),
     0x8E: ("stx", "absolute"),
     0x3E: ("rol", "absolute_x"),
 }
@@ -518,6 +520,9 @@ class Trace:
                 address = self._fetch(3)
             case "long_x":
                 address = (self._fetch(3) + self.x) & 0xFFFFFF
+            case "direct_indirect_long_y":
+                pointer:int = (self.d + self._fetch(1)) & 0xFFFF
+                address = (self.peek(pointer, 3) + self.y) & 0xFFFFFF
             case "absolute":
                 address = (self.db << 16) | self._fetch(2)
             case _:
@@ -583,6 +588,9 @@ class Trace:
                 value = self.x & mask
             case "inc":
                 value = (held + 1) & mask
+                self._note(value, size)
+            case "dec":
+                value = (held - 1) & mask
                 self._note(value, size)
             case "tsb":
                 self.set_flag(Z, ((held & self.a & mask) == 0))
@@ -837,6 +845,9 @@ class Trace:
                 pass
             case 0xDB:
                 raise Stopped(f"stp at {(self.pc - 1) & 0xFFFFFF:#x}")
+            case 0x40:
+                self.set_status(self.pull(1))
+                self.pc = (self.pc & 0xFF0000) | self.pull(2)
             case 0x60:
                 self.back(False)
             case 0x6B:

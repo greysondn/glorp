@@ -223,7 +223,18 @@ functions:
   from work RAM pages 0-7 is converted into the SNES's OAM, from a copy at
   0x0900-0x09FF. The project puts the program's 8 KB of CHR at 0xC00000
   (`nes_chr`); boot converts it as the SNES draws it, planes to words, in
-  native mode and back. Not yet: the sound registers, the sprite's hit in
+  native mode and back. Sound (step 7a): every sound register's store
+  (and `sta` indexed, and a write to 0x4017) queues its register and value
+  in a ring of 256 at work RAM 0x0A00 and 0x0B00 and turns the SNES's
+  H-IRQ on; the IRQ sends one write when the chip has answered the last,
+  never waits, and turns itself off when the ring is empty (a brk, which
+  the timer's flag tells apart, goes to the program's IRQ). The driver:
+  boot uploads it over the chip's boot ROM protocol from `nes_spc_blocks`
+  at 0xC02000 (rows of source 3 bytes, chip address 2, size 2, ended by a
+  size of 0; zeros upload nothing) and starts it at `nes_spc_entry`
+  (0xC02040). Their writes to the chip are the NES driver's own protocol:
+  register, value, counter. The shims for the registers are written by
+  `tools/make_nes_apu.py`. Not yet: the sprite's hit in
   PPUSTATUS, reads of PPUDATA and writes to OAMDATA, 8 by 16 sprites, and
   the header's checksum. A 32 KB program has no room for the shims there, and a
   program that names its registers in the map, not by number, is not seen

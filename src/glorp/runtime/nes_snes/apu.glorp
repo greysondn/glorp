@@ -1,0 +1,325 @@
+# The shims for the NES's sound registers: each queues the write, the
+# register's number and the value, in a ring that the SNES's IRQ sends
+# on to the sound chip. Written by tools/make_nes_apu.py: change that, not
+# this.
+
+NES_BANK = 0x01
+
+# Each keeps A, X, Y and the flags. The value is in A, or X or Y; it and the
+# register's number go in the ring at the write's index, which then moves on,
+# and the pump is woken.
+@inline
+def forward_sta(register):
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.php()
+    asm.phx()
+    asm.ldx(absolute(nes_apu_write))
+    asm.sta(absolute_x(nes_apu_values))
+    asm.pha()
+    asm.lda(imm8(register))
+    asm.sta(absolute_x(nes_apu_registers))
+    asm.inx()
+    asm.stx(absolute(nes_apu_write))
+    asm.jsr(absolute(nes_apu_wake))
+    asm.pla()
+    asm.plx()
+    asm.plp()
+    asm.rts()
+
+@inline
+def forward_stx(register):
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.php()
+    asm.pha()
+    asm.phx()
+    asm.txa()
+    asm.ldx(absolute(nes_apu_write))
+    asm.sta(absolute_x(nes_apu_values))
+    asm.lda(imm8(register))
+    asm.sta(absolute_x(nes_apu_registers))
+    asm.inx()
+    asm.stx(absolute(nes_apu_write))
+    asm.jsr(absolute(nes_apu_wake))
+    asm.plx()
+    asm.pla()
+    asm.plp()
+    asm.rts()
+
+@inline
+def forward_sty(register):
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.php()
+    asm.pha()
+    asm.phx()
+    asm.tya()
+    asm.ldx(absolute(nes_apu_write))
+    asm.sta(absolute_x(nes_apu_values))
+    asm.lda(imm8(register))
+    asm.sta(absolute_x(nes_apu_registers))
+    asm.inx()
+    asm.stx(absolute(nes_apu_write))
+    asm.jsr(absolute(nes_apu_wake))
+    asm.plx()
+    asm.pla()
+    asm.plp()
+    asm.rts()
+
+# sta register,x: the register is the base and X.
+@inline
+def forward_sta_x(register):
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.php()
+    asm.phx()
+    asm.pha()
+    asm.txa()
+    asm.clc()
+    asm.adc(imm8(register))
+    asm.ldx(absolute(nes_apu_write))
+    asm.sta(absolute_x(nes_apu_registers))
+    asm.pla()
+    asm.sta(absolute_x(nes_apu_values))
+    asm.inx()
+    asm.stx(absolute(nes_apu_write))
+    asm.pha()
+    asm.jsr(absolute(nes_apu_wake))
+    asm.pla()
+    asm.plx()
+    asm.plp()
+    asm.rts()
+
+def sq1_vol_sta():
+    forward_sta(0)
+
+def sq1_vol_stx():
+    forward_stx(0)
+
+def sq1_vol_sty():
+    forward_sty(0)
+
+def sq1_sweep_sta():
+    forward_sta(1)
+
+def sq1_sweep_stx():
+    forward_stx(1)
+
+def sq1_sweep_sty():
+    forward_sty(1)
+
+def sq1_lo_sta():
+    forward_sta(2)
+
+def sq1_lo_stx():
+    forward_stx(2)
+
+def sq1_lo_sty():
+    forward_sty(2)
+
+def sq1_hi_sta():
+    forward_sta(3)
+
+def sq1_hi_stx():
+    forward_stx(3)
+
+def sq1_hi_sty():
+    forward_sty(3)
+
+def sq2_vol_sta():
+    forward_sta(4)
+
+def sq2_vol_stx():
+    forward_stx(4)
+
+def sq2_vol_sty():
+    forward_sty(4)
+
+def sq2_sweep_sta():
+    forward_sta(5)
+
+def sq2_sweep_stx():
+    forward_stx(5)
+
+def sq2_sweep_sty():
+    forward_sty(5)
+
+def sq2_lo_sta():
+    forward_sta(6)
+
+def sq2_lo_stx():
+    forward_stx(6)
+
+def sq2_lo_sty():
+    forward_sty(6)
+
+def sq2_hi_sta():
+    forward_sta(7)
+
+def sq2_hi_stx():
+    forward_stx(7)
+
+def sq2_hi_sty():
+    forward_sty(7)
+
+def tri_linear_sta():
+    forward_sta(8)
+
+def tri_linear_stx():
+    forward_stx(8)
+
+def tri_linear_sty():
+    forward_sty(8)
+
+def tri_lo_sta():
+    forward_sta(10)
+
+def tri_lo_stx():
+    forward_stx(10)
+
+def tri_lo_sty():
+    forward_sty(10)
+
+def tri_hi_sta():
+    forward_sta(11)
+
+def tri_hi_stx():
+    forward_stx(11)
+
+def tri_hi_sty():
+    forward_sty(11)
+
+def noise_vol_sta():
+    forward_sta(12)
+
+def noise_vol_stx():
+    forward_stx(12)
+
+def noise_vol_sty():
+    forward_sty(12)
+
+def noise_lo_sta():
+    forward_sta(14)
+
+def noise_lo_stx():
+    forward_stx(14)
+
+def noise_lo_sty():
+    forward_sty(14)
+
+def noise_hi_sta():
+    forward_sta(15)
+
+def noise_hi_stx():
+    forward_stx(15)
+
+def noise_hi_sty():
+    forward_sty(15)
+
+def dmc_freq_sta():
+    forward_sta(16)
+
+def dmc_freq_stx():
+    forward_stx(16)
+
+def dmc_freq_sty():
+    forward_sty(16)
+
+def dmc_raw_sta():
+    forward_sta(17)
+
+def dmc_raw_stx():
+    forward_stx(17)
+
+def dmc_raw_sty():
+    forward_sty(17)
+
+def dmc_start_sta():
+    forward_sta(18)
+
+def dmc_start_stx():
+    forward_stx(18)
+
+def dmc_start_sty():
+    forward_sty(18)
+
+def dmc_len_sta():
+    forward_sta(19)
+
+def dmc_len_stx():
+    forward_stx(19)
+
+def dmc_len_sty():
+    forward_sty(19)
+
+def snd_chn_sta():
+    forward_sta(21)
+
+def snd_chn_stx():
+    forward_stx(21)
+
+def snd_chn_sty():
+    forward_sty(21)
+
+def joy2_sta():
+    forward_sta(23)
+
+def joy2_stx():
+    forward_stx(23)
+
+def joy2_sty():
+    forward_sty(23)
+
+def sq1_vol_sta_x():
+    forward_sta_x(0)
+
+def sq1_sweep_sta_x():
+    forward_sta_x(1)
+
+def sq1_lo_sta_x():
+    forward_sta_x(2)
+
+def sq1_hi_sta_x():
+    forward_sta_x(3)
+
+def sq2_vol_sta_x():
+    forward_sta_x(4)
+
+def sq2_sweep_sta_x():
+    forward_sta_x(5)
+
+def sq2_lo_sta_x():
+    forward_sta_x(6)
+
+def sq2_hi_sta_x():
+    forward_sta_x(7)
+
+def tri_linear_sta_x():
+    forward_sta_x(8)
+
+def tri_lo_sta_x():
+    forward_sta_x(10)
+
+def tri_hi_sta_x():
+    forward_sta_x(11)
+
+def noise_vol_sta_x():
+    forward_sta_x(12)
+
+def noise_lo_sta_x():
+    forward_sta_x(14)
+
+def noise_hi_sta_x():
+    forward_sta_x(15)
+
+def dmc_freq_sta_x():
+    forward_sta_x(16)
+
+def dmc_raw_sta_x():
+    forward_sta_x(17)
+
+def dmc_start_sta_x():
+    forward_sta_x(18)
+
+def dmc_len_sta_x():
+    forward_sta_x(19)
+
+def snd_chn_sta_x():
+    forward_sta_x(21)

@@ -24,7 +24,7 @@ IRQ_VECTOR = 4
 
 # How much of the shims' state there is, from nes_ppuctrl: all of it starts
 # 0.
-STATE_BYTES = 0x20
+STATE_BYTES = 0x40
 
 # The picture as boot leaves it: blank, mode 0, BG1's tiles at word 0 and
 # its 64 by 32 tilemap at word 0x1800. PPUCTRL picks the pattern table, at
@@ -32,6 +32,8 @@ STATE_BYTES = 0x20
 INIDISP_BLANK = 0x80
 BG1SC_TILEMAP = 0x19
 NMITIMEN_PAD = 0x01
+NMI_BIT = 0x80
+IRQ_EACH_LINE = 0x10
 
 # The picture's memory: BG1's tiles for the NES's two pattern tables, at
 # word 0 and word 0x1000; its tilemap at word 0x1800, 64 by 32; the sprites'
@@ -49,6 +51,13 @@ CHR_BYTES = 0x2000
 TILE_ROWS = 8
 PLANE_BYTES = 8
 OBSEL_SPRITES_AT_0X4000 = 0x02
+
+# The chip's boot protocol.
+BLOCK_SIZE = 7
+SIZE_AT = 5
+READY_0 = 0xAA
+READY_1 = 0xBB
+FIRST_KICK = 0xCC
 SETINI_OVERSCAN = 0x04
 VMAIN_HIGH = 0x80
 
@@ -83,10 +92,13 @@ def boot():
     asm.lda(imm8(SETINI_OVERSCAN))
     asm.sta(absolute(setini))
     asm.jsr(absolute(nes_upload))
+    asm.jsr(absolute(nes_spc_upload))
 
     # The NES powers on with its NMI off; the pad is read each frame.
     asm.lda(imm8(NMITIMEN_PAD))
     asm.sta(absolute(nmitimen))
+    asm.stz(absolute(htimel))
+    asm.stz(absolute(htimeh))
 
     asm.ldx(imm8(STATE_BYTES - 1))
     label("clear")
@@ -181,11 +193,165 @@ def upload():
     asm.xce()
     asm.rts()
 
+# The sound driver, to the sound chip over its boot ROM's protocol, if the
+# project put one in: nes_spc_blocks is rows of the source (3 bytes), where it
+# goes in the chip's RAM (2) and its size (2), ended by a size of 0, and
+# nes_spc_entry is where the driver starts. The chip says 0xAA and 0xBB on
+# ports 0 and 1 when it is ready. A block is begun with its address and a kick
+# on port 0, 0xCC for the first, and each byte then goes with a counter that
+# the chip answers. The kick of the next block must be two or more past the
+# last counter, and not 0. Entered in emulation mode with the data bank 0.
+def spc_upload():
+    asm.assume(e(1), db(0), dp(0))
+    asm.lda(long(nes_spc_blocks + SIZE_AT))
+    asm.sta(absolute(nes_work))
+    asm.lda(long(nes_spc_blocks + SIZE_AT + 1))
+    asm.ora(absolute(nes_work))
+    asm.bne(relative("wanted"))
+    asm.rts()
+    label("wanted")
+    label("ready_0")
+    asm.lda(absolute(apuio0))
+    asm.cmp(imm8(READY_0))
+    asm.bne(relative("ready_0"))
+    label("ready_1")
+    asm.lda(absolute(apuio1))
+    asm.cmp(imm8(READY_1))
+    asm.bne(relative("ready_1"))
+    asm.ldx(imm8(0))
+    asm.lda(imm8(FIRST_KICK))
+    asm.sta(absolute(nes_spc_kick))
+    label("block")
+    asm.lda(long_x(nes_spc_blocks + SIZE_AT))
+    asm.sta(absolute(nes_work))
+    asm.lda(long_x(nes_spc_blocks + SIZE_AT + 1))
+    asm.ora(absolute(nes_work))
+    asm.bne(relative("begin"))
+    asm.jmp(absolute(nes_spc_run))
+    label("begin")
+    asm.lda(long_x(nes_spc_blocks))
+    asm.sta(absolute(nes_spc_source))
+    asm.lda(long_x(nes_spc_blocks + 1))
+    asm.sta(absolute(nes_spc_source + 1))
+    asm.lda(long_x(nes_spc_blocks + 2))
+    asm.sta(absolute(nes_spc_source + 2))
+    asm.lda(long_x(nes_spc_blocks + SIZE_AT))
+    asm.sta(absolute(nes_spc_left))
+    asm.lda(long_x(nes_spc_blocks + SIZE_AT + 1))
+    asm.sta(absolute(nes_spc_left + 1))
+    asm.lda(long_x(nes_spc_blocks + 3))
+    asm.sta(absolute(apuio2))
+    asm.lda(long_x(nes_spc_blocks + 4))
+    asm.sta(absolute(apuio3))
+    asm.lda(imm8(1))
+    asm.sta(absolute(apuio1))
+    asm.lda(absolute(nes_spc_kick))
+    asm.sta(absolute(apuio0))
+    label("kicked")
+    asm.cmp(absolute(apuio0))
+    asm.bne(relative("kicked"))
+    asm.stz(absolute(nes_spc_count))
+    label("byte")
+    asm.ldy(imm8(0))
+    asm.lda(direct_indirect_long_y(nes_spc_source))
+    asm.sta(absolute(apuio1))
+    asm.lda(absolute(nes_spc_count))
+    asm.sta(absolute(apuio0))
+    label("taken")
+    asm.cmp(absolute(apuio0))
+    asm.bne(relative("taken"))
+    asm.inc(absolute(nes_spc_count))
+    asm.inc(absolute(nes_spc_source))
+    asm.bne(relative("same_page"))
+    asm.inc(absolute(nes_spc_source + 1))
+    label("same_page")
+    asm.lda(absolute(nes_spc_left))
+    asm.bne(relative("low_left"))
+    asm.dec(absolute(nes_spc_left + 1))
+    label("low_left")
+    asm.dec(absolute(nes_spc_left))
+    asm.lda(absolute(nes_spc_left))
+    asm.ora(absolute(nes_spc_left + 1))
+    asm.bne(relative("byte"))
+    asm.lda(absolute(nes_spc_count))
+    asm.clc()
+    asm.adc(imm8(2))
+    asm.bne(relative("kick_set"))
+    asm.lda(imm8(1))
+    label("kick_set")
+    asm.sta(absolute(nes_spc_kick))
+    asm.txa()
+    asm.clc()
+    asm.adc(imm8(BLOCK_SIZE))
+    asm.tax()
+    asm.brl(relative("block"))
+
+# The driver is started: its entry, a zero on port 1, and the kick. The first
+# command's counter is the entry's low byte plus one, as the driver takes the
+# counter it finds as the last it has seen.
+def spc_run():
+    asm.assume(e(1), db(0), dp(0))
+    asm.lda(long(nes_spc_entry))
+    asm.sta(absolute(apuio2))
+    asm.sta(absolute(nes_apu_seq))
+    asm.lda(long(nes_spc_entry + 1))
+    asm.sta(absolute(apuio3))
+    asm.stz(absolute(apuio1))
+    asm.lda(absolute(nes_spc_kick))
+    asm.sta(absolute(apuio0))
+    asm.rts()
+
 def nmi():
     asm.jml(indirect_long(nes_nmi_pointer))
 
-# The NES's IRQ and brk share a vector, as emulation's do.
+# The SNES's own IRQ, which the shims turn on while sound writes wait: each
+# time it comes, if the sound chip has taken the last write, the next is sent,
+# and it never waits. When none is left it turns itself off. An IRQ that is
+# not this timer's, a program's brk, goes on to the program's IRQ.
 def irq():
+    asm.assume(e(1), dp(0))
+    asm.pha()
+    asm.lda(absolute(low(timeup)))
+    asm.bpl(relative("program"))
+    asm.lda(absolute(low(nes_apu_read)))
+    asm.cmp(absolute(low(nes_apu_write)))
+    asm.beq(relative("empty"))
+    asm.lda(absolute(low(apuio0)))
+    asm.cmp(absolute(low(nes_apu_seq)))
+    asm.bne(relative("busy"))
+    asm.phx()
+    asm.ldx(absolute(low(nes_apu_read)))
+    asm.lda(absolute_x(low(nes_apu_registers)))
+    asm.sta(absolute(low(apuio0)))
+    asm.lda(absolute_x(low(nes_apu_values)))
+    asm.sta(absolute(low(apuio1)))
+    asm.inc(absolute(low(nes_apu_seq)))
+    asm.lda(absolute(low(nes_apu_seq)))
+    asm.sta(absolute(low(apuio2)))
+    asm.inx()
+    asm.stx(absolute(low(nes_apu_read)))
+    asm.plx()
+    label("busy")
+    asm.pla()
+    asm.rti()
+    label("empty")
+    asm.stz(absolute(low(nes_irq_bits)))
+    asm.lda(absolute(low(nes_ppuctrl)))
+    asm.and_(imm8(NMI_BIT))
+    asm.ora(imm8(NMITIMEN_PAD))
+    asm.sta(absolute(low(nmitimen)))
+    asm.lda(absolute(low(nes_apu_read)))
+    asm.cmp(absolute(low(nes_apu_write)))
+    asm.beq(relative("busy"))
+    asm.lda(imm8(IRQ_EACH_LINE))
+    asm.sta(absolute(low(nes_irq_bits)))
+    asm.lda(absolute(low(nes_ppuctrl)))
+    asm.and_(imm8(NMI_BIT))
+    asm.ora(imm8(NMITIMEN_PAD | IRQ_EACH_LINE))
+    asm.sta(absolute(low(nmitimen)))
+    asm.bra(relative("busy"))
+    label("program")
+    asm.pla()
     asm.jml(indirect_long(nes_irq_pointer))
 
 # What nothing should reach: the native vectors, cop and abort.

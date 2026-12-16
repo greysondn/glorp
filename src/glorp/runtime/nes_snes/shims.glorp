@@ -32,6 +32,7 @@ PPUADDR_HIGH = 0x3F
 
 # The SNES's side.
 NMITIMEN_PAD = 0x01
+IRQ_EACH_LINE = 0x10
 INIDISP_BLANK = 0x80
 INIDISP_FULL = 0x0F
 TM_BG1 = 0x01
@@ -108,6 +109,7 @@ def ppuctrl_set():
     asm.sta(absolute(nes_ppuctrl))
     asm.and_(imm8(PPUCTRL_NMI))
     asm.ora(imm8(NMITIMEN_PAD))
+    asm.ora(absolute(nes_irq_bits))
     asm.sta(absolute(nmitimen))
     asm.lda(absolute(nes_ppuctrl))
     asm.lsr(reg.a)
@@ -806,4 +808,20 @@ def oamaddr_stx():
     asm.rts()
 
 def oamaddr_sty():
+    asm.rts()
+
+# ---- The sound registers' writes wait in a ring until the chip takes
+# them, sent from the SNES's IRQ, which a write turns on (see apu.glorp and
+# the IRQ in boot.glorp). ----
+
+# Turn the IRQ on, once for each line, keeping that PPUCTRL's NMI is
+# what it was. Takes A.
+def apu_wake():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.lda(imm8(IRQ_EACH_LINE))
+    asm.sta(absolute(nes_irq_bits))
+    asm.lda(absolute(nes_ppuctrl))
+    asm.and_(imm8(PPUCTRL_NMI))
+    asm.ora(imm8(NMITIMEN_PAD | IRQ_EACH_LINE))
+    asm.sta(absolute(nmitimen))
     asm.rts()

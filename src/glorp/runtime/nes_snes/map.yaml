@@ -8,7 +8,7 @@
 # lower half of bank 0xC1 is the shims'. See docs/data-formats.md.
 variables:
     # The shims' state, in work RAM where the NES's mirrors of it would be.
-    # Boot clears 0x0800-0x081F, from nes_ppuctrl.
+    # Boot clears 0x0800-0x083F, from nes_ppuctrl.
     -   {name: nes_ppuctrl, address: 0x000800, length: 1}
     -   {name: nes_ppumask, address: 0x000801, length: 1}
     -   {name: nes_toggle, address: 0x000802, length: 1}
@@ -21,15 +21,38 @@ variables:
     -   {name: nes_work, address: 0x00080C, length: 1}
     -   {name: nes_origin, address: 0x00080D, length: 2}
     -   {name: nes_run, address: 0x00080F, length: 1}
+    # Boot's upload of the sound driver, which no one needs after it: the
+    # source is in the direct page, in the program's zero page, which is its
+    # own after boot.
+    -   {name: nes_spc_source, address: 0x000000, length: 3}
+    -   {name: nes_spc_count, address: 0x000823, length: 1}
+    -   {name: nes_spc_left, address: 0x000824, length: 2}
+    -   {name: nes_spc_kick, address: 0x000826, length: 1}
+    # The ring's write and read indexes, the counter of the last command
+    # sent, and the IRQ's bits in NMITIMEN while sound writes wait.
+    -   {name: nes_apu_write, address: 0x000830, length: 1}
+    -   {name: nes_apu_read, address: 0x000831, length: 1}
+    -   {name: nes_apu_seq, address: 0x000832, length: 1}
+    -   {name: nes_irq_bits, address: 0x000833, length: 1}
     -   {name: nes_nmi_pointer, address: 0x000810, length: 3}
     -   {name: nes_reset_pointer, address: 0x000813, length: 3}
     -   {name: nes_irq_pointer, address: 0x000816, length: 3}
     # The sprites' page, as the program's DMA left it and before it is
     # converted. It is above the 2 KB the NES has, with the state.
     -   {name: nes_oam, address: 0x000900, length: 0x100}
+    # The sound writes waiting to be sent: each one's register and its value,
+    # at the same index, which wraps with the byte.
+    -   {name: nes_apu_registers, address: 0x000A00, length: 0x100}
+    -   {name: nes_apu_values, address: 0x000B00, length: 0x100}
     # The program's pattern tables, 8 KB, which the project puts at the
     # start of bank 0xC0, below the boot, and boot reads.
     -   {name: nes_chr, address: 0xC00000, bank: rom, length: 0x2000}
+    # The sound driver, if the program has one: the blocks to upload to the
+    # chip (a row is the source's 3 bytes, the chip's address 2 and the size
+    # 2, ended by a size of 0, room for 9) and where it starts. Zeros upload
+    # nothing.
+    -   {name: nes_spc_blocks, address: 0xC02000, bank: rom, length: 0x40}
+    -   {name: nes_spc_entry, address: 0xC02040, bank: rom, length: 2}
     # The NES's vectors, at the end of the program, where bank 0x01 shows
     # them: the NMI's, the reset's and the IRQ's.
     -   {name: nes_program_vectors, address: 0xC1FFFA, bank: rom, length: 6}
@@ -56,6 +79,13 @@ variables:
     -   {name: nmitimen, address: 0x004200, length: 1}
     -   {name: mdmaen, address: 0x00420B, length: 1}
     -   {name: hdmaen, address: 0x00420C, length: 1}
+    -   {name: htimel, address: 0x004207, length: 1}
+    -   {name: htimeh, address: 0x004208, length: 1}
+    -   {name: timeup, address: 0x004211, length: 1}
+    -   {name: apuio0, address: 0x002140, length: 1}
+    -   {name: apuio1, address: 0x002141, length: 1}
+    -   {name: apuio2, address: 0x002142, length: 1}
+    -   {name: apuio3, address: 0x002143, length: 1}
     -   {name: rdnmi, address: 0x004210, length: 1}
     -   {name: hvbjoy, address: 0x004212, length: 1}
     -   {name: joy1l, address: 0x004218, length: 1}
@@ -64,19 +94,25 @@ variables:
     -   {name: joy2h, address: 0x00421B, length: 1}
 functions:
     # Boot, the interrupts, the header and the vectors, in bank 0xC0.
-    -   {name: nes_boot, address: 0xC08000, length: 0x80,
+    -   {name: nes_boot, address: 0xC08000, length: 0x90,
         bank: rom, action: {type: replace,
             body: nes_snes.boot::boot}}
-    -   {name: nes_nmi, address: 0xC08080, length: 0x4,
+    -   {name: nes_nmi, address: 0xC08098, length: 0x4,
         bank: rom, action: {type: replace,
             body: nes_snes.boot::nmi}}
     -   {name: nes_upload, address: 0xC08100, length: 0x100,
         bank: rom, action: {type: replace,
             body: nes_snes.boot::upload}}
-    -   {name: nes_irq, address: 0xC08084, length: 0x4,
+    -   {name: nes_irq, address: 0xC08200, length: 0x80,
         bank: rom, action: {type: replace,
             body: nes_snes.boot::irq}}
-    -   {name: nes_unused, address: 0xC08088, length: 0x1,
+    -   {name: nes_spc_upload, address: 0xC08300, length: 0x100,
+        bank: rom, action: {type: replace,
+            body: nes_snes.boot::spc_upload}}
+    -   {name: nes_spc_run, address: 0xC08400, length: 0x30,
+        bank: rom, action: {type: replace,
+            body: nes_snes.boot::spc_run}}
+    -   {name: nes_unused, address: 0xC08090, length: 0x1,
         bank: rom, action: {type: replace,
             body: nes_snes.boot::unused}}
     -   {name: nes_header, address: 0xC0FFC0, length: 0x20,
@@ -243,6 +279,249 @@ functions:
     -   {name: nes_oamaddr_sty, address: 0xC18970, length: 0x1,
         bank: rom, action: {type: replace,
             body: nes_snes.shims::oamaddr_sty}}
+    -   {name: nes_apu_wake, address: 0xC18980, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::apu_wake}}
+    # begin apu shims, written by tools/make_nes_apu.py
+    -   {name: nes_sq1_vol_sta, address: 0xC18A00, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::sq1_vol_sta}}
+    -   {name: nes_sq1_vol_stx, address: 0xC18A20, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::sq1_vol_stx}}
+    -   {name: nes_sq1_vol_sty, address: 0xC18A40, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::sq1_vol_sty}}
+    -   {name: nes_sq1_sweep_sta, address: 0xC18A60, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::sq1_sweep_sta}}
+    -   {name: nes_sq1_sweep_stx, address: 0xC18A80, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::sq1_sweep_stx}}
+    -   {name: nes_sq1_sweep_sty, address: 0xC18AA0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::sq1_sweep_sty}}
+    -   {name: nes_sq1_lo_sta, address: 0xC18AC0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::sq1_lo_sta}}
+    -   {name: nes_sq1_lo_stx, address: 0xC18AE0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::sq1_lo_stx}}
+    -   {name: nes_sq1_lo_sty, address: 0xC18B00, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::sq1_lo_sty}}
+    -   {name: nes_sq1_hi_sta, address: 0xC18B20, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::sq1_hi_sta}}
+    -   {name: nes_sq1_hi_stx, address: 0xC18B40, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::sq1_hi_stx}}
+    -   {name: nes_sq1_hi_sty, address: 0xC18B60, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::sq1_hi_sty}}
+    -   {name: nes_sq2_vol_sta, address: 0xC18B80, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::sq2_vol_sta}}
+    -   {name: nes_sq2_vol_stx, address: 0xC18BA0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::sq2_vol_stx}}
+    -   {name: nes_sq2_vol_sty, address: 0xC18BC0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::sq2_vol_sty}}
+    -   {name: nes_sq2_sweep_sta, address: 0xC18BE0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::sq2_sweep_sta}}
+    -   {name: nes_sq2_sweep_stx, address: 0xC18C00, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::sq2_sweep_stx}}
+    -   {name: nes_sq2_sweep_sty, address: 0xC18C20, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::sq2_sweep_sty}}
+    -   {name: nes_sq2_lo_sta, address: 0xC18C40, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::sq2_lo_sta}}
+    -   {name: nes_sq2_lo_stx, address: 0xC18C60, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::sq2_lo_stx}}
+    -   {name: nes_sq2_lo_sty, address: 0xC18C80, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::sq2_lo_sty}}
+    -   {name: nes_sq2_hi_sta, address: 0xC18CA0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::sq2_hi_sta}}
+    -   {name: nes_sq2_hi_stx, address: 0xC18CC0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::sq2_hi_stx}}
+    -   {name: nes_sq2_hi_sty, address: 0xC18CE0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::sq2_hi_sty}}
+    -   {name: nes_tri_linear_sta, address: 0xC18D00, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::tri_linear_sta}}
+    -   {name: nes_tri_linear_stx, address: 0xC18D20, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::tri_linear_stx}}
+    -   {name: nes_tri_linear_sty, address: 0xC18D40, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::tri_linear_sty}}
+    -   {name: nes_tri_lo_sta, address: 0xC18D60, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::tri_lo_sta}}
+    -   {name: nes_tri_lo_stx, address: 0xC18D80, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::tri_lo_stx}}
+    -   {name: nes_tri_lo_sty, address: 0xC18DA0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::tri_lo_sty}}
+    -   {name: nes_tri_hi_sta, address: 0xC18DC0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::tri_hi_sta}}
+    -   {name: nes_tri_hi_stx, address: 0xC18DE0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::tri_hi_stx}}
+    -   {name: nes_tri_hi_sty, address: 0xC18E00, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::tri_hi_sty}}
+    -   {name: nes_noise_vol_sta, address: 0xC18E20, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::noise_vol_sta}}
+    -   {name: nes_noise_vol_stx, address: 0xC18E40, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::noise_vol_stx}}
+    -   {name: nes_noise_vol_sty, address: 0xC18E60, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::noise_vol_sty}}
+    -   {name: nes_noise_lo_sta, address: 0xC18E80, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::noise_lo_sta}}
+    -   {name: nes_noise_lo_stx, address: 0xC18EA0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::noise_lo_stx}}
+    -   {name: nes_noise_lo_sty, address: 0xC18EC0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::noise_lo_sty}}
+    -   {name: nes_noise_hi_sta, address: 0xC18EE0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::noise_hi_sta}}
+    -   {name: nes_noise_hi_stx, address: 0xC18F00, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::noise_hi_stx}}
+    -   {name: nes_noise_hi_sty, address: 0xC18F20, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::noise_hi_sty}}
+    -   {name: nes_dmc_freq_sta, address: 0xC18F40, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::dmc_freq_sta}}
+    -   {name: nes_dmc_freq_stx, address: 0xC18F60, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::dmc_freq_stx}}
+    -   {name: nes_dmc_freq_sty, address: 0xC18F80, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::dmc_freq_sty}}
+    -   {name: nes_dmc_raw_sta, address: 0xC18FA0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::dmc_raw_sta}}
+    -   {name: nes_dmc_raw_stx, address: 0xC18FC0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::dmc_raw_stx}}
+    -   {name: nes_dmc_raw_sty, address: 0xC18FE0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::dmc_raw_sty}}
+    -   {name: nes_dmc_start_sta, address: 0xC19000, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::dmc_start_sta}}
+    -   {name: nes_dmc_start_stx, address: 0xC19020, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::dmc_start_stx}}
+    -   {name: nes_dmc_start_sty, address: 0xC19040, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::dmc_start_sty}}
+    -   {name: nes_dmc_len_sta, address: 0xC19060, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::dmc_len_sta}}
+    -   {name: nes_dmc_len_stx, address: 0xC19080, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::dmc_len_stx}}
+    -   {name: nes_dmc_len_sty, address: 0xC190A0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::dmc_len_sty}}
+    -   {name: nes_snd_chn_sta, address: 0xC190C0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::snd_chn_sta}}
+    -   {name: nes_snd_chn_stx, address: 0xC190E0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::snd_chn_stx}}
+    -   {name: nes_snd_chn_sty, address: 0xC19100, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::snd_chn_sty}}
+    -   {name: nes_joy2_sta, address: 0xC19120, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::joy2_sta}}
+    -   {name: nes_joy2_stx, address: 0xC19140, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::joy2_stx}}
+    -   {name: nes_joy2_sty, address: 0xC19160, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::joy2_sty}}
+    -   {name: nes_sq1_vol_sta_x, address: 0xC19180, length: 0x30,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::sq1_vol_sta_x}}
+    -   {name: nes_sq1_sweep_sta_x, address: 0xC191B0, length: 0x30,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::sq1_sweep_sta_x}}
+    -   {name: nes_sq1_lo_sta_x, address: 0xC191E0, length: 0x30,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::sq1_lo_sta_x}}
+    -   {name: nes_sq1_hi_sta_x, address: 0xC19210, length: 0x30,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::sq1_hi_sta_x}}
+    -   {name: nes_sq2_vol_sta_x, address: 0xC19240, length: 0x30,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::sq2_vol_sta_x}}
+    -   {name: nes_sq2_sweep_sta_x, address: 0xC19270, length: 0x30,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::sq2_sweep_sta_x}}
+    -   {name: nes_sq2_lo_sta_x, address: 0xC192A0, length: 0x30,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::sq2_lo_sta_x}}
+    -   {name: nes_sq2_hi_sta_x, address: 0xC192D0, length: 0x30,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::sq2_hi_sta_x}}
+    -   {name: nes_tri_linear_sta_x, address: 0xC19300, length: 0x30,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::tri_linear_sta_x}}
+    -   {name: nes_tri_lo_sta_x, address: 0xC19330, length: 0x30,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::tri_lo_sta_x}}
+    -   {name: nes_tri_hi_sta_x, address: 0xC19360, length: 0x30,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::tri_hi_sta_x}}
+    -   {name: nes_noise_vol_sta_x, address: 0xC19390, length: 0x30,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::noise_vol_sta_x}}
+    -   {name: nes_noise_lo_sta_x, address: 0xC193C0, length: 0x30,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::noise_lo_sta_x}}
+    -   {name: nes_noise_hi_sta_x, address: 0xC193F0, length: 0x30,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::noise_hi_sta_x}}
+    -   {name: nes_dmc_freq_sta_x, address: 0xC19420, length: 0x30,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::dmc_freq_sta_x}}
+    -   {name: nes_dmc_raw_sta_x, address: 0xC19450, length: 0x30,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::dmc_raw_sta_x}}
+    -   {name: nes_dmc_start_sta_x, address: 0xC19480, length: 0x30,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::dmc_start_sta_x}}
+    -   {name: nes_dmc_len_sta_x, address: 0xC194B0, length: 0x30,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::dmc_len_sta_x}}
+    -   {name: nes_snd_chn_sta_x, address: 0xC194E0, length: 0x30,
+        bank: rom, action: {type: replace,
+            body: nes_snes.apu::snd_chn_sta_x}}
+    # end apu shims
 bodies:
     -   file: boot.glorp
     -   file: shims.glorp
+    -   file: apu.glorp

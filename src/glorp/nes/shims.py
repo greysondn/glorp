@@ -101,6 +101,35 @@ is indexed by X, without PREFIX.
 """
 
 
+APU_SHIMS:tuple[str, ...] = tuple(
+    f"{register}_{form}"
+    for register in (
+        "sq1_vol", "sq1_sweep", "sq1_lo", "sq1_hi",
+        "sq2_vol", "sq2_sweep", "sq2_lo", "sq2_hi",
+        "tri_linear", "tri_lo", "tri_hi",
+        "noise_vol", "noise_lo", "noise_hi",
+        "dmc_freq", "dmc_raw", "dmc_start", "dmc_len",
+        "snd_chn", "joy2",
+    )
+    for form in ("sta", "stx", "sty")
+) + tuple(
+    f"{register}_sta_x"
+    for register in (
+        "sq1_vol", "sq1_sweep", "sq1_lo", "sq1_hi",
+        "sq2_vol", "sq2_sweep", "sq2_lo", "sq2_hi",
+        "tri_linear", "tri_lo", "tri_hi",
+        "noise_vol", "noise_lo", "noise_hi",
+        "dmc_freq", "dmc_raw", "dmc_start", "dmc_len",
+        "snd_chn",
+    )
+)
+"""
+The shims for the sound registers, which queue the write for the sound
+chip. They are the same shape, and tools/make_nes_apu.py writes them.
+"""
+
+SHIMS = SHIMS | frozenset(APU_SHIMS)
+
 def shim_of(node:ASTInstruction, place:str) -> str|None:
     """
     Choose the shim for an access to a register.
