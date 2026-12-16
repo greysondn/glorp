@@ -2271,9 +2271,10 @@ class Patcher:
 
         # The header's entries are known by definition.
         for sha1, data in self._state.current.items():
-            ret.extend(self._project.platform.entries(
+            bank:str|None = self._project.bank_of(sha1)
+            ret.extend(self._project.machine_of(bank).entries(
                 bytes(data),
-                self._project.bank_of(sha1),
+                bank,
             ))
 
         return ret

@@ -25,6 +25,11 @@ SPACE_WORDS:frozenset[str] = frozenset((NAME, "mainram", "scratchpad"))
 What data may call the main bus, in lowercase.
 """
 
+MADE_EXTENSION:str = ".bin"
+"""
+What a made image's file ends with: a file of bytes.
+"""
+
 RAM_BYTES:int = 0x200000
 """
 How much main RAM there is.
@@ -87,6 +92,7 @@ class Platform:
         """
         self.name:str = NAME
         self.pointer_bytes:int = WORD_BYTES
+        self.made_extension:str = MADE_EXTENSION
         self.instruction_set:InstructionSet = InstructionSet()
 
     def address(

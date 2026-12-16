@@ -323,3 +323,37 @@ def test_a_copy_reads_what_is_loaded(tmp_path:pathlib.Path) -> None:
 
     with pytest.raises(ValueError, match="not all in what the image"):
         copied(tmp_path, patch)
+
+def test_the_command_writes_the_made_target(tmp_path:pathlib.Path) -> None:
+    """
+    The command copies from the user's file into the made target at run
+    time, writes the target beside the copy, named for the image, and
+    makes it again from the receipt to carry on.
+    """
+    project, _ = opened(tmp_path, patches=copy_patch())
+    data:bytes = project_test.cartridge()
+    game:pathlib.Path = tmp_path / "game.sfc"
+    game.write_bytes(data)
+    folder:pathlib.Path = tmp_path / "out"
+    typed:list[str] = [
+        "apply", str(tmp_path / "game.yaml"),
+        "--game", str(game),
+        "--output", str(folder),
+    ]
+    expected:bytearray = bytearray(b"\xff" * TARGET_SIZE)
+    expected[0x10000:0x11000] = data[:0x1000]
+
+    glorp.cli.main(typed)
+
+    assert ((folder / "target.sfc").read_bytes() == expected)
+    assert ((folder / "game.sfc").read_bytes() == data)
+
+    glorp.cli.main(typed)
+
+    assert ((folder / "target.sfc").read_bytes() == expected)
+
+    # A made image changed by hand is no longer what the receipt says.
+    (folder / "target.sfc").write_bytes(b"\x00" * TARGET_SIZE)
+
+    with pytest.raises(SystemExit):
+        glorp.cli.main(typed)

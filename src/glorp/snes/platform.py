@@ -32,6 +32,11 @@ SPACE_WORDS:frozenset[str] = frozenset((NAME, "wram", "rom"))
 What data may call the main bus, in lowercase.
 """
 
+MADE_EXTENSION:str = ".sfc"
+"""
+What a made image's file ends with: a cartridge image.
+"""
+
 POINTER_BYTES:int = 3
 """
 How long an address is, with its bank.
@@ -98,6 +103,7 @@ class Platform:
         """
         self.name:str = NAME
         self.pointer_bytes:int = POINTER_BYTES
+        self.made_extension:str = MADE_EXTENSION
         self.layouts:dict[str|None, header.MapLayout] = {}
         self.instruction_set:InstructionSet = InstructionSet(place=self.place)
 

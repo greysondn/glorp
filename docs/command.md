@@ -54,6 +54,22 @@ in the order wanted. `--dry-run` does everything but write.
 A project is the same kind of file, with more in it. `glorp apply` does
 every function whose action is `replace`, then every patch, in order.
 
+## A new image
+
+An image the project makes (`made:` in meta's images) is built at run time
+and written into the folder beside the copies, named for the image with the
+machine's ending: `target.sfc` for the SNES, `ram.bin` for sound RAM. What
+goes into it, such as a range copied from the game, is read from the files
+given then. A project whose release has no files is all made, and needs no
+`-g`:
+
+```
+glorp apply examples/snesai/bootstrap/project.yaml -o out
+```
+
+The receipt says each made image's size and fill, never its bytes, so a
+later `apply` into the same folder makes it again and checks it.
+
 ## Changing a function
 
 ```

@@ -456,6 +456,11 @@ class Platform(Protocol):
     How many bytes an address in a jump table is.
     """
 
+    made_extension:str
+    """
+    What a made image's file ends with when it is written, as ".sfc".
+    """
+
     def address(
         self,
         number:int,

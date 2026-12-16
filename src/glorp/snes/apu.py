@@ -33,6 +33,11 @@ SPACE_WORDS:frozenset[str] = frozenset((NAME, SPACE))
 What data may call its space, in lowercase.
 """
 
+MADE_EXTENSION:str = ".bin"
+"""
+What a made image's file ends with: sound RAM, as it is copied in.
+"""
+
 POINTER_BYTES:int = 2
 """
 How long an address is.
@@ -60,6 +65,7 @@ class Platform:
         """
         self.name:str = NAME
         self.pointer_bytes:int = POINTER_BYTES
+        self.made_extension:str = MADE_EXTENSION
         self.instruction_set:InstructionSet = InstructionSet()
 
     def address(

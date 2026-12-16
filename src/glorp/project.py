@@ -7,6 +7,7 @@ See docs/design.md, "Putting code into a game".
 
 import pathlib
 from collections.abc import (
+    Callable,
     Iterable,
     Mapping,
 )
@@ -107,9 +108,11 @@ IMAGE_KEYS:tuple[str, ...] = (
     "file",
     "made",
     "name",
+    "platform",
 )
 """
-An image's keys: its name, and the file it is or how it is made.
+An image's keys: its name, the file it is or how it is made, and the
+machine it is for when that is not the project's.
 """
 
 MADE_KEYS:tuple[str, ...] = (
@@ -261,16 +264,19 @@ class Project:
         release:str,
         originals:Mapping[str, bytes],
         warning_levels:Iterable[str]=(),
+        machines:Mapping[str, Callable[[], Platform]]|None=None,
     ) -> None:
         """
         Read a project for a release.
 
         Args:
             loader: the project's files
-            platform: the machine
+            platform: the machine the build is for
             release: the release
             originals: the files given, as they came, by checksum
             warning_levels: the levels of warning chosen, as -W gives them
+            machines: how to make each machine by its name, for an image
+                      of another machine than the build's, or None
 
         Raises:
             LookupError: when it names what is not there
@@ -278,6 +284,12 @@ class Project:
             ValueError: when it does not hold up
         """
         self.platform:Platform = platform
+        self.machines:dict[str, Platform] = {}
+        self._makers:dict[str, Callable[[], Platform]] = {}
+
+        if (machines is not None):
+            self._makers.update(machines)
+
         self.release:str = release
         self.title:str = loader.path.stem
         self.warnings:list[str] = []
@@ -306,6 +318,7 @@ class Project:
             release,
             tuple(loader.releases),
             loader.defaults,
+            self.machines,
         )
         self._files:dict[str, str] = loader.releases[release]
 
@@ -316,6 +329,7 @@ class Project:
         self._take_loaded(self._originals)
         self._take_banks(loader.banks)
         self._take_entries(loader)
+        self._check_machines()
         self._check_places()
         self._check_free()
         self._take_bodies(loader)
@@ -518,6 +532,96 @@ class Project:
             self.images[name] = sha1
             self._image_of[sha1] = name
 
+            if ("platform" in block):
+                self._take_machine(
+                    name,
+                    fields.text(block["platform"], f"{where}, platform"),
+                    f"{where}, platform",
+                )
+
+    def _take_machine(self, image_name:str, word:str, where:str) -> None:
+        """
+        Note an image of another machine than the build's: a source.
+
+        Args:
+            image_name: the image
+            word: the machine, as meta's platform calls it
+            where: where it was written
+
+        Raises:
+            NotImplementedError: when that machine is not built
+        """
+        if (word != self.platform.name):
+            if (word not in self._makers):
+                raise NotImplementedError(
+                    f"{where}: the platform {word!r} is not built here. " +
+                    "These are: " + ", ".join(sorted(self._makers))
+                )
+
+            self.machines[image_name] = self._makers[word]()
+
+    def machine_of(self, bank:str|None) -> Platform:
+        """
+        Say which machine a bank's addresses are for.
+
+        Args:
+            bank: an image's name, an overlay's, or None
+
+        Returns:
+            the image's machine when it is another's, else the build's
+        """
+        ret:Platform = self.platform
+
+        if (bank in self.machines):
+            ret = self.machines[bank]
+
+        return ret
+
+    def address(
+        self,
+        number:int,
+        space:str|None=None,
+        bank:str|None=None,
+    ) -> Address:
+        """
+        Read an address, as the machine of its bank reads it.
+
+        Args:
+            number: the number, as written
+            space: what it says it is in, or None
+            bank: the bank it says, or None
+
+        Returns:
+            the address
+        """
+        ret:Address = self.machine_of(bank).address(number, space, bank)
+
+        return ret
+
+    def _check_machines(self) -> None:
+        """
+        Refuse code in an image of another machine, until it is translated.
+
+        Raises:
+            NotImplementedError: when a function or annotation is in one
+        """
+        spans:list[tuple[AddressRange|None, str]] = []
+
+        for function in self.functions:
+            spans.append((function["found"], function["where"]))
+
+        for annotation in self.annotations:
+            spans.append((annotation["span"], annotation["where"]))
+
+        for span, where in spans:
+            if ((span is not None) and (span.start.bank in self.machines)):
+                raise NotImplementedError(
+                    f"{where}: {span.start.bank} is an image of " +
+                    f"{self.machines[span.start.bank].name}, whose code " +
+                    "is not read until it is translated. Its data may be " +
+                    "named and copied"
+                )
+
     def _make(self, value:Any, name:str, where:str) -> str:
         """
         Make an image that is not given: all one byte, of a size.
@@ -578,7 +682,7 @@ class Project:
                 if (bank is not None):
                     layout = self._layouts.get(bank)
 
-                for position, span in self.platform.loaded(
+                for position, span in self.machine_of(bank).loaded(
                     originals[sha1],
                     bank,
                     layout,
@@ -1022,7 +1126,7 @@ class Project:
         for entry in imports:
             held:dict[str, Any] = entry["value"]
             where:str = entry["where"]
-            address:Address = self.platform.address(
+            address:Address = self.address(
                 held["address"],
                 bank=held["bank"],
             )
@@ -1511,7 +1615,7 @@ class Project:
         if ("bank" in end):
             bank = fields.text(end["bank"], f"{place}, bank")
 
-        ret:Address = self.platform.address(
+        ret:Address = self.address(
             fields.number(fields.needed(end, "address", place), place),
             bank=bank,
         )

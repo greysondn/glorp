@@ -78,6 +78,7 @@ class Analysis:
             chosen,
             originals,
             warning_levels,
+            PLATFORMS,
         )
         self._originals:dict[str, bytes] = originals
         self._known:patcher.Known = patcher.Known()
