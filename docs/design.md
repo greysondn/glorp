@@ -92,6 +92,29 @@ every value in about a second. Both were tried. So:
 
 **Open:** the least length that may have a checksum.
 
+**Decided (2026-12-16, by the author): no real game data in the work.**
+Glorp reads the user's copy when it runs, as above. Building and testing
+glorp does not: tests, checks and measurements use made-up games and traces,
+and real games' files are not read to try something out. The read-only runs
+over real files listed in the handoff were made before this ruling and are
+not repeated. The only outside code known to be fine to use is `snesai`'s
+own: its loader stub and its sound drivers, which hold no game's code or
+data (see "The larger project this serves").
+
+### Testing without an emulator
+
+**Decided (2026-12-16, by the author).** No emulator runs in this project
+for the foreseeable future. The traces (`tests/glorp/mips_trace.py`,
+`tests/glorp/w65816_trace.py`, and one for each processor added) stand in
+for one, and **a test on a trace is good enough to call a milestone done.**
+Where this document asks for a recorded run, the same comparison is made
+between traces of the original and the changed code, on made-up games.
+
+**Long-term goal:** testing on an emulator. Recorded runs of real play,
+a transport to a running game (BizHawk first, SNI for the SNES), and
+evidence of free space from play all wait on it. Nothing is designed
+around their absence that would have to be undone to add them.
+
 ## One language for every machine
 
 **Decided.** The Pythonic subset in `glorp.lexparse` is the common language
@@ -882,9 +905,15 @@ In a real 2.5 MB LoROM with no functions mapped, 41% of 16 byte spans had
 something possible, 70% of 64 and 83% of 256, and so did 530 of the 589
 places that two or more `jsl`s go to, at 128 bytes.
 
-**Open:** what a pointer enters is not seen unless the map says so. That
-includes the cartridge's own interrupt vectors
-([plan-review.md](plan-review.md)).
+**Decided (2026-12-16, by the author): a header's entries are known
+entries,** by definition. The cartridge's interrupt and reset vectors and
+a PS-X EXE's initial program counter are given by the `Platform`, and are
+treated as an `entry` of the map would be: a replacement they land in the
+middle of is refused, and no opt-in covers them. **Not built** (S5 in the
+handoff).
+
+**Open:** what any other pointer enters is not seen unless the map says so
+(the `pointer` annotation of M6).
 
 **Proposed.** A call is a segment that picks its form once its target is
 resolved: `jal` for a target in range, loading the address into a register
@@ -964,7 +993,8 @@ Built** (`glorp.project`, `glorp.patcher`, `glorp.output`, `glorp.cli` and
 `glorp.psx.live`), and how to use it is in [command.md](command.md).
 **Not built:** a transport to a running game, so the command cannot write
 to one, and conditions that look at memory. **Never run on an emulator or a
-console:** the author ruled emulators out for now, so running code is
+console:** the author ruled emulators out for the foreseeable future (see
+"Testing without an emulator"), so running code is
 tested on a trace of a MIPS in `tests/glorp/mips_trace.py`, which has an
 instruction cache and no interrupts, DMA, timing or devices. These were the
 holes in the way of M3. The spellings are in
@@ -1185,7 +1215,8 @@ claim. That section says what free permits. This one is how it is earned.
 On the PlayStation the first source of free space is recorded input: complete
 playthroughs of the game replayed in BizHawk with every RAM address watched
 for reads, writes and execution. Whatever was never touched is a free
-*candidate*.
+*candidate*. This waits on the long-term goal of testing on an emulator;
+until then free space is what the layout and the map say.
 
 That is *not observed touched under this coverage*, which is a confidence
 and not a proof. A complete playthrough covers what the game's designers made,
@@ -1354,6 +1385,13 @@ principles and hold no game's code or data. As they stand:
 - they are assembled with asar, and the builders import `snesai`'s NES image
   builder, which has to be cut away when they are ported.
 
+**Decided (2026-12-16, by the author): asar is not acceptable.** Glorp
+does not call an outside assembler. It is to mature until, with some
+rewriting, it assembles `snesai`'s own code (the loader stub, the sound
+drivers and what goes with them) from the intermediate form. The long-term
+plan is to translate that code of `snesai`'s into the intermediate form so
+that this can be done. It needs an SPC700 back end for the drivers.
+
 ### What comes from snesai
 
 **Decided.** `snesai` has working translators and the tools around them. A
@@ -1362,7 +1400,8 @@ where it is and is used as a reference. Nothing is ported ahead of need.
 
 | Piece | Standing |
 |---|---|
-| Sound drivers, their transport and comparison tools | keep |
+| Sound drivers, their transport and comparison tools | keep, rewritten in the intermediate form and assembled by glorp |
+| Loader stub | keep, rewritten in the intermediate form and assembled by glorp |
 | 65816 cycle-counting interpreter | likely keep, as a test oracle |
 | 65816 assembler's branch relaxation | reference: it is one bank, with fixed widths |
 | SM83 flag liveness, register mapping, differential tests | likely keep, behind the translation rules |
@@ -1609,7 +1648,9 @@ game's observable state in step, frame by frame. The comparison is of memory
 the project already knows the meaning of, not pixels. It is a *diagnostic*,
 not a promise for every function: demanding exact parity on everything is
 more than the project needs, and the expensive cases are where players
-genuinely depend on timing.
+genuinely depend on timing. Until an emulator may run, the comparison is
+made between traces of the original and the changed code, on made-up games
+(see "Testing without an emulator").
 
 Two things break that parity even for a perfectly faithful translation, and
 both come from being *faster*:
@@ -1692,6 +1733,8 @@ proved to fit. No decision; this is still being explored.
 
 ## Other things on the list
 
+- **Testing on an emulator**, a long-term goal (see "Testing without an
+  emulator").
 - **Assets**: graphics, then audio, after code. `glorp.machine.tiles` and
   `color` are the first part.
 - **More machines**: see "Adding a machine" in machines.md.
