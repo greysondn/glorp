@@ -413,9 +413,10 @@ def add_gems(amount:u8) -> u32:
 
 **Decided (2026-12-16, by the author), for M6c.** What asar's defines,
 macros and conditionals did, so that `snesai`'s loader stub and sound
-drivers can be written in the intermediate form. Constants are built (the
-first four points, in `glorp/constants.py`); the types table, `@inline` and
-`@env_if` are not yet.
+drivers can be written in the intermediate form. Constants are built (in
+`glorp/constants.py`), and `@inline` and `@env_if` (in `glorp/inline.py`).
+Of the types table, `bool`, `str` and `char` are built; fixed point is not
+yet.
 
 - **A constant** is an assignment at the top level of a file, and its name
   is in upper case: `TICK = 0x10`, or typed, `TICK:u8 = 0x10`. glorp
@@ -456,7 +457,11 @@ first four points, in `glorp/constants.py`); the types table, `@inline` and
   its own labels. It may not call itself, has no address, and cannot be
   placed, jumped to or named in the map. It is for the machine level: at the
   portable level "inline" would mean inlining typed arguments, which is a
-  decision of its own.
+  decision of its own. A parameter written with an addend (`v + 4`) or a
+  part (`low(v)`) takes them onto its argument; a part needs a name.
+  Arguments are read as a call's are, so they are numbers, names and their
+  arithmetic, not registers or labels. Each copy's labels are named
+  `label@n`.
 - **`@env_if(condition)`** keeps a function only when the condition holds.
   "env" is the build's execution environment: the project's `settings`, with
   the values a build is given laid over them. A setting is declared in the
@@ -464,7 +469,11 @@ first four points, in `glorp/constants.py`); the types table, `@inline` and
   dropped is a call to an `@inline @env_if(...)` function, which comes to
   nothing when dropped. A call to a function that is not inline and was
   dropped is an error. A plain `if` stays what it is in portable code: a
-  test at run time.
+  test at run time. A setting is written `env.name`. The condition is
+  worked out when the project is read, on the project's own settings; a
+  build given another value for a setting an `env_if` read is refused, so
+  that what was built is never out of step with what was chosen. Working
+  the choice out again for each build is left until it is needed.
 
 ### Modules and imports
 
