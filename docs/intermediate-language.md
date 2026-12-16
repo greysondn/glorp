@@ -541,8 +541,8 @@ and a name of another module is reached only through an import:
 | `f32`, `f64` | for working out constants only: no target has floating point at run time, and a conversion to an integer or fixed type is written | when needed |
 
 A fixed-point type is written as its width and its fraction bits:
-`u16f8` is unsigned, 16 bits, of which 8 are fraction (**proposed**, and
-built so; the author has not said otherwise). A literal (`1.5`) has to be
+`u16f8` is unsigned, 16 bits, of which 8 are fraction (**decided** by the
+author, 2026-12-16, and built). A literal (`1.5`) has to be
 exact in its type, or be converted with the rounding said (rounding is not
 built). A number with a fraction is written only in a constant, which needs
 a fixed-point type; it has `+` and `-`, and other constants are their exact

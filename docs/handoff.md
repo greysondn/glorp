@@ -384,8 +384,10 @@ like the traces, and does not run a real game's recorded baselines.
 
 ### The work, in order (proposed)
 
-**M7a: shared** (done when, proposed: a made-up translation runs through
-the pass, with effects and cycles from each back end)
+**M7a: shared** (done when, decided by the author 2026-12-16: made-up
+translations run through the pass from the 65816 to the 65816 and from the
+SPC700 to the SPC700, both being the SNES's, with effects and cycles from
+both back ends)
 
 1. Split the contract into reading and writing, and add effects and cycles.
 2. Give a project a source and a target machine, and build a new image from
@@ -460,8 +462,6 @@ tidying translated routines (which would lose their quirks).
 | Rename on GitHub, squash, push | rename, decide on the squash, then push | anyone else seeing this work |
 | `--isort` in the pytest config | take it out | running the tests plainly |
 | The shortest range a checksum may cover (design.md leaves it open) | 0x1000 bytes, as M5c's `copy` refuses below that | sharing a checksum of a copied range |
-| How to write a long address through a mirror by name (asar's `sta.l $001E30`, where a name is `$7E1E30`) | a part word, as `long(bank0(mailbox_print_pointer))`; the bootstrap writes numbers until then | names in eight of the bootstrap's long accesses |
-| The fixed-point spelling `u16f8` (width, then fraction bits) | keep it: it is built so | nothing; confirm or rename |
 
 ### Dangling outside this repo
 
