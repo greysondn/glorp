@@ -24,6 +24,7 @@ from glorp import (
     image,
     jumps,
     layout,
+    sites,
     values,
 )
 from glorp.address import (
@@ -48,6 +49,21 @@ The kind of a write that sets a variable.
 FUNCTION:str = "function"
 """
 The kind of a write that replaces a function.
+"""
+
+SITE:str = "site"
+"""
+The kind of a write that changes a site.
+"""
+
+GUARDED:tuple[str, ...] = (FUNCTION, SITE)
+"""
+The kinds of write whose middle nothing may jump into.
+"""
+
+RETURN_BY_CONVENTION:dict[str, str] = {"jsr": "rts", "jsl": "rtl"}
+"""
+How a function returns, by how it is called.
 """
 
 APPLIED:str = "applied"
@@ -185,19 +201,30 @@ class Patcher:
     Applies one project's patches to a state, all or none.
     """
 
-    def __init__(self, project:Project, state:State) -> None:
+    def __init__(
+        self,
+        project:Project,
+        state:State,
+        settings:Optional[Mapping[str, int]]=None,
+    ) -> None:
         """
         Get ready to apply a project.
 
         Args:
             project: the project
             state: what it goes over, which is not changed
+            settings: values for this build, over the project's own
 
         Raises:
             ValueError: when the two disagree about what is where
         """
         self._project:Project = project
         self._isa:InstructionSet = project.platform.instruction_set
+        self._settings:dict[str, int] = dict(project.settings)
+
+        if (settings is not None):
+            self._settings.update(settings)
+
         self._state:State = state.copy()
 
         image.add_segments(self._state.segments, project.segments)
@@ -322,7 +349,9 @@ class Patcher:
             )
 
         if (when):
-            if (patch["variable"] is not None):
+            if (patch["site"] is not None):
+                outcome = self._apply_site(patch, patch["site"])
+            elif (patch["variable"] is not None):
                 outcome = self._set_variable(patch, patch["variable"])
             else:
                 outcome, grade = self._replace(patch, patch["function"])
@@ -371,7 +400,7 @@ class Patcher:
         place:image.Place = self._place_of(span)
 
         for other in self._state.written:
-            if ((other["kind"] == FUNCTION) and
+            if ((other["kind"] in GUARDED) and
                 (image.overlaps(place, other["place"]))):
                 raise ValueError(
                     f"{span} is inside what {other['patch']} replaced"
@@ -392,6 +421,87 @@ class Patcher:
 
         # A value that is an instruction can be a jump.
         self._check_jumps_out(patch, self._jumps_in_value(span))
+
+        return ret
+
+    def _apply_site(self, patch:Patch, site:sites.Site) -> str:
+        """
+        Change a site in place.
+
+        Args:
+            patch: the patch
+            site: its site
+
+        Returns:
+            what became of it
+
+        Raises:
+            ValueError: when what is there is not what is expected, the
+                        change does not fit, or something enters its middle
+        """
+        ret:str = UNCHANGED
+        title:str = self._titled(patch)
+        is_done:bool = False
+
+        # Applied to this output already, it is not there to be expected.
+        for other in self._state.written:
+            if (
+                (other["kind"] == SITE) and
+                (other["patch"] == title) and
+                (other["span"].start == site["address"])
+            ):
+                is_done = True
+
+        if (not is_done):
+            planned:sites.Planned = sites.plan(
+                site,
+                self._project.platform,
+                self._current.read,
+                self._settings,
+                self._returns_at(site["address"]),
+            )
+            record:Written = Written(
+                patch=title,
+                kind=SITE,
+                span=planned.span,
+                place=self._place_of(planned.span),
+                runs=[planned.span],
+                entered=[],
+                was=[planned.span],
+                starts=[],
+            )
+
+            self._check_unwritten(record)
+            self._check_not_entered(patch, None, planned.span)
+
+            # Track checks, and changes nothing.
+            if (site["change"] != "track"):
+                ret = self._write(record, planned.code)
+                self._check_jumps_out(
+                    patch,
+                    self._jumps_in_value(planned.span),
+                )
+
+        return ret
+
+    def _returns_at(self, address:Address) -> str|None:
+        """
+        Say how the function a place is in returns.
+
+        Args:
+            address: the place
+
+        Returns:
+            rts or rtl, or None when no mapped function with a convention
+            that says holds it
+        """
+        ret:str|None = None
+
+        for function in self._project.functions:
+            extent:AddressRange|None = function["found"]
+
+            if ((extent is not None) and (extent.contains(address))):
+                ret = RETURN_BY_CONVENTION.get(function["convention"] or "")
 
         return ret
 
@@ -766,7 +876,7 @@ class Patcher:
             ValueError: when it does
         """
         for written in self._state.written:
-            if (written["kind"] == FUNCTION):
+            if (written["kind"] in GUARDED):
                 for address, where in self._entry_points():
                     if (_is_inside(address, written["span"])):
                         raise ValueError(
@@ -831,7 +941,18 @@ class Patcher:
                 look_in,
                 data,
             ).findings(watched)
-            problems:list[str] = coverage.faults(found, watched, accounted)
+            sited:set[Address] = set()
+
+            for patch in self._project.patches:
+                if (patch["site"] is not None):
+                    sited.add(patch["site"]["address"])
+
+            problems:list[str] = coverage.faults(
+                found,
+                watched,
+                accounted,
+                sited,
+            )
 
             if (len(problems) > 0):
                 raise ValueError(
@@ -853,7 +974,7 @@ class Patcher:
         """
         if (self._known_code().varies):
             for written in self._state.written:
-                if (written["kind"] == FUNCTION):
+                if (written["kind"] in GUARDED):
                     self._check_known_jumps(written)
 
     def _check_tables_into(self, written:Written) -> None:
@@ -1018,7 +1139,7 @@ class Patcher:
     def _check_not_entered(
         self,
         patch:Patch,
-        function:entries.Function,
+        function:entries.Function|None,
         span:AddressRange,
     ) -> None:
         """
@@ -1026,7 +1147,7 @@ class Patcher:
 
         Args:
             patch: the patch
-            function: the function being replaced
+            function: the function being replaced, or None for a site
             span: all that would be written
 
         Raises:
@@ -1078,14 +1199,14 @@ class Patcher:
 
     def _table_targets(
         self,
-        function:entries.Function,
+        function:entries.Function|None,
         span:AddressRange,
     ) -> list[tuple[Address, str]]:
         """
         Read where the jump tables that outlive a function point.
 
         Args:
-            function: the function being replaced
+            function: the function being replaced, or None for a site
             span: all that would be written
 
         Returns:
@@ -1101,7 +1222,10 @@ class Patcher:
 
             if (
                 (table["kind"] == "jump_table") and
-                (table["owner"] != function["symbol"]) and
+                (
+                    (function is None) or
+                    (table["owner"] != function["symbol"])
+                ) and
                 (not place.overlaps(span))
             ):
                 held:bytes|None = self._current.read(place)
@@ -1399,7 +1523,7 @@ class Patcher:
             source, target, found = candidate
 
             for other in self._state.written:
-                if ((other["kind"] == FUNCTION) and
+                if ((other["kind"] in GUARDED) and
                     (_enters(source, target, other["span"]))):
                     if (found == jumps.Found.JUMP):
                         raise ValueError(

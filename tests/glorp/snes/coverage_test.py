@@ -184,3 +184,26 @@ def test_what_cannot_be_judged_is_counted(
 
     assert (status == 1)
     assert ("could not be judged" in said)
+
+def test_site_accounts_for_its_access(
+    tmp_path:pathlib.Path,
+    capsys:pytest.CaptureFixture[str],
+) -> None:
+    """
+    A site at main's store accounts for it, so the gate passes.
+    """
+    at:int = stored_at(project_test.cartridge())
+    project, game = project_test.written(
+        tmp_path,
+        "    -   name: known store\n" +
+        "        site:\n" +
+        f"            address: {at:#x}\n" +
+        "            state: {m: 0}\n" +
+        "            expect: sta\n" +
+        "            change: track\n",
+        said=project_test.SAID + WATCHED,
+    )
+
+    assert (cli_test.run(
+        "apply", project, "-g", game, "-o", tmp_path / "out",
+    ) == 0)
