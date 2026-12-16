@@ -5,6 +5,13 @@ for whoever works on glorp next. It says where things stand, what dangles
 from M1 to M5, and what M6 and M7 are meant to be. Delete an item here when
 it is settled, and write what settled it in [design.md](design.md).
 
+**Updated 2026-12-16** with the author's rulings (header entries are known
+entries; no emulator for the foreseeable future, and traces are enough; no
+real game data; no asar) and the new milestone order in
+[plan-review.md](plan-review.md), which takes in what `snesai` needs
+([transplant-needs.md](transplant-needs.md)). Where this page and
+plan-review.md disagree on order, plan-review.md holds.
+
 How sure each statement is:
 
 - **Reproduced:** run on 2026-12-15, at `a483b67`, on a made-up game.
@@ -18,21 +25,30 @@ How sure each statement is:
 1. **Do not trust a patched game yet.** Seven safety bugs are open (S1 to
    S7). Six of them need no opt-in and give no warning. They were found by
    probing for this note, which was not a full audit: expect more.
-2. **Proposed next work: fix S1 to S7, before M6.** M6 is built on the same
-   answer to "what refers into this code", and that answer is wrong today.
-3. **Then get the decisions** under "For the author". M6 and M7 both end in
-   a test that cannot be run under the present rule on emulators.
+2. **Next work: M5a.** One graph of known code and references, which fixes
+   S1 to S5, with S6 stopped and S7 fixed alongside it, and the coverage
+   gate `snesai` needs built in. Decided by the author on 2026-12-16, who
+   left where each bug is fixed to the implementer. M6 is built on the
+   same answer to "what refers into this code", and that answer is wrong
+   today.
+3. **The decisions that blocked M6 and M7 are made.** What is left for the
+   author is under "For the author".
 
 | | State |
 |---|---|
 | M0 front end | done |
 | M1 machine-level text | done |
 | M2 MIPS I | done, for rebuilding in place. S6 and S7 are open |
-| M3 loader, patcher, command | built but for the transport. **Not done:** nothing has run in a game |
-| M4 portable level | done, on a trace only |
-| M5 65816 | done on a made-up LoROM and a trace only. S1 to S5 are open |
+| M3 loader, patcher, command | done on the trace. The transport is a long-term goal |
+| M4 portable level | done, on the trace |
+| M5 65816 | done on a made-up LoROM and the trace. S1 to S5 are open |
+| M5a graph and safety bugs | next |
+| M5b `site` | decided in design.md, not started |
+| M5c images | not started |
 | M6 repoint | not started, and needs design first |
-| M7 translation and sound | not started, and needs decisions first |
+| M6b transplant | not started |
+| M6c SPC700, `snesai`'s code in the intermediate form | not started |
+| M7 translation and sound | not started |
 
 Read, in this order: this page, [plan-review.md](plan-review.md),
 [design.md](design.md), [intermediate-language.md](intermediate-language.md),
@@ -40,8 +56,15 @@ Read, in this order: this page, [plan-review.md](plan-review.md),
 
 ## Rules in force
 
-- **No emulator until the author says otherwise.** Tests use the traces in
-  `tests/glorp/mips_trace.py` and `tests/glorp/w65816_trace.py`.
+- **No emulator, for the foreseeable future.** Tests use the traces in
+  `tests/glorp/mips_trace.py` and `tests/glorp/w65816_trace.py`, and a test
+  on a trace is good enough to call a milestone done. Testing on an
+  emulator is a long-term goal (design.md, "Testing without an emulator").
+- **No real game data.** Tests, checks and measurements use made-up games.
+  The only outside code known to be fine is `snesai`'s loader stub and
+  sound drivers (design.md, "The legal line").
+- **No asar, nor any outside assembler.** Glorp is to assemble `snesai`'s
+  code itself, once it is rewritten in the intermediate form (M6c).
 - **Glorp never carries a game's code,** and what records original bytes
   stays on the user's machine. The one exception is
   `gbc.memory.OAM_DMA_STUB`. See "The legal line" in design.md. Docs and
@@ -117,6 +140,11 @@ All seven are **reproduced**. The recipes use the made-up games of
 S3 is the only one that `accept_possible_jumps` is needed for. S5 is seen
 with or without it.
 
+**Where each is fixed** (the implementer's call, delegated 2026-12-16):
+S1 to S5 by the graph of M5a. S7 in M5a too, since "every known way in" is
+what the graph gives. S6 is stopped in M5a by refusing, and fixed in M6,
+whose old place to new place map lets the table be rewritten instead.
+
 **S1. A known jump onto an operand is still dismissed.** `jumps.KnownCode`
 follows each function by itself, so it does not learn what another enters.
 
@@ -160,9 +188,9 @@ jump out of a function is not followed.
 
 - Recipe: point the NMI or reset vector, or a PS-X EXE's initial PC (header
   offset 0x10), into the middle of what is replaced. Each applies.
-- Proposed: `Platform` gives the header's entries, and they are known
-  entries that no opt-in covers. Whether vectors should be was asked of the
-  author and is not answered.
+- **Decided (2026-12-16):** header entries are known entries, by
+  definition, and no opt-in covers them (design.md). `Platform` gives
+  them. Fixed in M5a, as roots of the graph.
 
 **S6. An edited body leaves jump targets behind.** A replaced function's
 own table "goes with it", but a decoded and edited body still jumps through
@@ -231,7 +259,7 @@ who calls it.
 | Item | Standing |
 |---|---|
 | S4, S5, S6, S7 | reproduced |
-| Transport to a running game (BizHawk first, SNI for the SNES) | not built. Waits on the author allowing an emulator. `psx.live` has only met a trace |
+| Transport to a running game (BizHawk first, SNI for the SNES) | not built. A long-term goal: no emulator for the foreseeable future. `psx.live` has only met a trace |
 | The parking stub | read: cannot install itself, and its stack check sees neither other threads nor code addresses in variables |
 | Conditions and guards that look at memory | read: refused when building files. They need the transport |
 | `action: copy` | reproduced: accepted and does nothing. Lift and recompile rest on it |
@@ -241,7 +269,7 @@ who calls it.
 | Expected set, start-up gap report, function finder | read: not built |
 | Chaining, growing an image | read: not built |
 | A real variable map | reported: the loader has only read made-up ones |
-| Least length that may have a shared checksum | open, and was due at M3. Measure on real functions |
+| Least length that may have a shared checksum | open, and was due at M3. Real functions may not be measured now, so decide by argument or on made-up code |
 | What a variable's description must say, for Archipelago too | open |
 | Putting files back on a disc | decided: the disc tool's job |
 
@@ -263,7 +291,7 @@ who calls it.
 | Item | Standing |
 |---|---|
 | S1, S2, S3, S4, S5 | reproduced |
-| HiROM, ExHiROM, LoROM past 4 MB | refused. HiROM is reproduced, and M7's Frogger reference is HiROM |
+| HiROM, ExHiROM, LoROM past 4 MB | refused. HiROM is reproduced. HiROM is built in M5c, for the transplant's target and for M7 |
 | A patched cartridge's checksum | reproduced: left wrong |
 | Jump tables of 2 byte entries, as `jmp (table,x)` uses | reproduced: refused. Only 3 byte entries can be said |
 | Lowering for code entered in emulation | reproduced: refused. M7's NES reference runs in it |
@@ -273,7 +301,7 @@ who calls it.
 | Calls are assumed to keep widths, data bank and direct page | read: wrong maps or callees that break this mislead decoding and the jump check |
 | `snes.ram` | reproduced: a segment of 16 bytes is one byte object, and `SnesSystemRam()` raises IndexError. Its mirrors are wrong too (plan-review.md). Do not build on it |
 | `snes.rom` | read: older code with TODOs, checksum among them. The platform does not use it |
-| SPC700 | read: no instruction set. M7's sound needs an answer |
+| SPC700 | read: no instruction set. Built in M6c, since asar is not acceptable |
 | Ambiguous state at a join: specialise, or ask | open. Today it asks |
 | Never run in a SNES game | the trace and the compiler had one writer, so a shared misunderstanding would not show |
 
@@ -285,8 +313,14 @@ logical addresses, and is not a level of the language. An unresolved
 indirect jump is an error unless annotated. `replace` stays strictly in
 place. An entry with no flag is fixed.
 
-**Done when** (plan-review.md): a moved function's recorded run shows no
-unexplained difference.
+**Done when** (plan-review.md, 2026-12-16): a function moved in a made-up
+game runs the same on the trace as the original, on memory the map knows;
+moving it back gives the original bytes; every kind of reference has a test
+that planting a miss fails.
+
+Step 1 below is now M5a, and is done before M5b and M5c. M6 also takes a
+range copy into another image, data moved with its pointers, and a region
+named as another processor's (transplant-needs.md, 9 to 11).
 
 Read first in design.md: "Three levels of injection", "Addresses are
 logical, not file offsets", "The one address type", "Jumps whose target is
@@ -307,10 +341,11 @@ not in the instruction" and "Occupancy: touched, free, unknown".
 
 ### The work, in order (proposed)
 
-1. **One graph of known code and references.** It replaces the separate
-   walks in `decoder` and `jumps`, starts from every entry of the map and
-   the header, works on current bytes, and is what fixes S1 to S5. Each
-   reference records its source, target, form, and whether it is known.
+1. **One graph of known code and references** (now M5a). It replaces the
+   separate walks in `decoder` and `jumps`, starts from every entry of the
+   map and the header, works on current bytes, and is what fixes S1 to S5.
+   Each reference records its source, target, form, and whether it is
+   known. It also answers "every access into this range", for the gate.
 2. **Old place to new place, for every instruction of a function.** It
    fixes S6, and is the source-to-target map that M7 needs as well.
 3. **`copy`,** as bytes bound to a name on the user's machine, with its
@@ -326,20 +361,22 @@ not in the instruction" and "Occupancy: touched, free, unknown".
 6. **Keep the patcher's promises:** one fold, batch the same as serial, all
    or nothing, places and never bytes in the receipt, and a later map
    checked against earlier moves.
-7. **The recorded-run comparison,** on memory whose meaning the map knows.
-   Timing drift is reported and explained, and is not by itself a failure.
+7. **The comparison of traces,** original against moved, on memory whose
+   meaning the map knows. Timing drift is reported and explained, and is
+   not by itself a failure. A recorded run of real play is the long-term
+   goal, once an emulator may run.
 
-### Testing it (proposed)
+### Testing it
 
-- Without an emulator: a moved function differs only in references; moving
-  it back gives the original bytes; made-up games run the same on both
-  traces; every kind of reference has a test that planting a miss fails.
-- On real files, read only: move functions in temporary copies and compare
-  decodes. M2 did this with 547 functions cut at call targets in Spyro: 467
-  moved as far as bytes show, 77 were refused for register jumps and 3 for
-  branch range. That is the baseline.
-- **M6 cannot be called done that way.** The recorded run needs permission
-  for an emulator, a transport or harness, and a recording.
+- On the traces, with made-up games: a moved function differs only in
+  references; moving it back gives the original bytes; made-up games run
+  the same on both traces; every kind of reference has a test that planting
+  a miss fails. **This is enough to call M6 done** (2026-12-16).
+- Not on real files. M2 once moved 547 functions cut at call targets in
+  Spyro (467 moved as far as bytes show, 77 refused for register jumps, 3
+  for branch range). That was before the ruling on real game data and is
+  not repeated. Made-up games need the same mix of register jumps and
+  branches near their range.
 
 ### Not in M6
 
@@ -355,16 +392,24 @@ from `snesai`, when it is needed, and reference the rest. Behaviour stays
 the same, quirks included. Carry the game's own logic across and make only
 the register boundary new. Timing is an aim and not a guarantee.
 
-**Done when** (plan-review.md): it matches snesai's Excitebike, then
-Frogger.
+**Done when** (plan-review.md, 2026-12-16): made-up 6502 and SM83
+programs, translated, run the same on a trace of their own processor and on
+the 65816 trace, and each translation rule matches a model of the source
+processor from many starting states. Matching snesai's Excitebike and
+Frogger needs the real games and an emulator, so it is part of the
+long-term goal and no longer the test. The sound steps wait on M6c (no
+asar); the translation of logic does not. Two images, a made target and
+HiROM come from M5c.
 
 Read first: "Translating between processors" in intermediate-language.md,
 and in design.md "The larger project this serves", "Behaviour must stay the
 same" and "Hardware the translated code talks to".
 
-### What it has to match
+### What snesai's versions are
 
-These are in the `snesai` repo, read and not run for this note.
+These are in the `snesai` repo, read and not run for this note. They are
+now references for how the translation is done, and comparing with them
+is the long-term goal.
 
 | | Excitebike (NES) | Frogger (Game Boy Color) |
 |---|---|---|
@@ -394,18 +439,20 @@ translator tests are off unless `SNESAI_SLOW_TESTS=1`.
 - **Banks as state.** On both machines a store into ROM space switches
   banks, and has to be found or said.
 - **HiROM,** for Frogger, and **emulation-mode shims,** for Excitebike.
-- **An SPC700 assembler.** snesai uses asar, an outside program.
+- **An SPC700 back end.** snesai uses asar, an outside program, which is
+  not acceptable. M6c builds it.
 - **A judge.** `tests/glorp/w65816_trace.py` is a small test trace.
   snesai's interpreter counts cycles but has native mode only, 8 bit A and
   no decimal mode, so it cannot judge the NES translation.
 
 ### To settle before code (all proposed)
 
+Settled 2026-12-16: "matches" is now the trace test above; asar is not
+used (M6c); snesai's interpreter may be a test oracle on made-up code,
+like the traces, and does not run a real game's recorded baselines.
+
 | Question | Suggestion |
 |---|---|
-| What is "matches"? | Excitebike: the same site table, and snesai's frame comparison with its random numbers fed. Frogger: pass-aligned, with those exceptions and no more. Byte-identical images are not asked for |
-| Asar? | Ask the author. Keep it as an outside tool for the drivers at first, rather than write an SPC700 back end |
-| May snesai's interpreter run a whole game from recorded baselines? | Ask the author if that counts as an emulator. Baseline folders are in its git-ignored `reference/` on the author's machine, contents not checked |
 | Where is timing surplus eaten? | open. Leaning: between points that synchronise, such as a frame |
 | How is padding emitted, and a checkpoint list verified? | open |
 | When is a game feasible? | open. "Can outrun the original" is false for measured double-speed Game Boy Color games, so measure load before translating one |
@@ -430,10 +477,12 @@ translator tests are off unless `SNESAI_SLOW_TESTS=1`.
    length so that nothing moves.
 6. Port the picture, pad and boot shims, cut free of the game. The game's
    site table stays data for that game.
-7. Port the NES driver and transport, cut free of snesai's image builder.
-   Read "What went wrong on the way" in its sound notes before changing
-   the transport. DMC sample playback is not built there.
-8. Compare with snesai's result.
+7. Bring in the NES driver and transport as M6c rewrote them, cut free of
+   snesai's image builder. Read "What went wrong on the way" in its sound
+   notes before changing the transport. DMC sample playback is not built
+   there.
+8. Test on made-up NES programs, on the traces. Comparing with snesai's
+   Excitebike is the long-term goal.
 
 **SM83, then Frogger**
 
@@ -444,8 +493,11 @@ translator tests are off unless `SNESAI_SLOW_TESTS=1`.
 11. Accesses classed exact, region or dynamic, computed jumps through a
     dispatch that stops loudly on a miss, and native block routines bound
     by name.
-12. Port the picture layer, pad and Game Boy driver.
-13. Compare by pass. Measure speed with everything on.
+12. Port the picture layer and pad, and bring in the Game Boy driver as
+    M6c rewrote it.
+13. Test on made-up Game Boy programs, on the traces, and measure speed
+    there with everything on. Comparing by pass with snesai's Frogger is
+    the long-term goal.
 
 Code that no recording reached must trap loudly. Neither driver reads
 channel status back, both mixers are approximations, and each has been
@@ -460,11 +512,7 @@ tidying translated routines (which would lose their quirks).
 
 | Decision | Recommendation | Blocks |
 |---|---|---|
-| Fix S1 to S7 before M6? | yes | safe use of M3 and M5 |
-| Are header entries known entries that no opt-in covers? | yes | S5 |
-| When may an emulator run? | when the fixes are in | M3's end, M6's end, M7's end |
 | M6 moves bodies before entries? | yes | M6's design |
-| What "matches" means, and whether asar may be needed | as suggested under M7 | M7's design |
 | Rename on GitHub, squash, push | rename, decide on the squash, then push | anyone else seeing this work |
 | `--isort` in the pytest config | take it out | running the tests plainly |
 
@@ -496,7 +544,9 @@ Besides the overstatements under the safety bugs:
 ## What has been checked on real games
 
 All read only, or in temporary copies, and none in an emulator. The scripts
-were scratch and are not in the repo.
+were scratch and are not in the repo. **These were made before the
+2026-12-16 ruling on real game data, and are not to be done again.** They
+are kept as what was learned.
 
 | Check | Last result | How to do it again |
 |---|---|---|
