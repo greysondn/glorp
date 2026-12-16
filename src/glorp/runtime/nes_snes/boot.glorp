@@ -33,6 +33,25 @@ INIDISP_BLANK = 0x80
 BG1SC_TILEMAP = 0x19
 NMITIMEN_PAD = 0x01
 
+# The picture's memory: BG1's tiles for the NES's two pattern tables, at
+# word 0 and word 0x1000; its tilemap at word 0x1800, 64 by 32; the sprites'
+# two tables at word 0x4000, 0x1000 words each. The NES's tiles are 8 bytes
+# of one bit plane then 8 of the other, a tile's row being a byte of each,
+# which is a word of the SNES's 2 bits a pixel. The sprites' 4 bits a pixel
+# take the same 8 words, then 8 of zero.
+BG_TABLE_0 = 0x0000
+BG_TABLE_1 = 0x1000
+TILEMAP_WORD = 0x1800
+TILEMAP_WORDS = 0x0800
+SPRITE_WORD = 0x4000
+TABLE_BYTES = 0x1000
+CHR_BYTES = 0x2000
+TILE_ROWS = 8
+PLANE_BYTES = 8
+OBSEL_SPRITES_AT_0X4000 = 0x02
+SETINI_OVERSCAN = 0x04
+VMAIN_HIGH = 0x80
+
 # Copy one of the NES's vectors into a pointer in work RAM, with the bank.
 @inline
 def vector_to(vector, pointer):
@@ -59,6 +78,11 @@ def boot():
     asm.stz(absolute(tm))
     asm.lda(imm8(BG1SC_TILEMAP))
     asm.sta(absolute(bg1sc))
+    asm.lda(imm8(OBSEL_SPRITES_AT_0X4000))
+    asm.sta(absolute(obsel))
+    asm.lda(imm8(SETINI_OVERSCAN))
+    asm.sta(absolute(setini))
+    asm.jsr(absolute(nes_upload))
 
     # The NES powers on with its NMI off; the pad is read each frame.
     asm.lda(imm8(NMITIMEN_PAD))
@@ -78,6 +102,84 @@ def boot():
     asm.pha()
     asm.plb()
     asm.jml(indirect_long(nes_reset_pointer))
+
+# One tile's two planes: a byte of each in turn, a row, into a word; then
+# on to the next tile.
+@inline
+def planes():
+    asm.ldy(imm16(TILE_ROWS))
+    label("row")
+    asm.lda(long_x(nes_chr))
+    asm.sta(absolute(vmdatal))
+    asm.lda(long_x(nes_chr + PLANE_BYTES))
+    asm.sta(absolute(vmdatah))
+    asm.inx()
+    asm.dey()
+    asm.bne(relative("row"))
+    asm.ldy(imm16(PLANE_BYTES))
+    label("skip")
+    asm.inx()
+    asm.dey()
+    asm.bne(relative("skip"))
+
+# The two planes the NES's tiles lack, zero, for the sprites'.
+@inline
+def zero_planes():
+    asm.ldy(imm16(TILE_ROWS))
+    label("zero")
+    asm.stz(absolute(vmdatal))
+    asm.stz(absolute(vmdatah))
+    asm.dey()
+    asm.bne(relative("zero"))
+
+# One table of the NES's tiles, from the CHR in the image, to the VRAM's
+# word, for the backgrounds.
+@inline
+def background_tiles(first, last, word):
+    asm.ldx(imm16(word))
+    asm.stx(absolute(vmaddl))
+    asm.ldx(imm16(first))
+    label("tile")
+    planes()
+    asm.cpx(imm16(last))
+    asm.bne(relative("tile"))
+
+# The same for the sprites, which have 4 bits a pixel.
+@inline
+def sprite_tiles(first, last, word):
+    asm.ldx(imm16(word))
+    asm.stx(absolute(vmaddl))
+    asm.ldx(imm16(first))
+    label("tile")
+    planes()
+    zero_planes()
+    asm.cpx(imm16(last))
+    asm.bne(relative("tile"))
+
+# The tilemap cleared, and the tiles for the backgrounds and the sprites,
+# with the picture blank. In native mode for the 16 bit counts, and back.
+def upload():
+    asm.assume(e(1), db(0), dp(0))
+    asm.clc()
+    asm.xce()
+    asm.sep(imm8(0x20))
+    asm.rep(imm8(0x10))
+    asm.lda(imm8(VMAIN_HIGH))
+    asm.sta(absolute(vmain))
+    asm.ldx(imm16(TILEMAP_WORD))
+    asm.stx(absolute(vmaddl))
+    asm.ldx(imm16(TILEMAP_WORDS))
+    label("clear")
+    asm.stz(absolute(vmdatal))
+    asm.stz(absolute(vmdatah))
+    asm.dex()
+    asm.bne(relative("clear"))
+    background_tiles(0, TABLE_BYTES, BG_TABLE_0)
+    background_tiles(TABLE_BYTES, CHR_BYTES, BG_TABLE_1)
+    sprite_tiles(0, CHR_BYTES, SPRITE_WORD)
+    asm.sec()
+    asm.xce()
+    asm.rts()
 
 def nmi():
     asm.jml(indirect_long(nes_nmi_pointer))

@@ -416,7 +416,7 @@ so the made-up program is the test)
      which now has emulation mode, a HiROM bus and the instructions they
      use (`tests/glorp/nes/shims_test.py`). Layout and limits are in
      data-formats.md, under "Images".
-   - 6b: PPUDATA (nametables, attributes, the palette through an NES
+   - 6b (built 2026-12-16, 8 by 8 sprites and vertical mirroring; see data-formats.md): PPUDATA (nametables, attributes, the palette through an NES
      colour table into CGRAM), the sprites (OAMADDR, OAMDATA, the DMA at
      0x4014, converted to the SNES's OAM), and the pattern tables uploaded
      at boot, NES planes to the SNES's 2 bits a pixel. PPUCTRL already

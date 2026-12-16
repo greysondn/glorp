@@ -91,6 +91,9 @@ SHIMS:frozenset[str] = frozenset((
     "joy1_sta", "joy1_stx", "joy1_sty",
     "joy1_lda", "joy1_ldx", "joy1_ldy", "joy1_lda_x",
     "joy2_lda", "joy2_ldx", "joy2_ldy",
+    "ppudata_sta", "ppudata_stx", "ppudata_sty",
+    "oamdma_sta", "oamdma_stx", "oamdma_sty",
+    "oamaddr_sta", "oamaddr_stx", "oamaddr_sty",
 ))
 """
 The shims there are, each the register, the instruction, and _x where it

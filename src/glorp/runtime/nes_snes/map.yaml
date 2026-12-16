@@ -18,16 +18,37 @@ variables:
     -   {name: nes_scratch, address: 0x000808, length: 1}
     -   {name: nes_strobe, address: 0x000809, length: 1}
     -   {name: nes_pads, address: 0x00080A, length: 2}
+    -   {name: nes_work, address: 0x00080C, length: 1}
+    -   {name: nes_origin, address: 0x00080D, length: 2}
+    -   {name: nes_run, address: 0x00080F, length: 1}
     -   {name: nes_nmi_pointer, address: 0x000810, length: 3}
     -   {name: nes_reset_pointer, address: 0x000813, length: 3}
     -   {name: nes_irq_pointer, address: 0x000816, length: 3}
+    # The sprites' page, as the program's DMA left it and before it is
+    # converted. It is above the 2 KB the NES has, with the state.
+    -   {name: nes_oam, address: 0x000900, length: 0x100}
+    # The program's pattern tables, 8 KB, which the project puts at the
+    # start of bank 0xC0, below the boot, and boot reads.
+    -   {name: nes_chr, address: 0xC00000, bank: rom, length: 0x2000}
     # The NES's vectors, at the end of the program, where bank 0x01 shows
     # them: the NMI's, the reset's and the IRQ's.
     -   {name: nes_program_vectors, address: 0xC1FFFA, bank: rom, length: 6}
     # The SNES's registers.
     -   {name: inidisp, address: 0x002100, length: 1}
+    -   {name: obsel, address: 0x002101, length: 1}
+    -   {name: oamaddl, address: 0x002102, length: 1}
+    -   {name: oamaddh, address: 0x002103, length: 1}
+    -   {name: oamdata, address: 0x002104, length: 1}
     -   {name: bgmode, address: 0x002105, length: 1}
     -   {name: bg1sc, address: 0x002107, length: 1}
+    -   {name: vmain, address: 0x002115, length: 1}
+    -   {name: vmaddl, address: 0x002116, length: 1}
+    -   {name: vmaddh, address: 0x002117, length: 1}
+    -   {name: vmdatal, address: 0x002118, length: 1}
+    -   {name: vmdatah, address: 0x002119, length: 1}
+    -   {name: cgadd, address: 0x002121, length: 1}
+    -   {name: cgdata, address: 0x002122, length: 1}
+    -   {name: setini, address: 0x002133, length: 1}
     -   {name: bg12nba, address: 0x00210B, length: 1}
     -   {name: bg1hofs, address: 0x00210D, length: 1}
     -   {name: bg1vofs, address: 0x00210E, length: 1}
@@ -49,6 +70,9 @@ functions:
     -   {name: nes_nmi, address: 0xC08080, length: 0x4,
         bank: rom, action: {type: replace,
             body: nes_snes.boot::nmi}}
+    -   {name: nes_upload, address: 0xC08100, length: 0x100,
+        bank: rom, action: {type: replace,
+            body: nes_snes.boot::upload}}
     -   {name: nes_irq, address: 0xC08084, length: 0x4,
         bank: rom, action: {type: replace,
             body: nes_snes.boot::irq}}
@@ -165,6 +189,60 @@ functions:
     -   {name: nes_joy2_ldy, address: 0xC18480, length: 0x20,
         bank: rom, action: {type: replace,
             body: nes_snes.shims::joy2_ldy}}
+    -   {name: nes_ppudata_advance, address: 0xC18500, length: 0x40,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::ppudata_advance}}
+    -   {name: nes_ppudata_set, address: 0xC18540, length: 0x40,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::ppudata_set}}
+    -   {name: nes_ppudata_tile, address: 0xC18580, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::ppudata_tile}}
+    -   {name: nes_attribute_offsets, address: 0xC185A0, length: 0x4,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::attribute_offsets}}
+    -   {name: nes_ppudata_attribute, address: 0xC185C0, length: 0xC0,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::ppudata_attribute}}
+    -   {name: nes_palette_table, address: 0xC18680, length: 0x80,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::palette_table}}
+    -   {name: nes_ppudata_palette, address: 0xC18700, length: 0x60,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::ppudata_palette}}
+    -   {name: nes_ppudata_sta, address: 0xC18760, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::ppudata_sta}}
+    -   {name: nes_ppudata_stx, address: 0xC18780, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::ppudata_stx}}
+    -   {name: nes_ppudata_sty, address: 0xC187A0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::ppudata_sty}}
+    -   {name: nes_oamdma_set, address: 0xC187C0, length: 0xC0,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::oamdma_set}}
+    -   {name: nes_oam_convert, address: 0xC18880, length: 0x70,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::oam_convert}}
+    -   {name: nes_oamdma_sta, address: 0xC188F0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::oamdma_sta}}
+    -   {name: nes_oamdma_stx, address: 0xC18910, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::oamdma_stx}}
+    -   {name: nes_oamdma_sty, address: 0xC18930, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::oamdma_sty}}
+    -   {name: nes_oamaddr_sta, address: 0xC18950, length: 0x1,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::oamaddr_sta}}
+    -   {name: nes_oamaddr_stx, address: 0xC18960, length: 0x1,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::oamaddr_stx}}
+    -   {name: nes_oamaddr_sty, address: 0xC18970, length: 0x1,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::oamaddr_sty}}
 bodies:
     -   file: boot.glorp
     -   file: shims.glorp

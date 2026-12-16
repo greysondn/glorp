@@ -208,10 +208,24 @@ functions:
   shim for each access by register, instruction and mode, or none, which
   the translator refuses. Shimmed so far: PPUCTRL, PPUMASK, PPUSTATUS
   (lda, ldx, ldy, bit), PPUSCROLL, PPUADDR, and the pads, latched from the
-  SNES's auto read on the strobe's fall (A or X is A, B or Y is B). Not
-  yet: PPUDATA, the sprites and their DMA, the pattern tables' upload, the
-  sound registers, the sprite's hit in PPUSTATUS, and the header's
-  checksum. A 32 KB program has no room for the shims there, and a
+  SNES's auto read on the strobe's fall (A or X is A, B or Y is B), and
+  (step 6b) PPUDATA's stores, OAMDMA, and OAMADDR (taken, not used). The
+  picture: BG1 is mode 0 with the NES's two pattern tables at words 0 and
+  0x1000 (PPUCTRL bit 4 picks), its 64 by 32 tilemap at word 0x1800 (the
+  two nametables side by side, the other two their mirrors, as vertical
+  mirroring has them; horizontal mirroring is not made), a tile written
+  to the low byte of its word and an attribute to the palette bits of the
+  16 words it covers, the palette through a 64 colour table into CGRAM
+  (backgrounds at entries 0-15, sprites at 0x80, 16 to a palette) and a
+  write to a pattern table ignored, as the program's CHR is ROM. Sprites:
+  8 by 8 only (PPUCTRL bit 5 is not read), their tables at word 0x4000
+  and 0x5000 (bit 3 picks, in each sprite's bit 0), and the DMA of a page
+  from work RAM pages 0-7 is converted into the SNES's OAM, from a copy at
+  0x0900-0x09FF. The project puts the program's 8 KB of CHR at 0xC00000
+  (`nes_chr`); boot converts it as the SNES draws it, planes to words, in
+  native mode and back. Not yet: the sound registers, the sprite's hit in
+  PPUSTATUS, reads of PPUDATA and writes to OAMDATA, 8 by 16 sprites, and
+  the header's checksum. A 32 KB program has no room for the shims there, and a
   program that names its registers in the map, not by number, is not seen
   by the site rule: both are open.
 - The SNES's sound processor is a platform of its own, `snes_apu`: its

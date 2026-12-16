@@ -64,6 +64,7 @@ Each conditional branch, with the flag and what it has to be.
 ON_A:dict[int, tuple[str, str]] = {
     0xA9: ("lda", "immediate"),
     0xA3: ("lda", "stack"),
+    0xBF: ("lda", "long_x"),
     0xAF: ("lda", "long"),
     0xBD: ("lda", "absolute_x"),
     0xAD: ("lda", "absolute"),
@@ -82,6 +83,12 @@ ON_A:dict[int, tuple[str, str]] = {
     0x49: ("eor", "immediate"),
     0x43: ("eor", "stack"),
     0xC9: ("cmp", "immediate"),
+    0x6D: ("adc", "absolute"),
+    0xED: ("sbc", "absolute"),
+    0x2D: ("and", "absolute"),
+    0x0D: ("ora", "absolute"),
+    0x4D: ("eor", "absolute"),
+    0xCD: ("cmp", "absolute"),
     0xC3: ("cmp", "stack"),
 }
 """
@@ -108,6 +115,8 @@ MEMORY:dict[int, tuple[str, str]] = {
     0x0C: ("tsb", "absolute"),
     0x2C: ("bit", "absolute"),
     0x2E: ("rol", "absolute"),
+    0x4E: ("lsr", "absolute"),
+    0x8E: ("stx", "absolute"),
     0x3E: ("rol", "absolute_x"),
 }
 """
@@ -507,6 +516,8 @@ class Trace:
                 address = (self.s + self._fetch(1)) & 0xFFFF
             case "long":
                 address = self._fetch(3)
+            case "long_x":
+                address = (self._fetch(3) + self.x) & 0xFFFFFF
             case "absolute":
                 address = (self.db << 16) | self._fetch(2)
             case _:
@@ -548,14 +559,14 @@ class Trace:
 
         address &= 0xFFFFFF
 
-        if (name in ("ldx", "ldy")):
+        if (name in ("ldx", "ldy", "stx")):
             size = self._width(X)
 
         mask:int = (1 << (size * 8)) - 1
         held:int = 0
         value:int|None = None
 
-        if (name != "stz"):
+        if (name not in ("stz", "stx")):
             held = self.peek(address, size)
             self.seen.append(("read", self.bus(address), size, held))
 
@@ -568,6 +579,8 @@ class Trace:
                 self._note(held, size)
             case "stz":
                 value = 0
+            case "stx":
+                value = self.x & mask
             case "inc":
                 value = (held + 1) & mask
                 self._note(value, size)
@@ -578,6 +591,10 @@ class Trace:
                 self.set_flag(Z, ((held & self.a & mask) == 0))
                 self.set_flag(N, (((held >> ((size * 8) - 1)) & 1) == 1))
                 self.set_flag(V, (((held >> ((size * 8) - 2)) & 1) == 1))
+            case "lsr":
+                value = held >> 1
+                self.set_flag(C, ((held & 1) == 1))
+                self._note(value, size)
             case _:
                 value = ((held << 1) | (self.p & C)) & mask
                 self.set_flag(C, (((held >> ((size * 8) - 1)) & 1) == 1))
@@ -748,6 +765,23 @@ class Trace:
                 else:
                     self.y = (self.y - 1) & mask
                     self._note(self.y, size)
+            case 0xA0:
+                size = self._width(X)
+                self.y = self._fetch(size)
+                self._note(self.y, size)
+            case 0xE0:
+                size = self._width(X)
+                held:int = self._fetch(size)
+                self.set_flag(C, (self.x >= held))
+                self._note((self.x - held) & ((1 << (size * 8)) - 1), size)
+            case 0xFB:
+                was:bool = self.emulation
+                self.emulation = self.has(C)
+                self.set_flag(C, was)
+
+                if (self.emulation):
+                    self.p |= M | X
+                    self.s = 0x100 | (self.s & 0xFF)
             case 0xCA:
                 size = self._width(X)
                 self.x = (self.x - 1) & ((1 << (size * 8)) - 1)

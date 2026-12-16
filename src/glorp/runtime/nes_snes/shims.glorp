@@ -50,6 +50,56 @@ PAD_B = 0x40
 # byte, the port's high byte, on the NES.
 PAD_OPEN_BUS = 0x20  # shifted left once, with the bit coming in
 
+
+# PPUCTRL: the VRAM's step for PPUDATA, and the sprites' pattern table.
+PPUCTRL_STEP_32 = 0x04
+PPUCTRL_SPRITE_TABLE = 0x08
+
+# The PPU's address space, by its high byte: the nametables from 0x20, and
+# the palettes from 0x3F. Within a nametable (0x400 bytes) the tiles are the
+# first 0x3C0 and the attributes the last 0x40.
+PPU_NAMETABLES = 0x20
+PPU_PALETTES = 0x3F
+ATTRIBUTES_AT = 0xC0
+
+# The nametables on the SNES: BG1's 64 by 32 tilemap at word 0x1800. The two
+# nametables the NES shows side by side are its two 32 by 32 screens, and
+# the other two are the same, as a cartridge wired for vertical mirroring
+# has them.
+TILEMAP_HIGH = 0x18
+TILEMAP_SCREEN = 0x04
+
+# VMAIN: the word's address steps after its low byte or its high byte.
+VMAIN_LOW = 0x00
+VMAIN_HIGH = 0x80
+
+# An attribute byte colours four squares of 2 by 2 tiles, two bits each.
+# The SNES's palette is bits 2 to 4 of the tile's high byte.
+ATTRIBUTE_SQUARES = 4
+ATTRIBUTE_ROW_WORDS = 32
+PALETTE_SHIFT = 2
+
+# The palettes: the NES's 32 entries, the backgrounds' and the sprites'.
+# The sprites' palette 0 entry 0 is the backdrop's, and entry 0 of each
+# other palette is transparent.
+PALETTE_ENTRIES = 0x1F
+PALETTE_MIRRORED = 0x13
+PALETTE_SPRITES = 0x10
+PALETTE_BACKGROUND = 0x0F
+PALETTE_COLOUR = 0x03
+COLOURS = 0x3F
+SPRITE_CGRAM = 0x80
+SPRITE_PALETTE = 0x0C
+
+# The sprites: 64 of four bytes, which is the byte count of a page.
+SPRITE_BYTES = 4
+SPRITES_END = 0
+OAM_HIGH_BYTES = 32
+ATTRIBUTE_PALETTE = 0x03
+ATTRIBUTE_BEHIND = 0x20
+ATTRIBUTE_FLIPS = 0xC0
+SNES_FRONT = 0x20
+
 # ---- What the stores do, with the value in A. They keep X and Y. ----
 
 # PPUCTRL.
@@ -384,4 +434,376 @@ def joy2_ldy():
     asm.plp()
     asm.pla()
     asm.ldy(absolute(nes_scratch))
+    asm.rts()
+
+# ---- PPUDATA: the nametables, their attributes and the palettes. A write
+# to a pattern table is ignored: the program's are ROM. The VRAM is written
+# where the NES's is, in the vertical blank or with the picture blank. ----
+
+# Step the PPU's address by one or 32, as PPUCTRL says, within 14 bits.
+def ppudata_advance():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.lda(absolute(nes_ppuctrl))
+    asm.and_(imm8(PPUCTRL_STEP_32))
+    asm.bne(relative("down"))
+    asm.inc(absolute(nes_ppu_address))
+    asm.bne(relative("kept"))
+    asm.inc(absolute(nes_ppu_address + 1))
+    asm.bra(relative("kept"))
+    label("down")
+    asm.lda(absolute(nes_ppu_address))
+    asm.clc()
+    asm.adc(imm8(32))
+    asm.sta(absolute(nes_ppu_address))
+    asm.bcc(relative("kept"))
+    asm.inc(absolute(nes_ppu_address + 1))
+    label("kept")
+    asm.lda(absolute(nes_ppu_address + 1))
+    asm.and_(imm8(PPUADDR_HIGH))
+    asm.sta(absolute(nes_ppu_address + 1))
+    asm.rts()
+
+# The value is in A, and nes_scratch.
+def ppudata_set():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.sta(absolute(nes_scratch))
+    asm.lda(absolute(nes_ppu_address + 1))
+    asm.cmp(imm8(PPU_PALETTES))
+    asm.bcs(relative("palette"))
+    asm.cmp(imm8(PPU_NAMETABLES))
+    asm.bcc(relative("advance"))
+    asm.and_(imm8(0x03))
+    asm.cmp(imm8(0x03))
+    asm.bcc(relative("tile"))
+    asm.lda(absolute(nes_ppu_address))
+    asm.cmp(imm8(ATTRIBUTES_AT))
+    asm.bcs(relative("attribute"))
+    label("tile")
+    asm.jsr(absolute(nes_ppudata_tile))
+    asm.bra(relative("advance"))
+    label("attribute")
+    asm.jsr(absolute(nes_ppudata_attribute))
+    asm.bra(relative("advance"))
+    label("palette")
+    asm.jsr(absolute(nes_ppudata_palette))
+    label("advance")
+    asm.jmp(absolute(nes_ppudata_advance))
+
+# A tile's number, into the low byte of its word, which keeps the palette.
+def ppudata_tile():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.lda(imm8(VMAIN_LOW))
+    asm.sta(absolute(vmain))
+    asm.lda(absolute(nes_ppu_address))
+    asm.sta(absolute(vmaddl))
+    asm.lda(absolute(nes_ppu_address + 1))
+    asm.and_(imm8(0x07))
+    asm.ora(imm8(TILEMAP_HIGH))
+    asm.sta(absolute(vmaddh))
+    asm.lda(absolute(nes_scratch))
+    asm.sta(absolute(vmdatal))
+    asm.rts()
+
+# Where in a nametable's words each square of an attribute byte starts, from
+# the top left of its four by four tiles: a tile across is 1 and a row is 32.
+def attribute_offsets():
+    data("uint", 4, 0, 2, 64, 66)
+
+# An attribute byte, into the palette bits of the high byte of the 16 words
+# it covers. Its place: row = byte / 8 and column = byte % 8 of the table's
+# 64, each four tiles, so the words start at (byte & 0x38) * 16 +
+# (byte & 7) * 4, which never carries out of a byte with the squares'
+# offsets, from 0x1800 or 0x1C00.
+def ppudata_attribute():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.phx()
+    asm.lda(imm8(VMAIN_HIGH))
+    asm.sta(absolute(vmain))
+    asm.lda(absolute(nes_ppu_address))
+    asm.sec()
+    asm.sbc(imm8(ATTRIBUTES_AT))
+    asm.sta(absolute(nes_work))
+    asm.and_(imm8(0x08))
+    asm.asl(reg.a)
+    asm.asl(reg.a)
+    asm.asl(reg.a)
+    asm.asl(reg.a)
+    asm.sta(absolute(nes_origin))
+    asm.lda(absolute(nes_work))
+    asm.and_(imm8(0x07))
+    asm.asl(reg.a)
+    asm.asl(reg.a)
+    asm.clc()
+    asm.adc(absolute(nes_origin))
+    asm.sta(absolute(nes_origin))
+    asm.lda(absolute(nes_ppu_address + 1))
+    asm.and_(imm8(TILEMAP_SCREEN))
+    asm.ora(imm8(TILEMAP_HIGH))
+    asm.sta(absolute(nes_origin + 1))
+    asm.lda(absolute(nes_work))
+    asm.and_(imm8(0x30))
+    asm.lsr(reg.a)
+    asm.lsr(reg.a)
+    asm.lsr(reg.a)
+    asm.lsr(reg.a)
+    asm.clc()
+    asm.adc(absolute(nes_origin + 1))
+    asm.sta(absolute(nes_origin + 1))
+    asm.lda(absolute(nes_scratch))
+    asm.sta(absolute(nes_run))
+    asm.ldx(imm8(0))
+    label("square")
+    asm.lda(absolute(nes_run))
+    asm.and_(imm8(0x03))
+    asm.asl(reg.a)
+    asm.asl(reg.a)
+    asm.sta(absolute(nes_work))
+    asm.lda(absolute_x(nes_attribute_offsets))
+    asm.clc()
+    asm.adc(absolute(nes_origin))
+    asm.sta(absolute(vmaddl))
+    asm.lda(absolute(nes_origin + 1))
+    asm.sta(absolute(vmaddh))
+    asm.lda(absolute(nes_work))
+    asm.sta(absolute(vmdatah))
+    asm.sta(absolute(vmdatah))
+    asm.lda(absolute_x(nes_attribute_offsets))
+    asm.clc()
+    asm.adc(absolute(nes_origin))
+    asm.adc(imm8(ATTRIBUTE_ROW_WORDS))
+    asm.sta(absolute(vmaddl))
+    asm.lda(absolute(nes_origin + 1))
+    asm.sta(absolute(vmaddh))
+    asm.lda(absolute(nes_work))
+    asm.sta(absolute(vmdatah))
+    asm.sta(absolute(vmdatah))
+    asm.lsr(absolute(nes_run))
+    asm.lsr(absolute(nes_run))
+    asm.inx()
+    asm.txa()
+    asm.cmp(imm8(ATTRIBUTE_SQUARES))
+    asm.bne(relative("square"))
+    asm.plx()
+    asm.rts()
+
+# What each of the NES's 64 colours is on the SNES, in BGR555.
+def palette_table():
+    data("uint", 16, 0x294A, 0x3860, 0x4841, 0x4406, 0x3008, 0x180B, 0x000A, 0x0067)
+    data("uint", 16, 0x00A4, 0x00E1, 0x0100, 0x00E0, 0x1CC0, 0x0000, 0x0000, 0x0000)
+    data("uint", 16, 0x4E53, 0x6121, 0x74C6, 0x706B, 0x5851, 0x3054, 0x1093, 0x00EF)
+    data("uint", 16, 0x016A, 0x01C5, 0x01E1, 0x15C0, 0x3D80, 0x0000, 0x0000, 0x0000)
+    data("uint", 16, 0x77BD, 0x7669, 0x75EF, 0x7596, 0x755C, 0x597D, 0x31BD, 0x123A)
+    data("uint", 16, 0x02B4, 0x030E, 0x1349, 0x3727, 0x66C7, 0x1CE7, 0x0000, 0x0000)
+    data("uint", 16, 0x77BD, 0x7735, 0x76F7, 0x76DA, 0x76BD, 0x6ABD, 0x5ADD, 0x4B1C)
+    data("uint", 16, 0x3F59, 0x3F76, 0x4B95, 0x5B93, 0x7354, 0x5294, 0x0000, 0x0000)
+
+# A colour, into the palette's entry. The backgrounds' are the SNES's first
+# 16 words, four to a palette as the NES's are; the sprites' are at 0x80,
+# 16 to a palette. The entry 0 of a palette but the first is the backdrop,
+# and is not written. The sprites' mirror the backgrounds' at entry 0.
+def ppudata_palette():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.phx()
+    asm.lda(absolute(nes_ppu_address))
+    asm.and_(imm8(PALETTE_ENTRIES))
+    asm.sta(absolute(nes_work))
+    asm.and_(imm8(PALETTE_MIRRORED))
+    asm.cmp(imm8(PALETTE_SPRITES))
+    asm.bne(relative("placed"))
+    asm.lda(absolute(nes_work))
+    asm.and_(imm8(PALETTE_BACKGROUND))
+    asm.sta(absolute(nes_work))
+    label("placed")
+    asm.lda(absolute(nes_work))
+    asm.cmp(imm8(PALETTE_SPRITES))
+    asm.bcs(relative("sprites"))
+    asm.and_(imm8(PALETTE_COLOUR))
+    asm.bne(relative("write"))
+    asm.lda(absolute(nes_work))
+    asm.bne(relative("done"))
+    label("write")
+    asm.lda(absolute(nes_work))
+    asm.bra(relative("colour"))
+    label("sprites")
+    asm.and_(imm8(SPRITE_PALETTE))
+    asm.asl(reg.a)
+    asm.asl(reg.a)
+    asm.sta(absolute(nes_origin))
+    asm.lda(absolute(nes_work))
+    asm.and_(imm8(PALETTE_COLOUR))
+    asm.ora(absolute(nes_origin))
+    asm.ora(imm8(SPRITE_CGRAM))
+    label("colour")
+    asm.sta(absolute(cgadd))
+    asm.lda(absolute(nes_scratch))
+    asm.and_(imm8(COLOURS))
+    asm.asl(reg.a)
+    asm.tax()
+    asm.lda(absolute_x(nes_palette_table))
+    asm.sta(absolute(cgdata))
+    asm.inx()
+    asm.lda(absolute_x(nes_palette_table))
+    asm.sta(absolute(cgdata))
+    label("done")
+    asm.plx()
+    asm.rts()
+
+def ppudata_sta():
+    store_from_a(nes_ppudata_set)
+
+def ppudata_stx():
+    store_from_x(nes_ppudata_set)
+
+def ppudata_sty():
+    store_from_y(nes_ppudata_set)
+
+# ---- Sprites: OAMDMA copies a page of the program's work RAM, 64 sprites
+# of Y, tile, attributes and X, and the SNES's OAM is written from it with
+# the attributes' bits moved (palette 0-1 to 1-2, behind-background 5 to
+# priority 1 or 2, the pattern table from PPUCTRL bit 3 to bit 0) and the
+# high table's 32 bytes zero. OAMADDR is taken and not used. ----
+
+# Copy a page of work RAM to nes_oam, the page's number in A. The NES has
+# 2 KB of it, so eight pages.
+def oamdma_set():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.phx()
+    asm.ldx(imm8(0))
+    asm.cmp(imm8(0))
+    asm.beq(relative("page_0"))
+    asm.cmp(imm8(1))
+    asm.beq(relative("page_1"))
+    asm.cmp(imm8(2))
+    asm.beq(relative("page_2"))
+    asm.cmp(imm8(3))
+    asm.beq(relative("page_3"))
+    asm.cmp(imm8(4))
+    asm.beq(relative("page_4"))
+    asm.cmp(imm8(5))
+    asm.beq(relative("page_5"))
+    asm.cmp(imm8(6))
+    asm.beq(relative("page_6"))
+    asm.cmp(imm8(7))
+    asm.beq(relative("page_7"))
+    asm.bra(relative("done"))
+    label("page_0")
+    asm.lda(absolute_x(0x0000))
+    asm.sta(absolute_x(nes_oam))
+    asm.inx()
+    asm.bne(relative("page_0"))
+    asm.bra(relative("convert"))
+    label("page_1")
+    asm.lda(absolute_x(0x0100))
+    asm.sta(absolute_x(nes_oam))
+    asm.inx()
+    asm.bne(relative("page_1"))
+    asm.bra(relative("convert"))
+    label("page_2")
+    asm.lda(absolute_x(0x0200))
+    asm.sta(absolute_x(nes_oam))
+    asm.inx()
+    asm.bne(relative("page_2"))
+    asm.bra(relative("convert"))
+    label("page_3")
+    asm.lda(absolute_x(0x0300))
+    asm.sta(absolute_x(nes_oam))
+    asm.inx()
+    asm.bne(relative("page_3"))
+    asm.bra(relative("convert"))
+    label("page_4")
+    asm.lda(absolute_x(0x0400))
+    asm.sta(absolute_x(nes_oam))
+    asm.inx()
+    asm.bne(relative("page_4"))
+    asm.bra(relative("convert"))
+    label("page_5")
+    asm.lda(absolute_x(0x0500))
+    asm.sta(absolute_x(nes_oam))
+    asm.inx()
+    asm.bne(relative("page_5"))
+    asm.bra(relative("convert"))
+    label("page_6")
+    asm.lda(absolute_x(0x0600))
+    asm.sta(absolute_x(nes_oam))
+    asm.inx()
+    asm.bne(relative("page_6"))
+    asm.bra(relative("convert"))
+    label("page_7")
+    asm.lda(absolute_x(0x0700))
+    asm.sta(absolute_x(nes_oam))
+    asm.inx()
+    asm.bne(relative("page_7"))
+    label("convert")
+    asm.jsr(absolute(nes_oam_convert))
+    label("done")
+    asm.plx()
+    asm.rts()
+
+def oam_convert():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.lda(absolute(nes_ppuctrl))
+    asm.and_(imm8(PPUCTRL_SPRITE_TABLE))
+    asm.lsr(reg.a)
+    asm.lsr(reg.a)
+    asm.lsr(reg.a)
+    asm.sta(absolute(nes_run))
+    asm.stz(absolute(oamaddl))
+    asm.stz(absolute(oamaddh))
+    asm.ldx(imm8(0))
+    label("sprite")
+    asm.lda(absolute_x(nes_oam + 3))
+    asm.sta(absolute(oamdata))
+    asm.lda(absolute_x(nes_oam))
+    asm.sta(absolute(oamdata))
+    asm.lda(absolute_x(nes_oam + 1))
+    asm.sta(absolute(oamdata))
+    asm.lda(absolute_x(nes_oam + 2))
+    asm.sta(absolute(nes_work))
+    asm.and_(imm8(ATTRIBUTE_PALETTE))
+    asm.asl(reg.a)
+    asm.ora(absolute(nes_run))
+    asm.sta(absolute(nes_origin))
+    asm.lda(absolute(nes_work))
+    asm.and_(imm8(ATTRIBUTE_BEHIND))
+    asm.lsr(reg.a)
+    asm.sta(absolute(nes_origin + 1))
+    asm.lda(imm8(SNES_FRONT))
+    asm.sec()
+    asm.sbc(absolute(nes_origin + 1))
+    asm.ora(absolute(nes_origin))
+    asm.sta(absolute(nes_origin))
+    asm.lda(absolute(nes_work))
+    asm.and_(imm8(ATTRIBUTE_FLIPS))
+    asm.ora(absolute(nes_origin))
+    asm.sta(absolute(oamdata))
+    asm.inx()
+    asm.inx()
+    asm.inx()
+    asm.inx()
+    asm.bne(relative("sprite"))
+    asm.ldx(imm8(OAM_HIGH_BYTES))
+    label("high")
+    asm.stz(absolute(oamdata))
+    asm.dex()
+    asm.bne(relative("high"))
+    asm.rts()
+
+def oamdma_sta():
+    store_from_a(nes_oamdma_set)
+
+def oamdma_stx():
+    store_from_x(nes_oamdma_set)
+
+def oamdma_sty():
+    store_from_y(nes_oamdma_set)
+
+# OAMADDR is for the sprite-by-sprite writes, which are not made: the DMA
+# fills all of it. A store to it changes nothing.
+def oamaddr_sta():
+    asm.rts()
+
+def oamaddr_stx():
+    asm.rts()
+
+def oamaddr_sty():
     asm.rts()
