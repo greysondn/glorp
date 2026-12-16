@@ -15,6 +15,7 @@ never come back to them.
 """
 
 from collections.abc import (
+    Callable,
     Collection,
     Mapping,
     Sequence,
@@ -71,6 +72,95 @@ def lengths_vary(instruction_set:Reader) -> bool:
 
     return ret
 
+Effect = tuple[Any, ...]
+"""
+What one step of following leaves in the graph, as a kind and its details:
+("start", address), ("inside", address), ("sure", address),
+("loose", address) for a place whose way on is unsure, ("unsure", extent) and
+("ref", source, target).
+"""
+
+Step = tuple[list[tuple[Address, tuple[Any, bool]]], list[Effect]]
+"""
+What following does at one place in one state: where it goes next, and the
+effects.
+"""
+
+
+class StepCache:
+    """
+    What following did at each place, kept from one graph to the next so that
+    only the places whose bytes changed are decoded again.
+
+    A step depends on the bytes of the instruction, the state and whether
+    every way there passed a call, and on what the map says, which does not
+    change while one project is built.
+    """
+
+    def __init__(
+        self,
+        locate:Callable[[AddressRange], Any],
+        longest:int,
+    ) -> None:
+        """
+        Start empty.
+
+        Args:
+            locate: finds where an address range is in its file, as a place
+                    with `sha1`, `start` and `end`, or None
+            longest: the most bytes an instruction takes
+        """
+        self._locate:Callable[[AddressRange], Any] = locate
+        self._longest:int = longest
+        self._steps:dict[tuple[Address, Any, bool], Step] = {}
+        self._at:dict[tuple[str, int], list[tuple[Address, Any, bool]]] = {}
+
+    def get(self, key:tuple[Address, Any, bool]) -> Step|None:
+        """
+        Give a step that was kept.
+
+        Args:
+            key: the place, its state and whether every way passed a call
+
+        Returns:
+            it, or None
+        """
+        ret:Step|None = self._steps.get(key)
+
+        return ret
+
+    def keep(self, key:tuple[Address, Any, bool], step:Step) -> None:
+        """
+        Keep a step, unless its place is in no file.
+
+        Args:
+            key: the place, its state and whether every way passed a call
+            step: what was done there
+        """
+        place:Any = self._locate(AddressRange(key[0], key[0].offset + 1))
+
+        if (place is not None):
+            self._steps[key] = step
+            self._at.setdefault((place["sha1"], place["start"]), []).append(
+                key
+            )
+
+    def forget(self, place:Any) -> None:
+        """
+        Drop every step that read a byte of a place in a file: those that
+        start up to the longest instruction before it, or inside it.
+
+        Args:
+            place: where bytes changed, with `sha1`, `start` and `end`
+        """
+        first:int = max(0, place["start"] - (self._longest - 1))
+
+        if (len(self._steps) > 0):
+            for offset in range(first, place["end"]):
+                for key in self._at.pop((place["sha1"], offset), []):
+                    self._steps.pop(key, None)
+
+
 class KnownCode:
     """
     One graph of the code that is known, and of what it refers to.
@@ -87,6 +177,7 @@ class KnownCode:
         annotations:Sequence[entries.Annotation],
         entry_states:Mapping[Address, Mapping[str, Any]],
         entered:Collection[Address],
+        steps:StepCache|None=None,
     ) -> None:
         """
         Get ready to say. Nothing is followed until it is asked about.
@@ -99,7 +190,10 @@ class KnownCode:
             entry_states: the facts said of places
             entered: every place known to be entered: the map's, its
                      jump tables' and the header's
+            steps: what following did before, kept by whoever builds graphs
+                   over bytes that change, or None
         """
+        self._steps:StepCache|None = steps
         self.varies:bool = lengths_vary(instruction_set)
         self._isa:Reader = instruction_set
         self._read:Read = read
@@ -108,6 +202,12 @@ class KnownCode:
         self._extents:list[AddressRange] = []
         self._tabled:list[AddressRange] = []
         self._data:list[AddressRange] = []
+
+        # What the lists above say of a place, kept: they are made once, and
+        # a place is asked about in every pass of following.
+        self._extent_memo:dict[Address, AddressRange|None] = {}
+        self._tabled_memo:dict[Address, bool] = {}
+        self._past_data_memo:dict[Address, Address|None] = {}
         self._no_return:set[Address] = set()
         self._is_followed:bool = False
 
@@ -329,6 +429,10 @@ class KnownCode:
                 if (function["symbol"] in owners):
                     self._tabled.append(extent)
 
+        self._extent_memo = {}
+        self._tabled_memo = {}
+        self._past_data_memo = {}
+
     def _follow(self) -> None:
         """
         Follow every root at once, the first time anything is asked.
@@ -387,9 +491,14 @@ class KnownCode:
         ret:list[tuple[Address, tuple[Any, bool]]] = []
         past_data:Address|None = None
 
-        for span in self._data:
-            if (span.contains(here)):
-                past_data = span.start.plus(span.length)
+        if (here in self._past_data_memo):
+            past_data = self._past_data_memo[here]
+        else:
+            for span in self._data:
+                if (span.contains(here)):
+                    past_data = span.start.plus(span.length)
+
+            self._past_data_memo[here] = past_data
 
         if (past_data is not None):
             ret.append((past_data, state))
@@ -414,9 +523,7 @@ class KnownCode:
             each next place, and the state that goes to it, or none
             where it cannot be known what is there
         """
-        ret:list[tuple[Address, tuple[Any, bool]]] = []
         after, has_called = state
-        code:bytes|None = self._bytes_at(here)
 
         if (here in self._said):
             after = self._isa.next_state(
@@ -426,9 +533,40 @@ class KnownCode:
 
         # The last time a place is decoded, every way to it is joined.
         self._decoded_in[here] = after
+        key:tuple[Address, Any, bool] = (here, after, has_called)
+        step:Step|None = None
+
+        if (self._steps is not None):
+            step = self._steps.get(key)
+
+        if (step is None):
+            step = self._step(here, after, has_called)
+
+            if (self._steps is not None):
+                self._steps.keep(key, step)
+
+        self._apply(step[1])
+
+        return step[0]
+
+    def _step(self, here:Address, after:Any, has_called:bool) -> Step:
+        """
+        Work out what is next after an instruction, and what it leaves.
+
+        Args:
+            here: where it is
+            after: the state it is decoded in
+            has_called: whether every way to it passed a call
+
+        Returns:
+            each next place with the state that goes to it, and the effects
+        """
+        ways:list[tuple[Address, tuple[Any, bool]]] = []
+        effects:list[Effect] = []
+        code:bytes|None = self._bytes_at(here)
 
         if (code is None):
-            self._mark_unsure(here)
+            effects.append(("loose", here))
         else:
             # What cannot be read proves nothing, and is not guessed past.
             try:
@@ -438,17 +576,45 @@ class KnownCode:
                     after,
                     lambda _: None,
                 )
-                self._note(here, node, length, has_called)
+                self._note(here, node, length, has_called, effects)
 
                 if (self._isa.is_call(node)):
                     has_called = True
 
-                for place, left in self._ways_on(here, node, length, after):
-                    ret.append((place, (left, has_called)))
+                for place, left in self._ways_on(
+                    here,
+                    node,
+                    length,
+                    after,
+                    effects,
+                ):
+                    ways.append((place, (left, has_called)))
             except (LookupError, ValueError):
-                self._mark_unsure(here)
+                effects.append(("loose", here))
 
-        return ret
+        return ways, effects
+
+    def _apply(self, effects:list[Effect]) -> None:
+        """
+        Put what a step left in the graph.
+
+        Args:
+            effects: them, in order
+        """
+        for effect in effects:
+            match effect[0]:
+                case "start":
+                    self._starts.add(effect[1])
+                case "inside":
+                    self._inside.add(effect[1])
+                case "sure":
+                    self._sure.add(effect[1])
+                case "loose":
+                    self._mark_unsure(effect[1])
+                case "unsure":
+                    self._unsure.add(effect[1])
+                case _:
+                    self._references.append((effect[1], effect[2]))
 
     def _note(
         self,
@@ -456,29 +622,31 @@ class KnownCode:
         node:ASTInstruction,
         length:int,
         has_called:bool,
+        effects:list[Effect],
     ) -> None:
         """
-        Keep where an instruction is.
+        Say where an instruction is.
 
         Args:
             here: where it starts
             node: the instruction
             length: how long it is
             has_called: whether every way to it passed a call
+            effects: where to put what it leaves
         """
-        self._starts.add(here)
+        effects.append(("start", here))
 
         for distance in range(1, length):
-            self._inside.add(here.plus(distance))
+            effects.append(("inside", here.plus(distance)))
 
             if (not has_called):
-                self._sure.add(here.plus(distance))
+                effects.append(("sure", here.plus(distance)))
 
         if (
             (self._isa.is_indirect_jump(node)) and
             (not self._is_tabled(here))
         ):
-            self._mark_unsure(here)
+            effects.append(("loose", here))
 
     def _ways_on(
         self,
@@ -486,15 +654,17 @@ class KnownCode:
         node:ASTInstruction,
         length:int,
         state:Any,
+        effects:list[Effect],
     ) -> list[tuple[Address, Any]]:
         """
-        Say where an instruction goes, and keep what it refers to.
+        Say where an instruction goes, and what it refers to.
 
         Args:
             here: where it is
             node: the instruction
             length: how long it is
             state: what is so there
+            effects: where to put what it refers to
 
         Returns:
             each next place, and the state that goes to it
@@ -507,7 +677,7 @@ class KnownCode:
         for source, target in self._isa.direct_targets([taken], self._read):
             # Its operand's bytes are tried as well, and are not it.
             if (source == here):
-                self._references.append((source, target))
+                effects.append(("ref", source, target))
 
                 if (target in self._no_return):
                     goes_on = False
@@ -522,7 +692,7 @@ class KnownCode:
 
             # Running off a function's end is a sign of a wrong width.
             if ((extent is not None) and (not extent.contains(following))):
-                self._unsure.add(extent)
+                effects.append(("unsure", extent))
             else:
                 ret.append((following, after))
 
@@ -574,9 +744,14 @@ class KnownCode:
         """
         ret:AddressRange|None = None
 
-        for extent in self._extents:
-            if (extent.contains(address)):
-                ret = extent
+        if (address in self._extent_memo):
+            ret = self._extent_memo[address]
+        else:
+            for extent in self._extents:
+                if (extent.contains(address)):
+                    ret = extent
+
+            self._extent_memo[address] = ret
 
         return ret
 
@@ -592,9 +767,14 @@ class KnownCode:
         """
         ret:bool = False
 
-        for extent in self._tabled:
-            if (extent.contains(address)):
-                ret = True
+        if (address in self._tabled_memo):
+            ret = self._tabled_memo[address]
+        else:
+            for extent in self._tabled:
+                if (extent.contains(address)):
+                    ret = True
+
+            self._tabled_memo[address] = ret
 
         return ret
 

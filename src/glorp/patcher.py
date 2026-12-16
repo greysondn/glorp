@@ -391,6 +391,10 @@ class Patcher:
         )
         self._jumps:list[tuple[Address, Address]]|None = None
         self._jumps_of:dict[int, list[tuple[Address, Address]]] = {}
+        self._body_jumps:dict[
+            int,
+            tuple[list[Candidate], list[int], list[int]],
+        ] = {}
 
         # The original's jumps by where they go, for finding those into a
         # range without looking at them all: each target's offset in order,
@@ -403,6 +407,13 @@ class Patcher:
         # until a write changes bytes in or around the value.
         self._value_jumps:dict[tuple[Address, int], _Scanned] = {}
         self._changed:list[image.Place] = []
+
+        # What following the known code did at each place, over the bytes as
+        # they now are: only the places that a write touches are done again.
+        self._steps:jumps.StepCache = jumps.StepCache(
+            lambda span: self._current.place_of(span),
+            self._isa.longest,
+        )
 
         # What each check read, so that only what could change is done again.
         self._readers:dict[Word, set[int]] = {}
@@ -2221,6 +2232,7 @@ class Patcher:
                 self._project.annotations,
                 self._project.entry_states,
                 self._known_entered(),
+                self._steps,
             )
 
         ret:jumps.KnownCode = self._graph
@@ -2659,7 +2671,30 @@ class Patcher:
                     self._current.read,
                 )
 
-            ret = _jumps_in_body(written, self._jumps_of[number])
+            if (number not in self._body_jumps):
+                body:list[Candidate] = _jumps_in_body(
+                    written,
+                    self._jumps_of[number],
+                )
+                order:list[int] = sorted(
+                    range(len(body)),
+                    key=lambda index: body[index][1].offset,
+                )
+                self._body_jumps[number] = (
+                    body,
+                    [body[index][1].offset for index in order],
+                    order,
+                )
+
+            ret = self._body_jumps[number][0]
+
+            if (into is not None):
+                held:tuple[list[Candidate], list[int], list[int]] = (
+                    self._body_jumps[number]
+                )
+                first:int = bisect.bisect_left(held[1], into.start.offset + 1)
+                last:int = bisect.bisect_left(held[1], into.end)
+                ret = [held[0][index] for index in sorted(held[2][first:last])]
         else:
             ret = self._jumps_in_value(written["span"], into)
 
@@ -2944,6 +2979,7 @@ class Patcher:
             )
             data[place["start"]:place["end"]] = code
             self._changed.append(place)
+            self._steps.forget(place)
 
             # Bytes no known code is in change nothing followed, unless
             # they say where code is entered.
