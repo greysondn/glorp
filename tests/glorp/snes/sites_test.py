@@ -363,6 +363,33 @@ def test_retarget_makes_a_call_a_jump(tmp_path:pathlib.Path) -> None:
 
     assert (at(image, SPARE, 3) == b"\x4c\x00\x84")
 
+def test_a_site_over_two_calls_says_where_each_goes(
+    tmp_path:pathlib.Path,
+    capsys:pytest.CaptureFixture[str],
+) -> None:
+    """
+    Two jsr in a row are one site that says both targets, in order, and not
+    fewer.
+    """
+    data:bytes = graph_test.patched(SPARE, b"\x20\x00\x82\x20\x00\x82")
+    first:str = f"{project_test.DOUBLED:#x}"
+    patch:str = site("both", f"""
+        address: {SPARE:#x}
+        expect: [jsr, jsr]
+        goes_to: [{first}, {first}]
+        change: no_op
+    """)
+
+    assert (at(applied(tmp_path, patch, data), SPARE, 6) == b"\xea" * 6)
+    (tmp_path / "second").mkdir()
+
+    assert ("say each" in refused(tmp_path / "second", capsys, site("one", f"""
+        address: {SPARE:#x}
+        expect: [jsr, jsr]
+        goes_to: {first}
+        change: no_op
+    """), data))
+
 def test_hook_names_its_way_back(tmp_path:pathlib.Path) -> None:
     """
     lda and pla become a jml, and a body can name where to come back.

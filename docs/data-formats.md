@@ -573,7 +573,8 @@ settings:
   and there is no `expect`), and `track` (checked, nothing changed).
 - What is left after a shorter change is `nop`. A longer one is an error.
 - `goes_to` is needed exactly when one of the instructions jumps, calls or
-  branches, and is an error otherwise.
+  branches, and is an error otherwise. A site over several of them gives a
+  list, one target for each, in order.
 - `label` names the address after what the site covers (`label.next`) and
   where a branch in it went (`label.target`), for a body to use.
 - A site accounts, in the coverage gate, for an access at its address.

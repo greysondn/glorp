@@ -102,7 +102,8 @@ class Site(TypedDict):
         address: where it starts
         facts: the state it is decoded in, or None
         expect: each instruction's mnemonic, in order
-        goes_to: where the jump, call or branch among them goes, or None
+        goes_to: where each jump, call or branch among them goes, in
+                 order; empty when none does
         change: what is done
         to: where a call, hook, jump or operand goes, or None
         value: a load's number, or the name of a setting, or a byte's
@@ -117,7 +118,7 @@ class Site(TypedDict):
     address:Address
     facts:dict[str, int]|None
     expect:list[str]
-    goes_to:Address|None
+    goes_to:list[Address]
     change:str
     to:Address|None
     value:int|str|None
@@ -223,10 +224,11 @@ def read_site(
             bank,
         )
 
-    goes_to:Address|None = None
+    goes_to:list[Address] = []
 
     if ("goes_to" in block):
-        goes_to = _place(block["goes_to"], where, platform, symbols, bank)
+        for each in _listed(block["goes_to"]):
+            goes_to.append(_place(each, where, platform, symbols, bank))
 
     ret:Site = Site(
         address=platform.address(
@@ -746,28 +748,30 @@ def _check_goes_to(site:Site, taken:list[Found]) -> None:
             going.append(instruction)
 
     where:str = site["where"]
+    said:list[Address] = site["goes_to"]
 
-    if (len(going) > 1):
-        raise ValueError(
-            f"{where}: covers more than one jump, call or branch, and a " +
-            "site names where only one goes"
-        )
+    if ((len(going) == 0) and (said != [])):
+        raise ValueError(f"{where}: says goes_to, and nothing there goes")
 
-    if ((len(going) == 1) and (site["goes_to"] is None)):
+    if ((len(going) > 0) and (said == [])):
         raise ValueError(
             f"{where}: {going[0].definition.mnemonic} at " +
             f"{going[0].address} goes somewhere: say it in goes_to"
         )
 
-    if ((len(going) == 1) and (going[0].goes_to != site["goes_to"])):
+    if (len(going) != len(said)):
         raise ValueError(
-            f"{where}: {going[0].definition.mnemonic} at " +
-            f"{going[0].address} goes to {going[0].goes_to}, not " +
-            f"{site['goes_to']}"
+            f"{where}: it covers {len(going)} jumps, calls or branches, " +
+            f"and goes_to says where {len(said)} go: say each, in order"
         )
 
-    if ((len(going) == 0) and (site["goes_to"] is not None)):
-        raise ValueError(f"{where}: says goes_to, and nothing there goes")
+    for found_one, goes in zip(going, said):
+        if (found_one.goes_to != goes):
+            raise ValueError(
+                f"{where}: {found_one.definition.mnemonic} at " +
+                f"{found_one.address} goes to {found_one.goes_to}, not " +
+                f"{goes}"
+            )
 
 def _goes_to(
     instruction_set:Any,
