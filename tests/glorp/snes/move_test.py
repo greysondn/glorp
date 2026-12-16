@@ -662,3 +662,20 @@ def test_a_copy_is_a_function_of_our_own(tmp_path:pathlib.Path) -> None:
     assert at(image, copy + 2, 3) == own_byte.to_bytes(3, "little")
     assert at(image, own_byte, 1) == b"\x42"
     assert outcome(image) == outcome(data)
+
+def test_a_moved_build_carries_on(tmp_path:pathlib.Path) -> None:
+    """
+    A build with a move in it is read back from its receipt, and the move
+    applied again changes nothing.
+    """
+    data:bytes = cartridge()[0]
+    image:bytes = moved(
+        tmp_path,
+        "    - {name: away, move: 'main::far', to: 0x818000}\n",
+    )
+    project:pathlib.Path = tmp_path / "game.yaml"
+    out:pathlib.Path = tmp_path / "out"
+
+    assert (cli_test.run("apply", project, "-o", out) == 0)
+    assert (out / "game.sfc").read_bytes() == image
+    assert outcome(image) == outcome(data)
