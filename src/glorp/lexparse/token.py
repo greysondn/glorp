@@ -99,6 +99,7 @@ class TokenType(Enum):
     DOT = "."
     MINUS = "-"
     NUMBER = "number"
+    DECIMAL = "decimal"
     PLUS = "+"
     STRING = "string"
     ASSIGN = "="

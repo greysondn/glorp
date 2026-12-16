@@ -11,6 +11,7 @@ choices made when building".
 """
 
 import operator
+from fractions import Fraction
 from collections.abc import (
     Callable,
     Mapping,
@@ -27,6 +28,7 @@ from glorp.lexparse.ast import (
     ASTBinaryOperation,
     ASTConstant,
     ASTData,
+    ASTDecimal,
     ASTFunctionCall,
     ASTIf,
     ASTInstruction,
@@ -40,6 +42,7 @@ from glorp.lexparse.ast import (
     ASTWhile,
     BOOL_TYPE,
     TEXT_FORMATS,
+    fixed_parts,
     Operator,
     Part,
 )
@@ -243,6 +246,8 @@ class _Known:
         """
         self._defined:dict[str, ASTConstant] = {}
         self._values:dict[str, ASTNumber|ASTText] = {}
+        self._exact:dict[str, Fraction] = {}
+        self._working_out:bool = False
         self._places:Mapping[str, Mapping[str, tuple[int, ...]]] = places
         self.function:str = ""
         self.warnings:list[Diagnostic] = []
@@ -323,12 +328,28 @@ class _Known:
             ValueError: when it does not fit its type
         """
         constant:ASTConstant = self._defined[name]
+
+        # Other constants are their exact values here, not their bits.
+        self._working_out = True
         worked:ASTNode = self._arithmetic(constant.value)
+        self._working_out = False
         ret:ASTNumber|ASTText|None = None
+        fixed:tuple[str, int]|None = None
+
+        if (constant.type is not None):
+            fixed = fixed_parts(constant.type)
 
         # Every name in it is a constant, so it is a number or text.
         if (isinstance(worked, ASTText)):
             ret = _text_of(name, worked.text, constant.type)
+        elif (fixed is not None):
+            self._exact[name] = Fraction(worked.value)
+            ret = _fixed_of(name, worked.value, constant.type, fixed)
+        elif (isinstance(worked, ASTDecimal)):
+            raise ValueError(
+                f"{name} is {worked.value}, which has a fraction: give it " +
+                "a fixed-point type, as u16f8"
+            )
         else:
             ret = _number_of(name, worked.value, constant.type)
 
@@ -455,7 +476,8 @@ class _Known:
         """
         ret:ASTNode = self._arithmetic(node)
 
-        if (format_ not in TEXT_FORMATS):
+        # Text stays text only where the format is text's.
+        if ((format_ not in TEXT_FORMATS) or (not isinstance(ret, ASTText))):
             ret = _as_number(ret)
 
         return ret
@@ -545,7 +567,9 @@ class _Known:
         ret:ASTNumber|ASTText|None = None
         self._used.add(node.name)
 
-        if (isinstance(found, ASTText)):
+        if ((self._working_out) and (node.name in self._exact)):
+            ret = ASTDecimal(self._exact[node.name] + node.addend)
+        elif (isinstance(found, ASTText)):
             if (node.addend != 0):
                 _refuse_text(Operator.ADD, found)
 
@@ -581,13 +605,20 @@ class _Known:
                 if (isinstance(operand, ASTText)):
                     _refuse_text(node.operator, operand)
 
-                if (not isinstance(operand, ASTNumber)):
+                if (isinstance(operand, ASTDecimal)):
+                    ret = _fraction_between(
+                        node.operator,
+                        ASTDecimal(Fraction(0)),
+                        operand,
+                        node.operator,
+                    )
+                elif (isinstance(operand, ASTNumber)):
+                    ret = _typed(
+                        _unary(node.operator, operand.value),
+                        _type_of(operand),
+                    )
+                else:
                     _refuse_place(node.operator, operand)
-
-                ret = _typed(
-                    _unary(node.operator, operand.value),
-                    _type_of(operand),
-                )
             case ASTBinaryOperation():
                 ret = _between(
                     node.operator,
@@ -654,9 +685,14 @@ def _between(
         (isinstance(left, ASTNumber)) and (isinstance(right, ASTNumber))
     )
 
+    has_fraction:bool = False
+
     for value in (left, right):
         if (isinstance(value, ASTText)):
             _refuse_text(operator_, value)
+
+        if (isinstance(value, ASTDecimal)):
+            has_fraction = True
 
     if (operator_ not in WORKED_OUT):
         raise ValueError(
@@ -664,7 +700,9 @@ def _between(
             "worked out with + - | ^ & << >> and ~"
         )
 
-    if (both):
+    if (has_fraction):
+        ret = _fraction_between(operator_, left, right, operator_)
+    elif (both):
         if (
             (operator_ == Operator.SHIFT_LEFT) and
             (right.value > WIDEST_SHIFT)
@@ -731,6 +769,82 @@ def _moved(place:ASTNode, distance:int, operator_:Operator) -> ASTReference:
         place.addend + distance,
         place.part,
     )
+
+    return ret
+
+
+def _fraction_between(
+    operator_:Operator,
+    left:ASTNode,
+    right:ASTNode,
+    written:Operator,
+) -> ASTDecimal:
+    """
+    Add or take away numbers when one has a fraction.
+
+    Args:
+        operator_: + or -
+        left: the value before it
+        right: the value after it
+        written: the operator as written, for the message
+
+    Returns:
+        the number with its fraction
+
+    Raises:
+        ValueError: when the operator is another, or a value is no number
+    """
+    for value in (left, right):
+        if (not isinstance(value, (ASTNumber, ASTDecimal))):
+            _refuse_place(written, value)
+
+    if (operator_ not in (Operator.ADD, Operator.SUBTRACT)):
+        raise ValueError(
+            f"{written.value} is on a number with a fraction, which has " +
+            "only + and -"
+        )
+
+    ret:ASTDecimal = ASTDecimal(
+        WORKED_OUT[operator_](Fraction(left.value), Fraction(right.value))
+    )
+
+    return ret
+
+
+def _fixed_of(
+    name:str,
+    value:int|Fraction,
+    type_:str,
+    fixed:tuple[str, int],
+) -> ASTNumber:
+    """
+    Make a fixed-point constant's bits, checked exact and in range.
+
+    Args:
+        name: the constant's full name, for the message
+        value: its value, exactly
+        type_: its type, for the message
+        fixed: the integer type it is held in and its fraction bits
+
+    Returns:
+        its bits, as a number of the type it is held in
+
+    Raises:
+        ValueError: when it is not exact in the type, or does not fit
+    """
+    held, fraction = fixed
+    scaled:Fraction = Fraction(value) * (1 << fraction)
+
+    if (scaled.denominator != 1):
+        raise ValueError(
+            f"{name} is {value}, which is not exact in {type_}: it is a " +
+            f"multiple of 1/{1 << fraction}"
+        )
+
+    if (not integers.fits(scaled.numerator, held)):
+        raise ValueError(f"{name} is {value}, which is no {type_}")
+
+    ret:ASTNumber = _typed(scaled.numerator, held)
 
     return ret
 
@@ -815,10 +929,16 @@ def _as_number(node:ASTNode) -> ASTNode:
         it, or a char's byte, which is a u8
 
     Raises:
-        ValueError: when it is text of more than one character, or a char
-                    that is not ASCII
+        ValueError: when it is text of more than one character, a char that
+                    is not ASCII, or a number with a fraction
     """
     ret:ASTNode = node
+
+    if (isinstance(node, ASTDecimal)):
+        raise ValueError(
+            f"{node.value} has a fraction, so it is written as a constant " +
+            "of a fixed-point type, as u16f8"
+        )
 
     if (isinstance(node, ASTText)):
         if (node.annotations.get(CONSTANT_TYPE) != CHAR_TYPE):

@@ -45,7 +45,7 @@ How sure each statement is:
 | M5c images | done: two images in one project, a made HiROM target, a range copied and checked, runs, imported names, builds from Python over one analysis |
 | M6 repoint | done for the 65816: bodies and entries moved, functions copied, pointers, run the same on the trace |
 | M6b transplant | done on made-up data: banks copied into a made HiROM target, one renumbered, sites of all ten kinds in the copy, a sound program named as another processor's, a stage given to the build and written into a new bank, the engine pointed at it, and the gate refusing a planted access |
-| M6c SPC700, `snesai`'s code in the intermediate form | in progress: the SPC700 back end (all 256 opcodes, as asar builds them), modules and imports, constants with arithmetic in operands, `bool`/`str`/`char` and ascii data, `@inline`, `@env_if` and warning levels are built. Next: fixed point, then snesai's code |
+| M6c SPC700, `snesai`'s code in the intermediate form | in progress: the SPC700 back end (all 256 opcodes, as asar builds them), modules and imports, constants with arithmetic in operands, `bool`/`str`/`char` and ascii data, `@inline`, `@env_if`, warning levels and fixed-point constants are built. Next: snesai's code |
 | M7 translation and sound | not started |
 
 Read, in this order: this page, [plan-review.md](plan-review.md),

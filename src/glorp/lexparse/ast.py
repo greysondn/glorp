@@ -12,6 +12,7 @@ is the fields each class lists in MEANING. Everything noted goes in
 
 import re
 from enum import Enum
+from fractions import Fraction
 from typing import (
     Any,
     Optional,
@@ -124,6 +125,12 @@ CONSTANT_TYPES:tuple[str, ...] = (*INTEGER_TYPES, BOOL_TYPE, *TEXT_TYPES)
 The types a constant may say it is.
 """
 
+FIXED_TYPE:re.Pattern[str] = re.compile(r"([us])(8|16|32)f([1-9][0-9]*)")
+"""
+How a fixed-point type is spelled: signed or not, its width, then "f" and
+how many of its bits are fraction, as u16f8.
+"""
+
 TRUTHS:dict[str, int] = {"True": 1, "False": 0}
 """
 How true and false are written, and the number each is.
@@ -193,6 +200,14 @@ ARITHMETIC:frozenset[Operator] = frozenset((
 ))
 """
 The operators an operand's value may use, worked out when building.
+"""
+
+WORKED_OUT_UNARY:frozenset[Operator] = frozenset((
+    Operator.INVERT,
+    Operator.SUBTRACT,
+))
+"""
+The operators an operand's value may have before it: ~ and -.
 """
 
 BINARY_BINDING:dict[Operator, int] = {
@@ -286,6 +301,43 @@ class ASTNumber(ASTNode):
         super().__init__()
 
         self.value:int = value
+
+
+class ASTDecimal(ASTNode):
+    """
+    A number with a fraction written out, as 1.5. It is worked out exactly,
+    for a constant of a fixed-point type.
+    """
+
+    MEANING:tuple[str, ...] = ("value",)
+    """
+    A number with a fraction is its value, exactly.
+    """
+
+    def __init__(self, value:Fraction) -> None:
+        """
+        Make a number with a fraction.
+
+        Args:
+            value: the number, exactly
+
+        Raises:
+            ValueError: when it has no end in decimal, so cannot be written
+        """
+        super().__init__()
+
+        exact:Fraction = Fraction(value)
+        bottom:int = exact.denominator
+
+        # Only 2s and 5s under it make it end, as 10 is made of them.
+        for factor in (2, 5):
+            while (bottom % factor == 0):
+                bottom //= factor
+
+        if (bottom != 1):
+            raise ValueError(f"{exact} has no end in decimal")
+
+        self.value:Fraction = exact
 
 
 class ASTRegister(ASTNode):
@@ -1266,10 +1318,10 @@ class ASTConstant(ASTNode):
 
         _check_constant_terms(name, value)
 
-        if ((type_ is not None) and (type_ not in CONSTANT_TYPES)):
+        if ((type_ is not None) and (not is_constant_type(type_))):
             raise ValueError(
                 f"{type_!r} is no type of constant. They are " +
-                ", ".join(CONSTANT_TYPES)
+                ", ".join(CONSTANT_TYPES) + ", and fixed point, as u16f8"
             )
 
         self.name:str = name
@@ -1542,6 +1594,7 @@ def _check_term(node:ASTNode) -> None:
         node,
         (
             ASTBinaryOperation,
+            ASTDecimal,
             ASTFunctionCall,
             ASTNumber,
             ASTReference,
@@ -1753,7 +1806,14 @@ def _is_value(node:ASTNode) -> bool:
     """
     ret:bool = isinstance(
         node,
-        (ASTNumber, ASTRegister, ASTReference, ASTOperand, ASTText),
+        (
+            ASTNumber,
+            ASTDecimal,
+            ASTRegister,
+            ASTReference,
+            ASTOperand,
+            ASTText,
+        ),
     )
 
     # Arithmetic is a value if it is worked out of numbers and names.
@@ -1772,15 +1832,54 @@ def _is_worked_out(node:ASTNode) -> bool:
     Returns:
         True if it is
     """
-    ret:bool = isinstance(node, (ASTNumber, ASTReference))
+    ret:bool = isinstance(node, (ASTNumber, ASTDecimal, ASTReference))
 
     match node:
-        case ASTUnaryOperation() if (node.operator == Operator.INVERT):
+        case ASTUnaryOperation() if (node.operator in WORKED_OUT_UNARY):
             ret = _is_worked_out(node.operand)
         case ASTBinaryOperation() if (node.operator in ARITHMETIC):
             ret = (_is_worked_out(node.left) and _is_worked_out(node.right))
         case _:
             pass
+
+    return ret
+
+def fixed_parts(type_:str) -> tuple[str, int]|None:
+    """
+    Take a fixed-point type apart.
+
+    Args:
+        type_: a type's name
+
+    Returns:
+        the integer type it is held in and how many bits are fraction, or
+        None when it is no fixed-point type
+    """
+    ret:tuple[str, int]|None = None
+    found:re.Match[str]|None = FIXED_TYPE.fullmatch(type_)
+
+    # The fraction is some of the bits, never more.
+    if (found is not None):
+        fraction:int = int(found.group(3))
+
+        if (fraction <= int(found.group(2))):
+            ret = (f"{found.group(1)}{found.group(2)}", fraction)
+
+    return ret
+
+def is_constant_type(type_:str) -> bool:
+    """
+    Say whether a constant may be of a type.
+
+    Args:
+        type_: the type's name
+
+    Returns:
+        True when it is one of the constant types or a fixed-point type
+    """
+    ret:bool = (
+        (type_ in CONSTANT_TYPES) or (fixed_parts(type_) is not None)
+    )
 
     return ret
 

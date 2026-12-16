@@ -350,3 +350,45 @@ def test_bad_text_is_refused(text:str, message:str) -> None:
             text += "def f():\n    asm.nop()\n"
 
         built(text)
+
+def test_fixed_point_constants_are_their_bits() -> None:
+    """
+    Checks that a fixed-point constant is its value times two to its
+    fraction bits, in the type it is held in, worked out exactly from
+    others.
+    """
+    assert (built(
+        "RATE:u16f8 = 1.5\n"
+        "STEP:u8f4 = 0.25\n"
+        "NEG:s16f8 = -RATE\n"
+        "SUM:u16f8 = RATE + 0.125 - 1\n"
+        "WHOLE:u8f4 = 2\n"
+        "def f():\n"
+        "    data(\"uint\", 2, RATE)\n"
+        "    data(\"uint\", 1, STEP)\n"
+        "    data(\"int\", 2, NEG)\n"
+        "    data(\"uint\", 2, SUM)\n"
+        "    asm.mov(reg.a, imm8(WHOLE))\n"
+    ) == bytes.fromhex("8001" + "04" + "80fe" + "a000" + "e820"))
+
+@pytest.mark.parametrize("text, message", [
+    ("A:u16f8 = 1.001\n", "not exact in u16f8: it is a multiple of 1/256"),
+    ("A:u8f4 = 16\n", "no u8f4"),
+    ("A = 1.5\n", "give it a fixed-point type"),
+    ("A:u16 = 1.5\n", "give it a fixed-point type"),
+    ("A:u16f8 = 1.5 << 1\n", "only \\+ and -"),
+    ("A:u16f8 = ~1.5\n", "only \\+ and -"),
+    ("def f():\n    asm.mov(reg.a, imm8(1.5))\n", "constant of a fixed"),
+    ("A:u16f8 = 1.5\ndef f():\n    asm.mov(reg.a, imm8(A))\n",
+     "wider than the 8-bit field"),
+])
+def test_bad_fixed_point_is_refused(text:str, message:str) -> None:
+    """
+    Checks that a fixed-point constant that is not exact or does not fit is
+    refused, as is a fraction with no fixed-point type to be held in.
+    """
+    with pytest.raises(ValueError, match=message):
+        if ("def f" not in text):
+            text += "def f():\n    asm.nop()\n"
+
+        built(text)

@@ -6,6 +6,8 @@ nodes let be built. Parsing what it prints, given the same entries, gives a
 tree with the same meaning.
 """
 
+from fractions import Fraction
+
 from . import lexer
 from .ast import (
     ASM_ROOT,
@@ -14,6 +16,7 @@ from .ast import (
     ASTImport,
     ASTBinaryOperation,
     ASTConstant,
+    ASTDecimal,
     ASTData,
     ASTFunctionCall,
     ASTFunctionDef,
@@ -539,6 +542,8 @@ class Printer:
                 ret = self._operand(node)
             case ASTUnaryOperation() | ASTBinaryOperation():
                 ret = self._worked_out(node, 0)
+            case ASTDecimal():
+                ret = self._decimal(node)
             case ASTText():
                 # Only where a string is text is text written.
                 ret = f"\"{node.text}\""
@@ -664,6 +669,30 @@ class Printer:
 
         return ret
 
+    def _decimal(self, node:ASTDecimal) -> str:
+        """
+        Print a number with a fraction as it was written, if that is still
+        true, or else in as many decimal places as it needs.
+
+        Args:
+            node: the number
+
+        Returns:
+            its text
+        """
+        spelling:str = str(node.annotations.get(SPELLING, ""))
+        ret:str = spelling
+
+        # Written decimals end, so a power of ten makes it whole.
+        digits:str = spelling.removeprefix("-")
+
+        if (lexer.DECIMAL_NUMBER.fullmatch(digits) is None):
+            ret = _decimal_text(node.value)
+        elif (Fraction(spelling.replace("_", "")) != node.value):
+            ret = _decimal_text(node.value)
+
+        return ret
+
     def _plain_number(self, value:int) -> str:
         """
         Print a number that nothing says how to write.
@@ -683,3 +712,29 @@ class Printer:
             ret = f"{value:#x}"
 
         return ret
+
+
+def _decimal_text(value:Fraction) -> str:
+    """
+    Write a number with a fraction in decimal, exactly where it can be.
+
+    Args:
+        value: the number
+
+    Returns:
+        its text, with at least one digit after the dot
+    """
+    places:int = 1
+
+    # The node allows only a fraction that ends in decimal.
+    while ((value * (10 ** places)).denominator != 1):
+        places += 1
+
+    whole:int = round(abs(value) * (10 ** places))
+    digits:str = str(whole).rjust(places + 1, "0")
+    ret:str = f"{digits[:-places]}.{digits[-places:]}"
+
+    if (value < 0):
+        ret = f"-{ret}"
+
+    return ret

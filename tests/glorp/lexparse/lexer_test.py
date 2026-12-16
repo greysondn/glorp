@@ -315,14 +315,29 @@ def test_whole_numbers() -> None:
         assert (result[0].type == TokenType.NUMBER)
         assert (result[0].value == source)
 
-def test_what_is_not_a_whole_number_is_refused() -> None:
+def test_what_is_not_a_number_is_refused() -> None:
     """
-    Checks that malformed numbers and floats are errors, and are never
-    split into tokens that are each fine alone.
+    Checks that malformed numbers, and floats Python has that glorp has
+    not, are errors, and are never split into tokens that are each fine
+    alone.
     """
-    for source in ("012", "0x", "12ab", "1__0", "1_", "1.5", "1.", ".5"):
+    for source in (
+        "012", "0x", "12ab", "1__0", "1_", "1.", ".5", "1.5e3", "0x1.5",
+        "01.5", "1._5", "1.5_", "1.5.5",
+    ):
         with pytest.raises(SyntaxError):
             types_of(source)
+
+def test_numbers_with_a_fraction() -> None:
+    """
+    Checks that a number with digits each side of its dot is one token,
+    keeping its spelling.
+    """
+    for source in ("1.5", "0.25", "1_000.000_1"):
+        result:list[Token] = Lexer().tokenize(source)
+
+        assert (result[0].type == TokenType.DECIMAL)
+        assert (result[0].value == source)
 
 def test_a_string_keeps_its_source_text() -> None:
     """

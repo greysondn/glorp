@@ -415,8 +415,8 @@ def add_gems(amount:u8) -> u32:
 macros and conditionals did, so that `snesai`'s loader stub and sound
 drivers can be written in the intermediate form. Constants are built (in
 `glorp/constants.py`), and `@inline` and `@env_if` (in `glorp/inline.py`).
-Of the types table, `bool`, `str` and `char` are built; fixed point is not
-yet.
+Of the types table, `bool`, `str` and `char` are built, and fixed point
+for constants.
 
 - **A constant** is an assignment at the top level of a file, and its name
   is in upper case: `TICK = 0x10`, or typed, `TICK:u8 = 0x10`. glorp
@@ -425,8 +425,8 @@ yet.
   before it is defined, and may not refer to itself through others.
 - **Constant arithmetic** goes wherever a number does in an operand or in
   data, after a name too: `direct(P1 + DUTY)`, `absolute(table + (DUTY <<
-  1))`. The operators are `+ - | ^ & << >>` and `~`, bound as Python binds
-  them. It is worked out when building, into a number, or into a name and
+  1))`. The operators are `+ - | ^ & << >>`, and `~` and `-` before a
+  value, bound as Python binds them. It is worked out when building, into a number, or into a name and
   how far past it: arithmetic on a name that is not a constant is only
   adding or taking away a number. A name with one number added is the
   name's own addend, as it always was. There is no `*` yet: snesai's code
@@ -514,13 +514,16 @@ and a name of another module is reached only through an import:
 | `bool` | true or false: `True`, `False`; one byte, 0 or 1, where it is kept | built for constants: `True` and `False` are 1 and 0 anywhere, as in Python |
 | `str` | text. Where it is written into data it says its encoding, ASCII when not said; a terminator is written, never added | built for constants: it goes only in data of a text format. An untyped constant of text is a `str` |
 | `char` | a `str` of one character, whose byte is its encoding's | built for constants: a `u8` where a number goes |
-| fixed point | a stated width and a stated count of fraction bits | M6c |
+| fixed point | a stated width and a stated count of fraction bits | built for constants: where used, a constant is its bits, a number of the type it is held in |
 | `f32`, `f64` | for working out constants only: no target has floating point at run time, and a conversion to an integer or fixed type is written | when needed |
 
 A fixed-point type is written as its width and its fraction bits:
-`u16f8` is unsigned, 16 bits, of which 8 are fraction (**proposed**). A
-literal (`1.5`) has to be exact in its type, or be converted with the
-rounding said. Adding, subtracting and comparing two of one type are the
+`u16f8` is unsigned, 16 bits, of which 8 are fraction (**proposed**, and
+built so; the author has not said otherwise). A literal (`1.5`) has to be
+exact in its type, or be converted with the rounding said (rounding is not
+built). A number with a fraction is written only in a constant, which needs
+a fixed-point type; it has `+` and `-`, and other constants are their exact
+values in it. `RATE:u16f8 = 1.5` is `0x180` where it is used. Adding, subtracting and comparing two of one type are the
 integer instructions. Another type is a written conversion. Multiplying and
 dividing are named calls, as for integers.
 

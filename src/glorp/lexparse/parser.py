@@ -3,6 +3,7 @@ The glorp parser: turns a list of tokens into a syntax tree.
 """
 
 import re
+from fractions import Fraction
 from typing import Optional
 
 from . import lexer
@@ -14,6 +15,7 @@ from .ast import (
     ASTImport,
     ASTBinaryOperation,
     ASTConstant,
+    ASTDecimal,
     ASTData,
     ASTFunctionCall,
     ASTFunctionDef,
@@ -1169,7 +1171,8 @@ class Parser:
 
     def _read_inverted(self) -> ASTNode:
         """
-        Read one value of arithmetic, with a ~ or brackets about it.
+        Read one value of arithmetic, with a ~ or - before it or brackets
+        about it.
 
         Returns:
             the value
@@ -1179,8 +1182,23 @@ class Parser:
         """
         ret:ASTNode|None = None
 
-        # Brackets are as deep as the lexer lets them be, but ~ is not.
+        # A minus before a number is its sign, and before anything else
+        # takes it away from nothing.
+        operator:Operator|None = None
+
         if (self.current_token.value == Operator.INVERT.value):
+            operator = Operator.INVERT
+        elif (
+            (self.current_token.type == TokenType.MINUS) and
+            (self.source[self.position + 1].type not in (
+                TokenType.NUMBER,
+                TokenType.DECIMAL,
+            ))
+        ):
+            operator = Operator.SUBTRACT
+
+        # Brackets are as deep as the lexer lets them be, but ~ is not.
+        if (operator is not None):
             self._depth += 1
 
             if (self._depth > DEEPEST_EXPRESSION + 1):
@@ -1189,7 +1207,7 @@ class Parser:
                 )
 
             self._advance()
-            ret = ASTUnaryOperation(Operator.INVERT, self._read_inverted())
+            ret = ASTUnaryOperation(operator, self._read_inverted())
             self._depth -= 1
         elif (self.current_token.type == TokenType.LPAREN):
             self._advance()
@@ -1280,6 +1298,12 @@ class Parser:
 
         # The first token says which.
         match self.current_token.type:
+            case TokenType.MINUS if (
+                self.source[self.position + 1].type == TokenType.DECIMAL
+            ):
+                ret = self._read_decimal()
+            case TokenType.DECIMAL:
+                ret = self._read_decimal()
             case TokenType.NUMBER | TokenType.MINUS:
                 ret = self._read_number()
             case TokenType.TRUE | TokenType.FALSE:
@@ -1390,6 +1414,25 @@ class Parser:
         # It is the same reference, with the part said.
         ret:ASTReference = values[0]
         ret.part = part
+
+        return ret
+
+    def _read_decimal(self) -> ASTDecimal:
+        """
+        Read a number with a fraction, which may have one minus before it.
+
+        Returns:
+            the number, exactly, noting how it was written
+        """
+        spelling:str = ""
+
+        if (self.current_token.type == TokenType.MINUS):
+            spelling = self._take(TokenType.MINUS).value
+
+        spelling += self._take(TokenType.DECIMAL).value
+
+        ret:ASTDecimal = ASTDecimal(Fraction(spelling.replace("_", "")))
+        ret.annotations[SPELLING] = spelling
 
         return ret
 
