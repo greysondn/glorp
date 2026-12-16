@@ -39,6 +39,9 @@ from glorp.lexparse.ast import (
     ASTInstruction,
     ASTLabel,
     ASTNode,
+    ASTNumber,
+    ASTOperand,
+    ASTReference,
     ORIGIN,
     SOURCE_ADDRESS,
 )
@@ -89,6 +92,8 @@ class Run(NamedTuple):
         made: how many target statements it made
         source_cycles: the fewest and most cycles of what it took
         target_cycles: the same of what it made, in the target's state
+        source_length: how many bytes what it took was
+        target_length: how many bytes what it made is
     """
 
     source:Address|None
@@ -96,6 +101,8 @@ class Run(NamedTuple):
     made:int
     source_cycles:tuple[int, int|None]
     target_cycles:tuple[int, int|None]
+    source_length:int
+    target_length:int
 
 
 class Translated(NamedTuple):
@@ -121,6 +128,7 @@ class Translator:
         source:Reader,
         target:InstructionSet,
         rules:Sequence[Rule],
+        keep_length:bool=False,
     ) -> None:
         """
         Make a translator for one pair.
@@ -129,10 +137,13 @@ class Translator:
             source: the processor translated from
             target: the processor translated to
             rules: the rules, tried in this order at each place
+            keep_length: whether each run has to be as long as what it was
+                         made from, so that nothing moves
         """
         self.source:Reader = source
         self.target:InstructionSet = target
         self.rules:list[Rule] = list(rules)
+        self.keep_length:bool = keep_length
 
     def facts(
         self,
@@ -240,7 +251,7 @@ class Translator:
 
         ret:Translated = Translated(
             made,
-            self._runs(made, spans, facts, target_entered, entered),
+            self._runs(made, body, spans, facts, target_entered, entered),
         )
 
         return ret
@@ -294,6 +305,7 @@ class Translator:
     def _runs(
         self,
         made:ASTFunctionDef,
+        source_body:list[ASTNode],
         spans:list[tuple[Address|None, int, int, int, int]],
         facts:list[Facts],
         target_entered:Optional[Mapping[str, Any]],
@@ -304,6 +316,7 @@ class Translator:
 
         Args:
             made: the new function
+            source_body: the source's statements
             spans: each rule's source address, first source statement,
                    how many it took, its first new statement and how many
                    it made
@@ -313,6 +326,10 @@ class Translator:
 
         Returns:
             each run
+
+        Raises:
+            ValueError: when a run is not as long as what it was made from,
+                        and lengths are kept
         """
         said:Optional[Mapping[str, Any]] = target_entered
 
@@ -326,22 +343,43 @@ class Translator:
             self.target.initial_state(said),
         )
         made_cycles:list[tuple[int, int|None]] = []
+        made_lengths:list[int] = []
 
         for node, state in zip(body, states):
             if (isinstance(node, ASTInstruction)):
                 made_cycles.append(self.target.cycles(node, state))
+                made_lengths.append(self.target.length(node, state))
             else:
                 made_cycles.append((0, 0))
+                made_lengths.append(0)
 
         ret:list[Run] = []
 
         for where, first, taken, position, count in spans:
+            source_length:int = 0
+
+            for index in range(first, first + taken):
+                source_length += self.source.length(
+                    source_body[index],
+                    facts[index].state,
+                )
+
+            target_length:int = sum(made_lengths[position:position + count])
+
+            if ((self.keep_length) and (source_length != target_length)):
+                raise ValueError(
+                    f"What is at {where} is {source_length} bytes and " +
+                    f"becomes {target_length}, and nothing may move"
+                )
+
             ret.append(Run(
                 where,
                 taken,
                 count,
                 _sum_cycles(facts[first:first + taken]),
                 _added(made_cycles[position:position + count]),
+                source_length,
+                target_length,
             ))
 
         return ret
@@ -437,17 +475,23 @@ def address_map(placement:Placement) -> dict[Address, Address]:
     return ret
 
 
-def identity(isa_name:str) -> Rule:
+def identity(isa_name:str, target_name:Optional[str]=None) -> Rule:
     """
     Make the rule that keeps one instruction as it is: a translation to
-    the same processor, or the one under a few site rules.
+    the same processor, or to one that runs the source's instructions as
+    they are, as the 65816 in emulation mode runs the 6502's.
 
     Args:
         isa_name: the processor the instructions have to be
+        target_name: the processor they become, or None for the same
 
     Returns:
         the rule
     """
+    becomes:str = isa_name
+
+    if (target_name is not None):
+        becomes = target_name
 
     def rule(
         run:Sequence[ASTInstruction],
@@ -466,11 +510,90 @@ def identity(isa_name:str) -> Rule:
         ret:tuple[int, list[ASTNode]]|None = None
 
         if (run[0].isa == isa_name):
-            ret = (1, [copy.deepcopy(run[0])])
+            kept:ASTInstruction = copy.deepcopy(run[0])
+            kept.isa = becomes
+            ret = (1, [kept])
 
         return ret
 
     return rule
+
+
+def site(
+    places:Mapping[int, str],
+    shim_of:Callable[[ASTInstruction, str], Optional[str]],
+    call:ASTInstruction,
+) -> Rule:
+    """
+    Make a site rule: an instruction that names a hardware place outright
+    becomes a call to a shim, which does what the instruction did on the
+    target's hardware. The call is copied from the one given, its operand
+    the shim, so a call as long as the site keeps everything in place.
+
+    Args:
+        places: the source machine's hardware, each place by its name
+        shim_of: answers, for an instruction and the place's name, the
+                 shim's name in source, or None to leave it to later rules
+        call: the call to write, as the target writes it, with one operand
+              whose value is a reference that is replaced by the shim
+
+    Returns:
+        the rule
+    """
+
+    def rule(
+        run:Sequence[ASTInstruction],
+        facts:Sequence[Facts],
+    ) -> tuple[int, list[ASTNode]]|None:
+        """
+        Make the first instruction a call, if it names a place.
+
+        Args:
+            run: the instructions
+            facts: the facts, which the site does not need
+
+        Returns:
+            the call, or None
+        """
+        ret:tuple[int, list[ASTNode]]|None = None
+        named:int|None = _named_number(run[0])
+        shim:str|None = None
+
+        if ((named is not None) and (named in places)):
+            shim = shim_of(run[0], places[named])
+
+        if (shim is not None):
+            made:ASTInstruction = copy.deepcopy(call)
+            made.operands[0].values[0] = ASTReference(shim)
+            ret = (1, [made])
+
+        return ret
+
+    return rule
+
+
+def _named_number(node:ASTInstruction) -> int|None:
+    """
+    Read the place an instruction names outright, as a number.
+
+    Args:
+        node: the instruction
+
+    Returns:
+        the number of its one operand, when that is a mode over a number,
+        or None
+    """
+    ret:int|None = None
+
+    if (
+        (len(node.operands) == 1) and
+        (isinstance(node.operands[0], ASTOperand)) and
+        (len(node.operands[0].values) == 1) and
+        (isinstance(node.operands[0].values[0], ASTNumber))
+    ):
+        ret = node.operands[0].values[0].value
+
+    return ret
 
 
 def _machine_body(function:ASTFunctionDef) -> list[ASTNode]:

@@ -312,6 +312,18 @@ is. The tests translate made-up 65816 code to the 65816 and SPC700 code to
 the SPC700, with a rule that joins a load of zero and its store where
 nothing reads what the load set (`tests/glorp/translate_test.py`).
 
+**Built (M7b, step 5).** `identity` may name a target processor that runs
+the source's instructions as they are: the 6502's become the 65816's, as
+emulation mode runs them. `site` makes a rule from a machine's hardware
+places: an instruction that names one outright becomes a call, given as
+the target writes it, to the shim a function chooses by the instruction
+and the place. A translator told to keep lengths refuses a run that is
+not as long as what it was made from, so that nothing moves, and each run
+says both lengths. The test translates a made-up NES program to where a
+HiROM image shows it in bank 0x01, each site `jsr shim`, every other byte
+the program's own (`tests/glorp/nes/translate_test.py`). An access to
+hardware through a pointer or a register is not seen by a site rule.
+
 `snesai` has built this by hand for the Game Boy, and it shows what the
 language has to carry:
 
