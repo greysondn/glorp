@@ -35,6 +35,7 @@ from glorp.contract import (
     Lookup,
     Problem,
     Read,
+    Reader,
 )
 from glorp.lexparse.ast import (
     ASTData,
@@ -135,7 +136,7 @@ class Placement:
         self.statements:list[Placed] = []
         self.labels:dict[str, Address] = {}
 
-        reaching:list[Any] = _reaching_states(
+        reaching:list[Any] = reaching_states(
             function.body,
             instruction_set,
             instruction_set.initial_state(entry),
@@ -773,9 +774,9 @@ class Layout:
 
         return ret
 
-def _reaching_states(
+def reaching_states(
     body:list[ASTNode],
-    instruction_set:InstructionSet,
+    instruction_set:Reader,
     entered:Any,
 ) -> list[Any]:
     """
@@ -871,7 +872,7 @@ def _first_unreached(
 
 def _next_places(
     body:list[ASTNode],
-    instruction_set:InstructionSet,
+    instruction_set:Reader,
     labeled:Mapping[str, int],
     number:int,
     state:Any,

@@ -295,6 +295,23 @@ A translator is a set of rules for one (source, target) pair. A rule gets a
 node, or a run of nodes with no label inside, plus the analysis facts, and
 gives target nodes.
 
+**Built (M7a, step 3), as `glorp.translate`.** A `Translator` is a source
+`Reader`, a target `InstructionSet` and rules tried in order. At each place
+a rule is given the instructions from there to the next label or data, and
+the facts about each: the source state reaching it, its effects, what may
+be read after it before it is written (liveness, from effects; a return or
+a jump out keeps everything, a call reads everything), and its cycles. It
+answers how many it takes and what they become, or leaves the place to the
+next rule; a place no rule takes is an error that says where it is.
+Labels and data are copied. The decoder notes each statement's address
+(`source_address`), each node a rule makes keeps the address of the run it
+came from, and `address_map` reads the source-to-target map off layout.
+Each run reports the cycles of what it took and of what it made, in the
+target's own state. `identity` is the rule that keeps an instruction as it
+is. The tests translate made-up 65816 code to the 65816 and SPC700 code to
+the SPC700, with a rule that joins a load of zero and its store where
+nothing reads what the load set (`tests/glorp/translate_test.py`).
+
 `snesai` has built this by hand for the Game Boy, and it shows what the
 language has to carry:
 

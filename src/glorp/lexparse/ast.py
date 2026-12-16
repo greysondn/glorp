@@ -25,6 +25,13 @@ ORIGIN:str = "origin"
 The annotation that says where a node came from. It prints as a comment.
 """
 
+SOURCE_ADDRESS:str = "source_address"
+"""
+The annotation that says where a statement was in the user's copy: the
+decoder notes it, and translation gives each node it makes the address of
+what it was made from, which layout's source-to-target map is read from.
+"""
+
 LINE:str = "line"
 """
 The annotation that says which line a statement was read from, for errors.
