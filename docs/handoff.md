@@ -45,7 +45,7 @@ How sure each statement is:
 | M6 repoint | done for the 65816: bodies and entries moved, functions copied, pointers, run the same on the trace |
 | M6b transplant | done on made-up data: banks copied into a made HiROM target, one renumbered, sites of all ten kinds in the copy, a sound program named as another processor's, a stage given to the build and written into a new bank, the engine pointed at it, and the gate refusing a planted access |
 | M6c SPC700, `snesai`'s code in the intermediate form | done: the SPC700 back end (all 256 opcodes, as asar builds them), modules and imports, constants with arithmetic in operands, `bool`/`str`/`char` and ascii data, `@inline`, `@env_if`, warning levels, fixed-point constants, part of an address in data, and an `snes_apu` platform. snesai's NES and Game Boy sound drivers and its bootstrap (both builds) are in `examples/snesai`, each built to asar's bytes exactly |
-| M7 translation and sound | not started |
+| M7 translation and sound | not started; the drivers it brings in are rewritten (M6c), the transport is not |
 
 Read, in this order: this page, [plan-review.md](plan-review.md),
 [design.md](design.md), [intermediate-language.md](intermediate-language.md),
@@ -396,10 +396,16 @@ like the traces, and does not run a real game's recorded baselines.
    length so that nothing moves.
 6. Port the picture, pad and boot shims, cut free of the game. The game's
    site table stays data for that game.
-7. Bring in the NES driver and transport as M6c rewrote them, cut free of
-   snesai's image builder. Read "What went wrong on the way" in its sound
-   notes before changing the transport. DMC sample playback is not built
-   there.
+7. Bring in the NES driver, cut free of snesai's image builder. M6c
+   rewrote it (`examples/snesai/nes_sound`, built to asar's bytes as a
+   project of made sound RAM). What is left is putting it in a translated
+   game's image and uploading it. Its tables are snesai's generators'
+   output, pasted in: porting the generators is for when the sound is
+   tuned again. DMC sample playback is not built there.
+7a. Write the transport in glorp: the CPU side that uploads a driver over
+   the IPL and forwards register writes (snesai's `asm/nes/boot.asm` and
+   `asm/nes/shims.asm`, not yet translated). Read "What went wrong on the
+   way" in snesai's sound notes before changing it.
 8. Test on made-up NES programs, on the traces. Comparing with snesai's
    Excitebike is the long-term goal.
 
@@ -412,8 +418,9 @@ like the traces, and does not run a real game's recorded baselines.
 11. Accesses classed exact, region or dynamic, computed jumps through a
     dispatch that stops loudly on a miss, and native block routines bound
     by name.
-12. Port the picture layer and pad, and bring in the Game Boy driver as
-    M6c rewrote it.
+12. Port the picture layer and pad, and bring in the Game Boy driver
+    (`examples/snesai/gb_sound`, rewritten in M6c) with the transport of
+    7a.
 13. Test on made-up Game Boy programs, on the traces, and measure speed
     there with everything on. Comparing by pass with snesai's Frogger is
     the long-term goal.
