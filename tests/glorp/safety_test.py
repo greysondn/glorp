@@ -505,3 +505,47 @@ def test_live_write_is_read_back(monkeypatch:pytest.MonkeyPatch) -> None:
             3,
             host.pause,
         )
+
+def test_later_map_jump_table_is_checked_on_mips(
+    tmp_path:pathlib.Path,
+    capsys:pytest.CaptureFixture[str],
+) -> None:
+    """
+    S4 on MIPS: a later map's table points into what is replaced.
+    """
+    game:pathlib.Path = made_up.written(tmp_path)
+    set_game_word(tmp_path, 0x50, 0x80100004)
+    first:pathlib.Path = made_up.patch_file(tmp_path, "a.yaml", REPLACE)
+    out:pathlib.Path = tmp_path / "out"
+
+    cli.main(["apply", str(first), "-g", str(game), "-o", str(out)])
+
+    second:pathlib.Path = made_up.patch_file(tmp_path, "b.yaml", "    []\n")
+    second.write_text(
+        second.read_text(encoding="utf-8") +
+        "annotations:\n" +
+        "    - {address: 0x80100050, kind: jump_table, count: 1}\n",
+        encoding="utf-8",
+    )
+
+    assert ("points to" in failed(capsys, "apply", second, "-o", out))
+
+def test_initial_program_counter_is_a_known_entry(
+    tmp_path:pathlib.Path,
+    capsys:pytest.CaptureFixture[str],
+) -> None:
+    """
+    S5 on MIPS: the executable starting in first's middle bars replacing it.
+    """
+    game:pathlib.Path = made_up.written(tmp_path)
+    data:bytearray = bytearray(game.read_bytes())
+    was:str = glorp.image.checksum(data)
+    data[0x10:0x14] = (0x80100004).to_bytes(4, "little")
+    game.write_bytes(data)
+    add_to_map(tmp_path, was, glorp.image.checksum(data))
+    plan:pathlib.Path = made_up.patch_file(tmp_path, "a.yaml", REPLACE)
+    found:str = failed(
+        capsys, "apply", plan, "-g", game, "-o", tmp_path / "out",
+    )
+
+    assert ("initial program counter enters" in found)

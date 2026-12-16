@@ -65,6 +65,11 @@ HEADER_BYTES:int = 0x800
 How long an executable's header is.
 """
 
+PC_FIELD:int = 0x10
+"""
+Where a PS-X EXE's header holds the address it starts at.
+"""
+
 LOAD_FIELD:int = 0x18
 """
 Where the header has the load address, which the size follows.
@@ -147,6 +152,27 @@ class Platform:
                 offset = SCRATCHPAD_SEGMENTS[0] + (number - segment)
 
         ret:Address = Address(NAME, None, offset)
+
+        return ret
+
+    def entries(self, data:bytes) -> list[tuple[Address, str]]:
+        """
+        Find where an executable's header says it starts.
+
+        Args:
+            data: all of the file
+
+        Returns:
+            its initial program counter, or none when it is no executable
+        """
+        ret:list[tuple[Address, str]] = []
+
+        if ((data.startswith(MAGIC)) and (len(data) >= HEADER_BYTES)):
+            number:int = struct.unpack_from("<I", data, PC_FIELD)[0]
+            ret.append((
+                self.address(number),
+                "the PS-X EXE's initial program counter",
+            ))
 
         return ret
 

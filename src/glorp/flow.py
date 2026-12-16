@@ -9,6 +9,7 @@ from collections.abc import (
     Callable,
     Hashable,
     Iterable,
+    Mapping,
 )
 from typing import (
     Any,
@@ -39,8 +40,28 @@ def settled(
     Returns:
         the state at each place that is reached
     """
-    ret:dict[Key, Any] = {start: state}
-    waiting:list[Key] = [start]
+    ret:dict[Key, Any] = settled_from({start: state}, step, join)
+
+    return ret
+
+def settled_from(
+    starts:Mapping[Key, Any],
+    step:Callable[[Key, Any], Iterable[tuple[Key, Any]]],
+    join:Callable[[Any, Any], Any],
+) -> dict[Key, Any]:
+    """
+    Find the state that reaches each place, from many places at once.
+
+    Args:
+        starts: each place that is entered, and the state there
+        step: answers, for a place and a state, what is next and in which
+        join: keeps what two states agree on
+
+    Returns:
+        the state at each place that is reached
+    """
+    ret:dict[Key, Any] = dict(starts)
+    waiting:list[Key] = list(starts)
 
     # A join only ever forgets, so this ends.
     while (len(waiting) > 0):

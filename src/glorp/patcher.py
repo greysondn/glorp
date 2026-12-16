@@ -216,14 +216,9 @@ class Patcher:
         self._checked:set[int] = set()
         self._accepted:set[tuple[Address, Address]] = set()
 
-        self._known:jumps.KnownCode = jumps.KnownCode(
-            self._isa,
-            self._original.read,
-            project.functions,
-            project.annotations,
-            project.entry_states,
-            self._known_entered(),
-        )
+        # Known code is followed on the bytes as they are, again after any
+        # write.
+        self._graph:jumps.KnownCode|None = None
 
         self._check_known_entries()
 
@@ -331,6 +326,7 @@ class Patcher:
 
         if (outcome == APPLIED):
             self._check_code()
+            self._check_replaced()
 
         self._state.steps.append(Step(
             patch=self._titled(patch),
@@ -640,9 +636,101 @@ class Patcher:
                             f"what {written['patch']} replaced"
                         )
 
+                self._check_tables_into(written)
+
                 # With one length, none was ever only possible.
-                if (self._known.varies):
+                if (self._known_code().varies):
                     self._check_known_jumps(written)
+
+    def _check_replaced(self) -> None:
+        """
+        Refuse what a write made a known jump into what is replaced.
+
+        A value written into code can shift where instructions start, so
+        that bytes once inside one are a jump now.
+
+        Raises:
+            ValueError: when it did
+        """
+        if (self._known_code().varies):
+            for written in self._state.written:
+                if (written["kind"] == FUNCTION):
+                    self._check_known_jumps(written)
+
+    def _check_tables_into(self, written:Written) -> None:
+        """
+        Refuse a jump table that points into the middle of what is replaced.
+
+        A table owned by what was replaced goes with it.
+
+        Args:
+            written: what is replaced
+
+        Raises:
+            LookupError: when a table cannot be read
+            ValueError: when one does
+        """
+        for table in self._project.annotations:
+            if (
+                (table["kind"] == "jump_table") and
+                (self._owner_start(table) != written["span"].start)
+            ):
+                held:bytes|None = self._current.read(table["span"])
+
+                if (held is None):
+                    raise LookupError(
+                        f"{table['where']} cannot be read, and may point " +
+                        f"into what {written['patch']} replaced"
+                    )
+
+                for target in self._pointed_at(held):
+                    if (_is_inside(target, written["span"])):
+                        raise ValueError(
+                            f"{table['where']} points to {target}, inside " +
+                            f"what {written['patch']} replaced"
+                        )
+
+    def _owner_start(self, table:entries.Annotation) -> Address|None:
+        """
+        Find where the function that owns a jump table starts.
+
+        Args:
+            table: the table
+
+        Returns:
+            its entry, or None when it has no owner the map places
+        """
+        ret:Address|None = None
+
+        for function in self._project.functions:
+            if (
+                (function["symbol"] == table["owner"]) and
+                (function["found"] is not None)
+            ):
+                ret = function["found"].start
+
+        return ret
+
+    def _known_code(self) -> jumps.KnownCode:
+        """
+        Give the graph of known code, following it again if bytes changed.
+
+        Returns:
+            it
+        """
+        if (self._graph is None):
+            self._graph = jumps.KnownCode(
+                self._isa,
+                self._current.read,
+                self._project.functions,
+                self._project.annotations,
+                self._project.entry_states,
+                self._known_entered(),
+            )
+
+        ret:jumps.KnownCode = self._graph
+
+        return ret
 
     def _check_known_jumps(self, written:Written) -> None:
         """
@@ -657,8 +745,8 @@ class Patcher:
         for source, target, found in self._jumps_into(written["span"]):
             if ((found == jumps.Found.JUMP) and (not self._is_data(source))):
                 raise ValueError(
-                    f"the map makes what is at {source} a known jump to " +
-                    f"{target}, inside what {written['patch']} replaced"
+                    f"what is at {source} is known to jump to {target}, " +
+                    f"inside what {written['patch']} replaced"
                 )
 
     def _entry_points(self) -> list[tuple[Address, str]]:
@@ -678,6 +766,10 @@ class Patcher:
             if (annotation["kind"] in ("inner_entry", "no_return")):
                 ret.append((annotation["span"].start, annotation["where"]))
 
+        # The header's entries are known by definition.
+        for data in self._state.current.values():
+            ret.extend(self._project.platform.entries(bytes(data)))
+
         return ret
 
     def _known_entered(self) -> set[Address]:
@@ -694,7 +786,7 @@ class Patcher:
 
         for table in self._project.annotations:
             if (table["kind"] == "jump_table"):
-                held:bytes|None = self._original.read(table["span"])
+                held:bytes|None = self._current.read(table["span"])
 
                 # One that cannot be read is refused where it would matter.
                 if (held is not None):
@@ -851,7 +943,7 @@ class Patcher:
         for source, target in self._jumps:
             if (_enters(source, target, span)):
                 if (not self._is_written(source)):
-                    found:jumps.Found = self._known.found_at(source)
+                    found:jumps.Found = self._known_code().found_at(source)
 
                     if (found != jumps.Found.INSIDE):
                         ret.append((source, target, found))
@@ -860,6 +952,66 @@ class Patcher:
             for candidate in self._jumps_written(number, written):
                 if (_enters(candidate[0], candidate[1], span)):
                     ret.append(candidate)
+
+        ret.extend(self._known_jumps_into(span, ret))
+
+        return ret
+
+    def _known_jumps_into(
+        self,
+        span:AddressRange,
+        already:list[Candidate],
+    ) -> list[Candidate]:
+        """
+        List the jumps known code makes into a range from outside it.
+
+        They are found by following, on the bytes as they now are, so a
+        jump is found that the bytes as they were did not have.
+
+        Args:
+            span: the range
+            already: what was found otherwise, not to be said twice
+
+        Returns:
+            each that is not in already
+        """
+        ret:list[Candidate] = []
+        said:set[tuple[Address, Address]] = set()
+
+        for source, target, _ in already:
+            said.add((source, target))
+
+        for source, target in self._known_code().references():
+            if (
+                (_enters(source, target, span)) and
+                ((source, target) not in said) and
+                (not self._is_replaced(source))
+            ):
+                ret.append((source, target, jumps.Found.JUMP))
+                said.add((source, target))
+
+        return ret
+
+    def _is_replaced(self, address:Address) -> bool:
+        """
+        Say whether a place is in a function a patch replaced.
+
+        What a body jumps to is checked with the body.
+
+        Args:
+            address: the place
+
+        Returns:
+            True when it is
+        """
+        ret:bool = False
+
+        for written in self._state.written:
+            if (
+                (written["kind"] == FUNCTION) and
+                (written["span"].contains(address))
+            ):
+                ret = True
 
         return ret
 
@@ -906,7 +1058,7 @@ class Patcher:
             [self._words_of(span)],
             self._current.read,
         ):
-            found:jumps.Found = self._known.found_in_value(source, span)
+            found:jumps.Found = self._known_code().found_in_value(source, span)
             ret.append((source, target, found))
 
         return ret
@@ -1095,6 +1247,7 @@ class Patcher:
             ret = UNCHANGED
         else:
             data[place["start"]:place["end"]] = code
+            self._graph = None
 
             # A check that read any of this is no longer true.
             for word in self._file_words(place):

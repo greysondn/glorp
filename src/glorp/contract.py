@@ -384,6 +384,21 @@ class Platform(Protocol):
         """
         ...
 
+    def entries(self, data:bytes) -> list[tuple[Address, str]]:
+        """
+        Find where a file's header says the machine enters its code.
+
+        These are known entries by definition: no patch may write over
+        the middle of what one of them enters, and no opt-in covers that.
+
+        Args:
+            data: all of the file
+
+        Returns:
+            each entry and what names it, or none when the file says none
+        """
+        ...
+
     def loaded(self, data:bytes) -> list[tuple[int, AddressRange]]:
         """
         Find what a file says about where it loads.
