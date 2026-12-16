@@ -157,6 +157,25 @@ functions:
 - A release of no files (`versions: {built: {files: {}}}`) is all made: it
   is the release when no file of the project is given. A program built from
   nothing is such a project.
+- An image may be another machine's: its `platform` names the machine its
+  file is for, as meta's `platform` does, and meta's is the machine the
+  build is for. That image's addresses are read and its file is placed as
+  its own machine does (built M7a, 2026-12-16):
+
+  ```yaml
+  meta:
+      platform: snes                # the target
+      images:
+          -   name: sound
+              file: sound
+              platform: snes_apu    # a source of another machine
+          -   name: target
+              made: {size: 0x10000, fill: 0xFF, layout: HiROM}
+  ```
+
+  Its data may be named and copied into the target. A function or an
+  annotation in it is refused until translation reads its code (M7a,
+  step 3), and a machine glorp has not got is refused by name.
 - The SNES's sound processor is a platform of its own, `snes_apu`: its
   space is `apu`, sound RAM, and a made image of it says `layout: ram` and
   is at most 64 KB. A program for it is built into made sound RAM, for the

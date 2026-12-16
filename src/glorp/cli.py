@@ -379,6 +379,7 @@ def _opened(
         release,
         originals,
         warning_levels,
+        PLATFORMS,
     )
     _warn(ret)
 

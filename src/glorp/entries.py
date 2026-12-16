@@ -5,7 +5,10 @@ What an entry says by itself is read here. What entries say about each
 other is glorp.project's.
 """
 
-from collections.abc import Collection
+from collections.abc import (
+    Collection,
+    Mapping,
+)
 from typing import (
     Any,
     Optional,
@@ -203,17 +206,24 @@ class Reader:
         release:str,
         releases:Collection[str],
         defaults:dict[str, Any],
+        machines:Optional[Mapping[str, Platform]]=None,
     ) -> None:
         """
         Make a reader.
 
         Args:
-            platform: the machine
+            platform: the machine the build is for
             release: the release
             releases: all the game has
             defaults: meta's defaults
+            machines: the machine of each image of another, as the project
+                      learns them, or None for none
         """
         self._platform:Platform = platform
+        self._machines:Mapping[str, Platform] = {}
+
+        if (machines is not None):
+            self._machines = machines
         self._release:str = release
         self._releases:Collection[str] = releases
         self._defaults:dict[str, Any] = defaults
@@ -642,7 +652,11 @@ class Reader:
 
         # The machine does not know which entry it was.
         try:
-            ret:Address = self._platform.address(number, space, inside)
+            ret:Address = self._machine_of(inside).address(
+                number,
+                space,
+                inside,
+            )
         except ValueError as error:
             raise ValueError(f"{where}: {error}") from error
 
@@ -666,7 +680,27 @@ class Reader:
         ret:Address|None = None
 
         if ((number is not None) and (found is not None)):
-            ret = self._platform.address(number, bank=found.start.bank)
+            ret = self._machine_of(found.start.bank).address(
+                number,
+                bank=found.start.bank,
+            )
+
+        return ret
+
+    def _machine_of(self, bank:str|None) -> Platform:
+        """
+        Say which machine reads a bank's addresses.
+
+        Args:
+            bank: the bank, or None
+
+        Returns:
+            an image's machine when it is another's, else the build's
+        """
+        ret:Platform = self._platform
+
+        if ((bank is not None) and (bank in self._machines)):
+            ret = self._machines[bank]
 
         return ret
 
