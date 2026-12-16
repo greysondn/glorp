@@ -57,7 +57,7 @@ design.md). Made-up games only.
 | M5 | The 65816 through the same interfaces | **done** on a made-up LoROM, on the trace: tested in `tests/glorp/snes`. `snes.compiler`'s table is gone. Most patches of a real game will need more map or `accept_possible_jumps` |
 | M5a | One graph of known code and references, and the safety bugs | **done** (2026-12-16): the recipe of each of S1 to S7 in the handoff is refused; a fuzz run with several made-up functions that enter each other, and writes into code, finds no jump that was let through; the gate refuses a made-up access nobody accounted for, and an account with no access |
 | M5b | `site` | **done** (2026-12-16): each of the ten kinds of change works on made-up code, on the trace, and each is refused when the expected instruction is not there or a known entry lands in it |
-| M5c | Images | a made-up LoROM source and a made-up HiROM target are named in one project with their addresses told apart; a bank is copied from one to the other and checked; the result comes out as runs; the build is run from Python, with values and imported names, several times over one analysis |
+| M5c | Images | **done** (2026-12-16): a made-up LoROM source and a made-up HiROM target are named in one project with their addresses told apart; a bank is copied from one to the other and checked; the result comes out as runs; the build is run from Python, with values and imported names, several times over one analysis |
 | M6 | Repoint | a function moved in a made-up game runs the same on the trace as the original, on memory the map knows; moving it back gives the original bytes; every kind of reference has a test that planting a miss fails |
 | M6b | Transplant | a made-up source cartridge and made-up site lists, shaped like `snesai`'s (banks copied into a HiROM target, a bank renumbered, sites of all ten kinds, a sound program region, a stage in a new bank with its pointers), give the runs worked out for them by hand, and the gate refuses a planted access the lists miss |
 | M6c | SPC700, and `snesai`'s code in the intermediate form | glorp assembles `snesai`'s loader stub and sound drivers, rewritten in the intermediate form, with no asar, and what it builds matches asar's build of the originals or differs only in ways that are explained |
@@ -88,10 +88,10 @@ What each milestone holds:
   names imported from a plain file, a project built in memory with values
   given to a build, and analysis kept and reused across builds, checking
   again only what the values change. M7 reuses the two images, the made
-  target and HiROM.
-- **M6** is steps 2 to 7 of the handoff's M6. `copy` also copies a range
-  into another image, checked first by length and, when long, by checksum.
-  Moving moves data too, with its pointers. The old place to new place map
+  target and HiROM. Copying a range into another image, checked by length
+  and, from 0x1000 bytes, by checksum, came forward into M5c, because its
+  done line needs it.
+- **M6** is steps 2 to 7 of the handoff's M6. Moving moves data too, with its pointers. The old place to new place map
   fixes S6 and lifts M5a's refusal. A range can be named as another
   processor's, copied, and left out of every walk.
 - **M6b** is the transplant itself, on made-up data. Whether `snesai` then

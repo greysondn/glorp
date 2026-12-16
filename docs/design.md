@@ -1198,6 +1198,29 @@ variable. Those are for the person who chooses the hook. The stub gets in
 through a patched file or a save state. It cannot safely install itself
 into a game that is already running.
 
+### A build run from Python
+
+**Built (M5c, 2026-12-16; the design delegated, for `snesai`).**
+`glorp.analysis.Analysis` is the supported way in for another program. It
+reads a project once, from files or from their text held in memory, against
+the game's files given as bytes, and its `build` may be called many times,
+each with values that are laid over the project's `settings`. A build starts
+from the originals each time and gives back what it wrote into each file as
+runs of `(offset, bytes)`, by the image's name or the file's key, and never
+a folder. The runs are every byte written, the same as before or not, so
+that they can be laid over another build of the same file.
+
+What is learned of the originals is kept between builds: the graph of known
+code and the coverage gate's verdict, which depend only on the originals
+and the map. A write keeps the graph when it touches no known instruction
+and changes no known entry (a jump table, a header vector), because the
+walk is decided by the bytes it decoded and where it started. So a build
+follows again only what its own writes change. A patch that copies a range
+into free space changes no code and follows nothing again.
+
+**Not built:** the command line writing a made image to a folder. It
+refuses a project that makes one.
+
 ## What is known about memory
 
 **Decided as direction, not built.** "Memory, and talking to a live machine"
@@ -1593,6 +1616,22 @@ facts and nothing else:
   position in a file is an address too.
 - **An overlay is a bank.** PS1 games load different code at one address,
   which is the same problem as a switched ROM bank and gets the same answer.
+- **An image is a bank. Built (M5c, 2026-12-16; the design delegated, for
+  `snesai`).** Two cartridges in one project (a source and a target) have
+  the same bus addresses and different bytes, so each image a project names
+  in `meta.images` is a bank, and its name is in every address in it. The
+  layout is the image's: the machine is told it when the image is loaded,
+  and its place rule asks for the bank, so `0x008000` is `0x808000` in a
+  LoROM image and `0xC08000` in a HiROM one. A jump's target keeps the bank
+  of the instruction, so code in an image stays in it. An address where an
+  image loads has to name it, as an overlay's does. What code in an image
+  reaches is in the image where the image loads it, and in no bank
+  elsewhere (RAM). **Not built:** code that runs from a HiROM bank's mirror
+  below 0xC0 is taken to run in the bank's 0xC0 spelling, so a `jsr` from
+  there to the bank's lower half is read as ROM, where the processor would
+  reach the system area. A made image is bytes of one fill, with no header,
+  so it says its layout. **Built (M5c): HiROM**, in `loaded` and the place
+  rule. ExHiROM and anything past 4 MB are still refused.
 - **Equal and same place are two questions.** Addresses are equal when all
   three facts are. Whether two reach the same place is asked of the
   machine's address space object, which knows the mirrors: `0x80012340`,
