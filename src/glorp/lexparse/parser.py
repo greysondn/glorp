@@ -42,6 +42,7 @@ from .ast import (
     DEEPEST_EXPRESSION,
     LABEL_WORD,
     LINE,
+    MIRROR_WORD,
     Operator,
     PART_BY_WORD,
     Part,
@@ -1371,6 +1372,8 @@ class Parser:
         # A part's word is never a kind's.
         if (word in PART_BY_WORD):
             ret = self._part_of(PART_BY_WORD[word], values)
+        elif (word == MIRROR_WORD):
+            ret = self._mirror_of(values)
         else:
             kind:str = word
             width:int|None = None
@@ -1382,6 +1385,45 @@ class Parser:
                 width = int(found.group(2))
 
             ret = ASTOperand(kind, values, width)
+
+        return ret
+
+    def _mirror_of(self, values:list[ASTNode]) -> ASTReference:
+        """
+        Make a reference to the same place seen through another bank.
+
+        Args:
+            values: what was in the brackets: a reference, then the bank
+
+        Returns:
+            the reference
+
+        Raises:
+            ValueError: when that was not a whole reference and a number
+        """
+        is_shaped:bool = (
+            (len(values) == 2) and
+            (isinstance(values[0], ASTReference)) and
+            (not isinstance(values[0], ASTLabelReference)) and
+            (isinstance(values[1], ASTNumber))
+        )
+
+        if (is_shaped):
+            is_shaped = (
+                (values[0].part == Part.ALL) and
+                (values[0].mirror is None) and
+                (values[1].value >= 0)
+            )
+
+        if (not is_shaped):
+            raise ValueError(
+                f"{MIRROR_WORD}() is written of a name and a bank, as " +
+                f"{MIRROR_WORD}(name, 0x00), and a part goes round it"
+            )
+
+        # It is the same reference, seen through the bank said.
+        ret:ASTReference = values[0]
+        ret.mirror = values[1].value
 
         return ret
 

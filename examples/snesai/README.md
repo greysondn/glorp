@@ -35,7 +35,8 @@ the change here too and making the reference again.
 - asar tracks no data bank or direct page. Where the bootstrap relies on
   them, it says so with `asm.assume(db(0))`.
 - asar writes work RAM through bank 0 in a long address (`sta.l $001E30`),
-  where a name in glorp is the one address it has (`$7E1E30`). Those few
-  are written as numbers, with the name beside them.
-- Building one needs a build run from Python, as the command refuses a
-  project that makes an image.
+  where a name in glorp is the one address it has (`$7E1E30`). Those are
+  written `long(mirror(mailbox_print_pointer, 0x00))`: the same place,
+  seen through bank 0, which the 65816 checks is the same place.
+- Each builds with the command (`glorp apply ... -o FOLDER`, writing
+  `rom.sfc` or `ram.bin`) or a build run from Python.

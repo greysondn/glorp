@@ -115,6 +115,8 @@ def test_everything_else_prints_as_it_was_written() -> None:
         "    init()" + "\n" +
         "    bios.flush()" + "\n" +
         "    asm.x(high(game.table - 0x10), low(\"here\" + 4), -24)" + "\n" +
+        "    asm.y(long(mirror(game.table + 2, 0x00)))" + "\n" +
+        "    asm.y(bank(mirror(game.table, 0x80)))" + "\n" +
         "    data(\"uint\", 8, game.table + 2, 7)" + "\n" +
         "    data(\"bytes\", 0x10, source(0x100, 0x110))" + "\n" +
         "\n" +

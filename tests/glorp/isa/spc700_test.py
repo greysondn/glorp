@@ -306,3 +306,115 @@ def test_jumps_say_their_targets() -> None:
         (0x205, 0xFF20),
         (0x20A, 0x20E),
     ]
+
+def test_no_bank_is_mirrored() -> None:
+    """
+    Checks that a bank to see a place through is refused: there are none.
+    """
+    place:Any = glorp.address.Address("apu", None, 0x200)
+
+    with pytest.raises(ValueError, match="no banks"):
+        make_isa().mirrored(place, 0)
+
+@pytest.mark.parametrize("opcode", range(0x100))
+def test_every_opcode_has_effects_and_cycles(opcode:int) -> None:
+    """
+    Each opcode, decoded, says what it touches and takes at least two
+    cycles, the most no fewer.
+
+    Args:
+        opcode: which
+    """
+    isa:Any = make_isa()
+    address:Any = glorp.address.Address("apu", None, 0x200)
+    state:Any = isa.initial_state({})
+    node, _ = isa.decode(
+        bytes([opcode, 0x10, 0x20]),
+        address,
+        state,
+        lambda found: None,
+    )
+    found:Any = isa.effects(node, state)
+    fewest, most = isa.cycles(node, state)
+
+    assert (found.stack in (-3, -2, -1, 0, 1, 2, 3))
+    assert (fewest >= 2)
+    assert ((most is None) or (most >= fewest))
+
+@pytest.mark.parametrize("opcode, reads, writes, memory, stack", [
+    (0xE4, "p.p", "a p.n p.z", "r", 0),
+    (0xC4, "a p.p", "", "w", 0),
+    (0x88, "a p.c", "a p.n p.v p.h p.z p.c", "", 0),
+    (0x2D, "a sp", "sp", "", 1),
+    (0x3F, "sp", "sp", "", 2),
+    (0x1F, "x", "", "r", 0),
+    (0xAF, "a p.p x", "x", "w", 0),
+    (0x8E, "sp", "p.n p.v p.p p.b p.h p.i p.z p.c sp", "", -1),
+    (0xCA, "p.c", "", "rw", 0),
+    (0xBD, "x", "sp", "", 0),
+    (0x9D, "sp", "x p.n p.z", "", 0),
+    (0x2E, "a p.p", "", "r", 0),
+    (0x0E, "a", "p.n p.z", "rw", 0),
+    (0xDA, "y a p.p", "", "w", 0),
+    (0x01, "sp", "sp", "r", 2),
+])
+def test_known_effects(
+    opcode:int,
+    reads:str,
+    writes:str,
+    memory:str,
+    stack:int,
+) -> None:
+    """
+    Checks what some opcodes read, write and push, as the manual says.
+
+    Args:
+        opcode: which
+        reads: the registers and flags read
+        writes: those written
+        memory: "r", "w", both or neither, for what its operand names
+        stack: bytes pushed, pulled as negative
+    """
+    found:Any = glorp.isa.spc700.effects.effects_of(
+        glorp.isa.spc700.table.TABLE[opcode],
+    )
+
+    assert (found.reads == frozenset(reads.split()))
+    assert (found.writes == frozenset(writes.split()))
+    assert (found.reads_memory == ("r" in memory))
+    assert (found.writes_memory == ("w" in memory))
+    assert (found.stack == stack)
+
+@pytest.mark.parametrize("opcode, cycles", [
+    (0x00, (2, 2)),
+    (0xD0, (2, 4)),
+    (0x2F, (4, 4)),
+    (0x9E, (12, 12)),
+    (0xCF, (9, 9)),
+    (0xFF, (3, None)),
+    (0xDE, (6, 8)),
+    (0x3F, (8, 8)),
+    (0xC7, (7, 7)),
+    (0x13, (5, 7)),
+])
+def test_known_cycles(opcode:int, cycles:tuple[int, int|None]) -> None:
+    """
+    Checks some opcodes' cycles, as the manual lists them.
+
+    Args:
+        opcode: which
+        cycles: the fewest and the most
+    """
+    assert (glorp.isa.spc700.cycles.cycles_of(
+        glorp.isa.spc700.table.TABLE[opcode],
+    ) == cycles)
+
+def test_an_assume_touches_nothing() -> None:
+    """
+    Checks that an assume has no effects and takes no time.
+    """
+    isa:Any = make_isa()
+    node:Any = isa.assumed({})
+
+    assert (isa.effects(node, None).reads == frozenset())
+    assert (isa.cycles(node, None) == (0, 0))

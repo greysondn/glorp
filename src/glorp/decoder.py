@@ -32,6 +32,7 @@ from glorp.lexparse.ast import (
     ASTNode,
     ASTReference,
     ORIGIN,
+    SOURCE_ADDRESS,
 )
 
 LABEL_START:str = "at_"
@@ -147,9 +148,12 @@ class Decoder:
         for address, node in statements:
             # An assume shares its address with what it is said of.
             if (address in unplaced):
-                ret.add_node(ASTLabel(_label_at(address)))
+                label:ASTLabel = ASTLabel(_label_at(address))
+                label.annotations[SOURCE_ADDRESS] = address
+                ret.add_node(label)
                 unplaced.discard(address)
 
+            node.annotations[SOURCE_ADDRESS] = address
             ret.add_node(node)
 
         # A label can only go before a statement.

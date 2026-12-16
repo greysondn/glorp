@@ -74,16 +74,16 @@ def print_at(text, column, row, attribute):
     # in any register width.
     asm.rep(imm8(0x20))
     asm.lda(imm16(low(text)))
-    asm.sta(long(0x001E30))  # mailbox_print_pointer, through bank 0
+    asm.sta(long(mirror(mailbox_print_pointer, 0x00)))
     asm.sep(imm8(0x20))
     asm.lda(imm8(bank(text)))
-    asm.sta(long(0x001E32))  # mailbox_print_pointer + 2, through bank 0
+    asm.sta(long(mirror(mailbox_print_pointer + 2, 0x00)))
     asm.lda(imm8(column))
-    asm.sta(long(0x001E33))  # mailbox_print_x, through bank 0
+    asm.sta(long(mirror(mailbox_print_x, 0x00)))
     asm.lda(imm8(row))
-    asm.sta(long(0x001E34))  # mailbox_print_y, through bank 0
+    asm.sta(long(mirror(mailbox_print_y, 0x00)))
     asm.lda(imm8(attribute))
-    asm.sta(long(0x001E35))  # mailbox_print_attribute, through bank 0
+    asm.sta(long(mirror(mailbox_print_attribute, 0x00)))
     asm.jsl(long(entry_print))
 
 @inline
@@ -367,13 +367,13 @@ def fault_abort():
     # On into fault_common.
 
 def fault_common():
-    asm.sta(long(0x001E06))  # mailbox_fault, through bank 0
+    asm.sta(long(mirror(mailbox_fault, 0x00)))
     asm.rep(imm8(0x20))
     asm.lda(stack(0x02))  # where it happened (the stacked PC)
-    asm.sta(long(0x001E26))  # mailbox_fault_pc, through bank 0
+    asm.sta(long(mirror(mailbox_fault_pc, 0x00)))
     asm.sep(imm8(0x20))
     asm.lda(stack(0x04))  # and the stacked program bank
-    asm.sta(long(0x001E28))  # mailbox_fault_pc + 2, through bank 0
+    asm.sta(long(mirror(mailbox_fault_pc + 2, 0x00)))
     asm.jml(long(boot_return))
 
 # ---- Interrupts: hand them to whoever is active ----

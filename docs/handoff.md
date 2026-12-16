@@ -25,8 +25,8 @@ How sure each statement is:
 1. **S1 to S7 are fixed** (M5a, 2026-12-16), each with a test of its
    recipe that failed before. That was not a full audit: the fuzz of the
    graph is the guard against more, and more may still be found.
-2. **Next work: M7a, translation's shared ground** (M7 is split in three:
-   M7a, M7b for the 6502, M7c for the SM83). M6c is done: glorp builds
+2. **Next work: M7b, the 6502 and NES sound** (M7 is split in three:
+   M7a, done; M7b for the 6502, M7c for the SM83). M6c is done: glorp builds
    snesai's loader stub and sound drivers from the intermediate form, to
    asar's bytes (`examples/snesai`, `tests/glorp/examples/snesai_test.py`).
 3. **The decisions that blocked M6 and M7 are made.** What is left for the
@@ -46,7 +46,7 @@ How sure each statement is:
 | M6 repoint | done for the 65816: bodies and entries moved, functions copied, pointers, run the same on the trace |
 | M6b transplant | done on made-up data: banks copied into a made HiROM target, one renumbered, sites of all ten kinds in the copy, a sound program named as another processor's, a stage given to the build and written into a new bank, the engine pointed at it, and the gate refusing a planted access |
 | M6c SPC700, `snesai`'s code in the intermediate form | done: the SPC700 back end (all 256 opcodes, as asar builds them), modules and imports, constants with arithmetic in operands, `bool`/`str`/`char` and ascii data, `@inline`, `@env_if`, warning levels, fixed-point constants, part of an address in data, and an `snes_apu` platform. snesai's NES and Game Boy sound drivers and its bootstrap (both builds) are in `examples/snesai`, each built to asar's bytes exactly |
-| M7a translation's shared ground | in progress: step 1 is done for the 65816 (the contract is split into `Reader` and `InstructionSet`; effects and cycles). Step 2 is done: an image may be another machine's (`platform:` on the image), its data named and copied into the target, its code refused until translated; the command writes made images into its folder and carries them on from the receipt. Next: step 3, translation as a pass |
+| M7a translation's shared ground | done: the contract is split into `Reader` and `InstructionSet`, with effects and cycles for the 65816 and the SPC700; an image may be another machine's (`platform:` on the image), its data named and copied, its code refused until translated; the command writes made images and carries them on from the receipt; translation is a pass (`glorp.translate`: rules over runs, liveness, origins, the source-to-target map, cycles per run), run on made-up 65816 and SPC700 code; and `mirror(name, bank)` names a long address through a mirror |
 | M7b 6502 and NES sound | not started; the NES driver is rewritten (M6c), the transport is not |
 | M7c SM83 and Game Boy sound | not started; the Game Boy driver is rewritten (M6c) |
 | M8 structs and docstrings | not started (decided, 2026-12-16) |
@@ -384,8 +384,10 @@ like the traces, and does not run a real game's recorded baselines.
 
 ### The work, in order (proposed)
 
-**M7a: shared** (done when, proposed: a made-up translation runs through
-the pass, with effects and cycles from each back end)
+**M7a: shared** (done when, decided by the author 2026-12-16: made-up
+translations run through the pass from the 65816 to the 65816 and from the
+SPC700 to the SPC700, both being the SNES's, with effects and cycles from
+both back ends)
 
 1. Split the contract into reading and writing, and add effects and cycles.
 2. Give a project a source and a target machine, and build a new image from
@@ -460,8 +462,6 @@ tidying translated routines (which would lose their quirks).
 | Rename on GitHub, squash, push | rename, decide on the squash, then push | anyone else seeing this work |
 | `--isort` in the pytest config | take it out | running the tests plainly |
 | The shortest range a checksum may cover (design.md leaves it open) | 0x1000 bytes, as M5c's `copy` refuses below that | sharing a checksum of a copied range |
-| How to write a long address through a mirror by name (asar's `sta.l $001E30`, where a name is `$7E1E30`) | a part word, as `long(bank0(mailbox_print_pointer))`; the bootstrap writes numbers until then | names in eight of the bootstrap's long accesses |
-| The fixed-point spelling `u16f8` (width, then fraction bits) | keep it: it is built so | nothing; confirm or rename |
 
 ### Dangling outside this repo
 

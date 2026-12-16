@@ -39,10 +39,15 @@ from glorp.address import (
     AddressRange,
 )
 from glorp.contract import (
+    Effects,
     Lookup,
     Problem,
     Read,
     Refer,
+)
+from glorp.isa.spc700 import (
+    cycles,
+    effects,
 )
 from glorp.isa.spc700.table import (
     TABLE,
@@ -524,36 +529,60 @@ class InstructionSet:
 
         return ret
 
-    def effects(self, node:ASTInstruction, state:Any) -> Any:
+    def effects(self, node:ASTInstruction, state:Any) -> Effects:
         """
-        Say what an instruction reads and writes. Not built for the SPC700
-        yet: the 65816 is the first, as translation targets it.
+        Say what an instruction reads and writes.
 
         Args:
             node: the instruction
-            state: what reaches it
+            state: what reaches it, which changes nothing on the SPC700
 
-        Raises:
-            NotImplementedError: always
+        Returns:
+            its effects; an assume has none
         """
-        raise NotImplementedError(
-            "What instructions read and write is not built for the SPC700 yet"
-        )
+        ret:Effects = Effects(frozenset(), frozenset(), False, False, 0)
 
-    def cycles(self, node:ASTInstruction, state:Any) -> Any:
+        if (node.mnemonic != ASSUME):
+            ret = effects.effects_of(self._defined(node))
+
+        return ret
+
+    def cycles(
+        self,
+        node:ASTInstruction,
+        state:Any,
+    ) -> tuple[int, int|None]:
         """
-        Say how many cycles an instruction takes. Not built for the SPC700
-        yet.
+        Say how many cycles an instruction takes.
 
         Args:
             node: the instruction
-            state: what reaches it
+            state: what reaches it, which changes nothing on the SPC700
+
+        Returns:
+            the fewest and the most, None for no bound; an assume takes none
+        """
+        ret:tuple[int, int|None] = (0, 0)
+
+        if (node.mnemonic != ASSUME):
+            ret = cycles.cycles_of(self._defined(node))
+
+        return ret
+
+    def mirrored(self, address:Address, bank:int) -> Address:
+        """
+        Refuse a bank to see a place through: the SPC700 has none.
+
+        Args:
+            address: the place
+            bank: the bank
 
         Raises:
-            NotImplementedError: always
+            ValueError: always
         """
-        raise NotImplementedError(
-            "Cycles are not built for the SPC700 yet"
+        raise ValueError(
+            f"{address} cannot be seen through bank {bank:#04x}: the " +
+            "SPC700 has no banks"
         )
 
     def part_of(self, value:int, part:Part, width:int) -> int:

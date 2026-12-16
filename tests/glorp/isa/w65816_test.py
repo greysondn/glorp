@@ -365,3 +365,49 @@ def test_known_cycles(
     node:Any = body_of(line).body[0]
 
     assert (isa.cycles(node, isa.initial_state(facts)) == cycles)
+
+@pytest.mark.parametrize(("offset", "bank", "seen"), [
+    (0x7E1E30, 0x00, 0x001E30),
+    (0x7E1E30, 0x80, 0x801E30),
+    (0x002100, 0x3F, 0x3F2100),
+])
+def test_a_place_is_seen_through_a_bank(
+    offset:int,
+    bank:int,
+    seen:int,
+) -> None:
+    """
+    Checks that low work RAM and the registers are seen through the banks
+    that show them.
+
+    Args:
+        offset: the place, as a name has it
+        bank: the bank to see it through
+        seen: the address through that bank
+    """
+    platform:Any = glorp.snes.platform.Platform()
+    place:Any = glorp.address.Address("snes", None, offset)
+
+    assert (platform.instruction_set.mirrored(place, bank).offset == seen)
+
+@pytest.mark.parametrize(("offset", "bank"), [
+    (0x7E1E30, 0x40),
+    (0x7E2000, 0x00),
+    (0x7E1E30, 0x100),
+])
+def test_a_bank_that_does_not_show_a_place_is_refused(
+    offset:int,
+    bank:int,
+) -> None:
+    """
+    Checks that a mirror the machine does not have is refused.
+
+    Args:
+        offset: the place
+        bank: the bank
+    """
+    platform:Any = glorp.snes.platform.Platform()
+    place:Any = glorp.address.Address("snes", None, offset)
+
+    with pytest.raises(ValueError, match="bank"):
+        platform.instruction_set.mirrored(place, bank)

@@ -87,7 +87,7 @@ Both levels:
 |---|---|
 | module | functions |
 | function | namespace, name, arguments, result, isa if machine-specific, body |
-| reference | the name as written, an addend, which part (all, low, high, carried high, bank) |
+| reference | the name as written, an addend, which part (all, low, high, carried high, bank), and a bank it is seen through, if not its own |
 | call | a reference and arguments |
 
 Portable level:
@@ -219,6 +219,12 @@ leads to, branches included, knows its facts. (Built.)
 - **An addend** is one number after the name: `game.table + 4`,
   `"wait" - 2`. Part words go round that and nothing else:
   `low(game.table + 4)`. They are never operand kinds.
+- **A mirror** is the same place seen through another bank:
+  `long(mirror(mailbox.pointer, 0x00))` writes `$7E1E30` as `$001E30`, as
+  asar's `sta.l $001E30` does. It is of one name and its addend, a part
+  goes round it, and the machine refuses a bank that does not show that
+  place. A processor with no banks refuses it. (Decided 2026-12-16; the
+  author left the spelling to the implementer. Built for the 65816.)
 - **A string** where a value is wanted is one of the function's own labels,
   except in a constant and in data of a text format, where it is text.
 - **A statement** that is not an instruction, `label` or `data` is a call.
@@ -267,8 +273,11 @@ encoding, fill and parts of addresses, as layout needs all of reading.
 `effects` gives the registers and flags read and written, whether memory is
 read or written (the stack aside), and the bytes pushed or pulled, `None`
 where the state does not say. The 65816's are data
-(`glorp.isa.w65816.effects`). The SPC700 and MIPS I say theirs are not built
-yet. `cycles` gives the processor's cycles as a range, the fewest and the
+(`glorp.isa.w65816.effects`). The SPC700's are worked out from its opcode
+table, each operand saying what it touches and each mnemonic which operands
+it reads and writes (`glorp.isa.spc700.effects`), and its cycles are the
+manual's, by opcode, with two more for a branch taken
+(`glorp.isa.spc700.cycles`). MIPS I says its are not built yet. `cycles` gives the processor's cycles as a range, the fewest and the
 most (`None` for no bound, as a block move or `wai`), from the state: on
 the 65816 the manual's extras for 16 bit registers, a direct page off a
 page's start, an indexed read across a page, a branch taken and native mode
@@ -285,6 +294,23 @@ flags and timing that the consistency principle protects.
 A translator is a set of rules for one (source, target) pair. A rule gets a
 node, or a run of nodes with no label inside, plus the analysis facts, and
 gives target nodes.
+
+**Built (M7a, step 3), as `glorp.translate`.** A `Translator` is a source
+`Reader`, a target `InstructionSet` and rules tried in order. At each place
+a rule is given the instructions from there to the next label or data, and
+the facts about each: the source state reaching it, its effects, what may
+be read after it before it is written (liveness, from effects; a return or
+a jump out keeps everything, a call reads everything), and its cycles. It
+answers how many it takes and what they become, or leaves the place to the
+next rule; a place no rule takes is an error that says where it is.
+Labels and data are copied. The decoder notes each statement's address
+(`source_address`), each node a rule makes keeps the address of the run it
+came from, and `address_map` reads the source-to-target map off layout.
+Each run reports the cycles of what it took and of what it made, in the
+target's own state. `identity` is the rule that keeps an instruction as it
+is. The tests translate made-up 65816 code to the 65816 and SPC700 code to
+the SPC700, with a rule that joins a load of zero and its store where
+nothing reads what the load set (`tests/glorp/translate_test.py`).
 
 `snesai` has built this by hand for the Game Boy, and it shows what the
 language has to carry:
@@ -541,8 +567,8 @@ and a name of another module is reached only through an import:
 | `f32`, `f64` | for working out constants only: no target has floating point at run time, and a conversion to an integer or fixed type is written | when needed |
 
 A fixed-point type is written as its width and its fraction bits:
-`u16f8` is unsigned, 16 bits, of which 8 are fraction (**proposed**, and
-built so; the author has not said otherwise). A literal (`1.5`) has to be
+`u16f8` is unsigned, 16 bits, of which 8 are fraction (**decided** by the
+author, 2026-12-16, and built). A literal (`1.5`) has to be
 exact in its type, or be converted with the rounding said (rounding is not
 built). A number with a fraction is written only in a constant, which needs
 a fixed-point type; it has `+` and `-`, and other constants are their exact
