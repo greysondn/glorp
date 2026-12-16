@@ -228,6 +228,7 @@ def game_map(
     data:bytes,
     lengths:dict[int, int],
     worker_extra:str="",
+    far_extra:str="",
     more:str="",
     free:str="",
     worker_at:int=WORKER,
@@ -240,6 +241,7 @@ def game_map(
         data: the image
         lengths: each function's length
         worker_extra: lines to add to worker's entry
+        far_extra: lines to add to far's entry
         more: annotations to add
         free: free stretches to add, besides the two empty ends of banks
         worker_at: where worker is
@@ -266,6 +268,9 @@ def game_map(
 
         if (name == "worker"):
             functions += worker_extra
+
+        if (name == "far"):
+            functions += far_extra
 
     ret:str = (
         "meta:\n"
@@ -636,3 +641,24 @@ def test_a_pointer_into_the_middle_is_refused(
     )
 
     assert "points inside main::worker" in said
+
+def test_a_copy_is_a_function_of_our_own(tmp_path:pathlib.Path) -> None:
+    """
+    Far, copied by its action, is far again in the next bank, reading its
+    own copy of its byte, and the original is as it was.
+    """
+    data, lengths = cartridge()
+    length:int = lengths[FAR]
+    copy:int = 0x818000
+    image:bytes = moved(
+        tmp_path,
+        "    []\n",
+        far_extra="        action: {type: copy, to: 0x818000}\n",
+    )
+    own_byte:int = copy + length - 1
+
+    assert at(image, FAR, length) == at(data, FAR, length)
+    assert at(image, copy + 1, 1) == b"\xaf"
+    assert at(image, copy + 2, 3) == own_byte.to_bytes(3, "little")
+    assert at(image, own_byte, 1) == b"\x42"
+    assert outcome(image) == outcome(data)

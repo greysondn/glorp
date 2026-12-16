@@ -161,11 +161,14 @@ class Moving(TypedDict):
                written again and nothing is left at the old place
         accepts_pointers: whether numbers that only may name what moves
                           are let be, as the patch's word that they do not
+        keeps: whether the original stays as it is, so that this is a
+               copy of it, a function of our own
     """
 
     to:Address|None
     entry:bool
     accepts_pointers:bool
+    keeps:bool
 
 
 class Patch(TypedDict):
@@ -854,13 +857,19 @@ class Project:
                     annotation["where"],
                 )
 
-        # One that is copied is not where the game has it, so it is not bound.
+        # One that is copied is named where the copy goes, if it says.
         for function in self.functions:
             if ((function["found"] is not None) and
                 (function["action"] != "copy")):
                 self._claim(
                     function["symbol"],
                     function["found"].start,
+                    function["where"],
+                )
+            elif (function["copy_to"] is not None):
+                self._claim(
+                    function["symbol"],
+                    function["copy_to"],
                     function["where"],
                 )
 
@@ -950,6 +959,33 @@ class Project:
                     site=None,
                     copied=None,
                     moving=None,
+                    where=function["where"],
+                ))
+
+            if (function["copy_to"] is not None):
+                if (self.platform.instruction_set.name != "w65816"):
+                    raise NotImplementedError(
+                        f"{function['where']}: copying is built for the " +
+                        "65816"
+                    )
+
+                self.patches.append(Patch(
+                    name=function["name"],
+                    variable=None,
+                    function=function,
+                    value=None,
+                    body=None,
+                    when=dict(ALWAYS_WHEN),
+                    needs=free_space.CODE_NEEDS,
+                    accepts_possible=False,
+                    site=None,
+                    copied=None,
+                    moving=Moving(
+                        to=function["copy_to"],
+                        entry=False,
+                        accepts_pointers=False,
+                        keeps=True,
+                    ),
                     where=function["where"],
                 ))
 
@@ -1188,6 +1224,7 @@ class Project:
             to=to,
             entry=entry,
             accepts_pointers=accepts,
+            keeps=False,
         ))
 
         return ret

@@ -730,17 +730,21 @@ class Patcher:
         grade:str|None = None
         is_done:bool = False
 
-        # Moved in this output already, what was there is not there now.
+        # Done in this output already, what was there is not there now.
         for other in self._state.written:
             if (
-                (other["kind"] in (MOVED, ENTRY_MOVED)) and
+                (other["kind"] in (MOVED, ENTRY_MOVED, PLACED)) and
                 (other["patch"] == title)
             ):
                 is_done = True
 
         if (not is_done):
             pieces:list[tuple[Address, int, Any]] = self._pieces_of(function)
-            self._check_moved_whole(function, moving["entry"])
+
+            # A copy leaves the original as it is, entered as it was.
+            if (not moving["keeps"]):
+                self._check_moved_whole(function, moving["entry"])
+
             planned:tuple[AddressRange, bytes, list[int]] = self._moved_to(
                 patch,
                 function,
@@ -763,8 +767,15 @@ class Patcher:
 
             self._pointers_accepted = len(maybe)
             self._write_checked(title, PLACED, new_span, code)
-            self._leave_behind(title, function, new_span, moving["entry"])
-            self._repoint_tables(title, function, new_span, moving["entry"])
+
+            if (not moving["keeps"]):
+                self._leave_behind(title, function, new_span, moving["entry"])
+                self._repoint_tables(
+                    title,
+                    function,
+                    new_span,
+                    moving["entry"],
+                )
 
             if (moving["entry"]):
                 self._repoint_callers(title, extent, new_span)
