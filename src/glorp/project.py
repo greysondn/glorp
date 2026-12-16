@@ -285,6 +285,8 @@ class Project:
         """
         self.platform:Platform = platform
         self.machines:dict[str, Platform] = {}
+        self.source_functions:dict[str, list[entries.Function]] = {}
+        self.source_annotations:dict[str, list[entries.Annotation]] = {}
         self._makers:dict[str, Callable[[], Platform]] = {}
 
         if (machines is not None):
@@ -329,7 +331,7 @@ class Project:
         self._take_loaded(self._originals)
         self._take_banks(loader.banks)
         self._take_entries(loader)
-        self._check_machines()
+        self._take_sources()
         self._check_places()
         self._check_free()
         self._take_bodies(loader)
@@ -598,29 +600,138 @@ class Project:
 
         return ret
 
-    def _check_machines(self) -> None:
+    def _take_sources(self) -> None:
         """
-        Refuse code in an image of another machine, until it is translated.
+        Set apart what the map says of images of another machine: their
+        code is read to be translated, never patched where it is, so the
+        build's own graph and patches never see it.
 
         Raises:
-            NotImplementedError: when a function or annotation is in one
+            ValueError: when a function there is to be replaced or copied
         """
-        spans:list[tuple[AddressRange|None, str]] = []
+        kept:list[entries.Function] = []
+        kept_annotations:list[entries.Annotation] = []
 
         for function in self.functions:
-            spans.append((function["found"], function["where"]))
+            bank:str|None = _bank_of(function["found"])
+
+            if (bank in self.machines):
+                if (
+                    (function["action"] != "use") or
+                    (function["copy_to"] is not None)
+                ):
+                    raise ValueError(
+                        f"{function['where']}: {bank} is an image of " +
+                        f"{self.machines[bank].name}, which is translated, " +
+                        "not patched: a function there is only used"
+                    )
+
+                self.source_functions.setdefault(bank, []).append(function)
+            else:
+                kept.append(function)
 
         for annotation in self.annotations:
-            spans.append((annotation["span"], annotation["where"]))
+            bank = _bank_of(annotation["span"])
 
-        for span, where in spans:
-            if ((span is not None) and (span.start.bank in self.machines)):
-                raise NotImplementedError(
-                    f"{where}: {span.start.bank} is an image of " +
-                    f"{self.machines[span.start.bank].name}, whose code " +
-                    "is not read until it is translated. Its data may be " +
-                    "named and copied"
+            if (bank in self.machines):
+                self.source_annotations.setdefault(bank, []).append(
+                    annotation,
                 )
+            else:
+                kept_annotations.append(annotation)
+
+        self.functions = kept
+        self.annotations = kept_annotations
+
+    def source_code(self, bank:str) -> jumps.KnownCode:
+        """
+        Follow the code of an image of another machine, with its own
+        reader, from its header's entries and what the map says of it.
+
+        Args:
+            bank: the image's name
+
+        Returns:
+            the graph of its known code, on the bytes as given
+
+        Raises:
+            LookupError: when it is no image of another machine
+        """
+        if (bank not in self.machines):
+            raise LookupError(f"{bank} is no image of another machine")
+
+        machine:Platform = self.machines[bank]
+        functions:list[entries.Function] = self.source_functions.get(bank, [])
+        annotations:list[entries.Annotation] = self.source_annotations.get(
+            bank,
+            [],
+        )
+        entered:list[Address] = []
+
+        for address, _ in machine.entries(
+            self._originals[self.images[bank]],
+            bank,
+        ):
+            entered.append(address)
+
+        for function in functions:
+            if (function["found"] is not None):
+                entered.append(function["found"].start)
+
+        for annotation in annotations:
+            if (annotation["kind"] in ("inner_entry", "no_return")):
+                entered.append(annotation["span"].start)
+
+            # A table's entries are entered, as its owner jumps to them.
+            if (annotation["kind"] == "jump_table"):
+                entered.extend(self._table_entries(machine, annotation))
+
+        ret:jumps.KnownCode = jumps.KnownCode(
+            machine.instruction_set,
+            self.original.read,
+            functions,
+            annotations,
+            {},
+            entered,
+        )
+
+        return ret
+
+    def _table_entries(
+        self,
+        machine:Platform,
+        table:entries.Annotation,
+    ) -> list[Address]:
+        """
+        Read where a jump table in an image of another machine goes.
+
+        Args:
+            machine: the image's machine
+            table: the table
+
+        Returns:
+            each entry, in the table's image
+
+        Raises:
+            LookupError: when the table cannot be read
+        """
+        span:AddressRange = table["span"]
+        held:bytes|None = self.original.read(span)
+        width:int = machine.pointer_bytes
+
+        if (held is None):
+            raise LookupError(f"{table['where']}: the table cannot be read")
+
+        ret:list[Address] = []
+
+        for start in range(0, len(held) - width + 1, width):
+            number:int = int.from_bytes(
+                held[start:start + width],
+                machine.instruction_set.byte_order,
+            )
+            ret.append(machine.address(number, bank=span.start.bank))
+
+        return ret
 
     def _make(self, value:Any, name:str, where:str) -> str:
         """
@@ -1896,6 +2007,23 @@ class Project:
                                 f"{function['name']}, so it is code. If it " +
                                 "grows, make it a function"
                             )
+
+def _bank_of(span:AddressRange|None) -> str|None:
+    """
+    Say which bank a range is in.
+
+    Args:
+        span: the range, or None
+
+    Returns:
+        its bank, or None for none or no range
+    """
+    ret:str|None = None
+
+    if (span is not None):
+        ret = span.start.bank
+
+    return ret
 
 def release_of(
     loader:Loader,

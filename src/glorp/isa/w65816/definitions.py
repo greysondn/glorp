@@ -5,8 +5,12 @@ It is made from glorp.isa.w65816.table and has no opcodes of its own, so
 that encode and decode cannot drift apart from that table or each other.
 """
 
+from collections.abc import Collection
 from enum import Enum
-from typing import NamedTuple
+from typing import (
+    NamedTuple,
+    Optional,
+)
 
 from glorp.isa import base
 from glorp.isa.m65xx import AddressMode
@@ -279,9 +283,13 @@ class Registry:
         return ret
 
 
-def make_registry() -> Registry:
+def make_registry(opcodes:Optional[Collection[int]]=None) -> Registry:
     """
-    Make a registry of the whole table.
+    Make a registry of the table, or of some of its opcodes.
+
+    Args:
+        opcodes: the opcodes to take, or None for all; the 6502 takes its
+                 own, which mean the same on the 65816
 
     Returns:
         the registry, which is the caller's to add to
@@ -289,7 +297,8 @@ def make_registry() -> Registry:
     ret:Registry = Registry()
 
     for operation in table.ISA.operations:
-        ret.add(_defined(operation))
+        if ((opcodes is None) or (operation["opcode"] in opcodes)):
+            ret.add(_defined(operation))
 
     return ret
 
