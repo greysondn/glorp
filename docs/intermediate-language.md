@@ -259,6 +259,18 @@ leads to, branches included, knows its facts. (Built.)
 This is enough for analysis to be written once, without describing what an
 instruction computes.
 
+**Built (M7a, step 1):** `glorp.contract` is split. `Reader` is what reading
+code needs: decode, flow, the decoding state, `assumed`, and `effects`. A
+processor that is only translated from implements that alone.
+`InstructionSet` is a `Reader` that is written to as well: lowering,
+encoding, fill and parts of addresses, as layout needs all of reading.
+`effects` gives the registers and flags read and written, whether memory is
+read or written (the stack aside), and the bytes pushed or pulled, `None`
+where the state does not say. The 65816's are data
+(`glorp.isa.w65816.effects`). The SPC700 and MIPS I say theirs are not built
+yet. Cycles are not built: on the 65816 they depend on m, x, the direct
+page's alignment and memory speed, so they will be a range from the state.
+
 ## Translating between processors
 
 Translation goes from machine level to machine level. It does **not** go up

@@ -6,6 +6,7 @@ inheriting from anything here. See docs/design.md, "What processors share,
 and what they do not".
 """
 
+import dataclasses
 from collections.abc import (
     Callable,
     Collection,
@@ -47,6 +48,29 @@ Answers the bytes in a range, or None where there are none to be had.
 """
 
 
+@dataclasses.dataclass(frozen=True)
+class Effects:
+    """
+    What one instruction reads and writes, so that liveness and lowering can
+    be written once for every processor.
+
+    Attributes:
+        reads: the registers and flags it reads, by the processor's names
+               (flags as "p.c")
+        writes: those it writes
+        reads_memory: whether it reads memory, the stack aside
+        writes_memory: whether it writes memory, the stack aside
+        stack: how many bytes it pushes (pulls are negative), or None where
+               that is not known from the state
+    """
+
+    reads:frozenset[str]
+    writes:frozenset[str]
+    reads_memory:bool
+    writes_memory:bool
+    stack:int|None
+
+
 class Problem(TypedDict):
     """
     One broken rule.
@@ -63,9 +87,11 @@ class Problem(TypedDict):
     message:str
 
 
-class InstructionSet(Protocol):
+class Reader(Protocol):
     """
-    One processor, as the middle sees it.
+    One processor, as far as reading its code needs: decoding, flow, the
+    state that changes how bytes read, and what each instruction does. A
+    processor that is only translated from implements this alone.
     """
 
     name:str
@@ -83,42 +109,10 @@ class InstructionSet(Protocol):
     What an instruction's address is a multiple of.
     """
 
-    pointer_type:str
-    """
-    The portable type that holds an address.
-    """
-
     longest:int
     """
     The most bytes one instruction takes.
     """
-
-    places:Mapping[str, tuple[int, ...]]
-    """
-    Each operand kind whose values name places, and which of its values do:
-    a constant there is a warning, as a constant is a number, not a place.
-    """
-
-    def lower(
-        self,
-        checked:Checked,
-        entries:Mapping[Address, Mapping[str, Any]|None]|None=None,
-        entered:Mapping[str, Any]|None=None,
-    ) -> ASTFunctionDef:
-        """
-        Lower a checked portable body to a tree at the machine level.
-
-        Args:
-            checked: the body, which is left as it was
-            entries: the facts on entry to what it may call, or None for
-                     what is lowered too and so takes any
-            entered: the facts said of how this body is entered, which is
-                     how the function it replaces was
-
-        Returns:
-            a new function
-        """
-        ...
 
     def initial_state(self, facts:Mapping[str, Any]|None=None) -> Any:
         """
@@ -195,27 +189,6 @@ class InstructionSet(Protocol):
         """
         ...
 
-    def encode(
-        self,
-        node:ASTInstruction,
-        address:Address,
-        state:Any,
-        lookup:Lookup,
-    ) -> bytes:
-        """
-        Turn an instruction into bytes.
-
-        Args:
-            node: the instruction
-            address: where it is
-            state: the state it is in
-            lookup: answers where a reference is
-
-        Returns:
-            its bytes
-        """
-        ...
-
     def decode(
         self,
         code:bytes,
@@ -264,37 +237,6 @@ class InstructionSet(Protocol):
         """
         ...
 
-    def fill(self, length:int) -> bytes:
-        """
-        Give what fills a replaced extent: it stops loudly if it is run.
-
-        Args:
-            length: how many bytes
-
-        Returns:
-            that many
-        """
-        ...
-
-    def part_of(self, value:int, part:Any, width:int) -> int:
-        """
-        Take part of an address, as the processor's operands mean it, for
-        data of that width.
-
-        Args:
-            value: the address
-            part: which part (a lexparse Part)
-            width: how many bytes it fills
-
-        Returns:
-            the part
-
-        Raises:
-            ValueError: for a part the processor has not, or a width that
-                        cannot hold it
-        """
-        ...
-
     def direct_targets(
         self,
         code:list[AddressRange],
@@ -330,6 +272,111 @@ class InstructionSet(Protocol):
 
         Returns:
             each rule broken
+        """
+        ...
+
+    def effects(self, node:ASTInstruction, state:Any) -> Effects:
+        """
+        Say what an instruction reads and writes, as far as the state
+        reaching it shows.
+
+        Args:
+            node: the instruction
+            state: what reaches it
+
+        Returns:
+            its effects
+        """
+        ...
+
+
+class InstructionSet(Reader, Protocol):
+    """
+    One processor that is written to as well: lowering, laying out and
+    encoding. Writing needs all of reading, as layout follows flow and state.
+    """
+
+    pointer_type:str
+    """
+    The portable type that holds an address.
+    """
+
+    places:Mapping[str, tuple[int, ...]]
+    """
+    Each operand kind whose values name places, and which of its values do:
+    a constant there is a warning, as a constant is a number, not a place.
+    """
+
+    def lower(
+        self,
+        checked:Checked,
+        entries:Mapping[Address, Mapping[str, Any]|None]|None=None,
+        entered:Mapping[str, Any]|None=None,
+    ) -> ASTFunctionDef:
+        """
+        Lower a checked portable body to a tree at the machine level.
+
+        Args:
+            checked: the body, which is left as it was
+            entries: the facts on entry to what it may call, or None for
+                     what is lowered too and so takes any
+            entered: the facts said of how this body is entered, which is
+                     how the function it replaces was
+
+        Returns:
+            a new function
+        """
+        ...
+
+    def encode(
+        self,
+        node:ASTInstruction,
+        address:Address,
+        state:Any,
+        lookup:Lookup,
+    ) -> bytes:
+        """
+        Turn an instruction into bytes.
+
+        Args:
+            node: the instruction
+            address: where it is
+            state: the state it is in
+            lookup: answers where a reference is
+
+        Returns:
+            its bytes
+        """
+        ...
+
+    def fill(self, length:int) -> bytes:
+        """
+        Give what fills a replaced extent: it stops loudly if it is run.
+
+        Args:
+            length: how many bytes
+
+        Returns:
+            that many
+        """
+        ...
+
+    def part_of(self, value:int, part:Any, width:int) -> int:
+        """
+        Take part of an address, as the processor's operands mean it, for
+        data of that width.
+
+        Args:
+            value: the address
+            part: which part (a lexparse Part)
+            width: how many bytes it fills
+
+        Returns:
+            the part
+
+        Raises:
+            ValueError: for a part the processor has not, or a width that
+                        cannot hold it
         """
         ...
 

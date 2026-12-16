@@ -245,3 +245,58 @@ def test_decode_does_not_guess_a_width() -> None:
             isa.initial_state(),
             lambda _: None,
         )
+
+def test_every_mnemonic_has_effects() -> None:
+    """
+    Each of the 65816's mnemonics says what it reads and writes.
+    """
+    listed:set[str] = set(glorp.isa.w65816.effects.USES) | {"rep", "sep"}
+
+    assert (make_isa().registry.mnemonics <= listed)
+
+@pytest.mark.parametrize("line, facts, reads, writes, memory, stack", [
+    ("asm.lda(absolute_x(0x1234))", {"m": 1}, "p.m db x",
+     "a p.n p.z", "r", 0),
+    ("asm.sta(direct(0x10))", {"m": 0}, "a p.m d", "", "w", 0),
+    ("asm.asl(reg.a)", None, "a p.m", "a p.n p.z p.c", "", 0),
+    ("asm.adc(imm8(1))", {"m": 1}, "a p.m p.d p.c",
+     "a p.n p.v p.z p.c", "", 0),
+    ("asm.bit(imm8(1))", {"m": 1}, "a p.m", "p.z", "", 0),
+    ("asm.pha()", {"m": 0}, "a p.m s", "s", "", 2),
+    ("asm.ply()", {"x": 1}, "p.x s", "y s p.n p.z", "", -1),
+    ("asm.pha()", None, "a p.m s", "s", "", None),
+    ("asm.rep(imm8(0x30))", None, "", "p.m p.x", "", 0),
+    ("asm.jml(indirect_long(0x1E10))", None, "", "pb", "r", 0),
+    ("asm.jsl(long(away))", None, "pb s", "pb s", "", 3),
+    ("asm.rti()", None, "s p.e", "p.n p.v p.m p.x p.d p.i p.z p.c pb s",
+     "", -4),
+    ("asm.beq(relative(0x808010))", None, "p.z", "", "", 0),
+])
+def test_known_effects(
+    line:str,
+    facts:dict[str, int]|None,
+    reads:str,
+    writes:str,
+    memory:str,
+    stack:int|None,
+) -> None:
+    """
+    What the manual says some instructions read and write.
+
+    Args:
+        line: the instruction
+        facts: the state reaching it
+        reads: the registers and flags it reads
+        writes: those it writes
+        memory: "r" and "w" for what it does to memory
+        stack: bytes it pushes, or None for not known
+    """
+    isa:Any = make_isa()
+    node:Any = body_of(line).body[0]
+    found:Any = isa.effects(node, isa.initial_state(facts))
+
+    assert (found.reads == frozenset(reads.split()))
+    assert (found.writes == frozenset(writes.split()))
+    assert (found.reads_memory == ("r" in memory))
+    assert (found.writes_memory == ("w" in memory))
+    assert (found.stack == stack)

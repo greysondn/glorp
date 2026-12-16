@@ -20,7 +20,7 @@ from glorp.address import (
     AddressRange,
 )
 from glorp.contract import (
-    InstructionSet,
+    Reader,
     Read,
 )
 from glorp.lexparse.ast import (
@@ -58,7 +58,7 @@ class Decoder:
 
     def __init__(
         self,
-        instruction_set:InstructionSet,
+        instruction_set:Reader,
         read_source:Read,
         names:Optional[Mapping[Address, str]]=None,
     ) -> None:
@@ -70,7 +70,7 @@ class Decoder:
             read_source: reads the user's own copy
             names: what is known to be where, as source writes names
         """
-        self._instruction_set:InstructionSet = instruction_set
+        self._instruction_set:Reader = instruction_set
         self._read_source:Read = read_source
         self._names:dict[Address, str] = {}
         self._found:AddressRange|None = None

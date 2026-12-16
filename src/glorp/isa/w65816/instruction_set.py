@@ -16,6 +16,7 @@ from glorp.address import (
     AddressRange,
 )
 from glorp.contract import (
+    Effects,
     Lookup,
     Problem,
     Read,
@@ -24,6 +25,7 @@ from glorp.contract import (
 from glorp.isa.w65816 import (
     compiler,
     definitions,
+    effects,
     operand,
     state as states,
 )
@@ -255,20 +257,53 @@ class InstructionSet:
         if (node.mnemonic == states.ASSUME):
             ret = states.assuming(state, _facts_of(node))
         else:
-            mask:int|None = None
-            definition:Definition = self._defined(node)
+            ret = states.after(state, node.mnemonic, self._mask_of(node))
 
-            if (definition.takes in (Takes.VALUE, Takes.BANKS)):
-                values:list[Any] = node.operands[0].values
+        return ret
 
-                # The bank that a block move writes to is the second.
-                if (
-                    (len(values) > 0) and
-                    (isinstance(values[-1], ASTNumber))
-                ):
-                    mask = values[-1].value
+    def effects(self, node:ASTInstruction, state:Any) -> Effects:
+        """
+        Say what an instruction reads and writes.
 
-            ret = states.after(state, node.mnemonic, mask)
+        Args:
+            node: the instruction
+            state: what reaches it
+
+        Returns:
+            its effects; an assume has none
+        """
+        ret:Effects = Effects(frozenset(), frozenset(), False, False, 0)
+
+        if (node.mnemonic != states.ASSUME):
+            ret = effects.effects_of(
+                node.mnemonic,
+                self._defined(node).kind,
+                self._mask_of(node),
+                state,
+            )
+
+        return ret
+
+    def _mask_of(self, node:ASTInstruction) -> int|None:
+        """
+        Read the number an instruction's value operand holds, as rep, sep
+        and a block move's bank are.
+
+        Args:
+            node: the instruction
+
+        Returns:
+            the number, or None where it is not one written
+        """
+        ret:int|None = None
+        definition:Definition = self._defined(node)
+
+        if (definition.takes in (Takes.VALUE, Takes.BANKS)):
+            values:list[Any] = node.operands[0].values
+
+            # The bank that a block move writes to is the second.
+            if ((len(values) > 0) and (isinstance(values[-1], ASTNumber))):
+                ret = values[-1].value
 
         return ret
 

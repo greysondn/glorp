@@ -31,7 +31,7 @@ from glorp.address import (
     AddressRange,
 )
 from glorp.contract import (
-    InstructionSet,
+    Reader,
     Read,
 )
 from glorp.lexparse.ast import ASTInstruction
@@ -57,7 +57,7 @@ class Found(Enum):
     INSIDE = "inside an instruction"
 
 
-def lengths_vary(instruction_set:InstructionSet) -> bool:
+def lengths_vary(instruction_set:Reader) -> bool:
     """
     Say whether where an instruction starts takes more than alignment.
 
@@ -81,7 +81,7 @@ class KnownCode:
 
     def __init__(
         self,
-        instruction_set:InstructionSet,
+        instruction_set:Reader,
         read:Read,
         functions:Sequence[entries.Function],
         annotations:Sequence[entries.Annotation],
@@ -101,7 +101,7 @@ class KnownCode:
                      jump tables' and the header's
         """
         self.varies:bool = lengths_vary(instruction_set)
-        self._isa:InstructionSet = instruction_set
+        self._isa:Reader = instruction_set
         self._read:Read = read
         self._said:Mapping[Address, Mapping[str, Any]] = entry_states
         self._entered:Collection[Address] = entered
