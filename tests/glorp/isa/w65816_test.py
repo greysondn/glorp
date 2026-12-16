@@ -300,3 +300,68 @@ def test_known_effects(
     assert (found.reads_memory == ("r" in memory))
     assert (found.writes_memory == ("w" in memory))
     assert (found.stack == stack)
+
+@pytest.mark.parametrize("opcode", range(0x100))
+def test_every_opcode_has_cycles(opcode:int) -> None:
+    """
+    Each opcode, decoded, has a fewest and a most no smaller than it.
+
+    Args:
+        opcode: which
+    """
+    isa:Any = make_isa()
+    address:Any = Address("snes", None, START)
+    state:Any = isa.initial_state({"m": 1, "x": 1})
+    node, _ = isa.decode(
+        bytes([opcode, 0x10, 0x20, 0x30]),
+        address,
+        state,
+        lambda found: None,
+    )
+    fewest, most = isa.cycles(node, state)
+
+    assert (fewest >= 2)
+    assert ((most is None) or (most >= fewest))
+
+@pytest.mark.parametrize("line, facts, cycles", [
+    # The base counts, as the manual and snesai's interpreter both say.
+    ("asm.lda(imm8(1))", {"m": 1}, (2, 2)),
+    ("asm.lda(direct(0x10))", {"m": 1, "dp": 0}, (3, 3)),
+    ("asm.sta(absolute_x(0x1234))", {"m": 1}, (5, 5)),
+    ("asm.inc(absolute(0x1234))", {"m": 1}, (6, 6)),
+    ("asm.jsl(long(away))", None, (8, 8)),
+    ("asm.pld()", None, (5, 5)),
+    ("asm.rep(imm8(0x30))", None, (3, 3)),
+    # The extras, as the manual says, and ranges where the state does not.
+    ("asm.lda(imm16(1))", {"m": 0}, (3, 3)),
+    ("asm.lda(direct(0x10))", {"m": 1, "dp": 0x1E01}, (4, 4)),
+    ("asm.lda(direct(0x10))", {"m": 1}, (3, 4)),
+    ("asm.lda(absolute_x(0x1234))", {"m": 1, "x": 1}, (4, 5)),
+    ("asm.lda(absolute_x(0x1234))", {"m": 1, "x": 0}, (5, 5)),
+    ("asm.inc(absolute(0x1234))", {"m": 0}, (8, 8)),
+    ("asm.asl(reg.a)", {"m": 0}, (2, 2)),
+    ("asm.pha()", {"m": 0}, (4, 4)),
+    ("asm.pha()", None, (3, 4)),
+    ("asm.beq(relative(0x808010))", None, (2, 3)),
+    ("asm.beq(relative(0x808010))", {"e": 1}, (2, 4)),
+    ("asm.rti()", None, (7, 7)),
+    ("asm.rti()", {"e": 1}, (6, 6)),
+    ("asm.mvn(block(0x7E, 0x7F))", None, (7, None)),
+])
+def test_known_cycles(
+    line:str,
+    facts:dict[str, int]|None,
+    cycles:tuple[int, int|None],
+) -> None:
+    """
+    What the manual says some instructions take.
+
+    Args:
+        line: the instruction
+        facts: the state reaching it
+        cycles: the fewest and the most
+    """
+    isa:Any = make_isa()
+    node:Any = body_of(line).body[0]
+
+    assert (isa.cycles(node, isa.initial_state(facts)) == cycles)

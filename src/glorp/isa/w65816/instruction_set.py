@@ -24,6 +24,7 @@ from glorp.contract import (
 )
 from glorp.isa.w65816 import (
     compiler,
+    cycles,
     definitions,
     effects,
     operand,
@@ -279,6 +280,33 @@ class InstructionSet:
                 node.mnemonic,
                 self._defined(node).kind,
                 self._mask_of(node),
+                state,
+            )
+
+        return ret
+
+    def cycles(
+        self,
+        node:ASTInstruction,
+        state:Any,
+    ) -> tuple[int, int|None]:
+        """
+        Say how many cycles an instruction takes.
+
+        Args:
+            node: the instruction
+            state: what reaches it
+
+        Returns:
+            the fewest and the most, the most None where there is no bound;
+            an assume takes none
+        """
+        ret:tuple[int, int|None] = (0, 0)
+
+        if (node.mnemonic != states.ASSUME):
+            ret = cycles.cycles_of(
+                node.mnemonic,
+                self._defined(node).kind,
                 state,
             )
 

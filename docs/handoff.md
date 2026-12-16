@@ -46,7 +46,7 @@ How sure each statement is:
 | M6 repoint | done for the 65816: bodies and entries moved, functions copied, pointers, run the same on the trace |
 | M6b transplant | done on made-up data: banks copied into a made HiROM target, one renumbered, sites of all ten kinds in the copy, a sound program named as another processor's, a stage given to the build and written into a new bank, the engine pointed at it, and the gate refusing a planted access |
 | M6c SPC700, `snesai`'s code in the intermediate form | done: the SPC700 back end (all 256 opcodes, as asar builds them), modules and imports, constants with arithmetic in operands, `bool`/`str`/`char` and ascii data, `@inline`, `@env_if`, warning levels, fixed-point constants, part of an address in data, and an `snes_apu` platform. snesai's NES and Game Boy sound drivers and its bootstrap (both builds) are in `examples/snesai`, each built to asar's bytes exactly |
-| M7a translation's shared ground | in progress: step 1 is half done: the contract is split into `Reader` and `InstructionSet`, and the 65816 has effects. Next: cycles, then step 2 |
+| M7a translation's shared ground | in progress: step 1 is done for the 65816 (the contract is split into `Reader` and `InstructionSet`; effects and cycles). Next: step 2 |
 | M7b 6502 and NES sound | not started; the NES driver is rewritten (M6c), the transport is not |
 | M7c SM83 and Game Boy sound | not started; the Game Boy driver is rewritten (M6c) |
 | M8 structs and docstrings | not started (decided, 2026-12-16) |

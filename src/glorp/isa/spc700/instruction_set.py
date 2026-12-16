@@ -540,6 +540,22 @@ class InstructionSet:
             "What instructions read and write is not built for the SPC700 yet"
         )
 
+    def cycles(self, node:ASTInstruction, state:Any) -> Any:
+        """
+        Say how many cycles an instruction takes. Not built for the SPC700
+        yet.
+
+        Args:
+            node: the instruction
+            state: what reaches it
+
+        Raises:
+            NotImplementedError: always
+        """
+        raise NotImplementedError(
+            "Cycles are not built for the SPC700 yet"
+        )
+
     def part_of(self, value:int, part:Part, width:int) -> int:
         """
         Take part of an address, as the SPC700's operands mean it, for data of
