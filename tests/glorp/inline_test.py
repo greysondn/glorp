@@ -41,7 +41,7 @@ def expanded(
     trees:dict[str, Any] = read(sources)
 
     glorp.modules.resolve(trees, set(), ("env",))
-    read_settings:set[str] = glorp.inline.expand(trees, settings or {})
+    read_settings, _ = glorp.inline.expand(trees, settings or {})
     glorp.constants.fold(trees)
 
     return (trees, read_settings)
@@ -251,3 +251,35 @@ def test_a_build_cannot_change_a_setting_env_if_read(
 
     with pytest.raises(ValueError, match="read by an env_if"):
         analysis.build({"debug": 1})
+
+def test_unused_imports_and_inline_functions_are_warned_of() -> None:
+    """
+    Checks that, from "all", an import nothing uses and an inline function
+    nothing calls are warned of, and from "extra" a dropped function.
+    """
+    trees:dict[str, Any] = read({
+        "lib": ENTER + "def other():\n    asm.nop()\n",
+        "main": (
+            "import lib\n"
+            "from lib import other\n"
+            "from lib import enter\n"
+            "@env_if(env.debug)\n"
+            "def dropped():\n"
+            "    asm.nop()\n"
+            "def f():\n"
+            "    enter()\n"
+        ),
+    })
+    found:list[Any] = glorp.modules.resolve(trees, set(), ("env",))
+    _, dropped = glorp.inline.expand(trees, {"debug": 0})
+    texts:list[tuple[str, Any]] = [
+        (warning.text, warning.level) for warning in [*found, *dropped]
+    ]
+    level:Any = glorp.diagnostic.Level
+
+    assert (texts == [
+        ("main: lib is imported, and nothing uses it", level.ALL),
+        ("main: other is imported, and nothing uses it", level.ALL),
+        ("main.dropped is dropped, as its env_if does not hold",
+         level.EXTRA),
+    ])

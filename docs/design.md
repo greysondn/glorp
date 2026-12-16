@@ -1257,8 +1257,8 @@ refuses a project that makes one.
 
 ### Warnings
 
-**Decided (2026-12-16, by the author). Not built.** A warning is said and
-the build goes on. Which are said, and whether they stop the build, is set
+**Decided (2026-12-16, by the author). Built, but for `pedantic`.** A
+warning is said and the build goes on. Which are said, and whether they stop the build, is set
 by levels, after GCC's `-W` (the command line's `-W all` and so on, and the
 same for `Analysis`):
 
@@ -1268,7 +1268,20 @@ same for `Analysis`):
 | `all` | adds warnings that catch bad practice |
 | `extra` | `all`, and every other warning glorp has |
 | `error` | turns every warning given into an error, so the build is refused until it is fixed |
-| `pedantic` | adds warnings on following the coding standard in source. A stretch goal |
+| `pedantic` | adds warnings on following the coding standard in source. A stretch goal: it is taken, and says it has no warnings yet |
+
+The warnings there are so far, in `glorp/diagnostic.py`'s terms:
+
+| Warning | From | An error from |
+|---|---|---|
+| a key the map does not know, code read as values | always | `error` |
+| a constant where a place is wanted | always | `all` (the author's ruling: an error in any "wall" mode) |
+| a constant nothing uses, an import nothing uses, an inline function nothing calls | `all` | `error` |
+| a function dropped by its `env_if` | `extra` | `error` |
+
+`apply`, `list` and `decode` take `-W`, once for each level; `Analysis`
+takes `warning_levels`. A project with an error at the levels chosen is
+refused when it is read.
 
 ## What is known about memory
 

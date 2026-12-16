@@ -6,7 +6,10 @@ See docs/design.md, "Putting code into a game".
 """
 
 import pathlib
-from collections.abc import Mapping
+from collections.abc import (
+    Iterable,
+    Mapping,
+)
 from typing import (
     Any,
     Optional,
@@ -16,6 +19,7 @@ from typing import (
 from glorp import (
     condition,
     constants,
+    diagnostic,
     entries,
     fields,
     free_space,
@@ -256,6 +260,7 @@ class Project:
         platform:Platform,
         release:str,
         originals:Mapping[str, bytes],
+        warning_levels:Iterable[str]=(),
     ) -> None:
         """
         Read a project for a release.
@@ -265,6 +270,7 @@ class Project:
             platform: the machine
             release: the release
             originals: the files given, as they came, by checksum
+            warning_levels: the levels of warning chosen, as -W gives them
 
         Raises:
             LookupError: when it names what is not there
@@ -275,6 +281,8 @@ class Project:
         self.release:str = release
         self.title:str = loader.path.stem
         self.warnings:list[str] = []
+        self._choice:diagnostic.Choice = diagnostic.Choice(warning_levels)
+        self._diagnostics:list[diagnostic.Diagnostic] = []
         self.variables:list[values.Variable] = []
         self.functions:list[entries.Function] = []
         self.annotations:list[entries.Annotation] = []
@@ -333,6 +341,29 @@ class Project:
             self.segments,
         )
         self._warn_of_code_as_values()
+        self._give_warnings()
+
+    def _give_warnings(self) -> None:
+        """
+        Give the warnings of the levels chosen, and refuse the project if
+        any is an error.
+
+        Raises:
+            ValueError: when a warning given is an error at those levels
+        """
+        every:list[diagnostic.Diagnostic] = [
+            diagnostic.Diagnostic(text) for text in self.warnings
+        ]
+        every.extend(self._diagnostics)
+        given, errors = self._choice.sort(every)
+
+        if (len(errors) > 0):
+            raise ValueError(
+                "Warnings that are errors at the levels chosen: " +
+                "; ".join(errors)
+            )
+
+        self.warnings = given
 
     def function_named(self, word:str) -> entries.Function:
         """
@@ -891,14 +922,17 @@ class Project:
 
         # Choices and constants are worked out once every name is written
         # in full, choices first, as an argument may be a constant.
-        modules.resolve(
+        self._diagnostics.extend(modules.resolve(
             trees,
             self.namespaces(),
             (*checker.OWN_WORDS, ENV_ROOT),
-        )
-        self.env_read = inline.expand(trees, self.settings)
+        ))
+        self.env_read, dropped = inline.expand(trees, self.settings)
+        self._diagnostics.extend(dropped)
         isa:InstructionSet = self.platform.instruction_set
-        self.warnings.extend(constants.fold(trees, {isa.name: isa.places}))
+        self._diagnostics.extend(
+            constants.fold(trees, {isa.name: isa.places})
+        )
 
         for module, tree in trees.items():
             for function in tree.body:

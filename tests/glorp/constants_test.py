@@ -293,13 +293,16 @@ def test_a_constant_as_a_place_is_warned_of() -> None:
     )})
 
     glorp.modules.resolve(trees, set())
-    warnings:list[str] = glorp.constants.fold(
+    warnings:list[Any] = glorp.constants.fold(
         trees,
         {"spc700": spc700_test.make_isa().places},
     )
 
     assert (len(warnings) == 1)
-    assert ("direct() is a place, and m.PORT is a constant" in warnings[0])
+    assert ("direct() is a place, and m.PORT is a constant" in (
+        warnings[0].text
+    ))
+    assert (warnings[0].error_from == glorp.diagnostic.Level.ALL)
 
 def test_text_and_truth_are_built() -> None:
     """

@@ -14,6 +14,10 @@ from collections.abc import (
 )
 from typing import Any
 
+from glorp.diagnostic import (
+    Diagnostic,
+    Level,
+)
 from glorp.lexparse.ast import (
     AST,
     ASTAssignment,
@@ -149,7 +153,7 @@ def resolve(
     trees:Mapping[str, AST],
     namespaces:Collection[str],
     reserved:Collection[str]=(),
-) -> None:
+) -> list[Diagnostic]:
     """
     Write every reference in every module as its full name.
 
@@ -157,6 +161,9 @@ def resolve(
         trees: each module's text, read, by its full name
         namespaces: the map's namespaces, as source writes them
         reserved: the language's own words, which a module may not take
+
+    Returns:
+        from "all", a warning of each import nothing uses
 
     Raises:
         ValueError: when a module and a namespace share a name, an import
@@ -171,6 +178,7 @@ def resolve(
             )
 
     places:set[str] = set(trees) | set(namespaces)
+    ret:list[Diagnostic] = []
 
     for module, tree in trees.items():
         bindings:_Bindings = _Bindings(
@@ -186,6 +194,14 @@ def resolve(
 
         for function in tree.body:
             bindings.rewrite(function)
+
+        for name in bindings.unused():
+            ret.append(Diagnostic(
+                f"{module}: {name} is imported, and nothing uses it",
+                Level.ALL,
+            ))
+
+    return ret
 
 
 class _Bindings:
@@ -219,6 +235,8 @@ class _Bindings:
         self._reserved:frozenset[str] = reserved
         self._names:dict[str, str] = {}
         self._modules:set[str] = set()
+        self._imported:list[str] = []
+        self._used:set[str] = set()
 
         for named in [*tree.constants, *tree.body]:
             self._bind(named.name, _joined(module, named.name))
@@ -257,6 +275,19 @@ class _Bindings:
         """
         _walk(constant.value, {ENV_ROOT}, self._full)
 
+    def unused(self) -> list[str]:
+        """
+        List what the module imports and nothing in it uses.
+
+        Returns:
+            each name an import binds, as written, that nothing used
+        """
+        ret:list[str] = [
+            name for name in self._imported if (name not in self._used)
+        ]
+
+        return ret
+
     def _full(self, name:str) -> str:
         """
         Work out the full name a reference stands for.
@@ -276,6 +307,7 @@ class _Bindings:
         ret:str = name
 
         if (head in self._names):
+            self._used.add(head)
             ret = SEPARATOR.join([self._names[head]] + rest)
         elif (self._imported_whole(name)):
             ret = name
@@ -301,6 +333,7 @@ class _Bindings:
 
         for module in self._modules:
             if (name.startswith(module + SEPARATOR)):
+                self._used.add(module)
                 ret = True
 
         return ret
@@ -331,8 +364,10 @@ class _Bindings:
 
             if (imported.alias is None):
                 self._modules.add(named)
+                self._imported.append(named)
             else:
                 self._bind(imported.alias, named)
+                self._imported.append(imported.alias)
         else:
             if ((named not in places) and (not is_package)):
                 raise ValueError(f"{self._module}: there is no module {named}")
@@ -353,6 +388,7 @@ class _Bindings:
                     )
 
                 self._bind(bound, full)
+                self._imported.append(bound)
 
     def _bind(self, name:str, full:str) -> None:
         """

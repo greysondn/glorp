@@ -37,6 +37,7 @@ class Analysis:
         files:Iterable[bytes],
         release:Optional[str]=None,
         texts:Optional[Mapping[pathlib.Path, str]]=None,
+        warning_levels:Iterable[str]=(),
     ) -> None:
         """
         Read a project.
@@ -47,6 +48,7 @@ class Analysis:
             release: the release, or None to tell it from the files
             texts: the project's files held in memory, by path, read in
                    place of the disk, or None
+            warning_levels: the levels of warning chosen, as -W gives them
 
         Raises:
             LookupError: when it names what is not there, or the files are
@@ -75,6 +77,7 @@ class Analysis:
             platform,
             chosen,
             originals,
+            warning_levels,
         )
         self._originals:dict[str, bytes] = originals
         self._known:patcher.Known = patcher.Known()

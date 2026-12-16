@@ -16,6 +16,10 @@ from collections.abc import (
     Mapping,
 )
 
+from glorp.diagnostic import (
+    Diagnostic,
+    Level,
+)
 from glorp.lexparse.ast import (
     CONSTANT_TYPE,
     AST,
@@ -79,7 +83,7 @@ number too big to hold.
 def fold(
     trees:Mapping[str, AST],
     places:Mapping[str, Mapping[str, tuple[int, ...]]]|None=None,
-) -> list[str]:
+) -> list[Diagnostic]:
     """
     Work out every module's constants, and put them where they are used.
 
@@ -90,7 +94,9 @@ def fold(
                 values name places and which do; None for none
 
     Returns:
-        a warning for each constant used as a place, which is a number
+        a warning for each constant used as a place, which is a number and
+        an error from "all"; and, from "all", one for each constant that is
+        never used
 
     Raises:
         ValueError: when a constant is defined twice, refers to itself,
@@ -104,7 +110,13 @@ def fold(
             known.function = function.name
             known.put_in(function.body)
 
-    ret:list[str] = known.warnings
+    ret:list[Diagnostic] = known.warnings
+
+    for name in known.unused():
+        ret.append(Diagnostic(
+            f"{name} is a constant that nothing uses",
+            Level.ALL,
+        ))
 
     return ret
 
@@ -233,7 +245,8 @@ class _Known:
         self._values:dict[str, ASTNumber|ASTText] = {}
         self._places:Mapping[str, Mapping[str, tuple[int, ...]]] = places
         self.function:str = ""
-        self.warnings:list[str] = []
+        self.warnings:list[Diagnostic] = []
+        self._used:set[str] = set()
 
         for module, tree in trees.items():
             for constant in tree.constants:
@@ -261,6 +274,8 @@ class _Known:
             waiting_on[name] = set()
 
             for used in _names_in(constant.value):
+                self._used.add(used)
+
                 if (used not in self._defined):
                     raise ValueError(
                         f"{name} is worked out of {used}, which is no " +
@@ -316,6 +331,17 @@ class _Known:
             ret = _text_of(name, worked.text, constant.type)
         else:
             ret = _number_of(name, worked.value, constant.type)
+
+        return ret
+
+    def unused(self) -> list[str]:
+        """
+        List the constants nothing uses.
+
+        Returns:
+            their full names, in order
+        """
+        ret:list[str] = sorted(set(self._defined) - self._used)
 
         return ret
 
@@ -454,10 +480,12 @@ class _Known:
         ]
 
         if ((len(named) > 0) and (isinstance(worked, ASTNumber))):
-            self.warnings.append(
+            self.warnings.append(Diagnostic(
                 f"{self.function}: {kind}() is a place, and {named[0]} is " +
-                "a constant, which is a number: name the place in the map"
-            )
+                "a constant, which is a number: name the place in the map",
+                Level.ALWAYS,
+                Level.ALL,
+            ))
 
     def _portable(self, node:ASTNode) -> ASTNode:
         """
@@ -515,6 +543,7 @@ class _Known:
 
         found:ASTNumber|ASTText = self._values[node.name]
         ret:ASTNumber|ASTText|None = None
+        self._used.add(node.name)
 
         if (isinstance(found, ASTText)):
             if (node.addend != 0):

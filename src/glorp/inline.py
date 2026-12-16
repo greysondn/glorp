@@ -18,6 +18,10 @@ from collections.abc import (
     Mapping,
 )
 
+from glorp.diagnostic import (
+    Diagnostic,
+    Level,
+)
 from glorp.lexparse.ast import (
     AST,
     ENV_ROOT,
@@ -75,7 +79,7 @@ are left out, as a condition has no need of them.
 def expand(
     trees:Mapping[str, AST],
     settings:Mapping[str, int],
-) -> set[str]:
+) -> tuple[set[str], list[Diagnostic]]:
     """
     Drop each function the environment does not keep, and lay each inline
     function out where it is called.
@@ -86,7 +90,9 @@ def expand(
         settings: the build's settings, by name
 
     Returns:
-        the settings a condition read
+        the settings a condition read; and warnings: from "all", of each
+        inline function nothing calls, and from "extra", of each function
+        dropped
 
     Raises:
         ValueError: when a condition names no setting or is not worked out
@@ -100,7 +106,21 @@ def expand(
         for function in tree.body:
             expander.expand_in(function)
 
-    ret:set[str] = expander.read
+    diagnostics:list[Diagnostic] = []
+
+    for name in sorted(expander.dropped):
+        diagnostics.append(Diagnostic(
+            f"{name} is dropped, as its env_if does not hold",
+            Level.EXTRA,
+        ))
+
+    for name in sorted(set(expander.inline) - expander.called):
+        diagnostics.append(Diagnostic(
+            f"{name} is inline, and nothing calls it",
+            Level.ALL,
+        ))
+
+    ret:tuple[set[str], list[Diagnostic]] = (expander.read, diagnostics)
 
     return ret
 
@@ -144,8 +164,9 @@ class _Expander:
         """
         self._settings:Mapping[str, int] = settings
         self.read:set[str] = set()
-        self._inline:dict[str, ASTFunctionDef] = {}
-        self._dropped:dict[str, ASTFunctionDef] = {}
+        self.inline:dict[str, ASTFunctionDef] = {}
+        self.dropped:dict[str, ASTFunctionDef] = {}
+        self.called:set[str] = set()
         self._count:int = 0
 
         for module, tree in trees.items():
@@ -159,9 +180,9 @@ class _Expander:
                     is_kept = (self._condition(name, function.env_if) != 0)
 
                 if (not is_kept):
-                    self._dropped[name] = function
+                    self.dropped[name] = function
                 elif (function.inline):
-                    self._inline[name] = function
+                    self.inline[name] = function
                 else:
                     kept.append(function)
 
@@ -290,9 +311,9 @@ class _Expander:
 
         for statement in block:
             match statement:
-                case ASTFunctionCall() if (statement.name in self._inline):
+                case ASTFunctionCall() if (statement.name in self.inline):
                     ret.extend(self._laid_out(caller, statement, within))
-                case ASTFunctionCall() if (statement.name in self._dropped):
+                case ASTFunctionCall() if (statement.name in self.dropped):
                     self._refuse_dropped(caller, statement.name)
                 case ASTIf():
                     statement.body = self._block(
@@ -330,7 +351,7 @@ class _Expander:
         Raises:
             ValueError: when it is not inline
         """
-        if (not self._dropped[name].inline):
+        if (not self.dropped[name].inline):
             raise ValueError(
                 f"{caller} calls {name}, which its env_if dropped: only a " +
                 "call to an inline function may come to nothing"
@@ -357,7 +378,8 @@ class _Expander:
             ValueError: when the arguments do not match its parameters, or
                         it calls itself
         """
-        inline:ASTFunctionDef = self._inline[call.name]
+        inline:ASTFunctionDef = self.inline[call.name]
+        self.called.add(call.name)
 
         if (call.name in within):
             raise ValueError(
