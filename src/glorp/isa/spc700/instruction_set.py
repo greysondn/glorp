@@ -33,6 +33,7 @@ from typing import (
     Optional,
 )
 
+from glorp import constants
 from glorp.address import (
     Address,
     AddressRange,
@@ -74,6 +75,11 @@ The longest instruction, in bytes.
 STOP:int = 0xFF
 """
 What fills: stop, which halts the processor until it is reset.
+"""
+
+BYTE_BITS:int = 8
+"""
+How many bits a byte has.
 """
 
 ASSUME:str = "assume"
@@ -844,6 +850,7 @@ def _value(
 
     match node:
         case ASTNumber():
+            constants.check_field(node, width * BYTE_BITS)
             ret = node.value
         case ASTReference():
             ret = _part_of(lookup(node).offset, node.part, width)
@@ -879,7 +886,7 @@ def _part_of(value:int, part:Part, width:int) -> int:
         case Part.ALL:
             ret = value
         case Part.LOW:
-            ret = value & ((1 << (width * 8)) - 1)
+            ret = value & ((1 << (width * BYTE_BITS)) - 1)
         case Part.HIGH:
             ret = (value >> 8) & 0xFF
         case _:

@@ -7,10 +7,15 @@ from typing import Any
 import pytest
 
 from .. import context
+from .isa import (
+    spc700_test,
+    w65816_test,
+)
 from .modules_test import read
 
 glorp = context.glorp
 ast = glorp.lexparse.ast
+Address = glorp.address.Address
 
 
 def folded(sources:dict[str, str]) -> dict[str, Any]:
@@ -102,7 +107,7 @@ def test_data_is_worked_out() -> None:
         "m": (
             "V = 0x10\n"
             "def f():\n"
-            "    data(\"u8\", 2, V + 1, V | 0x0F)\n"
+            "    data(\"uint\", 2, V + 1, V | 0x0F)\n"
         ),
     })
 
@@ -172,3 +177,101 @@ def test_a_constant_is_defined_once() -> None:
     """
     with pytest.raises(ValueError, match="twice"):
         folded({"m": "A = 1\nA = 2\n"})
+
+def built(text:str) -> bytes:
+    """
+    Fold an SPC700 module's constants and lay its first function out.
+
+    Args:
+        text: the module's text
+
+    Returns:
+        the function's bytes
+    """
+    tree:Any = folded({"main": text})["main"]
+    layout:Any = glorp.layout.Layout(
+        [spc700_test.make_isa()],
+        spc700_test.SYMBOLS,
+    )
+
+    layout.add(tree.body[0], Address("apu", None, spc700_test.START))
+    ret:bytes = layout.build()[0]["code"]
+
+    return ret
+
+def test_a_typed_constant_fits_its_field() -> None:
+    """
+    Checks that a typed constant is built where its type fits the field,
+    including a narrow type in a wide field.
+    """
+    assert (built(
+        "TICK:u8 = 0x10\n"
+        "WIDE:u16 = 0x1234\n"
+        "def f():\n"
+        "    asm.mov(reg.a, imm8(TICK))\n"
+        "    asm.mov(reg.a, absolute(TICK))\n"
+        "    asm.mov(reg.a, absolute(WIDE))\n"
+        "    data(\"uint\", 2, TICK)\n"
+    ) == bytes.fromhex("e810" + "e51000" + "e53412" + "1000"))
+
+@pytest.mark.parametrize("line", [
+    "asm.mov(reg.a, imm8(WIDE))",
+    "asm.mov(reg.a, direct(WIDE))",
+    "data(\"uint\", 1, WIDE)",
+])
+def test_a_typed_constant_is_refused_a_narrower_field(line:str) -> None:
+    """
+    Checks that a u16 constant is refused an 8-bit field even though its
+    value fits, as its type says what it may be; an untyped one is not.
+    """
+    with pytest.raises(ValueError, match="wider than the 8-bit field"):
+        built(f"WIDE:u16 = 0x10\ndef f():\n    {line}\n")
+
+    assert (len(built(
+        f"WIDE = 0x10\ndef f():\n    {line}\n"
+    )) > 0)
+
+def test_the_65816_checks_a_typed_constant_too() -> None:
+    """
+    Checks that the 65816's operands are checked against a typed constant's
+    type as the SPC700's are.
+    """
+    def built_65816(text:str) -> bytes:
+        """
+        Fold a 65816 module and lay its function out with 8-bit A.
+
+        Args:
+            text: the module's text
+
+        Returns:
+            the function's bytes
+        """
+        trees:dict[str, Any] = {"main": glorp.lexparse.Parser().parse(
+            glorp.lexparse.Lexer().tokenize(text),
+            namespace="main",
+            main_isa="w65816",
+        )}
+
+        glorp.modules.resolve(trees, set())
+        glorp.constants.fold(trees)
+
+        layout:Any = glorp.layout.Layout(
+            [w65816_test.make_isa()],
+            w65816_test.SYMBOLS,
+        )
+
+        layout.add(
+            trees["main"].body[0],
+            Address("snes", None, w65816_test.START),
+            entry={"m": 1},
+        )
+        ret:bytes = layout.build()[0]["code"]
+
+        return ret
+
+    text:str = "{0} = 0x80\ndef f():\n    asm.lda(imm8(MASK))\n"
+
+    assert (built_65816(text.format("MASK:u8")) == bytes.fromhex("a980"))
+
+    with pytest.raises(ValueError, match="wider"):
+        built_65816(text.format("MASK:u16"))

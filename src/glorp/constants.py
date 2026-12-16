@@ -78,6 +78,30 @@ def fold(trees:Mapping[str, AST]) -> None:
             known.put_in(function.body)
 
 
+def check_field(node:ASTNode, bits:int) -> None:
+    """
+    Refuse a typed constant in a field narrower than its type, even when
+    its value fits: its type says what it may be.
+
+    Args:
+        node: what goes in the field
+        bits: how wide the field is
+
+    Raises:
+        ValueError: when it is a typed constant's number, and its type is
+                    wider than the field
+    """
+    if (isinstance(node, ASTNumber)):
+        type_:str|None = _type_of(node)
+
+        if ((type_ is not None) and (integers.bits(type_) > bits)):
+            raise ValueError(
+                f"{node.value:#x} is a {type_}, which is wider than the " +
+                f"{bits}-bit field it goes in: narrow it with & or give " +
+                "the constant a narrower type"
+            )
+
+
 def _full_name(module:str, name:str) -> str:
     """
     Write a constant's name in full, as references are once resolved.

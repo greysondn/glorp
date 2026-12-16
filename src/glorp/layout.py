@@ -22,6 +22,7 @@ from typing import (
 )
 
 from glorp import (
+    constants,
     flow,
     names,
 )
@@ -1054,6 +1055,7 @@ def _written_bytes(data:ASTData, byte_order:str, lookup:Lookup) -> bytes:
     parts:list[bytes] = []
 
     for node in data.values:
+        constants.check_field(node, width * BYTE_BITS)
         parts.append(_number_bytes(
             _value_of(node, lookup),
             width,
