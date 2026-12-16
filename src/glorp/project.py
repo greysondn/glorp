@@ -5,6 +5,7 @@ Everything that can be known wrong before a byte is written is found here.
 See docs/design.md, "Putting code into a game".
 """
 
+import pathlib
 from collections.abc import Mapping
 from typing import (
     Any,
@@ -21,6 +22,7 @@ from glorp import (
     jumps,
     lexparse,
     lowering,
+    modules,
     names,
     sites,
     values,
@@ -34,6 +36,7 @@ from glorp.contract import (
     Platform,
 )
 from glorp.lexparse.ast import ASTFunctionDef
+from glorp.portable import checker
 from glorp.loader import (
     Entry,
     Loader,
@@ -839,35 +842,84 @@ class Project:
 
     def _take_bodies(self, loader:Loader) -> None:
         """
-        Parse the files of bodies.
+        Read the modules a build starts from, and what they import.
 
         Args:
             loader: the project's files
 
         Raises:
-            ValueError: when one does not parse, or a body is there twice
+            ValueError: when one does not parse or resolve, or a body is
+                        there twice
         """
+        waiting:list[tuple[str, pathlib.Path]] = []
+        trees:dict[str, lexparse.ast.AST] = {}
+        files:dict[str, str] = {}
+
         for body_file in loader.bodies:
-            path:str = body_file["path"].name
-            text:str = loader.text_of(body_file["path"])
+            waiting.append((
+                loader.module_of(body_file["path"]),
+                body_file["path"],
+            ))
 
-            # The front end does not know which file it was given.
-            try:
-                tree:lexparse.ast.AST = lexparse.Parser().parse(
-                    lexparse.Lexer().tokenize(text),
-                    namespace=body_file["namespace"],
-                    main_isa=self.platform.instruction_set.name,
-                )
-            except (NotImplementedError, SyntaxError, ValueError) as error:
-                raise ValueError(f"{path}: {error}") from error
+        while (len(waiting) > 0):
+            module, path = waiting.pop(0)
 
+            if (module not in trees):
+                files[module] = path.name
+
+                # The front end does not know which file it was given.
+                try:
+                    trees[module] = lexparse.Parser().parse(
+                        lexparse.Lexer().tokenize(loader.text_of(path)),
+                        namespace=module,
+                        main_isa=self.platform.instruction_set.name,
+                    )
+
+                    for name in modules.wanted(module, trees[module]):
+                        found:pathlib.Path|None = loader.find_module(name)
+
+                        if (found is not None):
+                            waiting.append((name, found))
+                except (NotImplementedError, SyntaxError, ValueError) as error:
+                    raise ValueError(f"{path.name}: {error}") from error
+
+        modules.resolve(trees, self.namespaces(), checker.OWN_WORDS)
+
+        for module, tree in trees.items():
             for function in tree.body:
                 name:str = names.qualified(function.namespace, function.name)
 
                 if (name in self.bodies):
-                    raise ValueError(f"{path}: {name} has a body already")
+                    raise ValueError(
+                        f"{files[module]}: {name} has a body already"
+                    )
 
                 self.bodies[name] = function
+
+    def namespaces(self) -> set[str]:
+        """
+        List the map's namespaces, which modules import as they do modules.
+
+        Returns:
+            each, as source writes it
+        """
+        ret:set[str] = set()
+        symbols:list[str|None] = []
+
+        for function in self.functions:
+            symbols.append(function["symbol"])
+
+        for variable in self.variables:
+            symbols.append(variable["symbol"])
+
+        for annotation in self.annotations:
+            symbols.append(annotation["symbol"])
+
+        for symbol in symbols:
+            if ((symbol is not None) and ("." in symbol)):
+                ret.add(symbol.rsplit(".", 1)[0])
+
+        return ret
 
     def _take_symbols(self) -> None:
         """

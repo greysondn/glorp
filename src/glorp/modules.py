@@ -1,0 +1,462 @@
+"""
+Modules: what each file imports, and every name in it written in full.
+
+A file is a module named by its path under a source root. A name of another
+module is reached only through an import, and once every module is read,
+each reference is written as its full name, so that nothing after this
+needs to know about imports. See docs/intermediate-language.md, "Modules
+and imports".
+"""
+
+from collections.abc import (
+    Collection,
+    Mapping,
+)
+from typing import Any
+
+from glorp.lexparse.ast import (
+    AST,
+    ASTAssignment,
+    ASTFunctionDef,
+    ASTImport,
+    ASTLabelReference,
+    ASTNode,
+    ASTReference,
+)
+
+SEPARATOR:str = "."
+"""
+What joins the parts of a module's name.
+"""
+
+
+def absolute(module:str, imported:ASTImport) -> str:
+    """
+    Work out the full name of the module an import names.
+
+    Args:
+        module: the importing module
+        imported: the import
+
+    Returns:
+        the module it names, from the top of the source root
+
+    Raises:
+        ValueError: when a relative import goes above the source root
+    """
+    ret:str = imported.module
+
+    if (imported.level > 0):
+        parts:list[str] = module.split(SEPARATOR)
+
+        # The module's own name is the last part: its folder is the rest.
+        if (imported.level > len(parts)):
+            raise ValueError(
+                f"{module}: {'.' * imported.level}{imported.module} goes " +
+                "above its source root"
+            )
+
+        base:list[str] = parts[:len(parts) - imported.level]
+
+        if (imported.module != ""):
+            base.append(imported.module)
+
+        ret = SEPARATOR.join(base)
+
+    return ret
+
+
+def wanted(module:str, tree:AST) -> list[str]:
+    """
+    List the modules an import may name, for the loader to look for.
+
+    A name taken from a module may itself be a module, so both are listed.
+
+    Args:
+        module: the importing module
+        tree: its text, read
+
+    Returns:
+        the full name of each module it may need, in order
+    """
+    ret:list[str] = []
+
+    for imported in tree.imports:
+        named:str = absolute(module, imported)
+
+        if (named != ""):
+            ret.append(named)
+
+        for name, _ in imported.names or []:
+            ret.append(_joined(named, name))
+
+    return ret
+
+
+def imports_for(
+    function:ASTFunctionDef,
+    namespaces:Collection[str],
+) -> list[ASTImport]:
+    """
+    Write the imports a function written with full names needs, as one
+    that was decoded is.
+
+    Args:
+        function: the function
+        namespaces: the map's namespaces, as source writes them
+
+    Returns:
+        an import of each namespace it names, in order of name
+    """
+    used:set[str] = set()
+
+    def note(name:str) -> str:
+        """
+        Note the namespace a name is in, and leave it as it is.
+
+        Args:
+            name: the name
+
+        Returns:
+            it
+        """
+        best:str = ""
+
+        for namespace in namespaces:
+            if (
+                (name.startswith(namespace + SEPARATOR)) and
+                (len(namespace) > len(best))
+            ):
+                best = namespace
+
+        if (best != ""):
+            used.add(best)
+
+        return name
+
+    _walk(function, set(), note)
+    ret:list[ASTImport] = []
+
+    for namespace in sorted(used):
+        ret.append(ASTImport(namespace))
+
+    return ret
+
+
+def resolve(
+    trees:Mapping[str, AST],
+    namespaces:Collection[str],
+    reserved:Collection[str]=(),
+) -> None:
+    """
+    Write every reference in every module as its full name.
+
+    Args:
+        trees: each module's text, read, by its full name
+        namespaces: the map's namespaces, as source writes them
+        reserved: the language's own words, which a module may not take
+
+    Raises:
+        ValueError: when a module and a namespace share a name, an import
+                    names what is not there, or a name of another module is
+                    used without one
+    """
+    for module in trees:
+        if (module in namespaces):
+            raise ValueError(
+                f"{module} is a module and a namespace of the map: rename " +
+                "the file or the namespace"
+            )
+
+    places:set[str] = set(trees) | set(namespaces)
+
+    for module, tree in trees.items():
+        bindings:_Bindings = _Bindings(
+            module,
+            tree,
+            trees,
+            places,
+            frozenset(reserved),
+        )
+
+        for function in tree.body:
+            bindings.rewrite(function)
+
+
+class _Bindings:
+    """
+    What each name used in one module stands for.
+    """
+
+    def __init__(
+        self,
+        module:str,
+        tree:AST,
+        trees:Mapping[str, AST],
+        places:set[str],
+        reserved:frozenset[str],
+    ) -> None:
+        """
+        Work out a module's names, from its functions and its imports.
+
+        Args:
+            module: the module
+            tree: its text, read
+            trees: every module's
+            places: every module and namespace of the map
+            reserved: the language's own words, which it may not take
+
+        Raises:
+            ValueError: when an import names what is not there, or two
+                        things take one name
+        """
+        self._module:str = module
+        self._reserved:frozenset[str] = reserved
+        self._names:dict[str, str] = {}
+        self._modules:set[str] = set()
+
+        for function in tree.body:
+            self._bind(function.name, _joined(module, function.name))
+
+        for imported in tree.imports:
+            self._take(imported, trees, places)
+
+    def rewrite(self, function:ASTFunctionDef) -> None:
+        """
+        Write each reference in a function as its full name.
+
+        Args:
+            function: the function, changed where it stands
+
+        Raises:
+            ValueError: when it names another module's name that is not
+                        imported
+        """
+        own:set[str] = set()
+
+        for parameter in function.parameters:
+            own.add(parameter.name)
+
+        _walk(function, own, self._full)
+
+    def _full(self, name:str) -> str:
+        """
+        Work out the full name a reference stands for.
+
+        Args:
+            name: the reference as written
+
+        Returns:
+            its full name, or the name as it is where nothing here binds it
+
+        Raises:
+            ValueError: when its first part is not bound and it has more
+        """
+        parts:list[str] = name.split(SEPARATOR)
+        head:str = parts[0]
+        rest:list[str] = parts[1:]
+        ret:str = name
+
+        if (head in self._names):
+            ret = SEPARATOR.join([self._names[head]] + rest)
+        elif (self._imported_whole(name)):
+            ret = name
+        elif (len(rest) > 0):
+            raise ValueError(
+                f"{self._module}: {name} names {head}, which is not " +
+                f"imported: write import {head}, or from ... import {head}"
+            )
+
+        return ret
+
+    def _imported_whole(self, name:str) -> bool:
+        """
+        Say whether a name is in a module imported by its full name.
+
+        Args:
+            name: the reference
+
+        Returns:
+            True when one is the start of it
+        """
+        ret:bool = False
+
+        for module in self._modules:
+            if (name.startswith(module + SEPARATOR)):
+                ret = True
+
+        return ret
+
+    def _take(
+        self,
+        imported:ASTImport,
+        trees:Mapping[str, AST],
+        places:set[str],
+    ) -> None:
+        """
+        Bind what one import names.
+
+        Args:
+            imported: the import
+            trees: every module's text, read
+            places: every module and namespace of the map
+
+        Raises:
+            ValueError: when it names what is not there
+        """
+        named:str = absolute(self._module, imported)
+        is_package:bool = _is_package(named, places)
+
+        if (imported.names is None):
+            if (named not in places):
+                raise ValueError(f"{self._module}: there is no module {named}")
+
+            if (imported.alias is None):
+                self._modules.add(named)
+            else:
+                self._bind(imported.alias, named)
+        else:
+            if ((named not in places) and (not is_package)):
+                raise ValueError(f"{self._module}: there is no module {named}")
+
+            for name, alias in imported.names:
+                full:str = _joined(named, name)
+                bound:str = name
+
+                if (alias is not None):
+                    bound = alias
+
+                if (
+                    (full not in places) and
+                    (not _has_name(trees, named, name, places))
+                ):
+                    raise ValueError(
+                        f"{self._module}: {named} has no {name} to import"
+                    )
+
+                self._bind(bound, full)
+
+    def _bind(self, name:str, full:str) -> None:
+        """
+        Say what a name stands for.
+
+        Args:
+            name: the name as written in the module
+            full: its full name
+
+        Raises:
+            ValueError: when it stands for something else already, or is one
+                        of the language's own words
+        """
+        if (name in self._reserved):
+            raise ValueError(
+                f"{self._module}: {name} is one of the language's own " +
+                f"words, so {full} cannot be called it: import it as " +
+                "another name"
+            )
+
+        if ((name in self._names) and (self._names[name] != full)):
+            raise ValueError(
+                f"{self._module}: {name} is {self._names[name]} and {full}"
+            )
+
+        self._names[name] = full
+
+
+def _walk(node:Any, own:set[str], full:Any) -> None:
+    """
+    Write each reference under a node as its full name, where it stands.
+
+    Args:
+        node: a node, or a list or tuple of them
+        own: the function's own names, which are not rewritten; a local
+             is added as it is assigned with its type
+        full: gives a name's full name
+    """
+    if (isinstance(node, (list, tuple))):
+        for item in node:
+            _walk(item, own, full)
+    elif (isinstance(node, ASTNode)):
+        # A local is the function's from where it is first assigned.
+        if ((isinstance(node, ASTAssignment)) and (node.type is not None)):
+            own.add(node.target.name)
+
+        if (
+            (isinstance(node, ASTReference)) and
+            (not isinstance(node, ASTLabelReference)) and
+            (node.name.split(SEPARATOR)[0] not in own)
+        ):
+            node.name = full(node.name)
+
+        for attribute in type(node).MEANING:
+            _walk(getattr(node, attribute), own, full)
+
+
+def _joined(module:str, name:str) -> str:
+    """
+    Write a name in a module in full.
+
+    Args:
+        module: the module, or empty for none
+        name: the name
+
+    Returns:
+        the two with a dot, or the name alone
+    """
+    ret:str = name
+
+    if (module != ""):
+        ret = f"{module}{SEPARATOR}{name}"
+
+    return ret
+
+
+def _is_package(named:str, places:set[str]) -> bool:
+    """
+    Say whether a name is a folder of modules.
+
+    Args:
+        named: the name
+        places: every module and namespace of the map
+
+    Returns:
+        True when some module is under it
+    """
+    ret:bool = False
+
+    for place in places:
+        if ((named == "") or (place.startswith(named + SEPARATOR))):
+            ret = True
+
+    return ret
+
+
+def _has_name(
+    trees:Mapping[str, AST],
+    module:str,
+    name:str,
+    places:set[str],
+) -> bool:
+    """
+    Say whether a module or namespace of the map has a name to import.
+
+    What a namespace of the map holds is checked where the name is used, as
+    sites name places in it too.
+
+    Args:
+        trees: every module's text, read
+        module: the module or namespace
+        name: the name
+        places: every module and namespace of the map
+
+    Returns:
+        True when it may be there
+    """
+    ret:bool = ((module in places) and (module not in trees))
+
+    if (module in trees):
+        for function in trees[module].body:
+            if (function.name == name):
+                ret = True
+
+    return ret

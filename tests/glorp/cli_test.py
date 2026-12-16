@@ -24,14 +24,14 @@ A patch of a variable.
 """
 
 REPLACE:str = (
-    "    - {name: better first, what: 'main::first', to: 'main::better'}\n"
+    "    - {name: better first, what: 'main::first', to: 'better::better'}\n"
 )
 """
 A patch of a function that fits.
 """
 
 EXTEND:str = (
-    "    - {name: larger second, what: 'main::second', to: 'main::larger'}\n"
+    "    - {name: larger second, what: 'main::second', to: 'better::larger'}\n"
 )
 """
 A patch of a function that needs the free space after it.
@@ -178,7 +178,7 @@ def test_one_bad_patch_writes_nothing(tmp_path:pathlib.Path) -> None:
         tmp_path,
         "b.yaml",
         REPLACE +
-        "    - {name: too big, what: 'main::first', to: 'main::larger'}\n",
+        "    - {name: too big, what: 'main::first', to: 'better::larger'}\n",
     )
     out:pathlib.Path = tmp_path / "out"
 
@@ -251,7 +251,7 @@ def test_two_replacements_of_one_function_conflict(
     second:pathlib.Path = made_up.patch_file(
         tmp_path,
         "b.yaml",
-        "    - {name: other, what: 'main::first', to: 'main::other'}\n",
+        "    - {name: other, what: 'main::first', to: 'better::other'}\n",
     )
     out:pathlib.Path = tmp_path / "out"
 
@@ -408,7 +408,7 @@ def test_function_action_is_a_patch(tmp_path:pathlib.Path) -> None:
         described.read_text(encoding="utf-8").replace(
             "        length: 0x10\n",
             "        length: 0x10\n" +
-            "        action: {type: replace, body: 'main::better'}\n",
+            "        action: {type: replace, body: 'better::better'}\n",
             1,
         ),
         encoding="utf-8",
@@ -428,7 +428,7 @@ def test_decoded_function_goes_back_identical(
     plan:pathlib.Path = made_up.patch_file(
         tmp_path,
         "a.yaml",
-        "    - {name: same, what: 'main::second', to: 'main::second'}\n",
+        "    - {name: same, what: 'main::second', to: 'better::second'}\n",
     )
     body:pathlib.Path = tmp_path / "second.glorp"
     out:pathlib.Path = tmp_path / "out"

@@ -97,7 +97,7 @@ first, and once. A name defined twice is an error.
 - `bodies` names the modules a build starts from. What they import comes
   with them, so it is not listed.
 - `namespace` on a file of bodies is an error that says to move the file:
-  its path is its name. (Decided 2026-12-16, the owner. Not built yet.)
+  its path is its name. (Decided 2026-12-16, the owner, and built.)
 
 ### Addresses in a file
 

@@ -41,7 +41,7 @@ A body that exactly fits and loads just before whatever is next.
 """
 
 LOAD_FIRST:str = (
-    "    - {name: loads, what: 'main::first', to: 'main::loads'}\n"
+    "    - {name: loads, what: 'main::first', to: 'better::loads'}\n"
 )
 """
 The patch that puts it in.
@@ -244,7 +244,7 @@ def test_jump_cannot_be_written_into_what_is_replaced(
         ),
     )
     later:str = (
-        "    - {name: jumps, what: 'main::second', to: 'main::jumps'}\n"
+        "    - {name: jumps, what: 'main::second', to: 'better::jumps'}\n"
     )
 
     if (is_variable):
@@ -670,7 +670,7 @@ def test_edited_body_keeps_what_it_jumps_through_to(
     plan:pathlib.Path = made_up.patch_file(
         tmp_path,
         "a.yaml",
-        "    - {name: edited, what: 'main::through', to: 'main::edited'}\n",
+        "    - {name: edited, what: 'main::through', to: 'better::edited'}\n",
     )
     out:pathlib.Path = tmp_path / "out"
 
@@ -693,7 +693,7 @@ def test_body_after_the_target_may_change(tmp_path:pathlib.Path) -> None:
     plan:pathlib.Path = made_up.patch_file(
         tmp_path,
         "a.yaml",
-        "    - {name: edited, what: 'main::through', to: 'main::edited'}\n",
+        "    - {name: edited, what: 'main::through', to: 'better::edited'}\n",
     )
 
     assert (cli_test_run(
@@ -741,7 +741,7 @@ def test_caller_load_delay_reaches_the_new_body(
     plan:pathlib.Path = made_up.patch_file(
         tmp_path,
         "a.yaml",
-        "    - {name: eager, what: 'main::second', to: 'main::eager'}\n",
+        "    - {name: eager, what: 'main::second', to: 'better::eager'}\n",
     )
     out:pathlib.Path = tmp_path / "out"
 

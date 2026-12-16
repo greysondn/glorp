@@ -430,7 +430,7 @@ def test_patched_file_runs(tmp_path:pathlib.Path) -> None:
     plan:pathlib.Path = made_up.patch_file(
         tmp_path,
         "a.yaml",
-        "    - {name: larger, what: 'main::second', to: 'main::larger'}\n",
+        "    - {name: larger, what: 'main::second', to: 'better::larger'}\n",
     )
     out:pathlib.Path = tmp_path / "out"
 

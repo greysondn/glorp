@@ -30,7 +30,7 @@ pha, lda long, pla, asl, rts: the jmp is lda's operand.
 """
 
 ACCEPTING:str = (
-    "    - {name: quiet, what: 'main::main', to: 'main::quiet'" +
+    "    - {name: quiet, what: 'main::main', to: 'better::quiet'" +
     ", accept_possible_jumps: true}\n"
 )
 """

@@ -293,8 +293,11 @@ def test_hook_names_its_way_back(tmp_path:pathlib.Path) -> None:
             to: {SPARE:#x}
             label: main::hooked
         """) +
-        "    - {name: back, what: 'main::doubled', to: 'main::back'}\n",
-        bodies="def back():\n    asm.jml(long(hooked.next))\n",
+        "    - {name: back, what: 'main::doubled', to: 'better::back'}\n",
+        bodies=(
+            "from main import hooked\n" +
+            "def back():\n    asm.jml(long(hooked.next))\n"
+        ),
     )
 
     assert (at(image, LOAD, 5) == b"\x5c\x00\x86\x80\xea")

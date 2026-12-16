@@ -21,6 +21,7 @@ from glorp import (
     entries,
     image,
     lexparse,
+    modules,
     output,
     patcher,
     project,
@@ -263,6 +264,7 @@ def decode_command(options:argparse.Namespace) -> None:
     ).decode(name, extent, namespace, data, found.entry_states)
     tree:lexparse.ast.AST = lexparse.ast.AST()
     tree.add_node(body)
+    tree.imports.extend(modules.imports_for(body, found.namespaces()))
     text:str = lexparse.Printer().print_tree(tree)
 
     LOG.warning(DECODED_NOTE)

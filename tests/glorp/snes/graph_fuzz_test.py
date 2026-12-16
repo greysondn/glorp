@@ -75,7 +75,7 @@ The map: four functions, all entered with bytes in A and the indexes.
 """
 
 QUIET_PATCH:str = (
-    "    - {name: quiet, what: 'main::f0', to: 'main::quiet'}\n"
+    "    - {name: quiet, what: 'main::f0', to: 'better::quiet'}\n"
 )
 """
 Quiet over main.
@@ -233,7 +233,6 @@ def written(
         "include: [game.yaml]\n" +
         "bodies:\n" +
         "    - file: better.glorp\n" +
-        "      namespace: main\n" +
         f"patches:\n{patches}",
         encoding="utf-8",
     )

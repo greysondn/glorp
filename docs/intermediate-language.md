@@ -445,8 +445,8 @@ sound drivers can be written in the intermediate form.
 
 ### Modules and imports
 
-**Decided (2026-12-16, by the author), for M6c. Not built.** A file is a
-module, and a name of another module is reached only through an import:
+**Decided (2026-12-16, by the author), and built.** A file is a module,
+and a name of another module is reached only through an import:
 
 - `import nes.apu_tables` finds and reads that module, and its names are
   written `nes.apu_tables.PITCH_LO`. `from nes.apu_tables import PITCH_LO`
@@ -467,6 +467,12 @@ module, and a name of another module is reached only through an import:
   body shares its full name any more.
 - A module's name comes from its path, so the parser is given it, as it is
   given the main processor.
+- A module may not take one of the language's own words (`u16`,
+  `load_u16`, `address_of` and the rest) as a name, by a function or an
+  import, as a call of it could mean either. `as` gives it another.
+- After imports are read, every reference is written as its full name
+  (`glorp.modules`), so nothing later knows of imports. A decoded function
+  is printed with an import of each namespace of the map it names.
 
 ### Types
 
