@@ -1,0 +1,120 @@
+# What starts a translated NES program on a SNES, and takes its interrupts.
+#
+# It is in bank 0xC0, which bank 0x00 shows from 0x8000, where the
+# processor starts and where emulation's vectors send it. The SNES is made
+# ready as the NES is at power on, the shims' state is cleared, and the
+# NES's three vectors are copied out of the program into work RAM, so that
+# the reset and both interrupts jump on through them. Nothing here names an
+# address of the program: its vectors say them.
+#
+# An interrupt in emulation mode pushes P and the program counter and sets
+# the program bank to 0; the jml sets it to the program's again, and the
+# program's rti pulls P and the counter, which is right as long as what was
+# interrupted ran in that bank, as all the program does.
+#
+# Written for glorp, after snesai's docs/excitebike-notes.md, section 7.
+
+# The bank the program runs in.
+NES_BANK = 0x01
+
+# How far each of the NES's vectors is into nes_program_vectors.
+NMI_VECTOR = 0
+RESET_VECTOR = 2
+IRQ_VECTOR = 4
+
+# How much of the shims' state there is, from nes_ppuctrl: all of it starts
+# 0.
+STATE_BYTES = 0x20
+
+# The picture as boot leaves it: blank, mode 0, BG1's tiles at word 0 and
+# its 64 by 32 tilemap at word 0x1800. PPUCTRL picks the pattern table, at
+# word 0 or 0x1000.
+INIDISP_BLANK = 0x80
+BG1SC_TILEMAP = 0x19
+NMITIMEN_PAD = 0x01
+
+# Copy one of the NES's vectors into a pointer in work RAM, with the bank.
+@inline
+def vector_to(vector, pointer):
+    asm.lda(long(nes_program_vectors + vector))
+    asm.sta(absolute(pointer))
+    asm.lda(long(nes_program_vectors + vector + 1))
+    asm.sta(absolute(pointer + 1))
+    asm.lda(imm8(NES_BANK))
+    asm.sta(absolute(pointer + 2))
+
+def boot():
+    asm.assume(e(1), db(0), dp(0))
+    asm.sei()
+    asm.cld()
+    asm.ldx(imm8(0xFF))
+    asm.txs()
+    asm.lda(imm8(INIDISP_BLANK))
+    asm.sta(absolute(inidisp))
+    asm.stz(absolute(nmitimen))
+    asm.stz(absolute(mdmaen))
+    asm.stz(absolute(hdmaen))
+    asm.stz(absolute(bgmode))
+    asm.stz(absolute(bg12nba))
+    asm.stz(absolute(tm))
+    asm.lda(imm8(BG1SC_TILEMAP))
+    asm.sta(absolute(bg1sc))
+
+    # The NES powers on with its NMI off; the pad is read each frame.
+    asm.lda(imm8(NMITIMEN_PAD))
+    asm.sta(absolute(nmitimen))
+
+    asm.ldx(imm8(STATE_BYTES - 1))
+    label("clear")
+    asm.stz(absolute_x(nes_ppuctrl))
+    asm.dex()
+    asm.bpl(relative("clear"))
+
+    vector_to(NMI_VECTOR, nes_nmi_pointer)
+    vector_to(RESET_VECTOR, nes_reset_pointer)
+    vector_to(IRQ_VECTOR, nes_irq_pointer)
+
+    asm.lda(imm8(NES_BANK))
+    asm.pha()
+    asm.plb()
+    asm.jml(indirect_long(nes_reset_pointer))
+
+def nmi():
+    asm.jml(indirect_long(nes_nmi_pointer))
+
+# The NES's IRQ and brk share a vector, as emulation's do.
+def irq():
+    asm.jml(indirect_long(nes_irq_pointer))
+
+# What nothing should reach: the native vectors, cop and abort.
+def unused():
+    asm.rti()
+
+# The cartridge header, at the end of the first bank. The checksum is not
+# worked out yet.
+def header():
+    data("ascii", 21, "GLORP NES            ")
+    data("uint", 1, 0x21)  # HiROM, slow
+    data("uint", 1, 0x00)  # ROM only
+    data("uint", 1, 0x07)  # 128 KB
+    data("uint", 1, 0x00)  # no RAM
+    data("uint", 1, 0x01)  # USA
+    data("uint", 1, 0x00)  # no maker
+    data("uint", 1, 0x00)  # version
+    data("uint", 4, 0xFFFF, 0x0000)  # complement and checksum
+
+def vectors():
+    data("uint", 4, 0, 0)  # unused
+    data("uint", 2, low(nes_unused))  # native COP
+    data("uint", 2, low(nes_unused))  # native BRK
+    data("uint", 2, low(nes_unused))  # native ABORT
+    data("uint", 2, low(nes_unused))  # native NMI
+    data("uint", 2, 0)  # unused
+    data("uint", 2, low(nes_unused))  # native IRQ
+    data("uint", 4, 0, 0)  # unused
+    data("uint", 2, low(nes_unused))  # emulation COP
+    data("uint", 2, 0)  # unused
+    data("uint", 2, low(nes_unused))  # emulation ABORT
+    data("uint", 2, low(nes_nmi))  # emulation NMI
+    data("uint", 2, low(nes_boot))  # emulation RESET
+    data("uint", 2, low(nes_irq))  # emulation IRQ and BRK

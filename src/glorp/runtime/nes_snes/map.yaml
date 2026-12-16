@@ -1,0 +1,170 @@
+# What runs a translated NES program on a SNES: the boot, the interrupts
+# and the shims for the NES's picture and pad registers. A project includes
+# it as glorp:nes_snes/map.yaml.
+#
+# It expects the project to make a HiROM image named rom of 128 KB, and to
+# lay the program out where bank 0x01 shows it, in the upper half of bank
+# 0xC1: so a 16 KB program, at 0xC1C000. Bank 0xC0 is the boot's, and the
+# lower half of bank 0xC1 is the shims'. See docs/data-formats.md.
+variables:
+    # The shims' state, in work RAM where the NES's mirrors of it would be.
+    # Boot clears 0x0800-0x081F, from nes_ppuctrl.
+    -   {name: nes_ppuctrl, address: 0x000800, length: 1}
+    -   {name: nes_ppumask, address: 0x000801, length: 1}
+    -   {name: nes_toggle, address: 0x000802, length: 1}
+    -   {name: nes_scroll_x, address: 0x000803, length: 1}
+    -   {name: nes_scroll_y, address: 0x000804, length: 1}
+    -   {name: nes_ppu_address, address: 0x000806, length: 2}
+    -   {name: nes_scratch, address: 0x000808, length: 1}
+    -   {name: nes_strobe, address: 0x000809, length: 1}
+    -   {name: nes_pads, address: 0x00080A, length: 2}
+    -   {name: nes_nmi_pointer, address: 0x000810, length: 3}
+    -   {name: nes_reset_pointer, address: 0x000813, length: 3}
+    -   {name: nes_irq_pointer, address: 0x000816, length: 3}
+    # The NES's vectors, at the end of the program, where bank 0x01 shows
+    # them: the NMI's, the reset's and the IRQ's.
+    -   {name: nes_program_vectors, address: 0xC1FFFA, bank: rom, length: 6}
+    # The SNES's registers.
+    -   {name: inidisp, address: 0x002100, length: 1}
+    -   {name: bgmode, address: 0x002105, length: 1}
+    -   {name: bg1sc, address: 0x002107, length: 1}
+    -   {name: bg12nba, address: 0x00210B, length: 1}
+    -   {name: bg1hofs, address: 0x00210D, length: 1}
+    -   {name: bg1vofs, address: 0x00210E, length: 1}
+    -   {name: tm, address: 0x00212C, length: 1}
+    -   {name: nmitimen, address: 0x004200, length: 1}
+    -   {name: mdmaen, address: 0x00420B, length: 1}
+    -   {name: hdmaen, address: 0x00420C, length: 1}
+    -   {name: rdnmi, address: 0x004210, length: 1}
+    -   {name: hvbjoy, address: 0x004212, length: 1}
+    -   {name: joy1l, address: 0x004218, length: 1}
+    -   {name: joy1h, address: 0x004219, length: 1}
+    -   {name: joy2l, address: 0x00421A, length: 1}
+    -   {name: joy2h, address: 0x00421B, length: 1}
+functions:
+    # Boot, the interrupts, the header and the vectors, in bank 0xC0.
+    -   {name: nes_boot, address: 0xC08000, length: 0x80,
+        bank: rom, action: {type: replace,
+            body: nes_snes.boot::boot}}
+    -   {name: nes_nmi, address: 0xC08080, length: 0x4,
+        bank: rom, action: {type: replace,
+            body: nes_snes.boot::nmi}}
+    -   {name: nes_irq, address: 0xC08084, length: 0x4,
+        bank: rom, action: {type: replace,
+            body: nes_snes.boot::irq}}
+    -   {name: nes_unused, address: 0xC08088, length: 0x1,
+        bank: rom, action: {type: replace,
+            body: nes_snes.boot::unused}}
+    -   {name: nes_header, address: 0xC0FFC0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.boot::header}}
+    -   {name: nes_vectors, address: 0xC0FFE0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.boot::vectors}}
+    # The shims, in the lower half of bank 0xC1, which bank 0x01 shows at
+    # 0x8000. glorp.nes.shims names them for the sites.
+    -   {name: nes_ppuctrl_set, address: 0xC18000, length: 0x30,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::ppuctrl_set}}
+    -   {name: nes_horizontal_apply, address: 0xC18030, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::horizontal_apply}}
+    -   {name: nes_ppumask_set, address: 0xC18050, length: 0x30,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::ppumask_set}}
+    -   {name: nes_ppuscroll_set, address: 0xC18080, length: 0x30,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::ppuscroll_set}}
+    -   {name: nes_ppuaddr_set, address: 0xC180B0, length: 0x30,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::ppuaddr_set}}
+    -   {name: nes_strobe_set, address: 0xC180E0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::strobe_set}}
+    -   {name: nes_latch, address: 0xC18100, length: 0x50,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::latch}}
+    -   {name: nes_status, address: 0xC18150, length: 0x10,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::status}}
+    -   {name: nes_ppuctrl_sta, address: 0xC18160, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::ppuctrl_sta}}
+    -   {name: nes_ppuctrl_stx, address: 0xC18180, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::ppuctrl_stx}}
+    -   {name: nes_ppuctrl_sty, address: 0xC181A0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::ppuctrl_sty}}
+    -   {name: nes_ppumask_sta, address: 0xC181C0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::ppumask_sta}}
+    -   {name: nes_ppumask_stx, address: 0xC181E0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::ppumask_stx}}
+    -   {name: nes_ppumask_sty, address: 0xC18200, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::ppumask_sty}}
+    -   {name: nes_ppuscroll_sta, address: 0xC18220, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::ppuscroll_sta}}
+    -   {name: nes_ppuscroll_stx, address: 0xC18240, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::ppuscroll_stx}}
+    -   {name: nes_ppuscroll_sty, address: 0xC18260, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::ppuscroll_sty}}
+    -   {name: nes_ppuaddr_sta, address: 0xC18280, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::ppuaddr_sta}}
+    -   {name: nes_ppuaddr_stx, address: 0xC182A0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::ppuaddr_stx}}
+    -   {name: nes_ppuaddr_sty, address: 0xC182C0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::ppuaddr_sty}}
+    -   {name: nes_joy1_sta, address: 0xC182E0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::joy1_sta}}
+    -   {name: nes_joy1_stx, address: 0xC18300, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::joy1_stx}}
+    -   {name: nes_joy1_sty, address: 0xC18320, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::joy1_sty}}
+    -   {name: nes_ppustatus_lda, address: 0xC18340, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::ppustatus_lda}}
+    -   {name: nes_ppustatus_ldx, address: 0xC18360, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::ppustatus_ldx}}
+    -   {name: nes_ppustatus_ldy, address: 0xC18380, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::ppustatus_ldy}}
+    -   {name: nes_ppustatus_bit, address: 0xC183A0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::ppustatus_bit}}
+    -   {name: nes_joy1_lda, address: 0xC183C0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::joy1_lda}}
+    -   {name: nes_joy1_ldx, address: 0xC183E0, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::joy1_ldx}}
+    -   {name: nes_joy1_ldy, address: 0xC18400, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::joy1_ldy}}
+    -   {name: nes_joy1_lda_x, address: 0xC18420, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::joy1_lda_x}}
+    -   {name: nes_joy2_lda, address: 0xC18440, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::joy2_lda}}
+    -   {name: nes_joy2_ldx, address: 0xC18460, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::joy2_ldx}}
+    -   {name: nes_joy2_ldy, address: 0xC18480, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::joy2_ldy}}
+bodies:
+    -   file: boot.glorp
+    -   file: shims.glorp

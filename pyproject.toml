@@ -46,6 +46,10 @@ glorp = "glorp.cli:main"
 [tool.setuptools.dynamic]
 version = {attr = "glorp.__version__"}
 
+# What ships with glorp to run on a target, included as glorp:...
+[tool.setuptools.package-data]
+glorp = ["runtime/**/*.yaml", "runtime/**/*.glorp"]
+
 # --------------------------------
 # dev tools config
 # --------------------------------

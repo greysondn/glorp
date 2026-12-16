@@ -47,7 +47,7 @@ How sure each statement is:
 | M6b transplant | done on made-up data: banks copied into a made HiROM target, one renumbered, sites of all ten kinds in the copy, a sound program named as another processor's, a stage given to the build and written into a new bank, the engine pointed at it, and the gate refusing a planted access |
 | M6c SPC700, `snesai`'s code in the intermediate form | done: the SPC700 back end (all 256 opcodes, as asar builds them), modules and imports, constants with arithmetic in operands, `bool`/`str`/`char` and ascii data, `@inline`, `@env_if`, warning levels, fixed-point constants, part of an address in data, and an `snes_apu` platform. snesai's NES and Game Boy sound drivers and its bootstrap (both builds) are in `examples/snesai`, each built to asar's bytes exactly |
 | M7a translation's shared ground | done: the contract is split into `Reader` and `InstructionSet`, with effects and cycles for the 65816 and the SPC700; an image may be another machine's (`platform:` on the image), its data named and copied, its code refused until translated; the command writes made images and carries them on from the receipt; translation is a pass (`glorp.translate`: rules over runs, liveness, origins, the source-to-target map, cycles per run), run on made-up 65816 and SPC700 code; and `mirror(name, bank)` names a long address through a mirror |
-| M7b 6502 and NES sound | in progress: step 4 is done (the 6502 read through the 65816's back end, an NES platform for NROM, a source image's code followed from its vectors, functions and jump tables with its own processor, apart from the build's). Step 5 is done (identity to another processor, site rules to shims, lengths kept so nothing moves). Next: step 6, the picture, pad and boot shims, written new in glorp. The NES driver is rewritten (M6c), the transport is not |
+| M7b 6502 and NES sound | in progress: step 4 is done (the 6502 read through the 65816's back end, an NES platform for NROM, a source image's code followed from its vectors, functions and jump tables with its own processor, apart from the build's). Step 5 is done (identity to another processor, site rules to shims, lengths kept so nothing moves). Step 6a is done (the boot, the interrupt stubs, and the shims for PPUCTRL, PPUMASK, PPUSTATUS, PPUSCROLL, PPUADDR and the pads, shipped as `glorp:nes_snes/map.yaml` and run on the trace in emulation mode). Next: step 6b, PPUDATA, the sprites and the pattern tables. The NES driver is rewritten (M6c), the transport is not |
 | M7c SM83 and Game Boy sound | not started; the Game Boy driver is rewritten (M6c) |
 | M8 structs and docstrings | not started (decided, 2026-12-16) |
 
@@ -408,7 +408,19 @@ so the made-up program is the test)
 5. The identity rule and site rules, each site going to a shim of its
    length so that nothing moves.
 6. Port the picture, pad and boot shims, cut free of the game. The game's
-   site table stays data for that game.
+   site table stays data for that game. Split in two:
+   - 6a (built 2026-12-16): the boot, the interrupt stubs, and the shims
+     for PPUCTRL, PPUMASK, PPUSTATUS, PPUSCROLL, PPUADDR and the pads, in
+     `src/glorp/runtime/nes_snes`, included as `glorp:nes_snes/map.yaml`;
+     `glorp.nes.shims` names them for the site rule. Checked on the trace,
+     which now has emulation mode, a HiROM bus and the instructions they
+     use (`tests/glorp/nes/shims_test.py`). Layout and limits are in
+     data-formats.md, under "Images".
+   - 6b: PPUDATA (nametables, attributes, the palette through an NES
+     colour table into CGRAM), the sprites (OAMADDR, OAMDATA, the DMA at
+     0x4014, converted to the SNES's OAM), and the pattern tables uploaded
+     at boot, NES planes to the SNES's 2 bits a pixel. PPUCTRL already
+     picks BG1's tiles at word 0 or 0x1000, so both tables go there.
 7. Bring in the NES driver, cut free of snesai's image builder. M6c
    rewrote it (`examples/snesai/nes_sound`, built to asar's bytes as a
    project of made sound RAM). What is left is putting it in a translated

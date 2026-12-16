@@ -91,6 +91,11 @@ bodies:
 Paths are from the file they are written in. What is included is read
 first, and once. A name defined twice is an error.
 
+- An include that starts `glorp:` names a file that ships with glorp, in
+  its `runtime` folder: `glorp:nes_snes/map.yaml`. That folder is always a
+  source root, so its modules are named from it (`nes_snes.shims`). Built
+  M7b, step 6.
+
 - A file of bodies is a module, named by its path under the source root it
   is in: `src/nes/apu_tables.glorp` is `nes.apu_tables`. A file under no
   root, or one module name under two roots, is an error.
@@ -189,6 +194,26 @@ functions:
   the same opcodes and bytes, its own cycles, and a `jmp` through a
   pointer on a page's last byte is a broken rule, as the 65816 reads it
   otherwise. Built M7b, step 4.
+- A translated NES program runs on the SNES with what
+  `glorp:nes_snes/map.yaml` holds (built M7b, step 6). The project makes a
+  HiROM image named `rom` of 128 KB, and lays a 16 KB program out at
+  0xC1C000, where bank 0x01 shows it at the NES's own addresses with work
+  RAM and the registers below. The program runs in emulation mode with the
+  data bank 0x01. Bank 0xC0 holds the boot, two interrupt stubs, a header
+  and the vectors; the boot copies the program's three vectors into work
+  RAM and jumps through them, so it names no address of the program. The
+  shims are in the lower half of bank 0xC1, their state at 0x0800-0x081F
+  of work RAM (where the NES has mirrors). `glorp.nes.shims` gives the
+  site rule every NES register as a place, at each mirror, and names the
+  shim for each access by register, instruction and mode, or none, which
+  the translator refuses. Shimmed so far: PPUCTRL, PPUMASK, PPUSTATUS
+  (lda, ldx, ldy, bit), PPUSCROLL, PPUADDR, and the pads, latched from the
+  SNES's auto read on the strobe's fall (A or X is A, B or Y is B). Not
+  yet: PPUDATA, the sprites and their DMA, the pattern tables' upload, the
+  sound registers, the sprite's hit in PPUSTATUS, and the header's
+  checksum. A 32 KB program has no room for the shims there, and a
+  program that names its registers in the map, not by number, is not seen
+  by the site rule: both are open.
 - The SNES's sound processor is a platform of its own, `snes_apu`: its
   space is `apu`, sound RAM, and a made image of it says `layout: ram` and
   is at most 64 KB. A program for it is built into made sound RAM, for the
