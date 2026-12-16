@@ -8,7 +8,7 @@
 # lower half of bank 0xC1 is the shims'. See docs/data-formats.md.
 variables:
     # The shims' state, in work RAM where the NES's mirrors of it would be.
-    # Boot clears 0x0800-0x083F, from nes_ppuctrl.
+    # Boot clears 0x0800-0x084F, from nes_ppuctrl.
     -   {name: nes_ppuctrl, address: 0x000800, length: 1}
     -   {name: nes_ppumask, address: 0x000801, length: 1}
     -   {name: nes_toggle, address: 0x000802, length: 1}
@@ -30,6 +30,17 @@ variables:
     -   {name: nes_spc_kick, address: 0x000826, length: 1}
     # The ring's write and read indexes, the counter of the last command
     # sent, and the IRQ's bits in NMITIMEN while sound writes wait.
+    # The sprite 0 hit: its line (0: none) for the picture being drawn and
+    # for the next, whether the next waits to take over, the line the
+    # scroll is to be applied at, the beam as it was latched (V and H, 2
+    # bytes each) and a line to wait for.
+    -   {name: nes_s0_line, address: 0x000840, length: 1}
+    -   {name: nes_s0_next, address: 0x000841, length: 1}
+    -   {name: nes_s0_pending, address: 0x000842, length: 1}
+    -   {name: nes_apply_line, address: 0x000843, length: 1}
+    -   {name: nes_beam_v, address: 0x000844, length: 2}
+    -   {name: nes_beam_h, address: 0x000846, length: 2}
+    -   {name: nes_target, address: 0x000848, length: 1}
     -   {name: nes_apu_write, address: 0x000830, length: 1}
     -   {name: nes_apu_read, address: 0x000831, length: 1}
     -   {name: nes_apu_seq, address: 0x000832, length: 1}
@@ -79,6 +90,11 @@ variables:
     -   {name: nmitimen, address: 0x004200, length: 1}
     -   {name: mdmaen, address: 0x00420B, length: 1}
     -   {name: hdmaen, address: 0x00420C, length: 1}
+    -   {name: wrio, address: 0x004201, length: 1}
+    -   {name: slhv, address: 0x002137, length: 1}
+    -   {name: ophct, address: 0x00213C, length: 1}
+    -   {name: opvct, address: 0x00213D, length: 1}
+    -   {name: stat78, address: 0x00213F, length: 1}
     -   {name: htimel, address: 0x004207, length: 1}
     -   {name: htimeh, address: 0x004208, length: 1}
     -   {name: timeup, address: 0x004211, length: 1}
@@ -132,7 +148,7 @@ functions:
     -   {name: nes_ppumask_set, address: 0xC18050, length: 0x30,
         bank: rom, action: {type: replace,
             body: nes_snes.shims::ppumask_set}}
-    -   {name: nes_ppuscroll_set, address: 0xC18080, length: 0x30,
+    -   {name: nes_ppuscroll_set, address: 0xC19800, length: 0x60,
         bank: rom, action: {type: replace,
             body: nes_snes.shims::ppuscroll_set}}
     -   {name: nes_ppuaddr_set, address: 0xC180B0, length: 0x30,
@@ -144,7 +160,7 @@ functions:
     -   {name: nes_latch, address: 0xC18100, length: 0x50,
         bank: rom, action: {type: replace,
             body: nes_snes.shims::latch}}
-    -   {name: nes_status, address: 0xC18150, length: 0x10,
+    -   {name: nes_status, address: 0xC19780, length: 0x30,
         bank: rom, action: {type: replace,
             body: nes_snes.shims::status}}
     -   {name: nes_ppuctrl_sta, address: 0xC18160, length: 0x20,
@@ -282,6 +298,21 @@ functions:
     -   {name: nes_apu_wake, address: 0xC18980, length: 0x20,
         bank: rom, action: {type: replace,
             body: nes_snes.shims::apu_wake}}
+    -   {name: nes_latch_beam, address: 0xC19600, length: 0x30,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::latch_beam}}
+    -   {name: nes_sprite0, address: 0xC19640, length: 0x70,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::sprite0}}
+    -   {name: nes_in_picture, address: 0xC196C0, length: 0x30,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::in_picture}}
+    -   {name: nes_apply_aligned, address: 0xC19700, length: 0x80,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::apply_aligned}}
+    -   {name: nes_sprite0_take, address: 0xC19900, length: 0x30,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::sprite0_take}}
     # begin apu shims, written by tools/make_nes_apu.py
     -   {name: nes_sq1_vol_sta, address: 0xC18A00, length: 0x20,
         bank: rom, action: {type: replace,

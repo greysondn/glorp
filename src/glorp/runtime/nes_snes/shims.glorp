@@ -101,6 +101,22 @@ ATTRIBUTE_BEHIND = 0x20
 ATTRIBUTE_FLIPS = 0xC0
 SNES_FRONT = 0x20
 
+
+# The sprite 0 hit. The SNES has none, so it is worked out from where the beam
+# is. NES line L is SNES line L + 1, and sprite 0's first row is NES line
+# Y + 1, so the hit is at V = Y + 2, taken to be at its first row, as nothing
+# here looks at the tiles. It is reported LEAD lines early, as the program's
+# writes that follow a hit take that many lines here, and the horizontal
+# scroll is then applied at the end of the line of the hit.
+SPRITE_HIDDEN = 0xEF
+HIT_LINE_AFTER_Y = 2
+LEAD = 3
+RENDERING = 0x18
+HIT = 0x40
+FIRST_LINE = 1
+PICTURE_END = 240
+LINE_END_DOT = 0x01
+
 # ---- What the stores do, with the value in A. They keep X and Y. ----
 
 # PPUCTRL.
@@ -121,9 +137,14 @@ def ppuctrl_set():
     asm.jmp(absolute(nes_horizontal_apply))
 
 # The horizontal scroll, from the shadow and PPUCTRL's high bit. BG1HOFS is
-# written twice, the low byte first.
+# written twice, the low byte first. In the picture it waits for the vertical
+# scroll's write, which applies it at the end of a line (apply_aligned).
 def horizontal_apply():
     asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.jsr(absolute(nes_in_picture))
+    asm.beq(relative("now"))
+    asm.rts()
+    label("now")
     asm.lda(absolute(nes_scroll_x))
     asm.sta(absolute(bg1hofs))
     asm.lda(absolute(nes_ppuctrl))
@@ -158,7 +179,9 @@ def ppumask_set():
     asm.rts()
 
 # PPUSCROLL: X, then Y, by the toggle PPUSTATUS clears. The SNES shows a
-# background's line 1 first, so Y is set one less.
+# background's line 1 first, so Y is set one less. In the picture the NES
+# takes only X into account, at the end of the line, so Y is only kept and
+# the horizontal scroll is applied where the line ends.
 def ppuscroll_set():
     asm.assume(e(1), db(NES_BANK), dp(0))
     asm.sta(absolute(nes_scratch))
@@ -172,6 +195,11 @@ def ppuscroll_set():
     asm.stz(absolute(nes_toggle))
     asm.lda(absolute(nes_scratch))
     asm.sta(absolute(nes_scroll_y))
+    asm.jsr(absolute(nes_in_picture))
+    asm.beq(relative("blank"))
+    asm.jmp(absolute(nes_apply_aligned))
+    label("blank")
+    asm.lda(absolute(nes_scroll_y))
     asm.dec(reg.a)
     asm.sta(absolute(bg1vofs))
     asm.stz(absolute(bg1vofs))
@@ -319,26 +347,37 @@ def joy1_sty():
     store_from_y(nes_strobe_set)
 
 # ---- PPUSTATUS: the vertical blank's bit, which a read clears on both
-# machines, and the toggle cleared. The sprite's hit is not made yet. ----
+# machines, the sprite 0 hit's, and the toggle cleared. ----
 
 def status():
     asm.assume(e(1), db(NES_BANK), dp(0))
     asm.stz(absolute(nes_toggle))
+    asm.jsr(absolute(nes_sprite0))
+    asm.sta(absolute(nes_scratch))
     asm.lda(absolute(rdnmi))
     asm.and_(imm8(RDNMI_VBLANK))
+    asm.ora(absolute(nes_scratch))
     asm.rts()
 
-# and sets N and Z, and keeps the other flags, as lda does.
+# and sets N and Z, and keeps the other flags, as lda does: the status's own
+# work changes them, so they are put back before the last load.
 def ppustatus_lda():
     asm.assume(e(1), db(NES_BANK), dp(0))
-    asm.jmp(absolute(nes_status))
+    asm.php()
+    asm.jsr(absolute(nes_status))
+    asm.sta(absolute(nes_work))
+    asm.plp()
+    asm.lda(absolute(nes_work))
+    asm.rts()
 
 # inx then dex sets N and Z from X and keeps the carry, as ldx does.
 def ppustatus_ldx():
     asm.assume(e(1), db(NES_BANK), dp(0))
     asm.pha()
+    asm.php()
     asm.jsr(absolute(nes_status))
     asm.tax()
+    asm.plp()
     asm.pla()
     asm.inx()
     asm.dex()
@@ -347,8 +386,10 @@ def ppustatus_ldx():
 def ppustatus_ldy():
     asm.assume(e(1), db(NES_BANK), dp(0))
     asm.pha()
+    asm.php()
     asm.jsr(absolute(nes_status))
     asm.tay()
+    asm.plp()
     asm.pla()
     asm.iny()
     asm.dey()
@@ -357,10 +398,12 @@ def ppustatus_ldy():
 def ppustatus_bit():
     asm.assume(e(1), db(NES_BANK), dp(0))
     asm.pha()
+    asm.php()
     asm.jsr(absolute(nes_status))
-    asm.sta(absolute(nes_scratch))
+    asm.sta(absolute(nes_work))
+    asm.plp()
     asm.pla()
-    asm.bit(absolute(nes_scratch))
+    asm.bit(absolute(nes_work))
     asm.rts()
 
 # ---- The pads' ports: the next button, from the top, with a 1 coming in
@@ -737,6 +780,7 @@ def oamdma_set():
     asm.bne(relative("page_7"))
     label("convert")
     asm.jsr(absolute(nes_oam_convert))
+    asm.jsr(absolute(nes_sprite0_take))
     label("done")
     asm.plx()
     asm.rts()
@@ -824,4 +868,159 @@ def apu_wake():
     asm.and_(imm8(PPUCTRL_NMI))
     asm.ora(imm8(NMITIMEN_PAD | IRQ_EACH_LINE))
     asm.sta(absolute(nmitimen))
+    asm.rts()
+
+# ---- Where the beam is, for the sprite 0 hit and the mid-frame scroll. ----
+
+# Latch the beam's counters: V in nes_beam_v (0-261, 2 bytes) and H in
+# nes_beam_h (dots, 2 bytes). A read of STAT78 first puts the counters'
+# two-byte reads back at their low bytes. Uses A.
+def latch_beam():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.lda(absolute(stat78))
+    asm.lda(absolute(slhv))
+    asm.lda(absolute(opvct))
+    asm.sta(absolute(nes_beam_v))
+    asm.lda(absolute(opvct))
+    asm.and_(imm8(0x01))
+    asm.sta(absolute(nes_beam_v + 1))
+    asm.lda(absolute(ophct))
+    asm.sta(absolute(nes_beam_h))
+    asm.lda(absolute(ophct))
+    asm.and_(imm8(0x01))
+    asm.sta(absolute(nes_beam_h + 1))
+    asm.rts()
+
+# Whether the beam is on a line of the picture: A is 1 and Z clear if so, 0
+# and Z set if not. Latches the beam.
+def in_picture():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.jsr(absolute(nes_latch_beam))
+    asm.lda(absolute(nes_beam_v + 1))
+    asm.bne(relative("outside"))
+    asm.lda(absolute(nes_beam_v))
+    asm.cmp(imm8(FIRST_LINE))
+    asm.bcc(relative("outside"))
+    asm.cmp(imm8(PICTURE_END))
+    asm.bcs(relative("outside"))
+    asm.lda(imm8(1))
+    asm.rts()
+    label("outside")
+    asm.lda(imm8(0))
+    asm.rts()
+
+# The hit flag as the NES shows it: A is 0x40 when set and 0 when not. The
+# sprite and the background must both be shown. The flag is clear on the
+# first line, set from LEAD lines before the hit's line, and stays set through
+# the vertical blank, as the NES's does until its pre-render line. The line
+# of the hit is kept for the scroll that follows. nes_s0_pending says the DMA at
+# the start of the blank has found a sprite that belongs to the next picture:
+# it takes over when the first line is looked at.
+def sprite0():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.lda(absolute(nes_ppumask))
+    asm.and_(imm8(RENDERING))
+    asm.cmp(imm8(RENDERING))
+    asm.bne(relative("clear"))
+    asm.jsr(absolute(nes_latch_beam))
+    asm.lda(absolute(nes_beam_v + 1))
+    asm.bne(relative("blank"))
+    asm.lda(absolute(nes_beam_v))
+    asm.beq(relative("clear"))
+    asm.cmp(imm8(PICTURE_END))
+    asm.bcs(relative("blank"))
+    asm.lda(absolute(nes_s0_pending))
+    asm.beq(relative("compare"))
+    asm.lda(absolute(nes_s0_next))
+    asm.sta(absolute(nes_s0_line))
+    asm.stz(absolute(nes_s0_pending))
+    label("compare")
+    asm.lda(absolute(nes_s0_line))
+    asm.beq(relative("clear"))
+    asm.lda(absolute(nes_beam_v))
+    asm.clc()
+    asm.adc(imm8(LEAD))
+    asm.cmp(absolute(nes_s0_line))
+    asm.bcc(relative("clear"))
+    asm.lda(absolute(nes_s0_line))
+    asm.sta(absolute(nes_apply_line))
+    asm.lda(imm8(HIT))
+    asm.rts()
+    label("blank")
+    asm.stz(absolute(nes_apply_line))
+    asm.lda(absolute(nes_s0_line))
+    asm.beq(relative("clear"))
+    asm.lda(imm8(HIT))
+    asm.rts()
+    label("clear")
+    asm.stz(absolute(nes_apply_line))
+    asm.lda(imm8(0))
+    asm.rts()
+
+# Sprite 0's line for the next picture, from the page that the DMA copied.
+# A sprite hidden below the picture never hits.
+def sprite0_take():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.lda(absolute(nes_s0_pending))
+    asm.beq(relative("fresh"))
+    asm.lda(absolute(nes_s0_next))
+    asm.sta(absolute(nes_s0_line))
+    label("fresh")
+    asm.lda(absolute(nes_oam))
+    asm.cmp(imm8(SPRITE_HIDDEN))
+    asm.bcs(relative("hidden"))
+    asm.clc()
+    asm.adc(imm8(HIT_LINE_AFTER_Y))
+    asm.bra(relative("keep"))
+    label("hidden")
+    asm.lda(imm8(0))
+    label("keep")
+    asm.sta(absolute(nes_s0_next))
+    asm.lda(imm8(1))
+    asm.sta(absolute(nes_s0_pending))
+    asm.rts()
+
+# The horizontal scroll, applied at the end of a line: the line of the hit
+# that the program was let go early for, if the beam is not past it, or the
+# line the beam is on. A coarse wait for the line (a full latch of the beam
+# each time), then a tight one on the H counter alone for its ninth bit, the
+# dots from 256, which is in the blank after the line's picture. The new value
+# is in X and Y, so that two writes are all that is left. A beam already past
+# the line applies at once. Keeps X and Y.
+def apply_aligned():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.phx()
+    asm.phy()
+    asm.ldx(absolute(nes_scroll_x))
+    asm.lda(absolute(nes_ppuctrl))
+    asm.and_(imm8(PPUCTRL_HORIZONTAL_HIGH))
+    asm.tay()
+    asm.lda(absolute(nes_apply_line))
+    asm.beq(relative("here"))
+    asm.cmp(absolute(nes_beam_v))
+    asm.bcs(relative("kept"))
+    label("here")
+    asm.lda(absolute(nes_beam_v))
+    label("kept")
+    asm.sta(absolute(nes_target))
+    label("coarse")
+    asm.jsr(absolute(nes_latch_beam))
+    asm.lda(absolute(nes_beam_v + 1))
+    asm.bne(relative("apply"))
+    asm.lda(absolute(nes_beam_v))
+    asm.cmp(absolute(nes_target))
+    asm.bcc(relative("coarse"))
+    asm.bne(relative("apply"))
+    label("fine")
+    asm.lda(absolute(slhv))
+    asm.lda(absolute(ophct))
+    asm.lda(absolute(ophct))
+    asm.and_(imm8(LINE_END_DOT))
+    asm.beq(relative("fine"))
+    label("apply")
+    asm.stx(absolute(bg1hofs))
+    asm.sty(absolute(bg1hofs))
+    asm.stz(absolute(nes_apply_line))
+    asm.ply()
+    asm.plx()
     asm.rts()

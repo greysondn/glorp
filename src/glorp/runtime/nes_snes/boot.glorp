@@ -24,7 +24,7 @@ IRQ_VECTOR = 4
 
 # How much of the shims' state there is, from nes_ppuctrl: all of it starts
 # 0.
-STATE_BYTES = 0x40
+STATE_BYTES = 0x50
 
 # The picture as boot leaves it: blank, mode 0, BG1's tiles at word 0 and
 # its 64 by 32 tilemap at word 0x1800. PPUCTRL picks the pattern table, at
@@ -34,6 +34,9 @@ BG1SC_TILEMAP = 0x19
 NMITIMEN_PAD = 0x01
 NMI_BIT = 0x80
 IRQ_EACH_LINE = 0x10
+
+# The beam's counters are latched by reading, which needs this bit of WRIO.
+WRIO_LATCH = 0xFF
 
 # The picture's memory: BG1's tiles for the NES's two pattern tables, at
 # word 0 and word 0x1000; its tilemap at word 0x1800, 64 by 32; the sprites'
@@ -97,6 +100,8 @@ def boot():
     # The NES powers on with its NMI off; the pad is read each frame.
     asm.lda(imm8(NMITIMEN_PAD))
     asm.sta(absolute(nmitimen))
+    asm.lda(imm8(WRIO_LATCH))
+    asm.sta(absolute(wrio))
     asm.stz(absolute(htimel))
     asm.stz(absolute(htimeh))
 

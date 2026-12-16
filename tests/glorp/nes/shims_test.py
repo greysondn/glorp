@@ -97,17 +97,20 @@ def built() -> tuple[bytes, dict[str, int]]:
 
     return ret
 
-def machine() -> Trace:
+def machine(kind:type[Trace]=Trace) -> Trace:
     """
     Make the processor as a translated program runs: emulation, the data
     bank 0x01, the image in banks 0xC0 and 0xC1, and work RAM and the
     registers it reads zeroed.
 
+    Args:
+        kind: the processor's class, which a test may make with devices
+
     Returns:
         it
     """
     image, _ = built()
-    ret:Trace = Trace(
+    ret:Trace = kind(
         CALLER,
         STACK,
         bus=w65816_trace.hirom_spot,

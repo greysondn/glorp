@@ -119,6 +119,7 @@ MEMORY:dict[int, tuple[str, str]] = {
     0x4E: ("lsr", "absolute"),
     0xCE: ("dec", "absolute"),
     0x8E: ("stx", "absolute"),
+    0x8C: ("sty", "absolute"),
     0x3E: ("rol", "absolute_x"),
 }
 """
@@ -564,14 +565,14 @@ class Trace:
 
         address &= 0xFFFFFF
 
-        if (name in ("ldx", "ldy", "stx")):
+        if (name in ("ldx", "ldy", "stx", "sty")):
             size = self._width(X)
 
         mask:int = (1 << (size * 8)) - 1
         held:int = 0
         value:int|None = None
 
-        if (name not in ("stz", "stx")):
+        if (name not in ("stz", "stx", "sty")):
             held = self.peek(address, size)
             self.seen.append(("read", self.bus(address), size, held))
 
@@ -586,6 +587,8 @@ class Trace:
                 value = 0
             case "stx":
                 value = self.x & mask
+            case "sty":
+                value = self.y & mask
             case "inc":
                 value = (held + 1) & mask
                 self._note(value, size)

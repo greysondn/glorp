@@ -234,7 +234,17 @@ functions:
   size of 0; zeros upload nothing) and starts it at `nes_spc_entry`
   (0xC02040). Their writes to the chip are the NES driver's own protocol:
   register, value, counter. The shims for the registers are written by
-  `tools/make_nes_apu.py`. Not yet: the sprite's hit in
+  `tools/make_nes_apu.py`. The sprite 0 hit (step 8): worked out from the SNES's beam, at the
+  sprite's first row (Y + 2 on the SNES), when the sprites and the
+  background are both shown, reported 3 lines early (a program's writes after
+  it take that long) and kept through the blank. Mid-picture, the control
+  and X scroll writes only wait, and the Y write applies the horizontal
+  scroll at the end of the hit's line (or of the beam's own line when no hit
+  was seen): the NES takes only X mid-picture, at the line's end. Shims keep
+  their scratch in work RAM that an NMI in the middle of one would spoil. Not
+  yet: the hit's dot and where the sprite's pixels meet the background's
+  (it is taken at the first row), the raster waits as a program's own
+  loops count them
   PPUSTATUS, reads of PPUDATA and writes to OAMDATA, 8 by 16 sprites, and
   the header's checksum. A 32 KB program has no room for the shims there, and a
   program that names its registers in the map, not by number, is not seen
