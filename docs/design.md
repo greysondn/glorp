@@ -314,6 +314,10 @@ Each level may do more than the one before:
 Only the last needs to know who calls a function. The first is what is wanted
 now.
 
+**Decided (2026-12-16, by the author):** repointing moves a function's body
+first, leaving a jump at the old entry (the chaining level), and moves
+entries themselves after that.
+
 ### Entries that may not move, and space that is free
 
 **Decided.** Two facts about a place in memory, kept apart:
@@ -1391,6 +1395,8 @@ rewriting, it assembles `snesai`'s own code (the loader stub, the sound
 drivers and what goes with them) from the intermediate form. The long-term
 plan is to translate that code of `snesai`'s into the intermediate form so
 that this can be done. It needs an SPC700 back end for the drivers.
+asar may be run on the author's machine only to make a reference build to
+test glorp's output against. Glorp itself never calls it.
 
 ### What comes from snesai
 

@@ -330,7 +330,7 @@ not in the instruction" and "Occupancy: touched, free, unknown".
 
 | Question | Suggestion |
 |---|---|
-| What is moved first? | The body, with a jump left at the old entry (the chaining level). It works with fixed entries, and an unseen reference to the entry still arrives. Move entries themselves after that |
+| What is moved first? | **Decided (2026-12-16, by the author):** the body, with a jump left at the old entry (the chaining level). It works with fixed entries, and an unseen reference to the entry still arrives. Entries themselves move after that |
 | What is at the old place? | That jump, then the stopping fill. Once an entry itself moves, only the fill, so that a miss is loud |
 | Where may it go? | Only free space of the grade the patch takes. Growing images and handing out banks are a separate, later piece |
 | How are pointers in data known? | By the map, with a new `pointer` annotation giving width and bank. A scan may report candidates and never rewrites one |
@@ -512,7 +512,6 @@ tidying translated routines (which would lose their quirks).
 
 | Decision | Recommendation | Blocks |
 |---|---|---|
-| M6 moves bodies before entries? | yes | M6's design |
 | Rename on GitHub, squash, push | rename, decide on the squash, then push | anyone else seeing this work |
 | `--isort` in the pytest config | take it out | running the tests plainly |
 
