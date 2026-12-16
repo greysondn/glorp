@@ -443,6 +443,31 @@ sound drivers can be written in the intermediate form.
   dropped is an error. A plain `if` stays what it is in portable code: a
   test at run time.
 
+### Modules and imports
+
+**Decided (2026-12-16, by the author), for M6c. Not built.** A file is a
+module, and a name of another module is reached only through an import:
+
+- `import nes.apu_tables` finds and reads that module, and its names are
+  written `nes.apu_tables.PITCH_LO`. `from nes.apu_tables import PITCH_LO`
+  names one, and `as` renames either. `import *` is an error.
+- **Relative imports** are as Python's: `from . import tables`, `from
+  ..shared import voices`. They are counted from the importing module's
+  folder, and one that goes above its source root is an error.
+- **A name of another module that is not imported is an error.** Nothing
+  reaches across.
+- **An import says what a module uses; it runs nothing.** Two modules may
+  import each other, as code refers both ways, and order does not matter.
+- **The map is a module too.** A namespace of the map (`main`) is imported
+  as a file is: `from main import first`. A namespace of the map and a
+  module of one name is an error. A name in the map with no namespace is the
+  game's own and is reached from every module with no import, as Python's
+  builtins are (the implementer's choice, to be confirmed).
+- A function of the map whose action is `replace` names its body, as no
+  body shares its full name any more.
+- A module's name comes from its path, so the parser is given it, as it is
+  given the main processor.
+
 ### Types
 
 | Type | Is | When |
