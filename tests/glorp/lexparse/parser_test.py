@@ -3,6 +3,7 @@ Tests for the glorp parser.
 """
 
 import time
+from typing import Any
 
 import pytest
 
@@ -411,3 +412,62 @@ def test_a_long_word_is_read_quickly() -> None:
     machine(f"asm.x({word}())")
 
     assert (time.monotonic() - started < 2.0)
+
+@pytest.mark.parametrize("text, module, level, names, alias", [
+    ("import nes.tables", "nes.tables", 0, None, None),
+    ("import nes.tables as tables", "nes.tables", 0, None, "tables"),
+    ("from nes.tables import PITCH", "nes.tables", 0, [("PITCH", None)],
+     None),
+    ("from . import voices", "", 1, [("voices", None)], None),
+    ("from ..shared import (a, b as c,)", "shared", 2,
+     [("a", None), ("b", "c")], None),
+])
+def test_imports_are_read(
+    text:str,
+    module:str,
+    level:int,
+    names:Any,
+    alias:Any,
+) -> None:
+    """
+    Every shape of import is read, and printed back the same.
+
+    Args:
+        text: the import
+        module: the module it names
+        level: its dots
+        names: what it takes
+        alias: what it renames the module
+    """
+    tree:Any = lexparse.Parser().parse(
+        lexparse.Lexer().tokenize(f"{text}\n\ndef f():\n    pass\n"),
+    )
+    imported:Any = tree.imports[0]
+    printed:str = lexparse.Printer().print_tree(tree)
+    again:Any = lexparse.Parser().parse(
+        lexparse.Lexer().tokenize(printed),
+    )
+
+    assert (imported.module, imported.level) == (module, level)
+    assert (imported.names, imported.alias) == (names, alias)
+    assert again.meaning() == tree.meaning()
+
+@pytest.mark.parametrize("text, message", [
+    ("import . as x", "IDENTIFIER"),
+    ("from nes import a as", "IDENTIFIER"),
+    ("import nes.tables x", "ends its line"),
+    ("def f():\n    pass\nx", "top level"),
+    ("def f():\n    a..b\n", ""),
+])
+def test_misshapen_imports_are_refused(text:str, message:str) -> None:
+    """
+    An import not shaped as one, and dots in a row but in one, are refused.
+
+    Args:
+        text: the source
+        message: some of what is said
+    """
+    with pytest.raises(ValueError, match=message):
+        lexparse.Parser().parse(
+            lexparse.Lexer().tokenize(f"{text}\n"),
+        )

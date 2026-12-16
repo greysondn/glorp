@@ -12,6 +12,7 @@ from . import (
 from .ast import (
     AST,
     ASTAssignment,
+    ASTImport,
     ASTBinaryOperation,
     ASTData,
     ASTFunctionCall,
@@ -44,6 +45,7 @@ from .token import (
 __all__ = [
     "AST",
     "ASTAssignment",
+    "ASTImport",
     "ASTBinaryOperation",
     "ASTData",
     "ASTFunctionCall",

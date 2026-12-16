@@ -1053,10 +1053,72 @@ class ASTFunctionDef(ASTNodeWithBody):
         return ret
 
 
+class ASTImport(ASTNode):
+    """
+    An import at the top of a module: of a module, or of names in one.
+    """
+
+    MEANING:tuple[str, ...] = ("module", "level", "names", "alias")
+    """
+    An import is what it names and how it renames it.
+    """
+
+    def __init__(
+        self,
+        module:str,
+        level:int=0,
+        names:Optional[list[tuple[str, str|None]]]=None,
+        alias:Optional[str]=None,
+    ) -> None:
+        """
+        Make an import.
+
+        Args:
+            module: the module's name with dots, empty for "from . import"
+            level: how many dots it starts with: 0 for an absolute import
+            names: each name taken from it and what it is renamed, or None
+                   for an import of the module itself
+            alias: what the module itself is renamed, or None
+
+        Raises:
+            ValueError: when it names nothing, or renames both ways
+        """
+        super().__init__()
+
+        if ((module == "") and (level == 0)):
+            raise ValueError("An import names a module")
+
+        if ((names is not None) and (alias is not None)):
+            raise ValueError("A from import renames each name, not the module")
+
+        if ((names is None) and (level > 0)):
+            raise ValueError(
+                "A relative import is written from . import name"
+            )
+
+        self.module:str = module
+        self.level:int = level
+        self.names:list[tuple[str, str|None]]|None = names
+        self.alias:str|None = alias
+
+
 class AST(ASTNodeWithBody):
     """
-    The root of a syntax tree: a module, which holds functions.
+    The root of a syntax tree: a module, which holds imports and functions.
     """
+
+    MEANING:tuple[str, ...] = ("imports", "body")
+    """
+    A module is what it imports and its functions, in order.
+    """
+
+    def __init__(self) -> None:
+        """
+        Make an empty module.
+        """
+        super().__init__()
+
+        self.imports:list[ASTImport] = []
 
     def add_node(self, node:ASTNode) -> None:
         """

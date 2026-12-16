@@ -11,6 +11,7 @@ from .ast import (
     ASM_ROOT,
     AST,
     ASTAssignment,
+    ASTImport,
     ASTBinaryOperation,
     ASTData,
     ASTFunctionCall,
@@ -79,13 +80,51 @@ class Printer:
         """
         ret:str = ""
         functions:list[str] = []
+        imports:str = ""
+
+        for imported in tree.imports:
+            imports += f"{self._import(imported)}\n"
 
         # Each function is a run of whole lines.
         for function in tree.body:
             functions.append(self._function(function))
 
-        # One blank line goes between them.
-        ret = "\n".join(functions)
+        # One blank line goes between them, and after the imports.
+        if ((imports != "") and (len(functions) > 0)):
+            imports += "\n"
+
+        ret = imports + "\n".join(functions)
+
+        return ret
+
+    def _import(self, node:ASTImport) -> str:
+        """
+        Print one import.
+
+        Args:
+            node: the import
+
+        Returns:
+            its line, with no line break
+        """
+        ret:str = f"import {node.module}"
+
+        if (node.alias is not None):
+            ret += f" as {node.alias}"
+
+        if (node.names is not None):
+            taken:list[str] = []
+
+            for name, alias in node.names:
+                if (alias is None):
+                    taken.append(name)
+                else:
+                    taken.append(f"{name} as {alias}")
+
+            ret = (
+                f"from {'.' * node.level}{node.module} import " +
+                ", ".join(taken)
+            )
 
         return ret
 

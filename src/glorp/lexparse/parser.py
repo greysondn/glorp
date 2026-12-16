@@ -10,6 +10,7 @@ from .ast import (
     ASM_ROOT,
     AST,
     ASTAssignment,
+    ASTImport,
     ASTBinaryOperation,
     ASTData,
     ASTFunctionCall,
@@ -141,13 +142,20 @@ class Parser:
             if (self.current_token.type == TokenType.DEF):
                 # This leaves the position just after the definition.
                 self._handle_def()
+            elif (self.current_token.type == TokenType.IMPORT):
+                self._handle_import()
+            elif (self.current_token.type == TokenType.FROM):
+                self._handle_from()
+            elif (self.current_token.type == TokenType.NEWLINE):
+                self._advance()
             elif (self.current_token.type == TokenType.EOF):
                 # We can just throw that away, reckon.
                 self._expect(TokenType.EOF)
             else:
-                # A module holds definitions and nothing else.
+                # A module holds imports and definitions, nothing else.
                 raise ValueError(
-                    "Only definitions may be at the top level, found " +
+                    "Only imports and definitions may be at the top level, " +
+                    "found " +
                     self._describe_current()
                 )
 
@@ -255,6 +263,93 @@ class Parser:
         self._expect(type_)
 
         return ret
+
+    def _handle_import(self) -> None:
+        """
+        Read an import of a module, as import a.b or import a.b as c.
+
+        Raises:
+            ValueError: when it is not shaped so
+        """
+        self._expect(TokenType.IMPORT)
+        module:str = ".".join(self._read_dotted())
+        alias:str|None = self._read_alias()
+
+        self._end_import()
+        self.ast.imports.append(ASTImport(module, alias=alias))
+
+    def _handle_from(self) -> None:
+        """
+        Read an import of names, as from a.b import c, or from . import c.
+
+        Raises:
+            ValueError: when it is not shaped so, or imports every name
+        """
+        self._expect(TokenType.FROM)
+        level:int = 0
+        module:str = ""
+
+        while (self.current_token.type == TokenType.DOT):
+            level += 1
+            self._advance()
+
+        if (self.current_token.type == TokenType.IDENTIFIER):
+            module = ".".join(self._read_dotted())
+
+        self._expect(TokenType.IMPORT)
+
+        # The lexer refuses import *, as it refuses every star.
+        taken:list[tuple[str, str|None]] = []
+        bracketed:bool = (self.current_token.type == TokenType.LPAREN)
+
+        if (bracketed):
+            self._advance()
+
+        name:str = self._take(TokenType.IDENTIFIER).value
+        taken.append((name, self._read_alias()))
+
+        while (self.current_token.type == TokenType.COMMA):
+            self._advance()
+
+            # A bracketed list may end in a comma.
+            if (self.current_token.type == TokenType.IDENTIFIER):
+                name = self._take(TokenType.IDENTIFIER).value
+                taken.append((name, self._read_alias()))
+
+        if (bracketed):
+            self._expect(TokenType.RPAREN)
+
+        self._end_import()
+        self.ast.imports.append(ASTImport(module, level, taken))
+
+    def _read_alias(self) -> str|None:
+        """
+        Read what an import renames to, if it says.
+
+        Returns:
+            the name after as, or None
+        """
+        ret:str|None = None
+
+        if (self.current_token.type == TokenType.AS):
+            self._advance()
+            ret = self._take(TokenType.IDENTIFIER).value
+
+        return ret
+
+    def _end_import(self) -> None:
+        """
+        Eat the end of an import's line.
+
+        Raises:
+            ValueError: when more follows on it
+        """
+        if (self.current_token.type == TokenType.NEWLINE):
+            self._advance()
+        elif (self.current_token.type != TokenType.EOF):
+            raise ValueError(
+                "An import ends its line, found " + self._describe_current()
+            )
 
     def _handle_def(self) -> None:
         """

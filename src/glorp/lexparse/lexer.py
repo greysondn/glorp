@@ -45,9 +45,11 @@ WHOLE_NUMBER:re.Pattern[str] = re.compile(
 Every spelling Python allows for a whole number, and no other.
 """
 
-DOT_CANNOT_PRECEDE:str = ".0123456789"
+DOT_CANNOT_PRECEDE:str = "0123456789"
 """
-Characters that would make a dot part of an ellipsis or a float.
+Characters that would make a dot part of a float. Dots may follow each
+other, as a relative import starts with them; an ellipsis is three dots
+that nothing but an import takes.
 """
 
 DEEPEST_BRACKETS:int = 100
@@ -421,7 +423,7 @@ class Lexer:
         Read a dot between names.
 
         Raises:
-            SyntaxError: when the dot would start a float or an ellipsis
+            SyntaxError: when the dot would start a float
         """
         # Stash where it was, then look past it.
         start_column:int = self.column
@@ -431,7 +433,7 @@ class Lexer:
         if (self.position < len(self.source)):
             if (self.current_symbol in DOT_CANNOT_PRECEDE):
                 raise SyntaxError(
-                    "Floats and ellipses are not supported! See: " +
+                    "Floats are not supported! See: " +
                     f"line {self.line}, column {start_column}"
                 )
 

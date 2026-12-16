@@ -360,14 +360,15 @@ def test_words_spelled_like_token_types_are_identifiers() -> None:
     for word in ("number", "string", "identifier"):
         assert (types_of(word)[0] == TokenType.IDENTIFIER)
 
-def test_dots_in_a_row_are_refused() -> None:
+def test_dots_in_a_row_are_dots() -> None:
     """
-    Checks that dots in a row are an error, as Python reads three of them
-    as one token of another meaning.
+    Checks that dots in a row are each a dot, as a relative import starts
+    with them, and that a dot before a digit, a float, is still refused.
     """
-    for source in ("a..b", "..."):
-        with pytest.raises(SyntaxError):
-            types_of(source)
+    assert types_of("...")[0:3] == [TokenType.DOT] * 3
+
+    with pytest.raises(SyntaxError, match="Floats"):
+        types_of("a.5")
 
 def test_a_bad_name_reports_its_column() -> None:
     """
