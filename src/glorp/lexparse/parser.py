@@ -29,6 +29,8 @@ from .ast import (
     ASTRegister,
     ASTReturn,
     ASTText,
+    ENV_IF_WORD,
+    INLINE_WORD,
     ASTUnaryOperation,
     ASTWhile,
     BINARY_BINDING,
@@ -149,6 +151,8 @@ class Parser:
             if (self.current_token.type == TokenType.DEF):
                 # This leaves the position just after the definition.
                 self._handle_def()
+            elif (self.current_token.type == TokenType.AT):
+                self._handle_decorated()
             elif (self.current_token.type == TokenType.IMPORT):
                 self._handle_import()
             elif (self.current_token.type == TokenType.FROM):
@@ -425,9 +429,58 @@ class Parser:
 
         self.ast.constants.append(constant)
 
-    def _handle_def(self) -> None:
+    def _handle_decorated(self) -> None:
+        """
+        Read decorators, each on its own line, then the definition they are
+        of.
+
+        Raises:
+            ValueError: when one is not @inline or @env_if(condition), is
+                        there twice, or no definition follows
+        """
+        inline:bool = False
+        env_if:ASTNode|None = None
+        line:int = self.current_token.line
+
+        while (self.current_token.type == TokenType.AT):
+            self._advance()
+            word:str = self._take(TokenType.IDENTIFIER).value
+
+            if ((word == INLINE_WORD) and (not inline)):
+                inline = True
+            elif ((word == ENV_IF_WORD) and (env_if is None)):
+                self._expect(TokenType.LPAREN)
+                env_if = self._read_expression()
+                self._expect(TokenType.RPAREN)
+            else:
+                raise ValueError(
+                    f"@{word} at line {line} is no decorator, or is there " +
+                    f"twice: they are @{INLINE_WORD} and " +
+                    f"@{ENV_IF_WORD}(condition)"
+                )
+
+            self._expect(TokenType.NEWLINE)
+            line = self.current_token.line
+
+        if (self.current_token.type != TokenType.DEF):
+            raise ValueError(
+                "A decorator is of a definition, found " +
+                self._describe_current()
+            )
+
+        self._handle_def(inline, env_if)
+
+    def _handle_def(
+        self,
+        inline:bool=False,
+        env_if:ASTNode|None=None,
+    ) -> None:
         """
         Read a function definition and add it to the tree.
+
+        Args:
+            inline: whether its decorators say it is inline
+            env_if: the condition its decorators say it is kept on, or None
 
         Raises:
             NotImplementedError: on a token the body cannot hold yet
@@ -456,8 +509,10 @@ class Parser:
                 isa=self.isas.get(name, self.main_isa),
                 parameters=parameters,
                 result=result,
+                inline=inline,
+                env_if=env_if,
             )
-        except ValueError as error:
+        except (TypeError, ValueError) as error:
             raise ValueError(
                 f"{error} (in the definition at line {name_token.line})"
             ) from error

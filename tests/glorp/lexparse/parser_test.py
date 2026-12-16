@@ -577,3 +577,36 @@ def test_misshapen_constants_are_refused(text:str, message:str) -> None:
     """
     with pytest.raises(ValueError, match=message):
         parse(text)
+
+def test_decorators_are_read_and_printed() -> None:
+    """
+    Checks that @inline and @env_if are read onto their definition and
+    print back as they were written.
+    """
+    source:str = (
+        "@inline\n"
+        "@env_if(env.debug != 0 and not env.standalone)\n"
+        "def dump(v):\n"
+        "    pass\n"
+    )
+    tree:ast.AST = parse(source)
+
+    assert (tree.body[0].inline)
+    assert (isinstance(tree.body[0].env_if, ast.ASTBinaryOperation))
+    assert (lexparse.Printer().print_tree(tree) == source)
+
+@pytest.mark.parametrize("text, message", [
+    ("@foo\ndef f():\n    pass\n", "no decorator"),
+    ("@inline\n@inline\ndef f():\n    pass\n", "twice"),
+    ("@inline\nX = 1\n", "of a definition"),
+    ("@env_if\ndef f():\n    pass\n", "LPAREN"),
+    ("@inline def f():\n    pass\n", "NEWLINE"),
+    ("@env_if(\"a\")\ndef f():\n    pass\n", "Expected a value"),
+])
+def test_misshapen_decorators_are_refused(text:str, message:str) -> None:
+    """
+    Checks that a decorator glorp has not, one there twice, or one not
+    before a definition is refused.
+    """
+    with pytest.raises(ValueError, match=message):
+        parse(text)

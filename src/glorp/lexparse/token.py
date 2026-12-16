@@ -103,6 +103,7 @@ class TokenType(Enum):
     STRING = "string"
     ASSIGN = "="
     ARROW = "->"
+    AT = "@"
     EQUAL = "=="
     NOT_EQUAL = "!="
     LESS = "<"

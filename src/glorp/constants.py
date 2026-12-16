@@ -555,7 +555,10 @@ class _Known:
                 if (not isinstance(operand, ASTNumber)):
                     _refuse_place(node.operator, operand)
 
-                ret = _typed(~operand.value, _type_of(operand))
+                ret = _typed(
+                    _unary(node.operator, operand.value),
+                    _type_of(operand),
+                )
             case ASTBinaryOperation():
                 ret = _between(
                     node.operator,
@@ -566,6 +569,35 @@ class _Known:
                 pass
 
         return ret
+
+
+def _unary(operator_:Operator, value:int) -> int:
+    """
+    Work out an operator before a number.
+
+    Args:
+        operator_: the operator
+        value: the number
+
+    Returns:
+        the result
+
+    Raises:
+        ValueError: when it is not ~ or -
+    """
+    ret:int = 0
+
+    if (operator_ == Operator.INVERT):
+        ret = ~value
+    elif (operator_ == Operator.SUBTRACT):
+        ret = -value
+    else:
+        raise ValueError(
+            f"{operator_.value} is no arithmetic of an operand: it is " +
+            "worked out with + - | ^ & << >> and ~"
+        )
+
+    return ret
 
 
 def _between(
@@ -596,6 +628,12 @@ def _between(
     for value in (left, right):
         if (isinstance(value, ASTText)):
             _refuse_text(operator_, value)
+
+    if (operator_ not in WORKED_OUT):
+        raise ValueError(
+            f"{operator_.value} is no arithmetic of an operand: it is " +
+            "worked out with + - | ^ & << >> and ~"
+        )
 
     if (both):
         if (

@@ -20,6 +20,7 @@ from glorp import (
     fields,
     free_space,
     image,
+    inline,
     jumps,
     lexparse,
     lowering,
@@ -36,7 +37,10 @@ from glorp.contract import (
     InstructionSet,
     Platform,
 )
-from glorp.lexparse.ast import ASTFunctionDef
+from glorp.lexparse.ast import (
+    ENV_ROOT,
+    ASTFunctionDef,
+)
 from glorp.portable import checker
 from glorp.loader import (
     Entry,
@@ -282,6 +286,7 @@ class Project:
         self.banks:dict[str, AddressRange] = {}
         self.segments:list[image.Segment] = []
         self.settings:dict[str, int] = dict(loader.settings)
+        self.env_read:set[str] = set()
         self.images:dict[str, str] = {}
         self.made:dict[str, bytes] = {}
         self._copies:list[Copied] = []
@@ -884,8 +889,14 @@ class Project:
                 except (NotImplementedError, SyntaxError, ValueError) as error:
                     raise ValueError(f"{path.name}: {error}") from error
 
-        # Constants are worked out once every name is written in full.
-        modules.resolve(trees, self.namespaces(), checker.OWN_WORDS)
+        # Choices and constants are worked out once every name is written
+        # in full, choices first, as an argument may be a constant.
+        modules.resolve(
+            trees,
+            self.namespaces(),
+            (*checker.OWN_WORDS, ENV_ROOT),
+        )
+        self.env_read = inline.expand(trees, self.settings)
         isa:InstructionSet = self.platform.instruction_set
         self.warnings.extend(constants.fold(trees, {isa.name: isa.places}))
 

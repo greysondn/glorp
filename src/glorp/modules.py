@@ -18,6 +18,7 @@ from glorp.lexparse.ast import (
     AST,
     ASTAssignment,
     ASTConstant,
+    ENV_ROOT,
     ASTFunctionDef,
     ASTImport,
     ASTLabelReference,
@@ -236,7 +237,7 @@ class _Bindings:
             ValueError: when it names another module's name that is not
                         imported
         """
-        own:set[str] = set()
+        own:set[str] = {ENV_ROOT}
 
         for parameter in function.parameters:
             own.add(parameter.name)
@@ -254,7 +255,7 @@ class _Bindings:
             ValueError: when it names another module's name that is not
                         imported
         """
-        _walk(constant.value, set(), self._full)
+        _walk(constant.value, {ENV_ROOT}, self._full)
 
     def _full(self, name:str) -> str:
         """

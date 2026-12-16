@@ -347,7 +347,8 @@ class Patcher:
             given: bytes for this build by name, for writes, or None
 
         Raises:
-            ValueError: when the two disagree about what is where
+            ValueError: when the two disagree about what is where, or a
+                        setting an env_if read is given another value
         """
         self._project:Project = project
         self._isa:InstructionSet = project.platform.instruction_set
@@ -355,6 +356,15 @@ class Patcher:
 
         if (settings is not None):
             self._settings.update(settings)
+
+        # A choice of env_if was made when the project was read.
+        for name in sorted(project.env_read):
+            if (self._settings.get(name) != project.settings.get(name)):
+                raise ValueError(
+                    f"The setting {name} is read by an env_if, which was " +
+                    "worked out when the project was read: set it in the " +
+                    "project's settings, not for one build"
+                )
 
         self._given:dict[str, bytes] = {}
 

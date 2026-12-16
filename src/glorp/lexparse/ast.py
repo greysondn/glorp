@@ -51,6 +51,23 @@ REGISTER_ROOT:str = "reg"
 The word registers are written under.
 """
 
+ENV_ROOT:str = "env"
+"""
+What a setting of the build's execution environment is named under, as
+env.debug: the project's settings, with the values a build is given.
+"""
+
+INLINE_WORD:str = "inline"
+"""
+The decorator of a function laid out where it is called.
+"""
+
+ENV_IF_WORD:str = "env_if"
+"""
+The decorator of a function kept only when a condition on the environment
+holds.
+"""
+
 LABEL_WORD:str = "label"
 """
 The word a label is written with.
@@ -1009,11 +1026,13 @@ class ASTFunctionDef(ASTNodeWithBody):
         "parameters",
         "result",
         "isa",
+        "inline",
+        "env_if",
         "body",
     )
     """
     A function is its full name, its signature as written, its processor
-    if tied to one, and its body.
+    if tied to one, its decorators, and its body.
     """
 
     def __init__(
@@ -1023,6 +1042,8 @@ class ASTFunctionDef(ASTNodeWithBody):
         isa:Optional[str]=None,
         parameters:Optional[list[ASTParameter]]=None,
         result:Optional[str]=None,
+        inline:bool=False,
+        env_if:Optional[ASTNode]=None,
     ) -> None:
         """
         Make a definition with an empty body.
@@ -1033,8 +1054,12 @@ class ASTFunctionDef(ASTNodeWithBody):
             isa: the instruction set its entry gives it, or None for none
             parameters: its parameters, in order
             result: the type of what it gives back, where the text says it
+            inline: whether it is laid out where it is called
+            env_if: the condition on the environment it is kept on, or None
+                    to keep it always
 
         Raises:
+            TypeError: when the condition is no expression
             ValueError: when the name would not lex as a name, a parameter
                         is there twice, or the result is no type
         """
@@ -1058,11 +1083,16 @@ class ASTFunctionDef(ASTNodeWithBody):
         if (result is not None):
             _check_type(result)
 
+        if (env_if is not None):
+            _check_expression(env_if)
+
         self.name:str = name
         self.namespace:str = namespace
         self.entry_isa:str|None = isa
         self.parameters:list[ASTParameter] = given
         self.result:str|None = result
+        self.inline:bool = inline
+        self.env_if:ASTNode|None = env_if
 
     def add_node(self, node:ASTNode) -> None:
         """

@@ -39,6 +39,8 @@ from .ast import (
     Part,
     REGISTER_ROOT,
     SOURCE_WORD,
+    ENV_IF_WORD,
+    INLINE_WORD,
     SPELLING,
     TRUTHS,
     UNARY_BINDING,
@@ -189,6 +191,16 @@ class Printer:
             its lines, each with its line break
         """
         lines:list[str] = self._comments(function, "")
+
+        # Decorators come before the def, inline first.
+        if (function.inline):
+            lines.append(f"@{INLINE_WORD}")
+
+        if (function.env_if is not None):
+            lines.append(
+                f"@{ENV_IF_WORD}({self._expression(function.env_if)})"
+            )
+
         lines.append(f"def {function.name}{self._signature(function)}:")
         lines.extend(self._block(function.body, INDENT))
 
