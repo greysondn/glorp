@@ -1762,6 +1762,12 @@ has a jump through a register, until there is an annotation to give the
 targets. A *call* through a register is let through, as it comes back to
 wherever it was made from. Its target is not followed.
 
+A body that replaces code in place and jumps through a register has to keep
+its targets where they were, or say them with a `jump_table` it owns. A
+function wholly in a made image is let through: made bytes are no one's
+code, so nothing of the game's could land in them, and the body's own
+tables point where its own labels are.
+
 **Report loudly.** Either way the report names the address and shows the
 partial trace it managed, so the annotation can often be written from the
 report alone. A silent gap in the graph is worse than a failure.

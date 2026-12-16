@@ -1,0 +1,97 @@
+# snesai's NES sound driver (asm/nes/apu_driver.asm), as a glorp project:
+# sound RAM made from nothing, with the driver at 0x0200, its small tables
+# at 0x0E00, the pitch tables at 0x1000 and the samples at 0x2000, as asar
+# lays it out. tests/glorp/examples/snesai_test.py checks the bytes against
+# asar's build of snesai's source.
+meta:
+    game: snesai NES sound
+    platform: snes_apu
+    versions:
+        built: {files: {}}
+    images:
+        -   name: ram
+            made: {size: 0x10000, fill: 0, layout: ram}
+    regions:
+        ram:
+            free:
+                # Room for the driver to grow, up to the small tables.
+                -   {start: 0x06F8, end: 0x0E00, bank: ram, grade: certain,
+                     evidence: nothing is there until the tables}
+variables:
+    # The zero page.
+    -   {name: mixer_scale, address: 0x0D, bank: ram, length: 1}
+    -   {name: dirty, address: 0x0E, bank: ram, length: 1}
+    -   {name: noise_mode, address: 0x0F, bank: ram, length: 1}
+    -   {name: tick, address: 0x10, bank: ram, length: 1}
+    -   {name: step, address: 0x11, bank: ram, length: 1}
+    -   {name: five_step, address: 0x12, bank: ram, length: 1}
+    -   {name: last_counter, address: 0x13, bank: ram, length: 1}
+    -   {name: voice_base, address: 0x14, bank: ram, length: 1}
+    -   {name: pitch_low_now, address: 0x15, bank: ram, length: 1}
+    -   {name: pitch_high_now, address: 0x16, bank: ram, length: 1}
+    -   {name: threshold, address: 0x17, bank: ram, length: 1}
+    -   {name: pointer, address: 0x18, bank: ram, length: 2}
+    -   {name: target, address: 0x1A, bank: ram, length: 2}
+    -   {name: delta_low, address: 0x1C, bank: ram, length: 1}
+    -   {name: delta_high, address: 0x1D, bank: ram, length: 1}
+    -   {name: sweep_mutes, address: 0x1E, bank: ram, length: 1}
+    -   {name: scratch, address: 0x1F, bank: ram, length: 1}
+    # The channels' structures.
+    -   {name: pulse1, address: 0x20, bank: ram, length: 12}
+    -   {name: pulse2, address: 0x2C, bank: ram, length: 12}
+    -   {name: triangle_channel, address: 0x38, bank: ram, length: 12}
+    -   {name: noise_channel, address: 0x44, bank: ram, length: 12}
+    # Where a debug build copies the DSP's registers.
+    -   {name: dsp_copy, address: 0x80, bank: ram, length: 0x44}
+    # The chip's registers.
+    -   {name: control, address: 0xF1, bank: ram, length: 1}
+    -   {name: dsp_address, address: 0xF2, bank: ram, length: 1}
+    -   {name: dsp_data, address: 0xF3, bank: ram, length: 1}
+    -   {name: port0, address: 0xF4, bank: ram, length: 1}
+    -   {name: port1, address: 0xF5, bank: ram, length: 1}
+    -   {name: port2, address: 0xF6, bank: ram, length: 1}
+    -   {name: timer0, address: 0xFA, bank: ram, length: 1}
+    -   {name: counter0, address: 0xFD, bank: ram, length: 1}
+functions:
+    -   {name: driver, address: 0x0200, bank: ram, length: 0x04F8,
+        action: {type: replace, body: driver::driver}}
+    -   {name: thresholds, address: 0x0E00, bank: ram, length: 8,
+        action: {type: replace, body: tables::thresholds}}
+    -   {name: length_table, address: 0x0E08, bank: ram, length: 32,
+        action: {type: replace, body: tables::length_table}}
+    -   {name: volume_pulse, address: 0x0E28, bank: ram, length: 16,
+        action: {type: replace, body: tables::volume_pulse}}
+    -   {name: volume_noise, address: 0x0E38, bank: ram, length: 16,
+        action: {type: replace, body: tables::volume_noise}}
+    -   {name: triangle_volume, address: 0x0E48, bank: ram, length: 1,
+        action: {type: replace, body: tables::triangle_volume}}
+    -   {name: mixer_scales, address: 0x0E49, bank: ram, length: 32,
+        action: {type: replace, body: tables::mixer_scales}}
+    -   {name: noise_rate, address: 0x0E69, bank: ram, length: 16,
+        action: {type: replace, body: tables::noise_rate}}
+    -   {name: noise_pitch_low, address: 0x0E79, bank: ram, length: 16,
+        action: {type: replace, body: tables::noise_pitch_low}}
+    -   {name: noise_pitch_high, address: 0x0E89, bank: ram, length: 16,
+        action: {type: replace, body: tables::noise_pitch_high}}
+    -   {name: pitch_low, address: 0x1000, bank: ram, length: 2048,
+        action: {type: replace, body: tables::pitch_low}}
+    -   {name: pitch_high, address: 0x1800, bank: ram, length: 2048,
+        action: {type: replace, body: tables::pitch_high}}
+    -   {name: pulse_wave0, address: 0x2000, bank: ram, length: 18,
+        action: {type: replace, body: tables::pulse_wave0}}
+    -   {name: pulse_wave1, address: 0x2012, bank: ram, length: 18,
+        action: {type: replace, body: tables::pulse_wave1}}
+    -   {name: pulse_wave2, address: 0x2024, bank: ram, length: 18,
+        action: {type: replace, body: tables::pulse_wave2}}
+    -   {name: pulse_wave3, address: 0x2036, bank: ram, length: 18,
+        action: {type: replace, body: tables::pulse_wave3}}
+    -   {name: triangle, address: 0x2048, bank: ram, length: 18,
+        action: {type: replace, body: tables::triangle}}
+    -   {name: noise_short, address: 0x205A, bank: ram, length: 837,
+        action: {type: replace, body: tables::noise_short}}
+bodies:
+    -   file: driver.glorp
+    -   file: tables.glorp
+settings:
+    # 1 builds a copy of the DSP registers into dsp_copy, for finding bugs.
+    debug: 0
