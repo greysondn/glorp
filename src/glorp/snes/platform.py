@@ -52,6 +52,12 @@ REGISTERS_START:int = 0x2000
 Where work RAM's mirror ends and registers start, in a system bank.
 """
 
+CARTRIDGE_LOW_START:int = 0x6000
+"""
+Where the registers end in a system bank, and what is there is the
+cartridge's own, such as HiROM's saved RAM at 0x20 to 0x3F, not a mirror.
+"""
+
 SAVED_BANKS:tuple[int, int] = (0x70, 0x7E)
 """
 The first bank of cartridge RAM and one past the last, under the fast bit.
@@ -164,8 +170,11 @@ class Platform:
             ret = number | (memory.FAST_BANK_BIT << 16)
         elif ((is_system) and (inside < REGISTERS_START)):
             ret = (WORK_RAM_BANK << 16) | inside
-        elif (is_system):
+        elif ((is_system) and (inside < CARTRIDGE_LOW_START)):
             ret = inside
+        elif (is_system):
+            # Each bank's own, but the fast bit names the same bank.
+            ret = (low_bank << 16) | inside
         elif ((low_bank >= SAVED_BANKS[0]) and (low_bank < SAVED_BANKS[1])):
             ret = (low_bank << 16) | inside
         else:

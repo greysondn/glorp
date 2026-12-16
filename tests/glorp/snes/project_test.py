@@ -613,6 +613,8 @@ def test_hirom_shows_whole_banks() -> None:
     (0x000010, 0x7E0010),
     (0x812100, 0x002100),
     (0x7E8000, 0x7E8000),
+    (0x306000, 0x306000),
+    (0xB07FFF, 0x307FFF),
 ])
 def test_hirom_mirrors_are_one_place(number:int, place:int) -> None:
     """
@@ -674,6 +676,9 @@ def test_layouts_not_built_are_refused() -> None:
     (0x812100, 0x002100),
     (0x7F8000, 0x7F8000),
     (0xF00123, 0x700123),
+    (0x005FFF, 0x005FFF),
+    (0x206000, 0x206000),
+    (0xA06000, 0x206000),
 ])
 def test_mirrors_are_one_place(number:int, place:int) -> None:
     """
