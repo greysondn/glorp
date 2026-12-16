@@ -37,6 +37,7 @@ from .ast import (
     COMPARISONS,
     DATA_WORD,
     LABEL_WORD,
+    MIRROR_WORD,
     ORIGIN,
     Operator,
     Part,
@@ -636,6 +637,10 @@ class Printer:
                 sign = "-"
 
             ret = f"{ret} {sign} {self._number(node, abs(node.addend))}"
+
+        # The sum is seen through the bank, and the part is of that.
+        if (node.mirror is not None):
+            ret = f"{MIRROR_WORD}({ret}, {node.mirror:#04x})"
 
         # The part is of the sum, so it goes round both.
         if (node.part != Part.ALL):

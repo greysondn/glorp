@@ -556,6 +556,22 @@ class InstructionSet:
             "Cycles are not built for the SPC700 yet"
         )
 
+    def mirrored(self, address:Address, bank:int) -> Address:
+        """
+        Refuse a bank to see a place through: the SPC700 has none.
+
+        Args:
+            address: the place
+            bank: the bank
+
+        Raises:
+            ValueError: always
+        """
+        raise ValueError(
+            f"{address} cannot be seen through bank {bank:#04x}: the " +
+            "SPC700 has no banks"
+        )
+
     def part_of(self, value:int, part:Part, width:int) -> int:
         """
         Take part of an address, as the SPC700's operands mean it, for data of

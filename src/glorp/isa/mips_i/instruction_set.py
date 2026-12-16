@@ -422,6 +422,22 @@ class InstructionSet:
             "Cycles are not built for MIPS I yet"
         )
 
+    def mirrored(self, address:Address, bank:int) -> Address:
+        """
+        Refuse a bank to see a place through: the MIPS I has none.
+
+        Args:
+            address: the place
+            bank: the bank
+
+        Raises:
+            ValueError: always
+        """
+        raise ValueError(
+            f"{address} cannot be seen through bank {bank:#04x}: the " +
+            "MIPS I has no banks"
+        )
+
     def part_of(self, value:int, part:Part, width:int) -> int:
         """
         Take part of an address, as MIPS I's operands mean it, for data of

@@ -723,6 +723,10 @@ class Layout:
 
         ret:Address = base.plus(reference.addend)
 
+        # The same place, seen through the bank said, if the machine has it.
+        if (reference.mirror is not None):
+            ret = placement.instruction_set.mirrored(ret, reference.mirror)
+
         return ret
 
     def _named(self, name:str) -> Address|None:

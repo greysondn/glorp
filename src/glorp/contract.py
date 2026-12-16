@@ -399,6 +399,24 @@ class InstructionSet(Reader, Protocol):
         """
         ...
 
+    def mirrored(self, address:Address, bank:int) -> Address:
+        """
+        Give the same place seen through another bank, as an operand
+        writes it.
+
+        Args:
+            address: the place
+            bank: the bank to see it through
+
+        Returns:
+            the address through that bank, which names the same place
+
+        Raises:
+            ValueError: when that bank does not show the place, or the
+                        processor has no banks
+        """
+        ...
+
 
 class Transport(Protocol):
     """

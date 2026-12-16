@@ -263,6 +263,39 @@ def test_every_part() -> None:
 
             assert (result.operands[0].meaning() == expected.meaning())
 
+def test_a_mirror_is_the_reference_seen_through_a_bank() -> None:
+    """
+    Checks mirror(name + addend, bank), alone and inside a part.
+    """
+    result:list[ast.ASTNode] = machine(
+        "asm.sta(long(mirror(game.pointer + 2, 0x00)))\n" +
+        "asm.lda(imm8(bank(mirror(game.pointer, 0x80))))"
+    )
+
+    assert (result[0].operands[0].values[0].meaning() == ast.ASTReference(
+        "game.pointer", 2, mirror=0,
+    ).meaning())
+    assert (result[1].operands[0].values[0].meaning() == ast.ASTReference(
+        "game.pointer", 0, ast.Part.BANK, 0x80,
+    ).meaning())
+
+@pytest.mark.parametrize("written", [
+    "mirror(game.pointer)",
+    "mirror(0x10, 0x00)",
+    "mirror(low(game.pointer), 0x00)",
+    "mirror(mirror(game.pointer, 0x00), 0x80)",
+    "mirror(\"here\", 0x00)",
+])
+def test_a_misshapen_mirror_is_refused(written:str) -> None:
+    """
+    Checks that a mirror is of one name and a bank, with no part inside.
+
+    Args:
+        written: the operand
+    """
+    with pytest.raises(ValueError, match="mirror"):
+        machine(f"asm.sta(long({written}))")
+
 def test_a_width_is_read_off_the_kind() -> None:
     """
     Checks that "imm16" is the kind "imm", 16 bits wide.

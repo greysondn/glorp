@@ -105,6 +105,12 @@ PART_BY_WORD:dict[str, Part] = {part.value: part for part in Part}
 Every part, by the word it is written with.
 """
 
+MIRROR_WORD:str = "mirror"
+"""
+The word for the same place seen through another bank, as
+mirror(name, 0x00).
+"""
+
 INTEGER_TYPES:tuple[str, ...] = ("u8", "s8", "u16", "s16", "u32", "s32")
 """
 The portable level's types: signed or not, and how many bits.
@@ -372,9 +378,10 @@ class ASTReference(ASTNode):
     A use of something by name.
     """
 
-    MEANING:tuple[str, ...] = ("name", "addend", "part")
+    MEANING:tuple[str, ...] = ("name", "addend", "part", "mirror")
     """
-    A reference is the name as written, how far past it, and which part.
+    A reference is the name as written, how far past it, which part, and
+    the bank it is seen through when not its own.
     """
 
     def __init__(
@@ -382,6 +389,7 @@ class ASTReference(ASTNode):
         name:str,
         addend:int=0,
         part:Part=Part.ALL,
+        mirror:int|None=None,
     ) -> None:
         """
         Make a reference.
@@ -390,6 +398,8 @@ class ASTReference(ASTNode):
             name: the name as source writes it, such as "game.counter"
             addend: how far past the name, taken before the part is
             part: which part of the sum is meant
+            mirror: the bank the sum is seen through, which the machine
+                    has to show the same place in, or None for its own
 
         Raises:
             ValueError: when the name could not be written
@@ -402,6 +412,7 @@ class ASTReference(ASTNode):
         self.name:str = name
         self.addend:int = addend
         self.part:Part = part
+        self.mirror:int|None = mirror
 
     def _check(self, name:str) -> None:
         """

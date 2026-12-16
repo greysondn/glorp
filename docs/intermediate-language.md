@@ -87,7 +87,7 @@ Both levels:
 |---|---|
 | module | functions |
 | function | namespace, name, arguments, result, isa if machine-specific, body |
-| reference | the name as written, an addend, which part (all, low, high, carried high, bank) |
+| reference | the name as written, an addend, which part (all, low, high, carried high, bank), and a bank it is seen through, if not its own |
 | call | a reference and arguments |
 
 Portable level:
@@ -219,6 +219,12 @@ leads to, branches included, knows its facts. (Built.)
 - **An addend** is one number after the name: `game.table + 4`,
   `"wait" - 2`. Part words go round that and nothing else:
   `low(game.table + 4)`. They are never operand kinds.
+- **A mirror** is the same place seen through another bank:
+  `long(mirror(mailbox.pointer, 0x00))` writes `$7E1E30` as `$001E30`, as
+  asar's `sta.l $001E30` does. It is of one name and its addend, a part
+  goes round it, and the machine refuses a bank that does not show that
+  place. A processor with no banks refuses it. (Decided 2026-12-16; the
+  author left the spelling to the implementer. Built for the 65816.)
 - **A string** where a value is wanted is one of the function's own labels,
   except in a constant and in data of a text format, where it is text.
 - **A statement** that is not an instruction, `label` or `data` is a call.

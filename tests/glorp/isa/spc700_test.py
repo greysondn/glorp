@@ -306,3 +306,12 @@ def test_jumps_say_their_targets() -> None:
         (0x205, 0xFF20),
         (0x20A, 0x20E),
     ]
+
+def test_no_bank_is_mirrored() -> None:
+    """
+    Checks that a bank to see a place through is refused: there are none.
+    """
+    place:Any = glorp.address.Address("apu", None, 0x200)
+
+    with pytest.raises(ValueError, match="no banks"):
+        make_isa().mirrored(place, 0)

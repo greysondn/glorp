@@ -531,6 +531,39 @@ class InstructionSet:
 
         return ret
 
+    def mirrored(self, address:Address, bank:int) -> Address:
+        """
+        Give the same place through another bank, as a long operand
+        writes it: low work RAM and the registers through bank 0, say.
+
+        Args:
+            address: the place
+            bank: the bank to see it through
+
+        Returns:
+            the address through that bank
+
+        Raises:
+            ValueError: when that bank does not show the place
+        """
+        if ((bank < 0) or (bank > 0xFF)):
+            raise ValueError(f"{bank:#x} is no bank: a bank is one byte")
+
+        number:int = (bank << 16) | (address.offset & operand.IN_BANK)
+
+        if (
+            self._place(number, address.bank) !=
+            self._place(address.offset, address.bank)
+        ):
+            raise ValueError(
+                f"{address} is not seen through bank {bank:#04x}: " +
+                f"{number:06X} is another place"
+            )
+
+        ret:Address = Address(address.space, address.bank, number)
+
+        return ret
+
     def part_of(self, value:int, part:Part, width:int) -> int:
         """
         Take part of an address, as the 65816's operands mean it, for data of
