@@ -565,7 +565,7 @@ def test_constants_are_read_and_printed() -> None:
     ("tick = 1\n", "upper case"),
     ("TICK:u9 = 1\n", "no type"),
     ("TICK = low(A)\n", "part"),
-    ("TICK = \"loop\"\n", "label"),
+    ("TICK = \"loop\" + 1\n", "no arithmetic on text"),
     ("TICK = reg.a\n", "worked out of"),
     ("TICK = 1 2\n", "ends its line"),
     ("TICK =\n", "line 1"),

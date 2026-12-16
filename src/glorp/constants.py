@@ -31,8 +31,11 @@ from glorp.lexparse.ast import (
     ASTOperand,
     ASTReference,
     ASTReturn,
+    ASTText,
     ASTUnaryOperation,
     ASTWhile,
+    BOOL_TYPE,
+    TEXT_FORMATS,
     Operator,
     Part,
 )
@@ -49,6 +52,21 @@ WORKED_OUT:dict[Operator, Callable[[int, int], int]] = {
 }
 """
 How each operator of arithmetic in an operand is worked out.
+"""
+
+BYTE_TYPE:str = "u8"
+"""
+The type of one byte: what a bool or a char is where it is used.
+"""
+
+STR_TYPE:str = "str"
+"""
+The type of text of any length, and of text a constant does not type.
+"""
+
+CHAR_TYPE:str = "char"
+"""
+The type of text of one character, which is its byte where a number goes.
 """
 
 WIDEST_SHIFT:int = 64
@@ -212,7 +230,7 @@ class _Known:
                         what is no constant, or does not fit its type
         """
         self._defined:dict[str, ASTConstant] = {}
-        self._values:dict[str, ASTNumber] = {}
+        self._values:dict[str, ASTNumber|ASTText] = {}
         self._places:Mapping[str, Mapping[str, tuple[int, ...]]] = places
         self.function:str = ""
         self.warnings:list[str] = []
@@ -276,7 +294,7 @@ class _Known:
                 "of them has a value"
             )
 
-    def _work_out(self, name:str) -> ASTNumber:
+    def _work_out(self, name:str) -> ASTNumber|ASTText:
         """
         Work out one constant, whose names are all worked out.
 
@@ -284,26 +302,20 @@ class _Known:
             name: its full name
 
         Returns:
-            its number, with its type
+            its number or text, with its type
 
         Raises:
             ValueError: when it does not fit its type
         """
         constant:ASTConstant = self._defined[name]
         worked:ASTNode = self._arithmetic(constant.value)
+        ret:ASTNumber|ASTText|None = None
 
-        # Every name in it is a constant, so it is a number.
-        value:int = worked.value
-
-        if (
-            (constant.type is not None) and
-            (not integers.fits(value, constant.type))
-        ):
-            raise ValueError(
-                f"{name} is {value}, which is no {constant.type}"
-            )
-
-        ret:ASTNumber = _typed(value, constant.type)
+        # Every name in it is a constant, so it is a number or text.
+        if (isinstance(worked, ASTText)):
+            ret = _text_of(name, worked.text, constant.type)
+        else:
+            ret = _number_of(name, worked.value, constant.type)
 
         return ret
 
@@ -328,7 +340,8 @@ class _Known:
                     ]
                 case ASTData():
                     statement.values = [
-                        self._arithmetic(value) for value in statement.values
+                        self._datum(value, statement.format)
+                        for value in statement.values
                     ]
                 case ASTAssignment():
                     self._refuse_target(statement.target)
@@ -378,7 +391,7 @@ class _Known:
         Raises:
             ValueError: when arithmetic is on a place
         """
-        ret:ASTNode = self._arithmetic(node)
+        ret:ASTNode = _as_number(self._arithmetic(node))
 
         # An operand's kind says which of its values are places.
         if (isinstance(node, ASTOperand)):
@@ -389,13 +402,35 @@ class _Known:
             worked:list[ASTNode] = []
 
             for index, value in enumerate(node.values):
-                worked.append(self._arithmetic(value))
+                worked.append(_as_number(self._arithmetic(value)))
 
                 if (index in taken):
                     self._warn_of_place(node.kind, value, worked[-1])
 
             node.values = worked
             ret = node
+
+        return ret
+
+    def _datum(self, node:ASTNode, format_:str) -> ASTNode:
+        """
+        Put constants into one value of data, and work out its arithmetic.
+
+        Args:
+            node: the value
+            format_: the data's format
+
+        Returns:
+            the value, worked out: text stays text in a format of text
+
+        Raises:
+            ValueError: when it is text where text cannot go, or arithmetic
+                        is on a place
+        """
+        ret:ASTNode = self._arithmetic(node)
+
+        if (format_ not in TEXT_FORMATS):
+            ret = _as_number(ret)
 
         return ret
 
@@ -442,7 +477,7 @@ class _Known:
 
         match node:
             case ASTReference() if (node.name in self._defined):
-                ret = self._constant(node)
+                ret = _as_number(self._constant(node))
             case ASTUnaryOperation():
                 node.operand = self._portable(node.operand)
             case ASTBinaryOperation():
@@ -458,18 +493,19 @@ class _Known:
 
         return ret
 
-    def _constant(self, node:ASTReference) -> ASTNumber:
+    def _constant(self, node:ASTReference) -> ASTNumber|ASTText:
         """
-        Make the number a reference to a constant stands for.
+        Make the number or text a reference to a constant stands for.
 
         Args:
             node: the reference
 
         Returns:
-            the number, with the constant's type
+            a new node of it, with the constant's type
 
         Raises:
-            ValueError: when it is of a part of the constant
+            ValueError: when it is of a part of the constant, or has an
+                        addend and is text
         """
         if (node.part != Part.ALL):
             raise ValueError(
@@ -477,8 +513,17 @@ class _Known:
                 "is a number with no parts: work it out with & and >>"
             )
 
-        found:ASTNumber = self._values[node.name]
-        ret:ASTNumber = _typed(found.value + node.addend, _type_of(found))
+        found:ASTNumber|ASTText = self._values[node.name]
+        ret:ASTNumber|ASTText|None = None
+
+        if (isinstance(found, ASTText)):
+            if (node.addend != 0):
+                _refuse_text(Operator.ADD, found)
+
+            ret = ASTText(found.text)
+            ret.annotations[CONSTANT_TYPE] = found.annotations[CONSTANT_TYPE]
+        else:
+            ret = _typed(found.value + node.addend, _type_of(found))
 
         return ret
 
@@ -503,6 +548,9 @@ class _Known:
                 ret = self._constant(node)
             case ASTUnaryOperation():
                 operand:ASTNode = self._arithmetic(node.operand)
+
+                if (isinstance(operand, ASTText)):
+                    _refuse_text(node.operator, operand)
 
                 if (not isinstance(operand, ASTNumber)):
                     _refuse_place(node.operator, operand)
@@ -544,6 +592,10 @@ def _between(
     both:bool = (
         (isinstance(left, ASTNumber)) and (isinstance(right, ASTNumber))
     )
+
+    for value in (left, right):
+        if (isinstance(value, ASTText)):
+            _refuse_text(operator_, value)
 
     if (both):
         if (
@@ -614,6 +666,123 @@ def _moved(place:ASTNode, distance:int, operator_:Operator) -> ASTReference:
     )
 
     return ret
+
+
+def _text_of(name:str, text:str, type_:str|None) -> ASTText:
+    """
+    Make a constant's text, checked against its type.
+
+    Args:
+        name: the constant's full name, for the message
+        text: its text
+        type_: the type it says, or None for str
+
+    Returns:
+        the text, noting its type
+
+    Raises:
+        ValueError: when the type is a number's, or a char is not one
+                    character
+    """
+    kept:str = STR_TYPE
+
+    if (type_ is not None):
+        kept = type_
+
+    if (kept not in (STR_TYPE, CHAR_TYPE)):
+        raise ValueError(f"{name} is text, which is no {kept}")
+
+    if ((kept == CHAR_TYPE) and (len(text) != 1)):
+        raise ValueError(
+            f"{name} is a char, so it is one character, not {len(text)}"
+        )
+
+    ret:ASTText = ASTText(text)
+    ret.annotations[CONSTANT_TYPE] = kept
+
+    return ret
+
+
+def _number_of(name:str, value:int, type_:str|None) -> ASTNumber:
+    """
+    Make a constant's number, checked against its type.
+
+    Args:
+        name: the constant's full name, for the message
+        value: its number
+        type_: the type it says, or None for none
+
+    Returns:
+        the number, noting its type: a bool is one byte
+
+    Raises:
+        ValueError: when the type is text's, or the number does not fit
+    """
+    kept:str|None = type_
+
+    if (type_ in (STR_TYPE, CHAR_TYPE)):
+        raise ValueError(f"{name} is a number, which is no {type_}")
+
+    if (type_ == BOOL_TYPE):
+        kept = BYTE_TYPE
+
+        if (value not in (0, 1)):
+            raise ValueError(f"{name} is {value}, which is no bool")
+
+    if ((kept is not None) and (not integers.fits(value, kept))):
+        raise ValueError(f"{name} is {value}, which is no {kept}")
+
+    ret:ASTNumber = _typed(value, kept)
+
+    return ret
+
+
+def _as_number(node:ASTNode) -> ASTNode:
+    """
+    Make a char a number where a number goes, and refuse other text.
+
+    Args:
+        node: a value, worked out
+
+    Returns:
+        it, or a char's byte, which is a u8
+
+    Raises:
+        ValueError: when it is text of more than one character, or a char
+                    that is not ASCII
+    """
+    ret:ASTNode = node
+
+    if (isinstance(node, ASTText)):
+        if (node.annotations.get(CONSTANT_TYPE) != CHAR_TYPE):
+            raise ValueError(
+                f"\"{node.text}\" is text, which goes in data of a text " +
+                f"format ({', '.join(TEXT_FORMATS)}), not where a number goes"
+            )
+
+        if (ord(node.text) >= 0x80):
+            raise ValueError(f"\"{node.text}\" is no ASCII character")
+
+        ret = _typed(ord(node.text), BYTE_TYPE)
+
+    return ret
+
+
+def _refuse_text(operator_:Operator, value:ASTText) -> None:
+    """
+    Refuse arithmetic on text.
+
+    Args:
+        operator_: the operator
+        value: the text
+
+    Raises:
+        ValueError: always
+    """
+    raise ValueError(
+        f"{operator_.value} is on \"{value.text}\", which is text: there " +
+        "is no arithmetic on text"
+    )
 
 
 def _refuse_place(operator_:Operator, value:ASTNode) -> None:

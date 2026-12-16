@@ -28,6 +28,7 @@ from .ast import (
     ASTReference,
     ASTRegister,
     ASTReturn,
+    ASTText,
     ASTUnaryOperation,
     ASTWhile,
     BINARY_BINDING,
@@ -40,6 +41,8 @@ from .ast import (
     Operator,
     PART_BY_WORD,
     Part,
+    TEXT_FORMATS,
+    TRUTHS,
     REGISTER_ROOT,
     SOURCE_WORD,
     SPELLING,
@@ -98,6 +101,7 @@ class Parser:
         self.isas:dict[str, str] = {}
         self._depth:int = 0
         self._blocks:int = 0
+        self._strings_are_text:bool = False
 
     def parse(
         self,
@@ -191,6 +195,7 @@ class Parser:
         self.isas = {}
         self._depth = 0
         self._blocks = 0
+        self._strings_are_text = False
 
     def _advance(self) -> None:
         """
@@ -396,12 +401,15 @@ class Parser:
                 self._advance()
                 type_ = self._take(TokenType.IDENTIFIER).value
 
+            # A label means nothing in a constant, so a string is text.
             self._expect(TokenType.ASSIGN)
+            self._strings_are_text = True
             constant:ASTConstant = ASTConstant(
                 name,
                 self._read_worked_out(),
                 type_,
             )
+            self._strings_are_text = False
 
             if (self.current_token.type == TokenType.NEWLINE):
                 self._advance()
@@ -813,8 +821,11 @@ class Parser:
         length:int = self._read_number().value
         self._expect(TokenType.COMMA)
 
-        # What follows is written values, or the one range.
+        # What follows is written values, or the one range. In a format of
+        # text, a string is text, not a label.
+        self._strings_are_text = (format_ in TEXT_FORMATS)
         values:list[ASTNode] = self._read_to_close()
+        self._strings_are_text = False
         source:tuple[int, int]|None = None
 
         if ((len(values) == 1) and (isinstance(values[0], ASTOperand))):
@@ -1015,6 +1026,8 @@ class Parser:
         match self.current_token.type:
             case TokenType.NUMBER:
                 ret = self._read_number()
+            case TokenType.TRUE | TokenType.FALSE:
+                ret = self._read_truth()
             case TokenType.LPAREN:
                 self._advance()
                 ret = self._read_expression()
@@ -1214,6 +1227,10 @@ class Parser:
         match self.current_token.type:
             case TokenType.NUMBER | TokenType.MINUS:
                 ret = self._read_number()
+            case TokenType.TRUE | TokenType.FALSE:
+                ret = self._read_truth()
+            case TokenType.STRING if (self._strings_are_text):
+                ret = ASTText(self._read_text())
             case TokenType.STRING:
                 ret = ASTLabelReference(self._read_text())
             case TokenType.IDENTIFIER:
@@ -1318,6 +1335,21 @@ class Parser:
         # It is the same reference, with the part said.
         ret:ASTReference = values[0]
         ret.part = part
+
+        return ret
+
+    def _read_truth(self) -> ASTNumber:
+        """
+        Read True or False, which are 1 and 0, as in Python.
+
+        Returns:
+            the number, noting how it was written
+        """
+        spelling:str = self.current_token.value
+        self._advance()
+
+        ret:ASTNumber = ASTNumber(TRUTHS[spelling])
+        ret.annotations[SPELLING] = spelling
 
         return ret
 

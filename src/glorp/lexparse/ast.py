@@ -92,6 +92,31 @@ INTEGER_TYPES:tuple[str, ...] = ("u8", "s8", "u16", "s16", "u32", "s32")
 The portable level's types: signed or not, and how many bits.
 """
 
+TEXT_TYPES:tuple[str, ...] = ("str", "char")
+"""
+The types of text: a string, and a string of one character.
+"""
+
+BOOL_TYPE:str = "bool"
+"""
+The type of true or false.
+"""
+
+CONSTANT_TYPES:tuple[str, ...] = (*INTEGER_TYPES, BOOL_TYPE, *TEXT_TYPES)
+"""
+The types a constant may say it is.
+"""
+
+TRUTHS:dict[str, int] = {"True": 1, "False": 0}
+"""
+How true and false are written, and the number each is.
+"""
+
+TEXT_FORMATS:tuple[str, ...] = ("ascii",)
+"""
+The formats of data that hold text, each named by its encoding.
+"""
+
 DEEPEST_EXPRESSION:int = 64
 """
 How deep an expression may be, operators in a row counted. What walks one
@@ -719,6 +744,33 @@ class ASTParameter(ASTNode):
         self.type:str|None = type_
 
 
+class ASTText(ASTNode):
+    """
+    Text: in data of a text format, or a constant of type str or char.
+    """
+
+    MEANING:tuple[str, ...] = ("text",)
+    """
+    Text is its characters. Its bytes are its data's encoding's.
+    """
+
+    def __init__(self, text:str) -> None:
+        """
+        Make text.
+
+        Args:
+            text: its characters
+
+        Raises:
+            ValueError: when a string could not hold it
+        """
+        super().__init__()
+
+        _check_text(text, "text")
+
+        self.text:str = text
+
+
 class ASTLabel(ASTNode):
     """
     A place in a function, named.
@@ -806,9 +858,14 @@ class ASTData(ASTNode):
                     "of a source"
                 )
 
-        # Registers and operands only mean something to an instruction.
+        # Registers and operands only mean something to an instruction,
+        # and text only to data that has an encoding.
         for value in written:
-            if (not _is_worked_out(value)):
+            is_text:bool = (
+                (isinstance(value, ASTText)) and (format_ in TEXT_FORMATS)
+            )
+
+            if ((not _is_worked_out(value)) and (not is_text)):
                 raise TypeError(
                     f"Data cannot hold an {type(value).__name__}"
                 )
@@ -1153,7 +1210,8 @@ class ASTConstant(ASTNode):
 
         Args:
             name: its name, in upper case
-            value: what it is worked out of: numbers and other constants
+            value: what it is worked out of: numbers and other constants,
+                   or text
             type_: its type, or None to take the type of where it is used
 
         Raises:
@@ -1170,16 +1228,19 @@ class ASTConstant(ASTNode):
                 "in the map"
             )
 
-        if (not _is_worked_out(value)):
+        if ((not _is_worked_out(value)) and (not isinstance(value, ASTText))):
             raise TypeError(
                 f"{name} is {type(value).__name__}: a constant is worked " +
-                "out of numbers and other constants"
+                "out of numbers and other constants, or is text"
             )
 
         _check_constant_terms(name, value)
 
-        if (type_ is not None):
-            _check_type(type_)
+        if ((type_ is not None) and (type_ not in CONSTANT_TYPES)):
+            raise ValueError(
+                f"{type_!r} is no type of constant. They are " +
+                ", ".join(CONSTANT_TYPES)
+            )
 
         self.name:str = name
         self.value:ASTNode = value
@@ -1442,6 +1503,11 @@ def _check_term(node:ASTNode) -> None:
     Raises:
         TypeError: when it is none
     """
+    if (isinstance(node, ASTText)):
+        raise TypeError(
+            f"\"{node.text}\" is text: there is no arithmetic on text"
+        )
+
     if (not isinstance(
         node,
         (
@@ -1657,7 +1723,7 @@ def _is_value(node:ASTNode) -> bool:
     """
     ret:bool = isinstance(
         node,
-        (ASTNumber, ASTRegister, ASTReference, ASTOperand),
+        (ASTNumber, ASTRegister, ASTReference, ASTOperand, ASTText),
     )
 
     # Arithmetic is a value if it is worked out of numbers and names.

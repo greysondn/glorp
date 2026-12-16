@@ -27,6 +27,7 @@ from .ast import (
     ASTReference,
     ASTRegister,
     ASTReturn,
+    ASTText,
     ASTUnaryOperation,
     ASTWhile,
     BINARY_BINDING,
@@ -39,6 +40,7 @@ from .ast import (
     REGISTER_ROOT,
     SOURCE_WORD,
     SPELLING,
+    TRUTHS,
     UNARY_BINDING,
 )
 
@@ -525,6 +527,9 @@ class Printer:
                 ret = self._operand(node)
             case ASTUnaryOperation() | ASTBinaryOperation():
                 ret = self._worked_out(node, 0)
+            case ASTText():
+                # Only where a string is text is text written.
+                ret = f"\"{node.text}\""
             case _:
                 raise TypeError(f"{type(node).__name__} is not a value")
 
@@ -642,6 +647,8 @@ class Printer:
         if (lexer.WHOLE_NUMBER.fullmatch(digits) is not None):
             if (int(spelling, 0) == value):
                 ret = spelling
+        elif (TRUTHS.get(spelling) == value):
+            ret = spelling
 
         return ret
 

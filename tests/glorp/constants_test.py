@@ -300,3 +300,50 @@ def test_a_constant_as_a_place_is_warned_of() -> None:
 
     assert (len(warnings) == 1)
     assert ("direct() is a place, and m.PORT is a constant" in warnings[0])
+
+def test_text_and_truth_are_built() -> None:
+    """
+    Checks that text constants and text go in ascii data with bytes, that a
+    char is its byte where a number goes, and that a bool is 0 or 1.
+    """
+    assert (built(
+        "NAME:str = \"SNESAI\"\n"
+        "UNTYPED = \"AB\"\n"
+        "LETTER:char = \"A\"\n"
+        "DEBUG:bool = True\n"
+        "def f():\n"
+        "    data(\"ascii\", 7, NAME, 0)\n"
+        "    data(\"ascii\", 4, UNTYPED, LETTER, 0)\n"
+        "    data(\"ascii\", 2, \"hi\")\n"
+        "    asm.mov(reg.a, imm8(LETTER))\n"
+        "    asm.mov(reg.a, imm8(DEBUG))\n"
+        "    asm.mov(reg.a, imm8(False))\n"
+    ) == (
+        b"SNESAI\0" + b"ABA\0" + b"hi" +
+        bytes.fromhex("e841" + "e801" + "e800")
+    ))
+
+@pytest.mark.parametrize("text, message", [
+    ("A:char = \"AB\"\n", "one character, not 2"),
+    ("A:u8 = \"A\"\n", "is text, which is no u8"),
+    ("A:str = 1\n", "is a number, which is no str"),
+    ("A:bool = 2\n", "no bool"),
+    ("A = \"A\" + 1\n", "no arithmetic on text"),
+    ("A = ~\"A\"\n", "no arithmetic on text"),
+    ("A = \"AB\"\ndef f():\n    asm.mov(reg.a, imm8(A))\n", "goes in data"),
+    ("A = \"AB\"\ndef f():\n    data(\"uint\", 1, A)\n", "goes in data"),
+    ("A = \"AB\"\ndef f():\n    data(\"ascii\", 3, A)\n",
+     "2 bytes, not the 3"),
+    ("def f():\n    data(\"ascii\", 1, 256)\n", "does not fit|not in"),
+    ("A = \"\u00e9\"\ndef f():\n    data(\"ascii\", 1, A)\n", "not all ascii"),
+])
+def test_bad_text_is_refused(text:str, message:str) -> None:
+    """
+    Checks that text is refused where its type, its length or its place
+    says it cannot be.
+    """
+    with pytest.raises(ValueError, match=message):
+        if ("def f" not in text):
+            text += "def f():\n    asm.nop()\n"
+
+        built(text)

@@ -45,7 +45,9 @@ from glorp.lexparse.ast import (
     ASTNode,
     ASTNumber,
     ASTReference,
+    ASTText,
     Part,
+    TEXT_FORMATS,
 )
 
 BYTES_FORMAT:str = "bytes"
@@ -1035,11 +1037,77 @@ def _written_bytes(data:ASTData, byte_order:str, lookup:Lookup) -> bytes:
         NotImplementedError: on a format or part that is not built
         ValueError: when the values are not that format and length
     """
-    if (data.format not in (BYTES_FORMAT, UNSIGNED_FORMAT, SIGNED_FORMAT)):
+    if (data.format in TEXT_FORMATS):
+        ret:bytes = _text_bytes(data, lookup)
+    elif (data.format in (BYTES_FORMAT, UNSIGNED_FORMAT, SIGNED_FORMAT)):
+        ret = _number_data(data, byte_order, lookup)
+    else:
         raise NotImplementedError(
             f"Data of format {data.format!r} cannot be encoded yet"
         )
 
+    return ret
+
+def _text_bytes(data:ASTData, lookup:Lookup) -> bytes:
+    """
+    Turn text and bytes into bytes of the data's encoding. A terminator is
+    written as a byte, never added.
+
+    Args:
+        data: the data, of a format of text
+        lookup: answers where a reference is
+
+    Returns:
+        the bytes
+
+    Raises:
+        ValueError: when text is not of the encoding, a number is not a
+                    byte, or they are not the data's length
+    """
+    parts:list[bytes] = []
+
+    for node in data.values:
+        if (isinstance(node, ASTText)):
+            try:
+                parts.append(node.text.encode(data.format))
+            except UnicodeEncodeError as error:
+                raise ValueError(
+                    f"\"{node.text}\" is not all {data.format}"
+                ) from error
+        else:
+            constants.check_field(node, BYTE_BITS)
+            parts.append(_number_bytes(
+                _value_of(node, lookup),
+                1,
+                "little",
+                False,
+            ))
+
+    ret:bytes = b"".join(parts)
+
+    if (len(ret) != data.length):
+        raise ValueError(
+            f"That text is {len(ret)} bytes, not the {data.length} said"
+        )
+
+    return ret
+
+def _number_data(data:ASTData, byte_order:str, lookup:Lookup) -> bytes:
+    """
+    Turn numbers into bytes, each as wide as the data's length shares out.
+
+    Args:
+        data: the data, of a format of numbers
+        byte_order: which end of a number is first
+        lookup: answers where a reference is
+
+    Returns:
+        the bytes
+
+    Raises:
+        NotImplementedError: on a part that is not built
+        ValueError: when the values are not that format and length
+    """
     count:int = len(data.values)
     width:int = data.length // count
 
