@@ -395,7 +395,13 @@ both back ends)
 3. Make translation a pass: rules over a node or a label-free run, each new
    node recording its origin, and a source-to-target map out of layout.
 
-**M7b: 6502, then Excitebike**
+**M7b: 6502, then Excitebike** (done when, decided by the author
+2026-12-16: a made-up NES program decodes from its vectors and is
+translated by the identity and site rules into a made HiROM image, with
+the NES driver in made sound RAM and the transport that uploads it, all
+built and checked. The picture, pad and boot shims are written new in
+glorp, not ported from snesai's Excitebike files. There is no NES trace,
+so the made-up program is the test)
 
 4. Decode and follow 6502 from the vectors and map. Table jumps,
    pushed-address jumps and inline data are known or are errors.
