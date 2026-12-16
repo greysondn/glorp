@@ -529,7 +529,7 @@ class Reader:
                 constants.check_field(node, bits)
                 value = node.value
             case ASTReference():
-                value = _part_of(lookup(node).offset, node.part, width)
+                value = part_of(lookup(node).offset, node.part, width)
             case _:
                 raise ValueError("An operand holds a number or a name")
 
@@ -549,7 +549,7 @@ class Reader:
 
         return ret
 
-def _part_of(value:int, part:Part, width:int) -> int:
+def part_of(value:int, part:Part, width:int) -> int:
     """
     Take the part of an address that is asked.
 

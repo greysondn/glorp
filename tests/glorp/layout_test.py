@@ -647,6 +647,8 @@ def test_a_call_waits_for_lowering() -> None:
         ("data(\"uint\", 4, game.counter + 4)", "f4 ff 07 80"),
         ("data(\"uint\", 4, 1, 2)", "01 00 02 00"),
         ("data(\"int\", 2, -2)", "fe ff"),
+        ("data(\"uint\", 2, low(game.counter))", "f0 ff"),
+        ("data(\"uint\", 2, high(game.counter))", "07 80"),
     ],
 )
 def test_written_data_is_encoded(line:str, code:str) -> None:
@@ -665,6 +667,8 @@ def test_written_data_is_encoded(line:str, code:str) -> None:
         "data(\"uint\", 1, 256)",
         "data(\"int\", 1, 128)",
         "data(\"uint\", 4, -1)",
+        "data(\"uint\", 4, low(game.counter))",
+        "data(\"uint\", 2, bank(game.counter))",
     ],
 )
 def test_data_that_does_not_fit_is_refused(line:str) -> None:

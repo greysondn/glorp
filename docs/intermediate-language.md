@@ -224,7 +224,11 @@ bytes: it is how an `entry_state` inside a function looks in the text.
 - **Data** is `data("uint", 4, game.table + 8)` for what the user wrote and
   `data("bytes", 0x10, source(0x100, 0x110))` for a range of their copy,
   its end exclusive. The length is bytes in the whole run. Whether values
-  fit that format and length is the encoder's check.
+  fit that format and length is the encoder's check. A part of an address
+  is data too, meaning what it means in the function's processor's
+  operands, for a value that wide: on the 65816 `data("uint", 2,
+  low(reset))` is the address in its bank, as asar's `dw reset&$FFFF`.
+  (Built.)
 - **Text data** is a format named by its encoding: `data("ascii", 7,
   "SNESAI", 0)`. Each string is its characters' bytes and each number one
   byte. A terminator is written, never added. `ascii` is the only encoding

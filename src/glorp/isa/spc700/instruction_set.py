@@ -524,6 +524,26 @@ class InstructionSet:
 
         return ret
 
+    def part_of(self, value:int, part:Part, width:int) -> int:
+        """
+        Take part of an address, as the SPC700's operands mean it, for data of
+        that width.
+
+        Args:
+            value: the address
+            part: which part
+            width: how many bytes it fills
+
+        Returns:
+            the part
+
+        Raises:
+            ValueError: for a part the SPC700 has not
+        """
+        ret:int = _part_of(value, part, width)
+
+        return ret
+
     def direct_targets(
         self,
         code:list[AddressRange],

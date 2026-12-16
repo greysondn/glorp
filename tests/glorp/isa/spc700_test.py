@@ -184,6 +184,19 @@ def test_every_opcode_is_as_asar_builds_it() -> None:
     """
     assert built(body_text()) == bytes.fromhex("".join(ASAR))
 
+def test_data_holds_part_of_an_address() -> None:
+    """
+    A part of an address in data is what it is in an operand: low is as
+    much as fits, high the second byte.
+    """
+    assert built(
+        'def tried():\n    data("uint", 2, low(table), high(table))\n'
+        '    data("uint", 2, low(table))\n'
+    ) == bytes.fromhex("34123412")
+
+    with pytest.raises(ValueError, match="no bank part"):
+        built('def tried():\n    data("uint", 1, bank(table))\n')
+
 @pytest.mark.parametrize("opcode", range(0x100))
 def test_every_opcode_goes_round(opcode:int) -> None:
     """

@@ -276,6 +276,25 @@ class InstructionSet(Protocol):
         """
         ...
 
+    def part_of(self, value:int, part:Any, width:int) -> int:
+        """
+        Take part of an address, as the processor's operands mean it, for
+        data of that width.
+
+        Args:
+            value: the address
+            part: which part (a lexparse Part)
+            width: how many bytes it fills
+
+        Returns:
+            the part
+
+        Raises:
+            ValueError: for a part the processor has not, or a width that
+                        cannot hold it
+        """
+        ...
+
     def direct_targets(
         self,
         code:list[AddressRange],

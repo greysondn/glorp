@@ -643,11 +643,7 @@ class Layout:
         ret:bytes = b""
 
         if (data.source is None):
-            ret = _written_bytes(
-                data,
-                placement.instruction_set.byte_order,
-                lookup,
-            )
+            ret = _written_bytes(data, placement.instruction_set, lookup)
         else:
             ret = self._copy_of(placement.source_of(data))
 
@@ -1021,13 +1017,18 @@ def _without(
 
     return ret
 
-def _written_bytes(data:ASTData, byte_order:str, lookup:Lookup) -> bytes:
+def _written_bytes(
+    data:ASTData,
+    instruction_set:InstructionSet,
+    lookup:Lookup,
+) -> bytes:
     """
     Turn the values a person wrote into bytes.
 
     Args:
         data: the data, which has values
-        byte_order: which end of a number is first
+        instruction_set: its function's processor, which says which end of
+                         a number is first and what part of an address is
         lookup: answers where a reference is
 
     Returns:
@@ -1038,9 +1039,9 @@ def _written_bytes(data:ASTData, byte_order:str, lookup:Lookup) -> bytes:
         ValueError: when the values are not that format and length
     """
     if (data.format in TEXT_FORMATS):
-        ret:bytes = _text_bytes(data, lookup)
+        ret:bytes = _text_bytes(data, instruction_set, lookup)
     elif (data.format in (BYTES_FORMAT, UNSIGNED_FORMAT, SIGNED_FORMAT)):
-        ret = _number_data(data, byte_order, lookup)
+        ret = _number_data(data, instruction_set, lookup)
     else:
         raise NotImplementedError(
             f"Data of format {data.format!r} cannot be encoded yet"
@@ -1048,13 +1049,18 @@ def _written_bytes(data:ASTData, byte_order:str, lookup:Lookup) -> bytes:
 
     return ret
 
-def _text_bytes(data:ASTData, lookup:Lookup) -> bytes:
+def _text_bytes(
+    data:ASTData,
+    instruction_set:InstructionSet,
+    lookup:Lookup,
+) -> bytes:
     """
     Turn text and bytes into bytes of the data's encoding. A terminator is
     written as a byte, never added.
 
     Args:
         data: the data, of a format of text
+        instruction_set: its function's processor
         lookup: answers where a reference is
 
     Returns:
@@ -1077,7 +1083,7 @@ def _text_bytes(data:ASTData, lookup:Lookup) -> bytes:
         else:
             constants.check_field(node, BYTE_BITS)
             parts.append(_number_bytes(
-                _value_of(node, lookup),
+                _value_of(node, instruction_set, 1, lookup),
                 1,
                 "little",
                 False,
@@ -1092,21 +1098,26 @@ def _text_bytes(data:ASTData, lookup:Lookup) -> bytes:
 
     return ret
 
-def _number_data(data:ASTData, byte_order:str, lookup:Lookup) -> bytes:
+def _number_data(
+    data:ASTData,
+    instruction_set:InstructionSet,
+    lookup:Lookup,
+) -> bytes:
     """
     Turn numbers into bytes, each as wide as the data's length shares out.
 
     Args:
         data: the data, of a format of numbers
-        byte_order: which end of a number is first
+        instruction_set: its function's processor, which says which end of
+                         a number is first
         lookup: answers where a reference is
 
     Returns:
         the bytes
 
     Raises:
-        NotImplementedError: on a part that is not built
-        ValueError: when the values are not that format and length
+        ValueError: when the values are not that format and length, or a
+                    part is not the processor's
     """
     count:int = len(data.values)
     width:int = data.length // count
@@ -1125,9 +1136,9 @@ def _number_data(data:ASTData, byte_order:str, lookup:Lookup) -> bytes:
     for node in data.values:
         constants.check_field(node, width * BYTE_BITS)
         parts.append(_number_bytes(
-            _value_of(node, lookup),
+            _value_of(node, instruction_set, width, lookup),
             width,
-            byte_order,
+            instruction_set.byte_order,
             (data.format == SIGNED_FORMAT),
         ))
 
@@ -1135,19 +1146,26 @@ def _number_data(data:ASTData, byte_order:str, lookup:Lookup) -> bytes:
 
     return ret
 
-def _value_of(node:ASTNode, lookup:Lookup) -> int:
+def _value_of(
+    node:ASTNode,
+    instruction_set:InstructionSet,
+    width:int,
+    lookup:Lookup,
+) -> int:
     """
     Find the value of one piece of data.
 
     Args:
         node: a number or a reference
+        instruction_set: the processor, which says what a part of an
+                         address is
+        width: how many bytes the value fills
         lookup: answers where a reference is
 
     Returns:
         the value
 
     Raises:
-        NotImplementedError: on part of an address
         TypeError: on anything else, which nodes do not allow
     """
     ret:int = 0
@@ -1156,13 +1174,11 @@ def _value_of(node:ASTNode, lookup:Lookup) -> int:
         case ASTNumber():
             ret = node.value
         case ASTReference():
+            ret = lookup(node).offset
+
             # What a part is belongs to the processor.
             if (node.part != Part.ALL):
-                raise NotImplementedError(
-                    "Part of an address cannot be data yet"
-                )
-
-            ret = lookup(node).offset
+                ret = instruction_set.part_of(ret, node.part, width)
         case _:
             raise TypeError(f"{type(node).__name__} is not data")
 
