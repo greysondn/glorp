@@ -25,7 +25,7 @@ How sure each statement is:
 1. **S1 to S7 are fixed** (M5a, 2026-12-16), each with a test of its
    recipe that failed before. That was not a full audit: the fuzz of the
    graph is the guard against more, and more may still be found.
-2. **Next work: M5b, the `site` action.**
+2. **Next work: M5c, images.**
 3. **The decisions that blocked M6 and M7 are made.** What is left for the
    author is under "For the author".
 
@@ -38,8 +38,8 @@ How sure each statement is:
 | M4 portable level | done, on the trace |
 | M5 65816 | done on a made-up LoROM and the trace |
 | M5a graph and safety bugs | done: S1 to S7 fixed, the coverage gate built, fuzzed on the trace |
-| M5b `site` | next |
-| M5c images | not started |
+| M5b `site` | done: the ten changes on made-up code, each refused when not as expected |
+| M5c images | next |
 | M6 repoint | not started, and needs design first |
 | M6b transplant | not started |
 | M6c SPC700, `snesai`'s code in the intermediate form | not started |

@@ -379,8 +379,56 @@ patches:
 - The older shape (`value`, and a `guard` on a patch) is an error that says
   what to write: it named no variable, and called its condition a guard.
 
-A patch that puts no-ops over instructions should in time be a function
-change: say what behaviour is wanted, and let a replacement achieve it.
+A patch that puts no-ops over instructions in a function glorp owns should
+in time be a function change: say what behaviour is wanted, and let a
+replacement achieve it. In one it does not own, it is a site.
+
+### Sites
+
+A patch may say `site` in place of `what` and `to` (built for the 65816):
+
+```yaml
+patches:
+    -   name: skip the check
+        site:
+            address: 0x808123
+            state: {m: 1, x: 0}       # what the instructions decode in
+            expect: [lda, beq]        # each instruction's mnemonic
+            goes_to: 0x808140         # where the jump, call or branch goes
+            change: no_op
+    -   name: start where the build says
+        site:
+            address: 0x808200
+            state: {m: 1}
+            expect: lda
+            change: load
+            value: start_level        # a number, or a setting's name
+    -   name: hook the reader
+        site:
+            address: 0x808300
+            state: {m: 1}
+            expect: [lda, sta]
+            change: hook
+            to: shims::reader         # a name or an address
+            label: main::reader_hook  # names reader_hook.next and .target
+settings:
+    start_level: 3                    # a build may be given others
+```
+
+- `change` is one of `no_op`, `return` (with `returns: rts` or `rtl`
+  where no function's `convention` says), `retarget` (a `jmp` in its own
+  bank, `to`), `always` (a conditional branch becomes `bra`), `load`
+  (`lda`, `ldx` or `ldy` from an address becomes one of `value`), `hook`
+  (a `jml` to `to`), `call` (a `jsr` or `jsl` to `to`), `operand` (an
+  absolute or long address becomes `to`, which the data bank in `state`
+  must reach), `byte` (`byte` is the byte expected, `value` the new one,
+  and there is no `expect`), and `track` (checked, nothing changed).
+- What is left after a shorter change is `nop`. A longer one is an error.
+- `goes_to` is needed exactly when one of the instructions jumps, calls or
+  branches, and is an error otherwise.
+- `label` names the address after what the site covers (`label.next`) and
+  where a branch in it went (`label.target`), for a body to use.
+- A site accounts, in the coverage gate, for an access at its address.
 
 ## Things to fix in the files this format came from
 

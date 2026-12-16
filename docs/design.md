@@ -272,6 +272,15 @@ which instruction is expected there, says the change, and says why:
 - a place that is not what was expected, or that a known entry lands in the
   middle of, is an error and nothing at all is written.
 
+**Built (M5b, 2026-12-16; the spelling delegated)** for the 65816, as
+`glorp.sites` and the patcher's `_apply_site`; the spelling is in
+data-formats.md, under "Sites". The new bytes are made from the opcode
+registry, not laid out, so a site never moves. Settings a `load` names come
+from the project's `settings`, which a build may override. A site counts as
+an account for the coverage gate at its address, and is not made to have
+an access there. A trampoline hook (what it takes moved, and the way back
+its own) is proposed and not built.
+
 `site` is the first level of injection and costs nothing in M6. It is named
 for the place, because `patch` already means a thing of a different size:
 what, to what and when (see "What a patch is"). A `site` is one kind of what.
