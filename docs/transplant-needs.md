@@ -339,6 +339,64 @@ here:
 - The emulator question is answered: none, for the foreseeable future.
   Traces are good enough, and emulator testing is a long-term goal.
 
+## Still missing, at `4a12a72` (2026-12-16)
+
+Written after the milestones through M7b step 6a were built, by reading the
+code again and checking each of snesai's 119 sites against what `site` can
+say. glorp's suite passed (3,322 tests). Most of the above is built:
+images, HiROM, runs, the ten sites, the gate, range copies, the `processor`
+annotation, imports and `Analysis`. snesai's bootstrap (both builds) and its
+NES and Game Boy sound drivers build to asar's bytes in
+`tests/glorp/examples/snesai_test.py`. snesai's current `asm/bootstrap.asm`,
+assembled with asar, equals the bootstrap reference exactly, so that
+reference is not stale. The sound drivers' references were not checked again.
+
+What is left, by how sure it is:
+
+1. **Read, `sites.py`: `load` is only `lda`, `ldx` and `ldy`** (its `LOADS`).
+   One of snesai's battery RAM sites is an `adc` from a long address that
+   becomes `adc #setting`. Needed: the other instructions that have an
+   immediate form (`adc`, `and`, `cmp`, `eor`, `ora`, `sbc`), as snesai
+   lists them.
+2. **Read, `sites.py`: `retarget` needs a `jmp` already there.** One site
+   turns a `jsr` into a `jmp` to another place in its bank, to skip the
+   code it ran. `hook` is a 4-byte `jml`, which does not fit a 3-byte
+   `jsr`. Needed: a change that makes a call a jump in its own bank.
+3. **Read: a load of an immediate cannot be changed.** One site changes the
+   number in an `lda #imm`. `load` refuses it (it wants an address). A
+   `byte` site on the operand does it, but `byte` takes only a number,
+   not a setting's name (`_byte`), which is enough for that site, as it is
+   fixed.
+4. **Read: nothing writes a build's bytes over data that is already
+   there, at a place that varies.** snesai's stage compiler repoints entries
+   in the engine's area tables, and which entry depends on the stage. A
+   `write` takes given bytes into free space, and a `byte` site is a place
+   and a number written in the project. It looks workable by writing each
+   whole table as given bytes with `overwrite: true`, since a copy's
+   target stays claimed free. **Untested:** no test writes over a copy.
+5. **Not tried: the real engine.** glorp has never been run on real SMB1
+   data, by its own rule. snesai has to write the project in glorp's files
+   (the map and its annotations, the three site lists, the settings, the
+   watched ranges, the checksums of the banks), then check that what glorp
+   builds equals what `transplant.py` builds, and time it on about 320 KB.
+   That check belongs in snesai and runs on the author's machine, so that no
+   real data enters this repo.
+6. **A limit, not a bug: indirect accesses cannot be cleared.** The gate
+   reports them and says so. snesai's run-time watch of battery RAM is what
+   makes "no game touches it" true, and stays snesai's.
+
+Not needed for the transplant, listed so that they are not mistaken for
+gaps:
+
+- snesai's states (play, decks, menu, options, title, credits; about 9,100
+  lines of asm) are not written in glorp. They matter only if asar is to go
+  entirely. The play state holds the shims that the engine's hooks reach.
+- The bootstrap's palette and font, and the sound drivers' tables, are
+  baked into the examples as data. A change to `rom_build.py`,
+  `nes_sound.py` or `gb_sound.py` means changing the example too, as
+  `examples/snesai/README.md` says. Feeding them to a build as given bytes
+  would end that, and needs nothing new.
+
 ## What I did not check
 
 - That glorp's `names`, `jumps` and `lowering` hold up when two images share
