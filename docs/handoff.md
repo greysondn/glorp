@@ -22,15 +22,10 @@ How sure each statement is:
 
 ## Start here
 
-1. **Do not trust a patched game yet.** Seven safety bugs are open (S1 to
-   S7). Six of them need no opt-in and give no warning. They were found by
-   probing for this note, which was not a full audit: expect more.
-2. **Next work: M5a.** One graph of known code and references, which fixes
-   S1 to S5, with S6 stopped and S7 fixed alongside it, and the coverage
-   gate `snesai` needs built in. Decided by the author on 2026-12-16, who
-   left where each bug is fixed to the implementer. M6 is built on the
-   same answer to "what refers into this code", and that answer is wrong
-   today.
+1. **S1 to S7 are fixed** (M5a, 2026-12-16), each with a test of its
+   recipe that failed before. That was not a full audit: the fuzz of the
+   graph is the guard against more, and more may still be found.
+2. **Next work: M5b, the `site` action.**
 3. **The decisions that blocked M6 and M7 are made.** What is left for the
    author is under "For the author".
 
@@ -38,12 +33,12 @@ How sure each statement is:
 |---|---|
 | M0 front end | done |
 | M1 machine-level text | done |
-| M2 MIPS I | done, for rebuilding in place. S6 and S7 are open |
+| M2 MIPS I | done, for rebuilding in place |
 | M3 loader, patcher, command | done on the trace. The transport is a long-term goal |
 | M4 portable level | done, on the trace |
-| M5 65816 | done on a made-up LoROM and the trace. S1 to S5 are open |
-| M5a graph and safety bugs | next |
-| M5b `site` | decided in design.md, not started |
+| M5 65816 | done on a made-up LoROM and the trace |
+| M5a graph and safety bugs | done: S1 to S7 fixed, the coverage gate built, fuzzed on the trace |
+| M5b `site` | next |
 | M5c images | not started |
 | M6 repoint | not started, and needs design first |
 | M6b transplant | not started |
@@ -105,9 +100,8 @@ Read, in this order: this page, [plan-review.md](plan-review.md),
 
 ### Running the tests
 
-`pipenv install --dev` first. This project had no environment when this was
-written, so that step has not been tried, and the tests were run with
-borrowed ones (the same pytest arguments). Then, from the repo root:
+`pipenv install --dev` first (it works, as of 2026-12-16). Then, from the
+repo root:
 
 ```
 pipenv run python -B -m pytest -o addopts= -p no:cacheprovider
@@ -115,120 +109,38 @@ pipenv run python -B -m pytest -o addopts= -p no:cacheprovider
 
 `-o addopts=` is needed because `pyproject.toml` turns `--isort` on, which
 the standard forbids. The config is the author's and was left alone. 1,848
-tests passed at `a483b67` on Python 3.12, 3.13 and 3.14. 3.11 and 3.15 are
-claimed in `pyproject.toml` and have never been tested.
+tests passed at `a483b67` on Python 3.12, 3.13 and 3.14, and 1,973 after
+M5a on the pipenv's 3.13 (about 50 seconds). 3.11 and 3.15 are claimed in
+`pyproject.toml` and have never been tested. `GLORP_FUZZ_CASES` sets how
+many cases the graph's fuzz makes (100 by default).
 
-Passing tests did not find any of S1 to S7.
+## Safety bugs (fixed in M5a)
 
-## Safety bugs to fix first
+All seven were reproduced on 2026-12-15 and fixed on 2026-12-16. Each has a
+test of its recipe, in `tests/glorp/snes/graph_test.py` (S1 to S5 on the
+SNES) and `tests/glorp/safety_test.py` (S4 and S5 on MIPS, S6, S7), that
+fails on the code before. How each is fixed is in design.md, under "Jumps
+whose target is not in the instruction".
 
-All seven are **reproduced**. The recipes use the made-up games of
-`tests/glorp/snes/project_test.py` (`main` at 0x808000 is replaced with
-`quiet`, which leaves `stp` at 0x808004) and `tests/glorp/made_up.py`.
-"Applies" means exit status 0.
+| | Bug | Fixed by |
+|---|---|---|
+| S1 | A known jump onto an operand was still dismissed | one graph over all known code |
+| S2 | Setting a value could turn an operand into a jump | the graph on current bytes, and every replacement checked again after a write |
+| S3 | What the map says is code could still be only "possible" | every map entry a root, wherever it is, and known jumps out of a function followed |
+| S4 | A later map's jump table was not checked | tables checked against earlier replacements |
+| S5 | A game's own entry points were not entries | `Platform.entries`: vectors and a PS-X EXE's initial PC (the author's ruling) |
+| S6 | An edited body left jump targets behind | refused unless a table's targets keep their instruction, or, with no table, the code is unchanged. M6 is to move them instead |
+| S7 | A caller's load delay reached into a new body | callers' jumps and slots taken into the hazard check |
 
-| | Bug | Needs the opt-in | From |
-|---|---|---|---|
-| S1 | A known jump onto an operand is still dismissed | no | M5 |
-| S2 | Setting a value can turn an operand into a jump | no | M5 |
-| S3 | What the map says is code can still be only "possible" | yes | M5 |
-| S4 | A later map's jump table is not checked | no | M3 |
-| S5 | A game's own entry points are not entries | no | M3, M5 |
-| S6 | An edited body leaves jump targets behind | no | M2, M3 |
-| S7 | A caller's load delay reaches into a new body | no | M2, M3 |
+The fuzz behind the old claims followed one function at a time and changed
+no values. `tests/glorp/snes/graph_fuzz_test.py` has functions that enter
+each other and writes into code, and judges by running the trace: where the
+patches apply, no run from a function's start may reach the fill. 100 cases
+run with the suite. 10,000 were run once on 2026-12-16 (see the commit that
+merges M5a).
 
-S3 is the only one that `accept_possible_jumps` is needed for. S5 is seen
-with or without it.
-
-**Where each is fixed** (the implementer's call, delegated 2026-12-16):
-S1 to S5 by the graph of M5a. S7 in M5a too, since "every known way in" is
-what the graph gives. S6 is stopped in M5a by refusing, and fixed in M6,
-whose old place to new place map lets the table be rewritten instead.
-
-**S1. A known jump onto an operand is still dismissed.** `jumps.KnownCode`
-follows each function by itself, so it does not learn what another enters.
-
-- Recipe: put `48 af 4c 04 80 68 0a 60` at `doubled` (0x808200) and
-  `4c 02 82` at `bumped` (0x808400). Bumped jumps to 0x808202, which is a
-  jump to 0x808004. Replacing main applies, with no opt-in.
-- Proposed: follow all known code as one worklist. Dismiss an operand only
-  when that has ended and nothing known lands in it.
-
-**S2. Setting a value can turn an operand into a jump.** Functions are
-followed in the original bytes, and a value is only checked for jumps that
-overlap it.
-
-- Recipe: with the same bytes at `doubled`, set a one byte variable at
-  0x808200 to 0xE2. The instructions after it shift, and 0x808202 is now a
-  jump into main's middle. Both orders apply, with no opt-in.
-- Proposed: follow the current bytes, and follow again and check all that
-  is replaced after a write into code.
-
-**S3. What the map says is code can still be only "possible".** An
-`inner_entry` is used as a root only inside a mapped function, and a known
-jump out of a function is not followed.
-
-- Recipe: put `4c 04 80` at 0x808600 with an `inner_entry` there, or with a
-  known `jmp` to it. `accept_possible_jumps: true` accepts it.
-- Proposed: the worklist of S1, with every entry the map gives as a root,
-  wherever it is.
-
-**S4. A later map's jump table is not checked.**
-`Patcher._check_known_entries` does not read tables.
-
-- Recipe: replace main. Then add a one entry `jump_table` at 0x808500 that
-  holds 0x808004 and apply another patch to the same output. It applies. If
-  the table is in the first map, it is refused as it should be.
-- The same happens on MIPS: replace `first`, then say a table at 0x80100050
-  that holds 0x80100004, and apply another patch.
-- Proposed: check the tables that outlive a function there too, and test it
-  on both processors.
-
-**S5. A game's own entry points are not entries.**
-
-- Recipe: point the NMI or reset vector, or a PS-X EXE's initial PC (header
-  offset 0x10), into the middle of what is replaced. Each applies.
-- **Decided (2026-12-16):** header entries are known entries, by
-  definition, and no opt-in covers them (design.md). `Platform` gives
-  them. Fixed in M5a, as roots of the graph.
-
-**S6. An edited body leaves jump targets behind.** A replaced function's
-own table "goes with it", but a decoded and edited body still jumps through
-it. The same is true of an indirect jump with no table.
-
-- Recipe: a function of `jr v0; nop; addiu v0, zero, 1; jr ra; nop`, with a
-  table it owns pointing at the `addiu`. Replace it with the same body and
-  three instructions inserted before that `addiu`, returning 9. It applies,
-  and a trace that enters through the table returns 9 where it returned 1.
-- "Rebuilding at the same address is fine" in design.md holds only while no
-  offset inside changes.
-- Proposed: refuse a body with an indirect jump whose offsets changed,
-  until M6 can map old places to new ones and fix the table.
-
-**S7. A caller's load delay reaches into a new body.** The hazard check
-looks at the code that was written and at what it falls into, and not at
-who calls it.
-
-- Recipe: a caller with `lw a0, 0(a1)` in `jal`'s slot, to a function that
-  began with a `nop`. Replace it with one that reads a0 first. It applies,
-  and the trace reads the old a0 (5) where the original read the new (7).
-  A lowered `return a` does the same, so nobody has to write assembly to
-  hit this.
-- Proposed: check the last slot of every known way in against the new
-  first instruction. For lowered bodies a leading no-op may be simpler.
-
-### What the docs and history overstate until these are fixed
-
-- design.md ("Built, for finding jumps into what is replaced"), command.md,
-  data-formats.md and the commit messages of `ac4c1e4` and `0615558` say a
-  known jump is always refused, that only true operands are left out, and
-  that a later map is not bound by an opt-in. S1 to S4 contradict all
-  three.
-- The fuzz run behind those claims followed one function at a time and
-  changed no values, so it could not see S1 or S2. A new one needs several
-  functions that enter each other, and writes.
-- A SNES folder built between `b17bdc0` and `ac4c1e4` may have had a real
-  jump dismissed. Rebuild it from the originals.
+A SNES folder built between `b17bdc0` and `ac4c1e4`, or before M5a, may
+have had a real jump dismissed. Rebuild it from the originals.
 
 ## Dangling from M1 to M5
 
@@ -245,7 +157,6 @@ who calls it.
 
 | Item | Standing |
 |---|---|
-| S6, S7 | reproduced |
 | An address held as numbers (`lui` and `ori` or `addiu`, a pointer in data) | reproduced: one into a replaced middle applies silently. It does not follow a move either. M6 |
 | Only 65 instructions are registered, on demand | decided. `rfe` and `bltzal` are two that are missing (reproduced) |
 | Binding a bare number to an overlay or bank | read: designed and not built |
@@ -258,7 +169,6 @@ who calls it.
 
 | Item | Standing |
 |---|---|
-| S4, S5, S6, S7 | reproduced |
 | Transport to a running game (BizHawk first, SNI for the SNES) | not built. A long-term goal: no emulator for the foreseeable future. `psx.live` has only met a trace |
 | The parking stub | read: cannot install itself, and its stack check sees neither other threads nor code addresses in variables |
 | Conditions and guards that look at memory | read: refused when building files. They need the transport |
@@ -290,7 +200,6 @@ who calls it.
 
 | Item | Standing |
 |---|---|
-| S1, S2, S3, S4, S5 | reproduced |
 | HiROM, ExHiROM, LoROM past 4 MB | refused. HiROM is reproduced. HiROM is built in M5c, for the transplant's target and for M7 |
 | A patched cartridge's checksum | reproduced: left wrong |
 | Jump tables of 2 byte entries, as `jmp (table,x)` uses | reproduced: refused. Only 3 byte entries can be said |
@@ -341,7 +250,7 @@ not in the instruction" and "Occupancy: touched, free, unknown".
 
 ### The work, in order (proposed)
 
-1. **One graph of known code and references** (now M5a). It replaces the
+1. **One graph of known code and references** (done in M5a). It replaces the
    separate walks in `decoder` and `jumps`, starts from every entry of the
    map and the header, works on current bytes, and is what fixes S1 to S5.
    Each reference records its source, target, form, and whether it is

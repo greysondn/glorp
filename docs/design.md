@@ -888,8 +888,8 @@ vary in length, each byte of the game could start one. The scan tries every
 byte, and what it finds is one of three:
 
 - **A jump:** an instruction starts there, in a body glorp wrote or reached
-  by following a function of the map from where it is entered. A value
-  written over a reached instruction counts too. Always refused.
+  by following known code (below). A value written over a reached
+  instruction counts too. Always refused.
 - **Inside an instruction:** in a body glorp wrote, or reached before any
   call in a function that could all be followed. Left out.
 - **Possible:** all else, including what merely follows a return, what
@@ -898,6 +898,22 @@ byte, and what it finds is one of three:
   says `accept_possible_jumps: true` (the author's decision, 2026-12-15).
   Its step says how many it accepted. A later map that makes one known is
   refused, as the word never covered that.
+
+**Built (M5a, 2026-12-16; the design delegated): one graph of known
+code** (`glorp.jumps.KnownCode`). It follows every root at once: every
+entry the map gives (functions, `inner_entry`, `no_return`), every target
+of a jump table, and the header's entries, wherever they are. A known jump
+or call out of a function is followed into wherever it lands, so what one
+function enters in another is known. It works on the bytes as they now
+are, and is built again after any write, and every replaced function is
+checked again after each write, so a value that shifts code into a jump is
+caught. Each reference it meets (source and target) is kept, and so is the
+state each instruction was decoded in, for the coverage gate. Running off
+the end of a mapped function, an indirect jump with no table it owns, and
+what cannot be decoded each make that function unsure, and code in no
+function makes all such code unsure: nothing in what is unsure is ever
+"inside". It replaces `jumps.Walk`; `glorp.decoder` still has its own walk,
+for turning a function into source.
 
 A linear decode proves nothing here: a byte of data after an `rtl` puts it
 out of step and hides a real jump. After a call neither does flow, as a
@@ -913,8 +929,41 @@ places that two or more `jsl`s go to, at 128 bytes.
 entries,** by definition. The cartridge's interrupt and reset vectors and
 a PS-X EXE's initial program counter are given by the `Platform`, and are
 treated as an `entry` of the map would be: a replacement they land in the
-middle of is refused, and no opt-in covers them. **Not built** (S5 in the
-handoff).
+middle of is refused, and no opt-in covers them. **Built** (M5a):
+`Platform.entries`, every SNES vector by name and a PS-X EXE's initial PC,
+roots of the graph and entries for every check, a later map's included.
+
+**Built (M5a): an edited body keeps what is jumped through to.** A body
+with an indirect jump is refused unless each target, inside the function,
+of a jump table the function owns holds the same instruction at the same
+place. With no table, the body's code has to be unchanged. Moving those
+targets is M6's. **And a caller's slot is checked:** on MIPS the hazard
+check of a replaced function takes in each jump or call of the game's own
+code into it, with its delay slot, and excuses only what the user's copy
+already did there.
+
+### The coverage gate
+
+**Built (M5a, 2026-12-16; the design delegated, for `snesai`).** A map
+can say that every access to a range of memory has to be accounted for:
+
+- `watched` names a range (`label`, `address`, `length`);
+- `accounted` names the place of one instruction whose access is handled;
+- what is data is said with `inline_data`, as for the graph.
+
+The gate looks at the user's copy before any patch. In known code it
+decodes each instruction in the state the graph reached it in; in all else
+it sweeps straight through, in bytes unless told, which is a search and
+not a proof, and finds data that only looks like code. An instruction
+whose address is in a watched range (data bank, program bank, bank zero or
+long, as its mode says; mirrors are one place) is a **direct** access, and
+a block move naming a watched bank is a **move**. Either, with no account,
+refuses the build, and so does an account with no access at its place.
+**Indirect** accesses, and **unbanked** ones (an absolute address where the
+data bank is not known, a direct page one where the page is not), cannot be
+judged from bytes: they are counted in the refusal and do not cause it.
+Only a running game can clear them, which this project does not have.
+Built for the 65816 only. M5b's sites will be accounts of their own.
 
 **Open:** what any other pointer enters is not seen unless the map says so
 (the `pointer` annotation of M6).
