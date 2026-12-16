@@ -388,6 +388,8 @@ annotations:
         label: battery ram
     -   address: 0x808123
         kind: accounted            # the access here is handled
+    -   address: 0x80F800
+        kind: pointer              # a whole address held in data
     -   address: 0x4016
         kind: register
         device: joypad_port_1
@@ -400,6 +402,10 @@ annotations:
 - `address` is a *logical* address (bank and offset), not a file offset.
 - `checkpoints` is only for a function that touches the picture or sound
   hardware part-way through. The common case is one total and no list.
+- A `pointer` holds an address of the machine's full width (three bytes on
+  the SNES). A move of an entry writes one that names it again, and a move
+  is refused when one names the middle of what moves. Narrower pointers,
+  which need a bank, are not built.
 
 ## Plan
 
@@ -506,7 +512,48 @@ It is checked before anything is written: the range is all loaded, it has
 the checksum said, and where it goes is all free space of the grade the
 patch accepts (`unreached` or surer when not said). A checksum of fewer than
 0x1000 bytes is refused, as a checksum of something short is a copy of it.
-Copying a function, as an action, is not this, and is not built.
+Copying a function, as an action, is not this: see "Moves" below.
+
+### Moves
+
+A patch may move a function (built for the 65816):
+
+```yaml
+patches:
+    -   name: make room
+        move: main::worker
+        to: {address: 0x80C000, bank: source}   # may be left out
+        accept: unreached
+    -   name: and its callers
+        move: main::far
+        entry: true                    # the map says fixed_entry: false
+        accept_possible_pointers: true # a number in it is not an address
+functions:
+    -   name: helper
+        address: 0x808300
+        length: 0x20
+        action: {type: copy, to: 0x818000}   # a function of our own
+```
+
+- The body goes to `to`, or else to the first free space of the grade the
+  patch accepts, in its own image and its own bank first. Each instruction
+  is written again for its new place, and a `jmp` (or `jml` across banks)
+  to it is left at the old entry, then fill.
+- With `entry: true` nothing is left but fill, and every known jump and
+  call to the entry, and every jump table and `pointer` that names it, is
+  written again. The entry has to be one the map frees with
+  `fixed_entry: false`.
+- A function moves whole: each of its bytes has to be a known instruction
+  or data the map says (`inline_data`, `jump_table`, `pointer`), and
+  nothing may enter it anywhere but its entry.
+- A number in it that may be an address inside it (a word immediate, or an
+  address read through a data bank nobody said) stops the move, unless the
+  patch says `accept_possible_pointers: true`. The receipt counts them.
+- `rts` and `phk` tie code to its bank, so a body with either moves only
+  inside its bank.
+- A function whose action is `copy` with `to` is copied there, written
+  again for that place, and its name in source is the copy. The original
+  is left as it was.
 
 ## Things to fix in the files this format came from
 

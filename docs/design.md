@@ -327,6 +327,32 @@ now.
 first, leaving a jump at the old entry (the chaining level), and moves
 entries themselves after that.
 
+**Built (M6, 2026-12-16; the design delegated) for the 65816.** A move
+keeps every instruction's opcode and length, so the old place to new place
+map of a moved body is one distance, and each instruction's operand is
+written again through it (`glorp.isa.w65816.relocate`): what it names in
+the body is named where that went, and what it names outside is named
+where it was. A branch, `brl` or `per` is aimed again and checked for range
+and bank. A call or jump in the program bank has to reach from the new
+bank. A long address is named again whole. A read through a data bank that
+is known is named again in that bank, and one through a bank nobody said,
+or a word immediate, that may name the body is a candidate. Jump tables
+the body owns, inside it or not, point where its code went: this is how a
+move meets S6. The body's own bytes all have to be known code or data the
+map says, as a byte that is neither cannot be written again. Where its
+entry moves too, the callers the graph knows, the tables, and the
+`pointer`s are written again, and a body built in the same project that
+still names the old entry is refused afterwards, as the bodies were bound
+before the move was known.
+
+What is at the old place is checked as what is replaced is: a later map
+that enters its middle is refused, and so is a known jump into it. A copy
+is the same writing again with nothing left behind. **Not built:** moves on
+MIPS, moving an entry in a function's middle, tables of two byte entries
+and two byte pointers, choosing where a copy goes, and lifting S6 for an
+edited body that replaces in place (its instructions are the person's, and
+match the original's by nothing glorp can see).
+
 ### Entries that may not move, and space that is free
 
 **Decided.** Two facts about a place in memory, kept apart:

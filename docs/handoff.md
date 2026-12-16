@@ -25,8 +25,8 @@ How sure each statement is:
 1. **S1 to S7 are fixed** (M5a, 2026-12-16), each with a test of its
    recipe that failed before. That was not a full audit: the fuzz of the
    graph is the guard against more, and more may still be found.
-2. **Next work: M6, repointing.** M5c (images) is done: see design.md,
-   "An image is a bank" and "A build run from Python".
+2. **Next work: M6b, the transplant on made-up data.** M6 (moving) is
+   done for the 65816: see design.md, "Three levels of injection".
 3. **The decisions that blocked M6 and M7 are made.** What is left for the
    author is under "For the author".
 
@@ -41,8 +41,8 @@ How sure each statement is:
 | M5a graph and safety bugs | done: S1 to S7 fixed, the coverage gate built, fuzzed on the trace |
 | M5b `site` | done: the ten changes on made-up code, each refused when not as expected |
 | M5c images | done: two images in one project, a made HiROM target, a range copied and checked, runs, imported names, builds from Python over one analysis |
-| M6 repoint | next, and needs design first |
-| M6b transplant | not started |
+| M6 repoint | done for the 65816: bodies and entries moved, functions copied, pointers, run the same on the trace |
+| M6b transplant | next |
 | M6c SPC700, `snesai`'s code in the intermediate form | not started |
 | M7 translation and sound | not started |
 
