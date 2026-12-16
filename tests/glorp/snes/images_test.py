@@ -223,3 +223,103 @@ def test_a_build_starts_with_the_made_image(tmp_path:pathlib.Path) -> None:
 
     assert state.current[made] == bytearray(b"\xff" * TARGET_SIZE)
     assert made not in originals
+
+def copy_patch(
+    length:int=0x1000,
+    to:int=0xC10000,
+    checksum:str|None=None,
+) -> str:
+    """
+    Write a patch that copies the start of the source into the target.
+
+    Args:
+        length: how much
+        to: where in the target
+        checksum: the checksum to say, or None for the right one
+
+    Returns:
+        the patch, as a project lists it
+    """
+    data:bytes = project_test.cartridge()
+
+    if (checksum is None):
+        checksum = glorp.image.checksum(data[:length])
+
+    ret:str = (
+        "    -   name: engine\n"
+        "        copy:\n"
+        "            from: {address: 0x808000, bank: source}\n"
+        f"            length: {length:#x}\n"
+        f"            to: {{address: {to:#x}, bank: target}}\n"
+        f"            checksum: {checksum}\n"
+    )
+
+    return ret
+
+def copied(folder:pathlib.Path, patches:str) -> tuple[Any, Any]:
+    """
+    Apply patches to a project of two images.
+
+    Args:
+        folder: where to work
+        patches: the patches
+
+    Returns:
+        the project, and the state that came out
+    """
+    project, originals = opened(folder, patches=patches)
+    state:Any = glorp.patcher.Patcher(
+        project,
+        glorp.patcher.State(originals),
+    ).apply()
+    ret:tuple[Any, Any] = (project, state)
+
+    return ret
+
+def test_a_range_is_copied_into_the_target(tmp_path:pathlib.Path) -> None:
+    """
+    A range of the source is copied into the target's free space, checked
+    by its checksum, and comes out as one run of the target.
+    """
+    project, state = copied(tmp_path, copy_patch())
+    data:bytes = project_test.cartridge()
+    made:str = project.images["target"]
+    source:str = project.images["source"]
+
+    assert glorp.patcher.runs(state, made) == [(0x10000, data[:0x1000])]
+    assert glorp.patcher.runs(state, source) == []
+    assert state.steps[0]["outcome"] == glorp.patcher.APPLIED
+
+    again:Any = glorp.patcher.Patcher(project, state).apply()
+
+    assert again.steps[-1]["outcome"] == glorp.patcher.UNCHANGED
+
+def test_another_range_is_refused(tmp_path:pathlib.Path) -> None:
+    """
+    A range whose checksum is not the one said is not copied.
+    """
+    with pytest.raises(ValueError, match="checksum differs"):
+        copied(tmp_path, copy_patch(checksum="ab" * 20))
+
+def test_a_short_checksum_is_refused(tmp_path:pathlib.Path) -> None:
+    """
+    A checksum of a short range is refused, as it would be a copy of it.
+    """
+    with pytest.raises(ValueError, match="would be a copy"):
+        copied(tmp_path, copy_patch(length=0x10))
+
+def test_a_copy_goes_into_free_space(tmp_path:pathlib.Path) -> None:
+    """
+    A copy to where the map says nothing is free is refused.
+    """
+    with pytest.raises(ValueError, match="is not all free"):
+        copied(tmp_path, copy_patch(to=0xC00000))
+
+def test_a_copy_reads_what_is_loaded(tmp_path:pathlib.Path) -> None:
+    """
+    A range past what the source loads cannot be copied.
+    """
+    patch:str = copy_patch().replace("0x808000", "0x818000")
+
+    with pytest.raises(ValueError, match="not all in what the image"):
+        copied(tmp_path, patch)

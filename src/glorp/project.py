@@ -48,6 +48,7 @@ The key by which one patch accepts what only may be jumps.
 PATCH_KEYS:tuple[str, ...] = (
     "accept",
     POSSIBLE_KEY,
+    "copy",
     "description",
     "name",
     "site",
@@ -89,6 +90,31 @@ MADE_KEYS:tuple[str, ...] = (
 The keys of an image that is made and not given.
 """
 
+COPY_KEYS:tuple[str, ...] = (
+    "checksum",
+    "from",
+    "length",
+    "to",
+)
+"""
+What a copy says: where from, how long, where to, and maybe a checksum.
+"""
+
+PLACE_KEYS:tuple[str, ...] = (
+    "address",
+    "bank",
+)
+"""
+What one end of a copy says.
+"""
+
+LEAST_CHECKSUMMED:int = 0x1000
+"""
+The shortest range a copy may give a checksum of. A checksum of something
+short is a copy of it (design.md); where the line is, is open, and this is
+on the long side until the author says.
+"""
+
 OLD_PATCH:str = (
     "this is the older shape of patch. Write what: <a name in the map>, " +
     "to: <its value>, and when: <a condition>"
@@ -101,6 +127,21 @@ ALWAYS_WHEN:dict[str, str] = {"type": condition.ALWAYS}
 """
 The condition of a patch that gives none.
 """
+
+
+class Copied(TypedDict):
+    """
+    A range of one image to be copied into another, or into itself.
+
+    Keys:
+        source: what is copied
+        to: where it goes, as long
+        checksum: the SHA-1 the source has to have, or None
+    """
+
+    source:AddressRange
+    to:AddressRange
+    checksum:str|None
 
 
 class Patch(TypedDict):
@@ -117,6 +158,7 @@ class Patch(TypedDict):
         needs: the weakest free space that will do
         accepts_possible: whether what may be jumps do not stop it
         site: the site it changes, or None
+        copied: the range it copies, or None
         where: where it was written
     """
 
@@ -129,6 +171,7 @@ class Patch(TypedDict):
     needs:free_space.Grade
     accepts_possible:bool
     site:sites.Site|None
+    copied:Copied|None
     where:str
 
 
@@ -831,6 +874,7 @@ class Project:
                     needs=free_space.CODE_NEEDS,
                     accepts_possible=False,
                     site=None,
+                    copied=None,
                     where=function["where"],
                 ))
 
@@ -872,11 +916,14 @@ class Project:
         fields.known_keys(block, PATCH_KEYS, where)
         name:str = fields.text(fields.needed(block, "name", where), where)
         site:sites.Site|None = None
+        copied:Copied|None = None
         variable:values.Variable|None = None
         function:entries.Function|None = None
 
         if ("site" in block):
             site = self._site(block, where)
+        elif ("copy" in block):
+            copied = self._copy(block, where)
         else:
             what:str = fields.text(fields.needed(block, "what", where), where)
             variable, function = self._target(what, where)
@@ -889,6 +936,12 @@ class Project:
         if (site is not None):
             # A site's change is in it.
             pass
+        elif (copied is not None):
+            if ("accept" in block):
+                needs = free_space.grade_named(
+                    fields.text(block["accept"], where),
+                    where,
+                )
         elif (variable is not None):
             if ("accept" in block):
                 raise ValueError(f"{where}: only code goes in free space")
@@ -921,7 +974,98 @@ class Project:
             needs=needs,
             accepts_possible=self._accepts_possible(block, where),
             site=site,
+            copied=copied,
             where=where,
+        )
+
+        return ret
+
+    def _copy(self, block:dict[Any, Any], where:str) -> Copied:
+        """
+        Read a patch's copy.
+
+        Args:
+            block: the patch
+            where: where it was written
+
+        Returns:
+            the copy
+
+        Raises:
+            ValueError: when it is misshapen, or its checksum is of too
+                        little
+        """
+        for key in ("what", "to", "site"):
+            if (key in block):
+                raise ValueError(
+                    f"{where}: a copy says where from and to in copy, not " +
+                    key
+                )
+
+        place:str = f"{where}, copy"
+        held:dict[Any, Any] = fields.mapping(block["copy"], place)
+        fields.known_keys(held, COPY_KEYS, place)
+        length:int = fields.number(fields.needed(held, "length", place), place)
+        checksum:str|None = None
+
+        if (length <= 0):
+            raise ValueError(f"{place}: a copy has at least one byte")
+
+        if ("checksum" in held):
+            checksum = fields.text(held["checksum"], f"{place}, checksum")
+
+            if (not image.is_checksum(checksum)):
+                raise ValueError(f"{place}: {checksum!r} is no SHA-1")
+
+            if (length < LEAST_CHECKSUMMED):
+                raise ValueError(
+                    f"{place}: a checksum of {length:#x} bytes would be a " +
+                    "copy of them, so it is not shared. One is given for " +
+                    f"{LEAST_CHECKSUMMED:#x} bytes or more"
+                )
+
+        source:Address = self._end_of(held, "from", place)
+        to:Address = self._end_of(held, "to", place)
+        ret:Copied = Copied(
+            source=AddressRange(source, source.offset + length),
+            to=AddressRange(to, to.offset + length),
+            checksum=checksum,
+        )
+
+        for span, end in ((ret["source"], "from"), (ret["to"], "to")):
+            if (span.start.bank is None):
+                self._check_unbanked(span, f"{place}, {end}")
+            else:
+                self._check_banked(span, f"{place}, {end}")
+
+        return ret
+
+    def _end_of(self, held:dict[Any, Any], key:str, where:str) -> Address:
+        """
+        Read one end of a copy: an address, and the image it is in.
+
+        Args:
+            held: the copy
+            key: from or to
+            where: where it was written
+
+        Returns:
+            the place
+        """
+        place:str = f"{where}, {key}"
+        end:dict[Any, Any] = fields.mapping(
+            fields.needed(held, key, where),
+            place,
+        )
+        fields.known_keys(end, PLACE_KEYS, place)
+        bank:str|None = None
+
+        if ("bank" in end):
+            bank = fields.text(end["bank"], f"{place}, bank")
+
+        ret:Address = self.platform.address(
+            fields.number(fields.needed(end, "address", place), place),
+            bank=bank,
         )
 
         return ret

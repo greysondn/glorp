@@ -442,7 +442,8 @@ def faults(
             ):
                 ret.append(
                     f"the {finding['mnemonic']} at {finding['address']} " +
-                    f"({finding['how']}) reaches {_watched_name(finding, watched)}" +
+                    f"({finding['how']}) reaches " +
+                    f"{_watched_name(finding, watched)}" +
                     " and nothing accounts for it. If it is data, say " +
                     "inline_data there"
                 )

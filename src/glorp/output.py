@@ -618,7 +618,12 @@ def _written_in(block:dict[Any, Any]) -> patcher.Written:
     )
     lists:dict[str, list[AddressRange]] = {}
 
-    if (kind not in (patcher.VARIABLE, patcher.FUNCTION, patcher.SITE)):
+    if (kind not in (
+        patcher.VARIABLE,
+        patcher.FUNCTION,
+        patcher.SITE,
+        patcher.COPIED,
+    )):
         raise ValueError(f"{where}: {kind!r} is no kind of write")
 
     if (len(place) != PLACE_PARTS):

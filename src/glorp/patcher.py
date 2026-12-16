@@ -12,6 +12,7 @@ from collections.abc import (
     Mapping,
 )
 from typing import (
+    NamedTuple,
     Optional,
     TypedDict,
 )
@@ -37,6 +38,7 @@ from glorp.contract import (
 )
 from glorp.lexparse.ast import ASTInstruction
 from glorp.project import (
+    Copied,
     Patch,
     Project,
 )
@@ -54,6 +56,11 @@ The kind of a write that replaces a function.
 SITE:str = "site"
 """
 The kind of a write that changes a site.
+"""
+
+COPIED:str = "copy"
+"""
+The kind of a write that copies a range from an image.
 """
 
 GUARDED:tuple[str, ...] = (FUNCTION, SITE)
@@ -132,6 +139,19 @@ class Written(TypedDict):
     starts:list[int]
 
 
+class Run(NamedTuple):
+    """
+    Bytes written into a file, at a place in it.
+
+    Fields:
+        offset: where in the file they start
+        data: the bytes
+    """
+
+    offset:int
+    data:bytes
+
+
 class Step(TypedDict):
     """
     What became of one patch.
@@ -207,6 +227,45 @@ class State:
         ret.steps.extend(self.steps)
 
         return ret
+
+
+def runs(state:State, sha1:str) -> list[Run]:
+    """
+    Give what a build wrote into one file, as runs of bytes.
+
+    They are every byte written, the same as before or not, so that they
+    can be laid over another build of the file. Runs that touch are one.
+
+    Args:
+        state: the build
+        sha1: the file, by its original's checksum
+
+    Returns:
+        the runs, in the order of the file
+    """
+    ret:list[Run] = []
+    spans:list[tuple[int, int]] = []
+
+    for written in state.written:
+        place:image.Place = written["place"]
+
+        if (place["sha1"] == sha1):
+            spans.append((place["start"], place["end"]))
+
+    spans.sort()
+    joined:list[list[int]] = []
+
+    # Each is joined to the last when they touch or overlap.
+    for start, end in spans:
+        if ((len(joined) > 0) and (start <= joined[-1][1])):
+            joined[-1][1] = max(joined[-1][1], end)
+        else:
+            joined.append([start, end])
+
+    for start, end in joined:
+        ret.append(Run(start, bytes(state.current[sha1][start:end])))
+
+    return ret
 
 
 class Patcher:
@@ -369,6 +428,8 @@ class Patcher:
         if (when):
             if (patch["site"] is not None):
                 outcome = self._apply_site(patch, patch["site"])
+            elif (patch["copied"] is not None):
+                outcome = self._apply_copy(patch, patch["copied"])
             elif (patch["variable"] is not None):
                 outcome = self._set_variable(patch, patch["variable"])
             else:
@@ -499,6 +560,73 @@ class Patcher:
                     patch,
                     self._jumps_in_value(planned.span),
                 )
+
+        return ret
+
+    def _apply_copy(self, patch:Patch, copied:Copied) -> str:
+        """
+        Copy a range of the user's copy of an image into free space.
+
+        It is checked first: the range is all there, has the checksum it
+        is said to have, and goes where the map says is free.
+
+        Args:
+            patch: the patch
+            copied: what it copies, and where to
+
+        Returns:
+            what became of it
+
+        Raises:
+            LookupError: when the range is not all in what is loaded
+            ValueError: when its checksum is not the one said, or where it
+                        goes is not free
+        """
+        ret:str = UNCHANGED
+        source:AddressRange = copied["source"]
+        to:AddressRange = copied["to"]
+        data:bytes|None = self._original.read(source)
+
+        if (data is None):
+            raise LookupError(f"{source} is not all in what is loaded")
+
+        if (
+            (copied["checksum"] is not None) and
+            (image.checksum(data) != copied["checksum"])
+        ):
+            raise ValueError(
+                f"{source} is not the range it was said to be: its " +
+                "checksum differs, so this is another release or another " +
+                "game"
+            )
+
+        room:int = free_space.room_after(
+            self._project.free,
+            to.start,
+            patch["needs"],
+        )
+
+        if (room < to.length):
+            raise ValueError(
+                f"{to} is not all free, graded " +
+                f"{patch['needs'].name.lower()} or surer: {room:#x} of its " +
+                f"{to.length:#x} bytes are"
+            )
+
+        record:Written = Written(
+            patch=self._titled(patch),
+            kind=COPIED,
+            span=to,
+            place=self._place_of(to),
+            runs=[to],
+            entered=[],
+            was=[to],
+            starts=[],
+        )
+
+        if (self._current.read(to) != data):
+            self._check_unwritten(record)
+            ret = self._write(record, data)
 
         return ret
 
@@ -686,15 +814,18 @@ class Patcher:
             original:bytes|None = self._original.read(extent)
 
             if (original is None):
-                raise LookupError(f"{extent} of the user's copy cannot be read")
+                raise LookupError(
+                    f"{extent} of the user's copy cannot be read"
+                )
 
             if (targets is None):
                 if (code[:len(original)] != original):
                     raise ValueError(
                         f"{function['where']} jumps through a register to " +
-                        "places nobody said, and the body changes its code, " +
-                        "so where that lands may have moved. Say its targets " +
-                        "with a jump_table it owns, or keep the code as it was"
+                        "places nobody said, and the body changes its " +
+                        "code, so where that lands may have moved. Say its " +
+                        "targets with a jump_table it owns, or keep the " +
+                        "code as it was"
                     )
             else:
                 for target in targets:
