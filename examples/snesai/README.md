@@ -9,10 +9,11 @@ references beside that test were made once with asar; glorp never calls it.
 | Folder | snesai's source | Machine |
 |---|---|---|
 | `nes_sound/` | `asm/nes/apu_driver.asm` and its generated tables | SPC700 |
+| `gb_sound/` | `asm/gb/apu_driver.asm` and its generated tables | SPC700 |
 
-Translated from snesai `477e12d`. A change to snesai's source or to
-`nes_sound.py`'s tables means writing the change here too, and making the
-reference again.
+Translated from snesai `477e12d`. A change to snesai's source, or to the
+tables `nes_sound.py` and `gb_sound.py` write, means writing the change here
+too and making the reference again.
 
 ## How the asm was written
 

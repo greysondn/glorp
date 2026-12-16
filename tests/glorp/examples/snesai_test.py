@@ -3,7 +3,8 @@ Tests of snesai's code written in glorp (examples/snesai), each against
 asar's build of snesai's own source, stored beside this file.
 
 The references were made once with asar from snesai 477e12d, its generated
-includes written by snesai's nes_sound.py. glorp never calls asar.
+includes written by snesai's nes_sound.py and gb_sound.py. glorp never
+calls asar.
 """
 
 import pathlib
@@ -85,3 +86,12 @@ def test_the_nes_sound_driver_is_asars(
     expected:bytes = (REFERENCES / reference).read_bytes()
 
     assert (sound_ram(tmp_path, len(expected)) == expected)
+
+def test_the_game_boy_sound_driver_is_asars() -> None:
+    """
+    Checks that the Game Boy sound driver, its tables and its samples build
+    to asar's bytes.
+    """
+    expected:bytes = (REFERENCES / "gb_sound.bin").read_bytes()
+
+    assert (sound_ram(EXAMPLES / "gb_sound", len(expected)) == expected)
