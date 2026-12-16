@@ -2269,13 +2269,13 @@ class Patcher:
             if (annotation["kind"] in ("inner_entry", "no_return")):
                 ret.append((annotation["span"].start, annotation["where"]))
 
-        # The header's entries are known by definition.
+        # The header's entries are known by definition. An image of another
+        # machine is translated, not patched, so its code is not this graph's.
         for sha1, data in self._state.current.items():
             bank:str|None = self._project.bank_of(sha1)
-            ret.extend(self._project.machine_of(bank).entries(
-                bytes(data),
-                bank,
-            ))
+
+            if (bank not in self._project.machines):
+                ret.extend(self._project.platform.entries(bytes(data), bank))
 
         return ret
 

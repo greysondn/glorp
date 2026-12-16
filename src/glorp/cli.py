@@ -23,6 +23,7 @@ from glorp import (
     image,
     lexparse,
     modules,
+    nes,
     output,
     patcher,
     project,
@@ -45,7 +46,16 @@ PLATFORMS:dict[str, type[Platform]] = {
     snes.apu.NAME: snes.apu.Platform,
 }
 """
-Each machine there is, by what meta's platform calls it.
+Each machine a build may be for, by what meta's platform calls it.
+"""
+
+MACHINES:dict[str, type[Platform]] = {
+    **PLATFORMS,
+    nes.platform.NAME: nes.platform.Platform,
+}
+"""
+Each machine an image may be of: those a build may be for, and those code
+is only read from to be translated, as the NES.
 """
 
 FAILED:int = 1
@@ -379,7 +389,7 @@ def _opened(
         release,
         originals,
         warning_levels,
-        PLATFORMS,
+        MACHINES,
     )
     _warn(ret)
 

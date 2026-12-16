@@ -12,8 +12,8 @@ carry). BRK is listed at one byte, as assemblers write it, though the
 processor reads and skips the byte after it.
 """
 
-from .base import InstructionSet
-from .m65xx import parse_table
+from glorp.isa.base import InstructionSet
+from glorp.isa.m65xx import parse_table
 
 TABLE:str = """
 69 adc imm  2

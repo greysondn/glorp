@@ -244,6 +244,37 @@ class KnownCode:
 
         return ret
 
+    def unfollowed(self) -> list[AddressRange]:
+        """
+        List the functions that could not all be followed: an indirect
+        jump whose table is not said, bytes that do not decode, or a run
+        off the function's end.
+
+        Returns:
+            their extents, in order
+        """
+        self._follow()
+
+        ret:list[AddressRange] = sorted(
+            self._unsure,
+            key=lambda span: (str(span.start.bank), span.start.offset),
+        )
+
+        return ret
+
+    def is_whole(self) -> bool:
+        """
+        Say whether every way on from every root was followed.
+
+        Returns:
+            True when nothing, in a function or in none, was left unsure
+        """
+        self._follow()
+
+        ret:bool = ((len(self._unsure) == 0) and (not self._is_loose_unsure))
+
+        return ret
+
     def state_at(self, address:Address) -> Any:
         """
         Give the state a known instruction was decoded in.

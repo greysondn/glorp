@@ -173,9 +173,22 @@ functions:
               made: {size: 0x10000, fill: 0xFF, layout: HiROM}
   ```
 
-  Its data may be named and copied into the target. A function or an
-  annotation in it is refused until translation reads its code (M7a,
-  step 3), and a machine glorp has not got is refused by name.
+  Its data may be named and copied into the target. Its functions and
+  annotations are set apart from the build's own (the project's
+  `source_functions` and `source_annotations`): its code is followed with
+  its own processor (`Project.source_code`), from its header's entries,
+  its functions and what its jump tables hold, and is translated, never
+  patched where it is, so a function there that is replaced or copied is
+  refused. A machine glorp has not got is refused by name.
+- The NES (`platform: nes`) is such a machine, and only that: a build is
+  never for it. Its addresses fold work RAM and the picture registers'
+  mirrors into one spelling; an iNES file of NROM (mapper 0) places its
+  program at 0x8000, one bank showing twice, and its three vectors are
+  entries. A board that switches banks is refused by its number. Its
+  processor is read through the 65816's back end (`glorp.isa.mos6502`):
+  the same opcodes and bytes, its own cycles, and a `jmp` through a
+  pointer on a page's last byte is a broken rule, as the 65816 reads it
+  otherwise. Built M7b, step 4.
 - The SNES's sound processor is a platform of its own, `snes_apu`: its
   space is `apu`, sound RAM, and a made image of it says `layout: ram` and
   is at most 64 KB. A program for it is built into made sound RAM, for the

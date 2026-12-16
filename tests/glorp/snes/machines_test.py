@@ -170,17 +170,27 @@ def test_data_of_the_other_machine_is_named(tmp_path:pathlib.Path) -> None:
 
     assert (found["span"].start == glorp.address.Address("apu", "sound", 0xF0))
 
-def test_code_of_the_other_machine_is_refused(tmp_path:pathlib.Path) -> None:
+def test_code_of_the_other_machine_is_set_apart(
+    tmp_path:pathlib.Path,
+) -> None:
     """
-    A function in the source is refused until translation reads it.
+    A function in the source is kept for translation, apart from the
+    build's own, and its code is followed with its own processor.
     """
     more:str = (
         "functions:\n"
         "    -   {name: play, address: 0x0200, bank: sound, length: 4}\n"
     )
+    project:Any = glorp.analysis.Analysis(
+        written(tmp_path, more),
+        [sound()],
+    ).project
 
-    with pytest.raises(NotImplementedError, match="until it is translated"):
-        glorp.analysis.Analysis(written(tmp_path, more), [sound()])
+    assert (project.functions == [])
+    assert ([f["name"] for f in project.source_functions["sound"]] ==
+            ["play"])
+    assert (glorp.address.Address("apu", "sound", 0x200) in
+            project.source_code("sound").starts())
 
 def test_a_machine_not_built_is_refused(tmp_path:pathlib.Path) -> None:
     """

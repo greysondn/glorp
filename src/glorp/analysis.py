@@ -21,7 +21,10 @@ from glorp import (
     patcher,
     project,
 )
-from glorp.cli import PLATFORMS
+from glorp.cli import (
+    MACHINES,
+    PLATFORMS,
+)
 from glorp.contract import Platform
 from glorp.loader import Loader
 
@@ -78,7 +81,7 @@ class Analysis:
             chosen,
             originals,
             warning_levels,
-            PLATFORMS,
+            MACHINES,
         )
         self._originals:dict[str, bytes] = originals
         self._known:patcher.Known = patcher.Known()

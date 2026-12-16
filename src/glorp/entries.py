@@ -725,9 +725,15 @@ class Reader:
             NotImplementedError: for a jump table that is not built
         """
         ret:int = 1
+        bank:Any = block.get("bank")
+        machine:Platform = self._platform
+
+        # An image of another machine has its own width of address.
+        if (isinstance(bank, str)):
+            machine = self._machine_of(bank)
 
         if (kind == "jump_table"):
-            width:int = self._platform.pointer_bytes
+            width:int = machine.pointer_bytes
             size:int = width
 
             if ("entry_size" in block):
@@ -746,15 +752,15 @@ class Reader:
         elif (kind in ("inline_data", "watched", "processor")):
             ret = fields.number(fields.needed(block, "length", where), where)
         elif (kind == "pointer"):
-            ret = self._platform.pointer_bytes
+            ret = machine.pointer_bytes
 
             if ("length" in block):
                 ret = fields.number(block["length"], where)
 
-            if (ret != self._platform.pointer_bytes):
+            if (ret != machine.pointer_bytes):
                 raise NotImplementedError(
                     f"{where}: only pointers of " +
-                    f"{self._platform.pointer_bytes} bytes, the whole " +
+                    f"{machine.pointer_bytes} bytes, the whole " +
                     "address, can be read yet"
                 )
         else:
@@ -794,7 +800,13 @@ class Reader:
         Raises:
             NotImplementedError: when it is another
         """
+        bank:Any = block.get("bank")
         main:str = self._platform.instruction_set.name
+
+        # An image of another machine is that machine's code.
+        if ((isinstance(bank, str)) and (bank in self._machines)):
+            main = self._machines[bank].instruction_set.name
+
         isa:Any = block.get("isa", main)
 
         if (isa != main):
