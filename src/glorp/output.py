@@ -179,6 +179,9 @@ class Build:
                 if (step["possible_jumps"] == 0):
                     del kept["possible_jumps"]
 
+                if (step["possible_pointers"] == 0):
+                    del kept["possible_pointers"]
+
                 steps.append(kept)
 
         stream:io.BytesIO = io.BytesIO()
@@ -512,6 +515,10 @@ def _take_history(receipt:dict[Any, Any], state:patcher.State) -> None:
             possible_jumps=fields.number(
                 step.get("possible_jumps", 0),
                 f"{where}, possible_jumps",
+            ),
+            possible_pointers=fields.number(
+                step.get("possible_pointers", 0),
+                f"{where}, possible_pointers",
             ),
         ))
 

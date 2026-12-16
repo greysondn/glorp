@@ -44,11 +44,19 @@ POSSIBLE_KEY:str = "accept_possible_jumps"
 The key by which one patch accepts what only may be jumps.
 """
 
+POINTERS_KEY:str = "accept_possible_pointers"
+"""
+The key by which a move accepts numbers that only may name what moves.
+"""
+
 PATCH_KEYS:tuple[str, ...] = (
     "accept",
     POSSIBLE_KEY,
+    POINTERS_KEY,
     "copy",
     "description",
+    "entry",
+    "move",
     "name",
     "site",
     "to",
@@ -143,6 +151,23 @@ class Copied(TypedDict):
     checksum:str|None
 
 
+class Moving(TypedDict):
+    """
+    Where a function's body goes, and whether its entry goes too.
+
+    Keys:
+        to: where it goes, or None for the first free space that does
+        entry: whether the entry moves, so that every reference to it is
+               written again and nothing is left at the old place
+        accepts_pointers: whether numbers that only may name what moves
+                          are let be, as the patch's word that they do not
+    """
+
+    to:Address|None
+    entry:bool
+    accepts_pointers:bool
+
+
 class Patch(TypedDict):
     """
     What to do, resolved against the map.
@@ -158,6 +183,7 @@ class Patch(TypedDict):
         accepts_possible: whether what may be jumps do not stop it
         site: the site it changes, or None
         copied: the range it copies, or None
+        moving: where the function it moves goes, or None
         where: where it was written
     """
 
@@ -171,6 +197,7 @@ class Patch(TypedDict):
     accepts_possible:bool
     site:sites.Site|None
     copied:Copied|None
+    moving:Moving|None
     where:str
 
 
@@ -922,6 +949,7 @@ class Project:
                     accepts_possible=False,
                     site=None,
                     copied=None,
+                    moving=None,
                     where=function["where"],
                 ))
 
@@ -964,13 +992,23 @@ class Project:
         name:str = fields.text(fields.needed(block, "name", where), where)
         site:sites.Site|None = None
         copied:Copied|None = None
+        moving:Moving|None = None
         variable:values.Variable|None = None
         function:entries.Function|None = None
+
+        is_for_move:bool = ((POINTERS_KEY in block) or ("entry" in block))
+
+        if ((is_for_move) and ("move" not in block)):
+            raise ValueError(
+                f"{where}: {POINTERS_KEY} and entry are for a move"
+            )
 
         if ("site" in block):
             site = self._site(block, where)
         elif ("copy" in block):
             copied = self._copy(block, where)
+        elif ("move" in block):
+            function, moving = self._move(block, where)
         else:
             what:str = fields.text(fields.needed(block, "what", where), where)
             variable, function = self._target(what, where)
@@ -983,7 +1021,7 @@ class Project:
         if (site is not None):
             # A site's change is in it.
             pass
-        elif (copied is not None):
+        elif ((copied is not None) or (moving is not None)):
             if ("accept" in block):
                 needs = free_space.grade_named(
                     fields.text(block["accept"], where),
@@ -1022,6 +1060,7 @@ class Project:
             accepts_possible=self._accepts_possible(block, where),
             site=site,
             copied=copied,
+            moving=moving,
             where=where,
         )
 
@@ -1084,6 +1123,92 @@ class Project:
                 self._check_unbanked(span, f"{place}, {end}")
             else:
                 self._check_banked(span, f"{place}, {end}")
+
+        return ret
+
+    def _move(
+        self,
+        block:dict[Any, Any],
+        where:str,
+    ) -> tuple[entries.Function, Moving]:
+        """
+        Read a patch that moves a function.
+
+        Args:
+            block: the patch
+            where: where it was written
+
+        Returns:
+            the function, and where it goes
+
+        Raises:
+            LookupError: when it names no function the map places
+            NotImplementedError: off the 65816
+            ValueError: when it is misshapen, or moves a fixed entry
+        """
+        if (self.platform.instruction_set.name != "w65816"):
+            raise NotImplementedError(
+                f"{where}: moving is built for the 65816"
+            )
+
+        if ("what" in block):
+            raise ValueError(f"{where}: a move names its function in move")
+
+        what:str = fields.text(block["move"], f"{where}, move")
+        _, function = self._target(what, where)
+        to:Address|None = None
+        entry:bool = False
+
+        if ((function is None) or (function["found"] is None)):
+            raise LookupError(
+                f"{where}: {what!r} is no function that the map places"
+            )
+
+        if ("to" in block):
+            to = self._place_named(block["to"], f"{where}, to")
+
+        if ("entry" in block):
+            entry = fields.flag(block["entry"], f"{where}, entry")
+
+        if ((entry) and (function["fixed_entry"])):
+            raise ValueError(
+                f"{where}: {what}'s entry is fixed. Say fixed_entry: false " +
+                "on it in the map, if it may move, or move only its body"
+            )
+
+        accepts:bool = False
+
+        if (POINTERS_KEY in block):
+            accepts = fields.flag(
+                block[POINTERS_KEY],
+                f"{where}, {POINTERS_KEY}",
+            )
+
+        ret:tuple[entries.Function, Moving] = (function, Moving(
+            to=to,
+            entry=entry,
+            accepts_pointers=accepts,
+        ))
+
+        return ret
+
+    def _place_named(self, value:Any, where:str) -> Address:
+        """
+        Read a place a patch gives: a number, or an address and its image.
+
+        Args:
+            value: what was written
+            where: where it was written
+
+        Returns:
+            the place
+        """
+        ret:Address|None = None
+
+        if (isinstance(value, dict)):
+            ret = self._end_of({"to": value}, "to", where)
+        else:
+            ret = self.platform.address(fields.number(value, where))
 
         return ret
 

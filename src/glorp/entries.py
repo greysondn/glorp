@@ -99,6 +99,7 @@ ANNOTATION_KEYS:dict[str, tuple[str, ...]] = {
     "inner_entry": ("name", "namespace", "symbol"),
     "jump_table":  ("count", "entry_size", "owner"),
     "no_return":   (),
+    "pointer":     ("length",),
     "register":    ("device",),
     "timing":      ("checkpoints", "original_cycles"),
     "watched":     ("label", "length"),
@@ -680,6 +681,18 @@ class Reader:
             )
         elif (kind in ("inline_data", "watched")):
             ret = fields.number(fields.needed(block, "length", where), where)
+        elif (kind == "pointer"):
+            ret = self._platform.pointer_bytes
+
+            if ("length" in block):
+                ret = fields.number(block["length"], where)
+
+            if (ret != self._platform.pointer_bytes):
+                raise NotImplementedError(
+                    f"{where}: only pointers of " +
+                    f"{self._platform.pointer_bytes} bytes, the whole " +
+                    "address, can be read yet"
+                )
         else:
             ret = 1
 

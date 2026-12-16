@@ -36,7 +36,7 @@ from glorp.contract import (
 )
 from glorp.lexparse.ast import ASTInstruction
 
-DATA_KINDS:tuple[str, ...] = ("inline_data", "jump_table")
+DATA_KINDS:tuple[str, ...] = ("inline_data", "jump_table", "pointer")
 """
 The annotations that say bytes are not instructions.
 """
