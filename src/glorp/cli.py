@@ -42,6 +42,7 @@ Where warnings and errors go.
 PLATFORMS:dict[str, type[Platform]] = {
     psx.platform.NAME: psx.platform.Platform,
     snes.platform.NAME: snes.platform.Platform,
+    snes.apu.NAME: snes.apu.Platform,
 }
 """
 Each machine there is, by what meta's platform calls it.

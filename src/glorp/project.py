@@ -1821,10 +1821,15 @@ def release_of(
     # Another project's files may be in the same build.
     ours:set[str] = given & known
 
+    # A release of no files is all made, so it is had with none given.
     for release, files in loader.releases.items():
-        if ((len(ours) > 0) and (ours <= set(files.values()))):
-            if (wanted in (None, release)):
-                found.append(release)
+        is_had:bool = (len(ours) > 0) and (ours <= set(files.values()))
+
+        if ((len(files) == 0) and (len(ours) == 0)):
+            is_had = True
+
+        if ((is_had) and (wanted in (None, release))):
+            found.append(release)
 
     if (len(found) == 0):
         raise LookupError(

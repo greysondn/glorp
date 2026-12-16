@@ -1,0 +1,106 @@
+"""
+Tests of the SNES's sound processor as a machine of its own: its addresses,
+and a project of made sound RAM built from nothing.
+"""
+
+import pathlib
+from typing import Any
+
+import pytest
+
+from ... import context
+
+glorp = context.glorp
+
+# Nothing else brings it in: it is for programs, not the command.
+import glorp.analysis  # noqa: E402
+
+Platform = glorp.snes.apu.Platform
+Address = glorp.address.Address
+
+PROJECT:str = """
+meta:
+    game: driver
+    platform: snes_apu
+    versions:
+        built: {files: {}}
+    images:
+        -   name: ram
+            made: {size: 0x10000, fill: 0, layout: ram}
+variables:
+    -   {name: port0, address: 0xF4, bank: ram, length: 1}
+functions:
+    -   name: driver
+        address: 0x0200
+        bank: ram
+        length: 0x10
+        action: {type: replace, body: driver::driver}
+bodies:
+    -   file: driver.glorp
+"""
+"""
+A project of nothing but made sound RAM, with a program at 0x200.
+"""
+
+DRIVER:str = """
+STEPS = 4
+
+def driver():
+    label("again")
+    asm.mov(reg.a, direct(port0))
+    asm.bne(relative("again"))
+    asm.mov(reg.x, imm8(STEPS - 1))
+"""
+"""
+The program: wait on a port, then count.
+"""
+
+def test_addresses_are_sound_ram() -> None:
+    """
+    Checks that an address is a number in sound RAM, in its one space.
+    """
+    platform:Any = Platform()
+
+    assert (platform.address(0x200, bank="ram") == Address(
+        "apu", "ram", 0x200,
+    ))
+    assert (platform.address(0xFFFF, "apu") == Address("apu", None, 0xFFFF))
+    assert (platform.entries(bytes(0x10000)) == [])
+
+    with pytest.raises(ValueError, match="not in sound RAM"):
+        platform.address(0x10000)
+
+    with pytest.raises(NotImplementedError, match="only apu"):
+        platform.address(0x200, "snes")
+
+def test_sound_ram_loads_whole() -> None:
+    """
+    Checks that a copy of sound RAM shows from 0, and that only "ram" is a
+    layout and no more than 64 KB a size.
+    """
+    found:list[Any] = Platform().loaded(bytes(0x10000), "ram", "RAM")
+
+    assert (found == [
+        (0, glorp.address.AddressRange(Address("apu", "ram", 0), 0x10000)),
+    ])
+
+    with pytest.raises(ValueError, match="no layout of sound RAM"):
+        Platform().loaded(bytes(0x10000), "ram", "hirom")
+
+    with pytest.raises(ValueError, match="more than sound RAM"):
+        Platform().loaded(bytes(0x10001), "ram", "ram")
+
+def test_a_program_is_built_from_nothing(tmp_path:pathlib.Path) -> None:
+    """
+    Checks that a project whose one release has no files, of one made image,
+    builds its program into that image, with the map naming the port.
+    """
+    (tmp_path / "project.yaml").write_text(PROJECT, encoding="utf-8")
+    (tmp_path / "driver.glorp").write_text(DRIVER, encoding="utf-8")
+
+    analysis:Any = glorp.analysis.Analysis(tmp_path / "project.yaml", [])
+    runs:list[Any] = analysis.build()["ram"]
+
+    assert (analysis.project.warnings == [])
+    assert (runs[0].offset == 0x200)
+    assert (runs[0].data[:6] == bytes.fromhex("e4f4" + "d0fc" + "cd03"))

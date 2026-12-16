@@ -154,6 +154,13 @@ functions:
 - A made image is given back only as runs, by a build run from Python (see
   design.md, "A build run from Python"). The command refuses a project that
   makes one.
+- A release of no files (`versions: {built: {files: {}}}`) is all made: it
+  is the release when no file of the project is given. A program built from
+  nothing is such a project.
+- The SNES's sound processor is a platform of its own, `snes_apu`: its
+  space is `apu`, sound RAM, and a made image of it says `layout: ram` and
+  is at most 64 KB. A program for it is built into made sound RAM, for the
+  main processor's code to copy in.
 
 ### Names from another tool
 
