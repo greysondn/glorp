@@ -100,6 +100,7 @@ ANNOTATION_KEYS:dict[str, tuple[str, ...]] = {
     "jump_table":  ("count", "entry_size", "owner"),
     "no_return":   (),
     "pointer":     ("length",),
+    "processor":   ("isa", "length"),
     "register":    ("device",),
     "timing":      ("checkpoints", "original_cycles"),
     "watched":     ("label", "length"),
@@ -161,8 +162,8 @@ class Annotation(TypedDict):
         owner: the function a jump table belongs to, or None
         count: how many entries a jump table has, or 0
         state: the facts an entry_state gives, or None
-        label: what a watched range is called, or what an account says,
-               or None
+        label: what a watched range is called, what an account says, or
+               whose processor's a processor range is, or None
         where: where it was written
     """
 
@@ -462,6 +463,10 @@ class Reader:
             if ("label" in block):
                 label = fields.text(block["label"], where)
 
+            # Another processor's range is labelled with that processor.
+            if (kind == "processor"):
+                label = fields.text(fields.needed(block, "isa", where), where)
+
             ret = Annotation(
                 kind=kind,
                 span=self._sized(
@@ -704,7 +709,7 @@ class Reader:
                 fields.needed(block, "count", where),
                 where,
             )
-        elif (kind in ("inline_data", "watched")):
+        elif (kind in ("inline_data", "watched", "processor")):
             ret = fields.number(fields.needed(block, "length", where), where)
         elif (kind == "pointer"):
             ret = self._platform.pointer_bytes

@@ -25,8 +25,10 @@ How sure each statement is:
 1. **S1 to S7 are fixed** (M5a, 2026-12-16), each with a test of its
    recipe that failed before. That was not a full audit: the fuzz of the
    graph is the guard against more, and more may still be found.
-2. **Next work: M6b, the transplant on made-up data.** M6 (moving) is
-   done for the 65816: see design.md, "Three levels of injection".
+2. **Next work: M6c, the SPC700 and `snesai`'s code in the intermediate
+   form.** M6b (the transplant on made-up data) is done: see
+   `tests/glorp/snes/transplant_test.py` and design.md, "A build run from
+   Python".
 3. **The decisions that blocked M6 and M7 are made.** What is left for the
    author is under "For the author".
 
@@ -42,8 +44,8 @@ How sure each statement is:
 | M5b `site` | done: the ten changes on made-up code, each refused when not as expected |
 | M5c images | done: two images in one project, a made HiROM target, a range copied and checked, runs, imported names, builds from Python over one analysis |
 | M6 repoint | done for the 65816: bodies and entries moved, functions copied, pointers, run the same on the trace |
-| M6b transplant | next |
-| M6c SPC700, `snesai`'s code in the intermediate form | not started |
+| M6b transplant | done on made-up data: banks copied into a made HiROM target, one renumbered, sites of all ten kinds in the copy, a sound program named as another processor's, a stage given to the build and written into a new bank, the engine pointed at it, and the gate refusing a planted access |
+| M6c SPC700, `snesai`'s code in the intermediate form | next |
 | M7 translation and sound | not started |
 
 Read, in this order: this page, [plan-review.md](plan-review.md),

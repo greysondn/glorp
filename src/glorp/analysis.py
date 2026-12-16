@@ -83,6 +83,7 @@ class Analysis:
         self,
         settings:Optional[Mapping[str, int]]=None,
         chosen:Optional[Iterable[str]]=None,
+        given:Optional[Mapping[str, bytes]]=None,
     ) -> dict[str, list[patcher.Run]]:
         """
         Build once from the originals, with values for this build.
@@ -90,6 +91,7 @@ class Analysis:
         Args:
             settings: values over the project's own settings, or None
             chosen: the patches' names in the order wanted, or None for all
+            given: bytes for this build's writes, by name, or None
 
         Returns:
             what was written into each file, as runs, by the image's name,
@@ -105,6 +107,7 @@ class Analysis:
             patcher.State(self._originals),
             settings,
             self._known,
+            given,
         ).apply(chosen)
         ret:dict[str, list[patcher.Run]] = {}
 

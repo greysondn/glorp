@@ -634,6 +634,7 @@ def _written_in(block:dict[Any, Any]) -> patcher.Written:
         patcher.ENTRY_MOVED,
         patcher.PLACED,
         patcher.REPOINTED,
+        patcher.DATA,
     )):
         raise ValueError(f"{where}: {kind!r} is no kind of write")
 

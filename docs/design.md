@@ -1244,6 +1244,14 @@ walk is decided by the bytes it decoded and where it started. So a build
 follows again only what its own writes change. A patch that copies a range
 into free space changes no code and follows nothing again.
 
+A build may also be given bytes by name, which a `write` patch puts into
+free space (built M6b, for `snesai`'s stages): the bytes belong to the
+caller, not the project, so one analysis builds one stage after another.
+Writing over what an earlier patch wrote, as sites in a copied bank do,
+is refused unless that patch says `overwrite: true`. The owner chose a
+flag on the patch over a rule for copies alone, so that a project can
+always say it means to write aggressively.
+
 **Not built:** the command line writing a made image to a folder. It
 refuses a project that makes one.
 
