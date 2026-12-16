@@ -29,6 +29,7 @@ FILE_KEYS:tuple[str, ...] = (
     "include",
     "meta",
     "patches",
+    "settings",
     "variables",
 )
 """
@@ -118,6 +119,7 @@ class Loader:
         self.load_extra:list[Entry] = []
         self.bodies:list[BodyFile] = []
         self.entries:dict[str, list[Entry]] = {}
+        self.settings:dict[str, int] = {}
         self._seen:set[pathlib.Path] = set()
 
         for name in ENTRY_LISTS:
@@ -165,11 +167,32 @@ class Loader:
                 self._take_meta(block["meta"], f"{where}, meta")
 
             self._take_bodies(path, block.get("bodies"), where)
+            self._take_settings(block.get("settings"), f"{where}, settings")
 
             for name in ENTRY_LISTS:
                 self.entries[name].extend(
                     _entries(block.get(name), f"{where}, {name}")
                 )
+
+    def _take_settings(self, value:Any, where:str) -> None:
+        """
+        Read the values a build is given unless it is told others.
+
+        Args:
+            value: the settings, by name, or None
+            where: where they were written
+
+        Raises:
+            ValueError: when one is said twice
+        """
+        if (value is not None):
+            for name, number in fields.mapping(value, where).items():
+                key:str = fields.text(name, where)
+
+                if (key in self.settings):
+                    raise ValueError(f"{where}: {key} is set twice")
+
+                self.settings[key] = fields.number(number, f"{where}, {key}")
 
     def _take_meta(self, value:Any, where:str) -> None:
         """

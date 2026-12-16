@@ -22,6 +22,7 @@ from glorp import (
     lexparse,
     lowering,
     names,
+    sites,
     values,
 )
 from glorp.address import (
@@ -49,6 +50,7 @@ PATCH_KEYS:tuple[str, ...] = (
     POSSIBLE_KEY,
     "description",
     "name",
+    "site",
     "to",
     "what",
     "when",
@@ -96,6 +98,7 @@ class Patch(TypedDict):
         when: the condition
         needs: the weakest free space that will do
         accepts_possible: whether what may be jumps do not stop it
+        site: the site it changes, or None
         where: where it was written
     """
 
@@ -107,6 +110,7 @@ class Patch(TypedDict):
     when:dict[Any, Any]
     needs:free_space.Grade
     accepts_possible:bool
+    site:sites.Site|None
     where:str
 
 
@@ -150,6 +154,8 @@ class Project:
         self.symbols:dict[str, Address] = {}
         self.banks:dict[str, AddressRange] = {}
         self.segments:list[image.Segment] = []
+        self.settings:dict[str, int] = dict(loader.settings)
+        self._originals:Mapping[str, bytes] = originals
         self._symbol_owner:dict[str, str] = {}
         self._reader:entries.Reader = entries.Reader(
             platform,
@@ -631,6 +637,7 @@ class Project:
                     when=dict(ALWAYS_WHEN),
                     needs=free_space.CODE_NEEDS,
                     accepts_possible=False,
+                    site=None,
                     where=function["where"],
                 ))
 
@@ -671,14 +678,25 @@ class Project:
 
         fields.known_keys(block, PATCH_KEYS, where)
         name:str = fields.text(fields.needed(block, "name", where), where)
-        what:str = fields.text(fields.needed(block, "what", where), where)
-        variable, function = self._target(what, where)
+        site:sites.Site|None = None
+        variable:values.Variable|None = None
+        function:entries.Function|None = None
+
+        if ("site" in block):
+            site = self._site(block, where)
+        else:
+            what:str = fields.text(fields.needed(block, "what", where), where)
+            variable, function = self._target(what, where)
+
         value:bytes|None = None
         body:str|None = None
         when:dict[Any, Any] = dict(ALWAYS_WHEN)
         needs:free_space.Grade = free_space.CODE_NEEDS
 
-        if (variable is not None):
+        if (site is not None):
+            # A site's change is in it.
+            pass
+        elif (variable is not None):
             if ("accept" in block):
                 raise ValueError(f"{where}: only code goes in free space")
 
@@ -709,8 +727,60 @@ class Project:
             when=when,
             needs=needs,
             accepts_possible=self._accepts_possible(block, where),
+            site=site,
             where=where,
         )
+
+        return ret
+
+    def _site(self, block:dict[Any, Any], where:str) -> sites.Site:
+        """
+        Read a patch's site, and name its exits.
+
+        Args:
+            block: the patch
+            where: where it was written
+
+        Returns:
+            the site
+
+        Raises:
+            ValueError: when it says what or to, which a site does not
+        """
+        for key in ("what", "to", "accept"):
+            if (key in block):
+                raise ValueError(
+                    f"{where}: a site says where and what in site, not {key}"
+                )
+
+        ret:sites.Site = sites.read_site(
+            fields.mapping(block["site"], f"{where}, site"),
+            f"{where}, site",
+            self.platform,
+            self.symbols,
+        )
+
+        if ((ret["label"] is not None) and (ret["change"] != "byte")):
+            read:image.Image = image.Image(self._originals, self.segments)
+            taken:list[sites.Found] = sites.found(
+                ret,
+                self.platform.instruction_set,
+                read.read,
+            )
+            last:sites.Found = taken[-1]
+            self._claim(
+                f"{ret['label']}.next",
+                last.address.plus(last.length),
+                where,
+            )
+
+            for instruction in taken:
+                if (instruction.goes_to is not None):
+                    self._claim(
+                        f"{ret['label']}.target",
+                        instruction.goes_to,
+                        where,
+                    )
 
         return ret
 

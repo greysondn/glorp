@@ -713,6 +713,12 @@ class Layout:
             if (base is None):
                 base = self._named(name)
 
+            # A site's exit, as hooked.next, is in the namespace too.
+            if (base is None):
+                base = self._named(
+                    names.qualified(placement.function.namespace, name)
+                )
+
         if (base is None):
             raise LookupError(f"{name!r} is not bound to an address")
 

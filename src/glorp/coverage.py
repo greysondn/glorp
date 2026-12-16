@@ -20,6 +20,7 @@ from collections.abc import (
 )
 from typing import (
     Any,
+    Optional,
     TypedDict,
 )
 
@@ -387,6 +388,7 @@ def faults(
     findings:Sequence[Finding],
     watched:Sequence[Watched],
     accounted:Mapping[Address, str],
+    sited:Optional[Collection[Address]]=None,
 ) -> list[str]:
     """
     Say what the gate refuses.
@@ -396,6 +398,8 @@ def faults(
         watched: the ranges
         accounted: each place an access is accounted for, and where
                    that was written
+        sited: where sites are, which account for an access there and
+               need not be at one
 
     Returns:
         each fault, or none
@@ -407,7 +411,10 @@ def faults(
         if (finding["kind"] in JUDGED):
             judged.add(finding["address"])
 
-            if (finding["address"] not in accounted):
+            if (
+                (finding["address"] not in accounted) and
+                (finding["address"] not in (sited or ()))
+            ):
                 ret.append(
                     f"the {finding['mnemonic']} at {finding['address']} " +
                     f"({finding['how']}) reaches {_watched_name(finding, watched)}" +
