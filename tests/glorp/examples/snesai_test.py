@@ -121,3 +121,26 @@ def test_the_bootstrap_is_asars(project:str, reference:str) -> None:
         "rom",
         len(expected),
     ) == expected)
+
+def test_the_command_writes_the_bootstrap(tmp_path:pathlib.Path) -> None:
+    """
+    Checks that the command builds the bootstrap from no file of the user's
+    into a folder, as asar does, and carries on from its receipt.
+
+    Args:
+        tmp_path: the output
+    """
+    expected:bytes = (REFERENCES / "bootstrap.bin").read_bytes()
+    project:pathlib.Path = EXAMPLES / "bootstrap" / "project.yaml"
+    folder:pathlib.Path = tmp_path / "out"
+
+    glorp.cli.main(["apply", str(project), "--output", str(folder)])
+    written:bytes = (folder / "rom.sfc").read_bytes()
+
+    assert (written[:len(expected)] == expected)
+    assert ((folder / glorp.output.RECEIPT).is_file())
+
+    # Again into the same folder: the made image is made again to check it.
+    glorp.cli.main(["apply", str(project), "--output", str(folder)])
+
+    assert ((folder / "rom.sfc").read_bytes() == written)

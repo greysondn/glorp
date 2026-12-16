@@ -83,6 +83,23 @@ class GameFile(TypedDict):
     sha1:str
 
 
+class MadeFile(TypedDict):
+    """
+    An image a project makes, which no file of the user's is.
+
+    Keys:
+        name: what its file is called
+        sha1: its checksum as made
+        size: how many bytes it is made
+        fill: the byte it is made of
+    """
+
+    name:str
+    sha1:str
+    size:int
+    fill:int
+
+
 class Build:
     """
     A folder of patched copies, or one that is to be.
@@ -93,6 +110,7 @@ class Build:
         files:list[GameFile],
         state:patcher.State,
         is_new:bool,
+        made:Iterable[MadeFile]=(),
     ) -> None:
         """
         Describe a build.
@@ -101,10 +119,52 @@ class Build:
             files: the game's files
             state: them as patched so far
             is_new: whether its folder has no receipt yet
+            made: the images made so far
         """
         self.files:list[GameFile] = files
         self.state:patcher.State = state
         self.is_new:bool = is_new
+        self.made:list[MadeFile] = list(made)
+
+    def add_made(self, name:str, data:bytes) -> None:
+        """
+        Take an image a project makes, to be written beside the copies.
+
+        One made already, by its checksum, is kept as it is.
+
+        Args:
+            name: what its file is to be called
+            data: its bytes as made, all one byte
+
+        Raises:
+            ValueError: when the name is taken, or it is not all one byte
+        """
+        sha1:str = image.checksum(data)
+        known:bool = False
+        taken:set[str] = {RECEIPT.casefold()}
+
+        for game_file in self.files:
+            taken.add(game_file["name"].casefold())
+
+        for made in self.made:
+            if (made["sha1"] == sha1):
+                known = True
+
+            taken.add(made["name"].casefold())
+
+        if (not known):
+            if ((len(data) == 0) or (data.count(data[0]) != len(data))):
+                raise ValueError(f"{name} is not made all of one byte")
+
+            if (name.casefold() in taken):
+                raise ValueError(f"{name} would be two files in the output")
+
+            self.made.append(MadeFile(
+                name=_plain_name(name),
+                sha1=sha1,
+                size=len(data),
+                fill=data[0],
+            ))
 
     def save(self, folder:pathlib.Path) -> None:
         """
@@ -123,6 +183,12 @@ class Build:
             targets.append((
                 folder / game_file["name"],
                 bytes(self.state.current[game_file["sha1"]]),
+            ))
+
+        for made in self.made:
+            targets.append((
+                folder / made["name"],
+                bytes(self.state.current[made["sha1"]]),
             ))
 
         targets.append((folder / RECEIPT, self._receipt()))
@@ -147,6 +213,7 @@ class Build:
             its bytes
         """
         files:list[dict[str, Any]] = []
+        made_files:list[dict[str, Any]] = []
         segments:list[dict[str, Any]] = []
         written:list[dict[str, Any]] = []
         steps:list[dict[str, Any]] = []
@@ -159,6 +226,15 @@ class Build:
                 "patched": image.checksum(
                     self.state.current[game_file["sha1"]]
                 ),
+            })
+
+        for made in self.made:
+            made_files.append({
+                "name": made["name"],
+                "size": hex(made["size"]),
+                "fill": hex(made["fill"]),
+                "original": made["sha1"],
+                "patched": image.checksum(self.state.current[made["sha1"]]),
             })
 
         for segment in self.state.segments:
@@ -190,6 +266,7 @@ class Build:
                 "glorp_receipt": RECEIPT_FORMAT,
                 "note": RECEIPT_NOTE,
                 "files": files,
+                "made": made_files,
                 "steps": steps,
                 "written": written,
                 "segments": segments,
@@ -291,6 +368,17 @@ def resumed(
         )
         files.append(game_file)
 
+    made_files:list[MadeFile] = []
+
+    for value in fields.listing(receipt.get("made", []), where):
+        made:MadeFile = _made_in(fields.mapping(value, where))
+        originals[made["sha1"]] = bytes([made["fill"]]) * made["size"]
+        current[made["sha1"]] = _patched_of(
+            folder / made["name"],
+            fields.needed(value, "patched", where),
+        )
+        made_files.append(made)
+
     if (len(given) > 0):
         strangers:list[str] = []
 
@@ -305,7 +393,7 @@ def resumed(
     state:patcher.State = patcher.State(originals, current)
     _take_history(receipt, state)
 
-    ret:Build = Build(files, state, False)
+    ret:Build = Build(files, state, False, made_files)
 
     return ret
 
@@ -404,6 +492,43 @@ def _plain_name(value:Any) -> str:
         (pathlib.PurePosixPath(ret).name != ret)
     ):
         raise ValueError(f"{RECEIPT}: {ret!r} is not a plain file name")
+
+    return ret
+
+def _made_in(block:dict[Any, Any]) -> MadeFile:
+    """
+    Read a made image from a receipt, and make it again to check it.
+
+    Args:
+        block: what the receipt says of it
+
+    Returns:
+        it
+
+    Raises:
+        ValueError: when it is misshapen or is not what it says
+    """
+    size:int = fields.number(fields.needed(block, "size", RECEIPT), RECEIPT)
+    fill:int = fields.number(fields.needed(block, "fill", RECEIPT), RECEIPT)
+    sha1:str = fields.text(
+        fields.needed(block, "original", RECEIPT),
+        RECEIPT,
+    )
+
+    if ((size <= 0) or (fill < 0) or (fill > 0xFF)):
+        raise ValueError(f"{RECEIPT}: a made image is a byte, some times")
+
+    if (image.checksum(bytes([fill]) * size) != sha1):
+        raise ValueError(
+            f"{RECEIPT}: {hex(size)} bytes of {hex(fill)} are not {sha1}"
+        )
+
+    ret:MadeFile = MadeFile(
+        name=_plain_name(fields.needed(block, "name", RECEIPT)),
+        sha1=sha1,
+        size=size,
+        fill=fill,
+    )
 
     return ret
 

@@ -1252,8 +1252,9 @@ is refused unless that patch says `overwrite: true`. The owner chose a
 flag on the patch over a rule for copies alone, so that a project can
 always say it means to write aggressively.
 
-**Not built:** the command line writing a made image to a folder. It
-refuses a project that makes one.
+The command line writes a made image into its folder, named for the image
+with the machine's ending (built M7a, 2026-12-16). The receipt says its
+size and fill and not its bytes, which are the build's.
 
 ### Warnings
 

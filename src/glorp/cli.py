@@ -103,11 +103,13 @@ def apply_command(options:argparse.Namespace) -> None:
             options.warnings,
         )
 
-        if ((len(opened.made) > 0) and (options.output is not None)):
-            raise ValueError(
-                f"{source.path.name} makes an image, which only a build " +
-                "run from Python gives back so far, as runs"
-            )
+        # A made image is written beside the copies, named for the image.
+        for name, sha1 in opened.images.items():
+            if (sha1 in opened.made):
+                build.add_made(
+                    name + opened.platform.made_extension,
+                    opened.made[sha1],
+                )
 
         build.state = patcher.Patcher(opened, build.state).apply(chosen)
 
@@ -310,7 +312,7 @@ def _build_for(
     if (carries_on):
         ret = output.resumed(options.output, options.game)
     else:
-        if (len(options.game) == 0):
+        if ((len(options.game) == 0) and (not _all_made(sources))):
             raise ValueError("Give the game's files with --game")
 
         ret = output.started(options.game)
@@ -326,6 +328,29 @@ def _build_for(
                     f"{game_file['source']} is no file of these projects. " +
                     f"Its SHA-1 is {game_file['sha1']}"
                 )
+
+    return ret
+
+def _all_made(sources:list[Loader]) -> bool:
+    """
+    Say whether the projects have a release of no files, all made.
+
+    Args:
+        sources: the projects
+
+    Returns:
+        True when each has one
+    """
+    ret:bool = True
+
+    for source in sources:
+        has_one:bool = False
+
+        for files in source.releases.values():
+            if (len(files) == 0):
+                has_one = True
+
+        ret = ((ret) and (has_one))
 
     return ret
 

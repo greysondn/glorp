@@ -151,9 +151,9 @@ functions:
 - An address where an image loads has to say `bank:` with the image's name,
   and what names an image has to be in what it loads. RAM says no image.
 - Free space in a made image is declared in the map like any other.
-- A made image is given back only as runs, by a build run from Python (see
-  design.md, "A build run from Python"). The command refuses a project that
-  makes one.
+- A build run from Python gives a made image back as runs (see design.md,
+  "A build run from Python"). The command writes it into the folder, named
+  for the image (command.md, "A new image").
 - A release of no files (`versions: {built: {files: {}}}`) is all made: it
   is the release when no file of the project is given. A program built from
   nothing is such a project.
