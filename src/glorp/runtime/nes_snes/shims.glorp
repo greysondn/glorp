@@ -20,6 +20,10 @@ NES_BANK = 0x01
 PPUCTRL_NMI = 0x80
 PPUCTRL_BACKGROUND_TABLE_SHIFT = 4
 PPUCTRL_HORIZONTAL_HIGH = 0x01
+# The bits whose change the SNES has to be told of: the NMI, the background's
+# pattern table and the scroll's high bit. A write that changes only others
+# (the step, the sprite table, the nametable) is kept and nothing more.
+PPUCTRL_SEEN = 0x91
 
 # PPUMASK: the background and the sprites shown. The sprites' bit is the
 # same bit as the SNES's main screen's for objects.
@@ -138,6 +142,15 @@ LINE_END_DOT = 0x01
 # PPUCTRL.
 def ppuctrl_set():
     asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.sta(absolute(nes_scratch))
+    asm.eor(absolute(nes_ppuctrl))
+    asm.and_(imm8(PPUCTRL_SEEN))
+    asm.bne(relative("changed"))
+    asm.lda(absolute(nes_scratch))
+    asm.sta(absolute(nes_ppuctrl))
+    asm.rts()
+    label("changed")
+    asm.lda(absolute(nes_scratch))
     asm.sta(absolute(nes_ppuctrl))
     asm.and_(imm8(PPUCTRL_NMI))
     asm.ora(imm8(NMITIMEN_PAD))

@@ -193,7 +193,7 @@ def test_the_runtime_is_included_from_glorp() -> None:
     image, addresses = built()
 
     assert (addresses["nes_boot"] == 0xC08000)
-    assert (addresses["nes_ppuctrl_set"] == 0xC18000)
+    assert (addresses["nes_ppuctrl_set"] == 0xC1B100)
     assert (image[0xFFC0:0xFFC9] == b"GLORP NES")
     assert (image[0xFFD5] == 0x21)
 

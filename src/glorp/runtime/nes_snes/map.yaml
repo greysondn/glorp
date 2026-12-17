@@ -152,7 +152,7 @@ functions:
             body: nes_snes.boot::vectors}}
     # The shims, in the lower half of bank 0xC1, which bank 0x01 shows at
     # 0x8000. glorp.nes.shims names them for the sites.
-    -   {name: nes_ppuctrl_set, address: 0xC18000, length: 0x30,
+    -   {name: nes_ppuctrl_set, address: 0xC1B100, length: 0x60,
         bank: rom, action: {type: replace,
             body: nes_snes.shims::ppuctrl_set}}
     -   {name: nes_horizontal_apply, address: 0xC18030, length: 0x20,
