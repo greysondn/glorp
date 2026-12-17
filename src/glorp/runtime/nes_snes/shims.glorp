@@ -135,6 +135,9 @@ RENDERING = 0x18
 HIT = 0x40
 FIRST_LINE = 1
 PICTURE_END = 240
+# The low byte of the first SNES line (260) that the flag is clear from, of
+# the lines 256 to 261 that are the high byte's.
+PRE_RENDER_LOW = 4
 LINE_END_DOT = 0x01
 
 # ---- What the stores do, with the value in A. They keep X and Y. ----
@@ -946,9 +949,13 @@ def in_picture():
     asm.rts()
 
 # The hit flag as the NES shows it: A is 0x40 when set and 0 when not. The
-# sprite and the background must both be shown. The flag is clear on the
+# sprite and the background must both be shown. The flag is clear from the
+# SNES line that the NES's pre-render line is (one before the line the NES
+# calls 261, as its vertical blank begins a line later: SNES 260) through the
 # first line, set from LEAD lines before the hit's line, and stays set through
-# the vertical blank, as the NES's does until its pre-render line. The line
+# the vertical blank until then, as the NES's does. A program that waits for
+# the clear to write the scroll for the top of the picture then does it with
+# the beam where it was on the NES, in front of the first line. The line
 # of the hit is kept for the scroll that follows. nes_s0_pending says the DMA at
 # the start of the blank has found a sprite that belongs to the next picture:
 # it takes over when the first line is looked at.
@@ -960,7 +967,12 @@ def sprite0():
     asm.bne(relative("clear"))
     asm.jsr(absolute(nes_latch_beam))
     asm.lda(absolute(nes_beam_v + 1))
-    asm.bne(relative("blank"))
+    asm.beq(relative("early"))
+    asm.lda(absolute(nes_beam_v))
+    asm.cmp(imm8(PRE_RENDER_LOW))
+    asm.bcs(relative("clear"))
+    asm.bra(relative("blank"))
+    label("early")
     asm.lda(absolute(nes_beam_v))
     asm.beq(relative("clear"))
     asm.cmp(imm8(PICTURE_END))
