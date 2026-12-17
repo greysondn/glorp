@@ -73,6 +73,7 @@ ON_A:dict[int, tuple[str, str]] = {
     0x83: ("sta", "stack"),
     0x8F: ("sta", "long"),
     0x9D: ("sta", "absolute_x"),
+    0x99: ("sta", "absolute_y"),
     0x8D: ("sta", "absolute"),
     0x69: ("adc", "immediate"),
     0x63: ("adc", "stack"),
@@ -532,6 +533,9 @@ class Trace:
                 ) & 0xFFFFFF
             case "absolute":
                 address = (self.db << 16) | self._fetch(2)
+            case "absolute_y":
+                address = ((self.db << 16) + self._fetch(2) + self.y)
+                address &= 0xFFFFFF
             case _:
                 address = ((self.db << 16) + self._fetch(2) + self.x)
                 address &= 0xFFFFFF

@@ -777,6 +777,25 @@ def oam_send():
     asm.lda(imm8(CHANNEL_0))
     asm.sta(absolute(mdmaen))
 
+def oam_attributes():
+    data("uint", 256,
+        32, 34, 36, 38, 32, 34, 36, 38, 32, 34, 36, 38, 32, 34, 36, 38,
+        32, 34, 36, 38, 32, 34, 36, 38, 32, 34, 36, 38, 32, 34, 36, 38,
+        16, 18, 20, 22, 16, 18, 20, 22, 16, 18, 20, 22, 16, 18, 20, 22,
+        16, 18, 20, 22, 16, 18, 20, 22, 16, 18, 20, 22, 16, 18, 20, 22,
+        96, 98, 100, 102, 96, 98, 100, 102, 96, 98, 100, 102, 96, 98, 100, 102,
+        96, 98, 100, 102, 96, 98, 100, 102, 96, 98, 100, 102, 96, 98, 100, 102,
+        80, 82, 84, 86, 80, 82, 84, 86, 80, 82, 84, 86, 80, 82, 84, 86,
+        80, 82, 84, 86, 80, 82, 84, 86, 80, 82, 84, 86, 80, 82, 84, 86,
+        160, 162, 164, 166, 160, 162, 164, 166, 160, 162, 164, 166, 160, 162, 164, 166,
+        160, 162, 164, 166, 160, 162, 164, 166, 160, 162, 164, 166, 160, 162, 164, 166,
+        144, 146, 148, 150, 144, 146, 148, 150, 144, 146, 148, 150, 144, 146, 148, 150,
+        144, 146, 148, 150, 144, 146, 148, 150, 144, 146, 148, 150, 144, 146, 148, 150,
+        224, 226, 228, 230, 224, 226, 228, 230, 224, 226, 228, 230, 224, 226, 228, 230,
+        224, 226, 228, 230, 224, 226, 228, 230, 224, 226, 228, 230, 224, 226, 228, 230,
+        208, 210, 212, 214, 208, 210, 212, 214, 208, 210, 212, 214, 208, 210, 212, 214,
+        208, 210, 212, 214, 208, 210, 212, 214, 208, 210, 212, 214, 208, 210, 212, 214)
+
 def oam_convert():
     asm.assume(e(1), db(NES_BANK), dp(0))
     asm.lda(absolute(nes_ppuctrl))
@@ -787,50 +806,37 @@ def oam_convert():
     asm.sta(absolute(nes_convert_table))
     asm.pea(imm16(POINTER_PAGE))
     asm.pld()
-    asm.ldx(imm8(0))
     asm.ldy(imm8(0))
     label("sprite")
     asm.lda(direct_indirect_y(0))
     asm.cmp(imm8(SPRITE_HIDDEN))
-    asm.bcs(relative("below"))
+    asm.bcs(relative("hidden"))
     asm.inc(reg.a)
-    asm.bra(relative("put"))
-    label("below")
-    asm.lda(imm8(SNES_BELOW))
-    label("put")
-    asm.sta(absolute_x(nes_snes_oam + 1))
+    asm.sta(absolute_y(nes_snes_oam + 1))
     asm.iny()
     asm.lda(direct_indirect_y(0))
-    asm.sta(absolute_x(nes_snes_oam + 2))
+    asm.sta(absolute_y(nes_snes_oam + 1))
     asm.iny()
     asm.lda(direct_indirect_y(0))
-    asm.sta(absolute(nes_convert_work))
-    asm.and_(imm8(ATTRIBUTE_PALETTE))
-    asm.asl(reg.a)
+    asm.tax()
+    asm.lda(absolute_x(nes_oam_attributes))
     asm.ora(absolute(nes_convert_table))
-    asm.sta(absolute(nes_convert_low))
-    asm.lda(absolute(nes_convert_work))
-    asm.and_(imm8(ATTRIBUTE_BEHIND))
-    asm.lsr(reg.a)
-    asm.sta(absolute(nes_convert_behind))
-    asm.lda(imm8(SNES_FRONT))
-    asm.sec()
-    asm.sbc(absolute(nes_convert_behind))
-    asm.ora(absolute(nes_convert_low))
-    asm.sta(absolute(nes_convert_low))
-    asm.lda(absolute(nes_convert_work))
-    asm.and_(imm8(ATTRIBUTE_FLIPS))
-    asm.ora(absolute(nes_convert_low))
-    asm.sta(absolute_x(nes_snes_oam + 3))
+    asm.sta(absolute_y(nes_snes_oam + 1))
     asm.iny()
     asm.lda(direct_indirect_y(0))
-    asm.sta(absolute_x(nes_snes_oam))
+    asm.sta(absolute_y(nes_snes_oam - 3))
     asm.iny()
-    asm.inx()
-    asm.inx()
-    asm.inx()
-    asm.inx()
     asm.bne(relative("sprite"))
+    asm.bra(relative("done"))
+    label("hidden")
+    asm.lda(imm8(SNES_BELOW))
+    asm.sta(absolute_y(nes_snes_oam + 1))
+    asm.iny()
+    asm.iny()
+    asm.iny()
+    asm.iny()
+    asm.bne(relative("sprite"))
+    label("done")
     asm.pea(imm16(0))
     asm.pld()
     asm.rts()

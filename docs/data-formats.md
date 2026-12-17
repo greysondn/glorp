@@ -731,3 +731,16 @@ and the end of its interrupt is read as it is at the end. The tail is at
 The shims' scratch in work RAM is shared by the interrupt and the main
 program, as snesai's was.
 
+
+## NES runtime: the sprite conversion is table-driven (2026-12-17)
+
+The conversion at the end of the interrupt (`nes_oam_convert`) used to take
+about 60 lines of the SNES's 262, so on a busy frame it was still running when
+the next vertical blank came: the interrupt then sent a table of which the last
+sprites were stale, and ran the program's handler with the direct page at the
+conversion's. It now keeps one index for both the page and the table, takes the
+attribute byte through a 256-byte table (`nes_oam_attributes`, with the
+sprite-table bit or'd in), and for a sprite below the picture writes only its
+line (a sprite on the SNES at 0xF0 is not seen whatever else is in its four
+bytes). Excitebike's race frames, which had a few sprites wrong in the last
+rows of the table, are now equal sprite by sprite for 1,439 of 1,439 frames.

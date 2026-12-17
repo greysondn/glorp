@@ -290,6 +290,9 @@ functions:
     -   {name: nes_nmi_tail, address: 0xC1A000, length: 0x20,
         bank: rom, action: {type: replace,
             body: nes_snes.shims::nmi_tail}}
+    -   {name: nes_oam_attributes, address: 0xC1B000, length: 0x100,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::oam_attributes}}
     -   {name: nes_oam_convert, address: 0xC19C00, length: 0x100,
         bank: rom, action: {type: replace,
             body: nes_snes.shims::oam_convert}}
