@@ -283,17 +283,19 @@ def test_ppuctrl(shim:str, register:str, flags:int) -> None:
         (0x210D, 0x01),
     ])
 
-@pytest.mark.parametrize(("value", "brightness", "screen"), [
-    (0x00, 0x80, 0x00),
-    (0x06, 0x80, 0x00),
-    (0x08, 0x0F, 0x01),
-    (0x10, 0x0F, 0x10),
-    (0x1E, 0x0F, 0x11),
+@pytest.mark.parametrize(("value", "brightness", "screen", "left"), [
+    (0x00, 0x80, 0x00, 0x11),
+    (0x06, 0x80, 0x00, 0x00),
+    (0x08, 0x0F, 0x01, 0x11),
+    (0x10, 0x0F, 0x10, 0x11),
+    (0x1A, 0x0F, 0x11, 0x10),
+    (0x1E, 0x0F, 0x11, 0x00),
 ])
-def test_ppumask(value:int, brightness:int, screen:int) -> None:
+def test_ppumask(value:int, brightness:int, screen:int, left:int) -> None:
     """
     Nothing shown is a forced blank; the background is BG1 and the
-    sprites are objects on the main screen.
+    sprites are objects on the main screen. What the NES hides in the
+    leftmost eight pixels is masked by window 1 over x 0 to 7.
     """
     trace:Trace = machine()
     trace.a = value
@@ -302,7 +304,15 @@ def test_ppumask(value:int, brightness:int, screen:int) -> None:
     written:list[tuple[Any, ...]] = call(trace, "nes_ppumask_sta")
 
     assert (registers(trace) == before)
-    assert (written == [(0x2100, brightness), (0x212C, screen)])
+    assert (written == [
+        (0x2100, brightness),
+        (0x212C, screen),
+        (0x2126, 0x00),
+        (0x2127, 0x07),
+        (0x2123, 0x02),
+        (0x2125, 0x02),
+        (0x212E, left),
+    ])
 
 def test_ppuscroll_takes_x_then_y() -> None:
     """

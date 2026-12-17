@@ -40,6 +40,15 @@ IRQ_EACH_LINE = 0x10
 INIDISP_BLANK = 0x80
 INIDISP_FULL = 0x0F
 TM_BG1 = 0x01
+TM_OBJ = 0x10
+# PPUMASK's bits that show the background and the sprites in the leftmost
+# eight pixels. When one is clear the NES hides them there; the SNES does it
+# with window 1 over those pixels (x 0 to 7) on the main screen.
+PPUMASK_BACKGROUND_LEFT = 0x02
+PPUMASK_SPRITES_LEFT = 0x04
+LEFT_EDGE_LAST = 7
+# The window setting for BG1 and for the objects: window 1 on, not inverted.
+WINDOW_1_ON = 0x02
 RDNMI_VBLANK = 0x80
 HVBJOY_READING = 0x01
 
@@ -208,6 +217,27 @@ def ppumask_set():
     label("designate")
     asm.lda(absolute(nes_scratch))
     asm.sta(absolute(tm))
+    asm.stz(absolute(wh0))
+    asm.lda(imm8(LEFT_EDGE_LAST))
+    asm.sta(absolute(wh1))
+    asm.lda(imm8(WINDOW_1_ON))
+    asm.sta(absolute(w12sel))
+    asm.sta(absolute(wobjsel))
+    asm.stz(absolute(nes_scratch))
+    asm.lda(imm8(PPUMASK_BACKGROUND_LEFT))
+    asm.and_(absolute(nes_ppumask))
+    asm.bne(relative("background_shown"))
+    asm.lda(imm8(TM_BG1))
+    asm.sta(absolute(nes_scratch))
+    label("background_shown")
+    asm.lda(imm8(PPUMASK_SPRITES_LEFT))
+    asm.and_(absolute(nes_ppumask))
+    asm.bne(relative("sprites_shown"))
+    asm.lda(imm8(TM_OBJ))
+    asm.tsb(absolute(nes_scratch))
+    label("sprites_shown")
+    asm.lda(absolute(nes_scratch))
+    asm.sta(absolute(tmw))
     asm.rts()
 
 # PPUSCROLL: X, then Y, by the toggle PPUSTATUS clears. The SNES shows a

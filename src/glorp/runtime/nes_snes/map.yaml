@@ -95,6 +95,11 @@ variables:
     -   {name: bg1hofs, address: 0x00210D, length: 1}
     -   {name: bg1vofs, address: 0x00210E, length: 1}
     -   {name: tm, address: 0x00212C, length: 1}
+    -   {name: tmw, address: 0x00212E, length: 1}
+    -   {name: w12sel, address: 0x002123, length: 1}
+    -   {name: wobjsel, address: 0x002125, length: 1}
+    -   {name: wh0, address: 0x002126, length: 1}
+    -   {name: wh1, address: 0x002127, length: 1}
     -   {name: nmitimen, address: 0x004200, length: 1}
     -   {name: mdmaen, address: 0x00420B, length: 1}
     -   {name: hdmaen, address: 0x00420C, length: 1}
@@ -158,7 +163,7 @@ functions:
     -   {name: nes_horizontal_apply, address: 0xC18030, length: 0x20,
         bank: rom, action: {type: replace,
             body: nes_snes.shims::horizontal_apply}}
-    -   {name: nes_ppumask_set, address: 0xC18050, length: 0x30,
+    -   {name: nes_ppumask_set, address: 0xC1B200, length: 0x80,
         bank: rom, action: {type: replace,
             body: nes_snes.shims::ppumask_set}}
     -   {name: nes_ppuscroll_set, address: 0xC19800, length: 0x60,
