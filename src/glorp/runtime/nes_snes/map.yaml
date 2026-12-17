@@ -63,9 +63,12 @@ variables:
     # at the same index, which wraps with the byte.
     -   {name: nes_apu_registers, address: 0x000A00, length: 0x100}
     -   {name: nes_apu_values, address: 0x000B00, length: 0x100}
-    # The program's pattern tables, 8 KB, which the project puts at the
-    # start of bank 0xC0, below the boot, and boot reads.
-    -   {name: nes_chr, address: 0xC00000, bank: rom, length: 0x2000}
+    # The program's pattern tables as the SNES draws them (glorp.nes.tiles),
+    # which the project puts in the lower half of bank 0xC1, and boot sends
+    # to the SNES by DMA: the backgrounds' two tables at 0xC10000 (4 KB each,
+    # 2 bits a pixel) and the sprites' at 0xC12000 (16 KB, 4 bits a pixel).
+    -   {name: nes_bg_tiles, address: 0xC10000, bank: rom, length: 0x2000}
+    -   {name: nes_sprite_tiles, address: 0xC12000, bank: rom, length: 0x4000}
     # The sound driver, if the program has one: the blocks to upload to the
     # chip (a row is the source's 3 bytes, the chip's address 2 and the size
     # 2, ended by a size of 0, room for 9) and where it starts. Zeros upload

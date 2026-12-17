@@ -60,19 +60,22 @@ WRIO_LATCH = 0xFF
 
 # The picture's memory: BG1's tiles for the NES's two pattern tables, at
 # word 0 and word 0x1000; its tilemap at word 0x1800, 64 by 32; the sprites'
-# two tables at word 0x4000, 0x1000 words each. The NES's tiles are 8 bytes
-# of one bit plane then 8 of the other, a tile's row being a byte of each,
-# which is a word of the SNES's 2 bits a pixel. The sprites' 4 bits a pixel
-# take the same 8 words, then 8 of zero.
+# two tables at word 0x4000. The project makes the tiles as the SNES draws
+# them (glorp.nes.tiles) and puts them in bank 0xC1's lower half, where the
+# map names them: boot sends each table by DMA, the 2 bits a pixel ones 4 KB
+# each, the sprites' 4 bits a pixel 16 KB in one.
 BG_TABLE_0 = 0x0000
 BG_TABLE_1 = 0x1000
 TILEMAP_WORD = 0x1800
 TILEMAP_WORDS = 0x0800
 SPRITE_WORD = 0x4000
 TABLE_BYTES = 0x1000
-CHR_BYTES = 0x2000
-TILE_ROWS = 8
-PLANE_BYTES = 8
+SPRITE_TILE_BYTES = 0x4000
+BG_TILES_LOW = 0x0000
+SPRITE_TILES_LOW = 0x2000
+TILES_BANK = 0xC1
+DMA_TO_VRAM = 0x01
+VMDATAL_LOW = 0x18
 OBSEL_SPRITES_AT_0X4000 = 0x02
 
 # The chip's boot protocol.
@@ -164,59 +167,28 @@ def oam_send():
     asm.lda(imm8(CHANNEL_0))
     asm.sta(absolute(mdmaen))
 
+# Send bytes to the VRAM by DMA on channel 0, in the two registers that
+# make a word, from the image's bank 0xC1, to a word address.
 @inline
-def planes():
-    asm.ldy(imm16(TILE_ROWS))
-    label("row")
-    asm.lda(long_x(nes_chr))
-    asm.sta(absolute(vmdatal))
-    asm.lda(long_x(nes_chr + PLANE_BYTES))
-    asm.sta(absolute(vmdatah))
-    asm.inx()
-    asm.dey()
-    asm.bne(relative("row"))
-    asm.ldy(imm16(PLANE_BYTES))
-    label("skip")
-    asm.inx()
-    asm.dey()
-    asm.bne(relative("skip"))
-
-# The two planes the NES's tiles lack, zero, for the sprites'.
-@inline
-def zero_planes():
-    asm.ldy(imm16(TILE_ROWS))
-    label("zero")
-    asm.stz(absolute(vmdatal))
-    asm.stz(absolute(vmdatah))
-    asm.dey()
-    asm.bne(relative("zero"))
-
-# One table of the NES's tiles, from the CHR in the image, to the VRAM's
-# word, for the backgrounds.
-@inline
-def background_tiles(first, last, word):
+def tiles_send(source, word, size):
     asm.ldx(imm16(word))
     asm.stx(absolute(vmaddl))
-    asm.ldx(imm16(first))
-    label("tile")
-    planes()
-    asm.cpx(imm16(last))
-    asm.bne(relative("tile"))
+    asm.ldx(imm16(source))
+    asm.stx(absolute(a1t0))
+    asm.ldx(imm16(size))
+    asm.stx(absolute(das0))
+    asm.lda(imm8(DMA_TO_VRAM))
+    asm.sta(absolute(dmap0))
+    asm.lda(imm8(VMDATAL_LOW))
+    asm.sta(absolute(bbad0))
+    asm.lda(imm8(TILES_BANK))
+    asm.sta(absolute(a1b0))
+    asm.lda(imm8(CHANNEL_0))
+    asm.sta(absolute(mdmaen))
 
-# The same for the sprites, which have 4 bits a pixel.
-@inline
-def sprite_tiles(first, last, word):
-    asm.ldx(imm16(word))
-    asm.stx(absolute(vmaddl))
-    asm.ldx(imm16(first))
-    label("tile")
-    planes()
-    zero_planes()
-    asm.cpx(imm16(last))
-    asm.bne(relative("tile"))
-
-# The tilemap cleared, and the tiles for the backgrounds and the sprites,
-# with the picture blank. In native mode for the 16 bit counts, and back.
+# The tilemap cleared, and the tiles for the backgrounds and the sprites
+# sent, with the picture blank. In native mode for the 16 bit counts, and
+# back.
 def upload():
     asm.assume(e(1), db(0), dp(0))
     asm.clc()
@@ -233,9 +205,9 @@ def upload():
     asm.stz(absolute(vmdatah))
     asm.dex()
     asm.bne(relative("clear"))
-    background_tiles(0, TABLE_BYTES, BG_TABLE_0)
-    background_tiles(TABLE_BYTES, CHR_BYTES, BG_TABLE_1)
-    sprite_tiles(0, CHR_BYTES, SPRITE_WORD)
+    tiles_send(BG_TILES_LOW, BG_TABLE_0, TABLE_BYTES)
+    tiles_send(BG_TILES_LOW + TABLE_BYTES, BG_TABLE_1, TABLE_BYTES)
+    tiles_send(SPRITE_TILES_LOW, SPRITE_WORD, SPRITE_TILE_BYTES)
 
     # The 64 sprites the NES does not have, below the picture, and the high
     # table (the sizes and the ninth bit of X) all zero, in the table that

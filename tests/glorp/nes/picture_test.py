@@ -93,6 +93,22 @@ class Snes:
         for place in range(count):
             self._write_one(OAMDATA, self.memory.peek(source + place, 1))
 
+    def _dma_to_vram(self) -> None:
+        """
+        Do a DMA of channel 0 from memory to VMDATAL and VMDATAH, a byte to
+        each in turn (mode 1), as boot sets it.
+        """
+        assert (self.dma[0x4301] == 0x18)
+        source:int = (
+            self.dma[0x4302] | (self.dma[0x4303] << 8) |
+            (self.dma[0x4304] << 16)
+        )
+        count:int = self.dma[0x4305] | (self.dma[0x4306] << 8)
+
+        for place in range(count):
+            register:int = VMDATAL + (place & 1)
+            self._write_one(register, self.memory.peek(source + place, 1))
+
     def _write_one(self, register:int, value:int) -> None:
         """
         Do one write.
@@ -105,7 +121,10 @@ class Snes:
             self.dma[register] = value
         elif (register == MDMAEN):
             if (value & 1):
-                self._dma_to_oam()
+                if (self.dma[0x4300] == 1):
+                    self._dma_to_vram()
+                else:
+                    self._dma_to_oam()
         elif (register == VMAIN):
             self.vmain = value
         elif (register == VMADDL):
@@ -439,15 +458,17 @@ def test_oamaddr_is_taken_and_does_nothing() -> None:
 
 def test_boot_uploads_the_pattern_tables_as_the_snes_draws_them() -> None:
     """
-    Boot clears the tilemap and puts the program's 8 KB of tiles in the
-    VRAM for the backgrounds, 2 bits a pixel at words 0 and 0x1000, and for
-    the sprites, 4 bits a pixel at word 0x4000, and sets the sprites' base
-    and the 239 lines, and puts the sprites the NES has not out of sight. The tiles are made up.
+    Boot clears the tilemap and sends the program's tiles, made as the SNES
+    draws them, to the VRAM by DMA: 8 KB of them for the backgrounds, 2 bits
+    a pixel at words 0 and 0x1000, and for the sprites, 4 bits a pixel at
+    word 0x4000. It sets the sprites' base and the 239 lines, and puts the
+    sprites the NES has not out of sight. The tiles are made up.
     """
     chance:random.Random = random.Random(3)
     chr_rom:bytes = bytes(chance.randrange(256) for _ in range(0x2000))
     trace:Trace = machine()
-    trace.poke(0xC00000, chr_rom)
+    trace.poke(0xC10000, glorp.nes.tiles.background(chr_rom))
+    trace.poke(0xC12000, glorp.nes.tiles.sprites(chr_rom))
     trace.poke(0xC1FFFA, bytes.fromhex("34c2" "00c0" "78c2"))
     trace.db = 0
     trace.pc = 0x008000

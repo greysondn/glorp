@@ -221,9 +221,10 @@ functions:
   8 by 8 only (PPUCTRL bit 5 is not read), their tables at word 0x4000
   and 0x5000 (bit 3 picks, in each sprite's bit 0), and the DMA of a page
   from work RAM pages 0-7 is converted into the SNES's OAM, from a copy at
-  0x0900-0x09FF. The project puts the program's 8 KB of CHR at 0xC00000
-  (`nes_chr`); boot converts it as the SNES draws it, planes to words, in
-  native mode and back. Sound (step 7a): every sound register's store
+  0x0900-0x09FF. The project puts the program's pattern tables, made as the SNES
+  draws them by `glorp.nes.tiles` (`background`, 8 KB, and `sprites`,
+  16 KB), at 0xC10000 (`nes_bg_tiles`) and 0xC12000 (`nes_sprite_tiles`);
+  boot sends them to the VRAM by DMA. Sound (step 7a): every sound register's store
   (and `sta` indexed, and a write to 0x4017) queues its register and value
   in a ring of 256 at work RAM 0x0A00 and 0x0B00 and turns the SNES's
   H-IRQ on; the IRQ sends one write when the chip has answered the last,

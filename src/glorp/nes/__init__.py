@@ -13,6 +13,7 @@ from . import (
     memory,
     platform,
     shims,
+    tiles,
 )
 
 __all__ = [
@@ -21,4 +22,5 @@ __all__ = [
     "memory",
     "platform",
     "shims",
+    "tiles",
 ]
