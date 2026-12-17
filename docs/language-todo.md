@@ -1,0 +1,128 @@
+# The language: what is wanted next
+
+Written 2026-12-17 from the author's list. Nothing here is built. Where the
+author has ruled, it says **Decided**; the rest is **Proposed** or **Open**,
+in the words the other pages use (see `docs/intermediate-language.md`, "The
+portable level, first version", which still says there are no classes).
+
+The order below is the suggested order of work, not the order the author gave
+(which is the numbers). 1 before 2, because 2 reads what 1 keeps; 3 before 4,
+because a class is a struct.
+
+## 1. Doc comments
+
+**Wanted.** Triple quoted doc comments, as in Python, with one right way.
+
+- A doc comment is a `"""..."""` string that is the first statement of a
+  module, function, struct or class. `#` stays for ordinary comments, which
+  are dropped.
+- The parser keeps the string on the node, instead of throwing it away.
+  The printer writes it back where it was, so a file round trips.
+- One layout inside it: a summary line, a blank line, a description, then
+  `Args:`, `Returns:`, `Raises:` in that order. The coding standard
+  (`claude_standards/coding-standards`) uses the same layout for Python, so
+  one habit serves both.
+- **Open:** what a doc comment on a map entry (a variable, a `site`) looks
+  like, since those are in YAML and not in the language.
+
+## 2. A documentation generator
+
+**Wanted.** From the doc comments to a standard format other tools can read.
+The format is not chosen.
+
+- **Proposed:** the generator first builds one neutral model (JSON: symbols,
+  signatures, doc text, and what glorp alone knows: addresses, sizes, which
+  names a routine reads and writes, which map entry holds it), then renders
+  Markdown from the model. Another format is then another renderer, not
+  another pass over the source.
+- Depends on 1.
+- **Open:** which external format, if any, is worth a renderer. Nothing is
+  assumed.
+
+## 3. Structs
+
+**Wanted.** Structs whose data fields go in the order of the definition.
+
+- A field's offset is the sum of the sizes of the fields before it. There is
+  no padding that the author did not write.
+- **Proposed:** a struct gives `sizeof` and an offset constant for each
+  field, usable wherever a constant is (`direct(P1 + Player.speed)`), so the
+  hand-written offsets (`ram_c17e2c`, `pd_straight`) go. A struct describes
+  RAM, ROM tables, or both: the map says where one is placed.
+- **Open:** field types (the portable integers, with their byte order taken
+  from the machine, or stated); arrays of structs; bit fields; whether a
+  struct is checked against the map's lengths.
+
+## 4. Classes
+
+**Wanted.** A class is a struct that can have methods.
+
+**Decided (the author, 2026-12-17).**
+
+- A class has the struct's syntax. A method is sugar: `x.foo(a, b)` is
+  `foo(x, a, b)`, and the rename of `self` is invisible to the person
+  writing it.
+- **Single inheritance.** (Not none, and not several.)
+- **Type compatibility is pure:** a child can stand wherever its parent is
+  wanted, so a child cannot delete a parent's field, and a parent's fields
+  come first, in the parent's order, so a parent's offsets hold in the child.
+- **`super` is automatic** unless a field or method is overridden: a child
+  has its parent's fields and methods without saying so, and writes only what
+  it changes.
+
+**Open, to be worked out.**
+
+- Where `self` and the arguments live on each machine. That is a calling
+  convention, per platform, and ties to 6.
+- Whether an override may change a field's type (pure compatibility says
+  not) or a method's signature (the same).
+- What calling the parent's version of an overridden method looks like.
+- Whether there is dispatch at run time. **Proposed:** no. A method is a
+  plain function, chosen when building from the static type, so it costs
+  nothing at run time. If a case ever needs a choice at run time, it is
+  decided then and costs what it costs, visibly.
+- `docs/intermediate-language.md` says the lexer forbids `class`; that line
+  changes when this is built.
+- `docs/design.md` ("Wanted: an object-oriented face on the new code") says
+  where classes sit relative to translated routines: they wrap them, and
+  never replace a translated routine by re-deriving a quirk. That rule stays.
+
+## 5. One name for what is the same on every machine
+
+**Wanted.** Consolidated names, such as `add()` for all adds.
+
+- `add(a, b)` is already in the portable level (`intermediate-language.md`,
+  "The gap"). What is missing is the rest of the family, and the rule that
+  says what each name expands to.
+- **Proposed:** write the expansion down before building: for `add`, what it
+  does with the carry on each machine (clear it first or not), which operand
+  forms it takes (immediate, absolute, long), and what it does with a width
+  the machine has no instruction for. The output of a name must be
+  predictable from that page.
+- **Open:** which names (`sub`, `and`, `or`, `xor`, shifts, compare, `inc`,
+  `dec`, `neg`), and whether `asm.adc` and `add` may mix in one function.
+
+## 6. Optimization
+
+**Wanted.** Everything here is opt-in. snesai's builds are compared byte for
+byte with shipped blobs (`tools/glorp_check.py`), so each pass has a switch,
+and off is the default.
+
+1. **Dead code elimination.** First, because it is safe: glorp's analysis
+   already knows what is reachable. Includes unreferenced functions, data and
+   unreachable branches. A function named in the map is a root, never
+   removed.
+2. **Compile time calculation.** Constant folding (constants are already
+   worked out in operands and data), then evaluating code that builds a
+   table. A `*` for constants is missing (see "Constants, types and choices
+   made when building").
+3. **Optimization per platform.** After the first two. Peephole passes
+   written by each machine's package, from rules such as a store of zero, a
+   needless `sep`/`rep`, or a load that follows a store of the same place.
+   A pass may not move a labelled instruction, change a timing the map marks,
+   or touch machine level code that a person wrote (their instructions are
+   theirs; see "Actions" in `design.md`).
+
+**Open:** whether a pass runs on the portable tree, the machine tree, or
+both; how a test proves a pass changes the cost and not the meaning (the
+traces in `tests/glorp` are the way, since there is no emulator).
