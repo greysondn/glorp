@@ -95,7 +95,6 @@ SPRITE_PALETTE = 0x0C
 # The sprites: 64 of four bytes, which is the byte count of a page.
 SPRITE_BYTES = 4
 SPRITES_END = 0
-OAM_HIGH_BYTES = 32
 ATTRIBUTE_PALETTE = 0x03
 ATTRIBUTE_BEHIND = 0x20
 ATTRIBUTE_FLIPS = 0xC0
@@ -109,6 +108,23 @@ SNES_FRONT = 0x20
 # writes that follow a hit take that many lines here, and the horizontal
 # scroll is then applied at the end of the line of the hit.
 SPRITE_HIDDEN = 0xEF
+
+# The SNES's sprite table: 128 sprites of 4 bytes and a high table of 32.
+SNES_OAM_BYTES = 0x220
+# The direct page that makes nes_oam_pointer the one at 0 of the direct page.
+POINTER_PAGE = 0x0900
+
+# Where nes_snes_oam is, and how long, as bytes (map.yaml has them whole).
+OAM_TABLE_LOW = 0x00
+OAM_TABLE_HIGH = 0x0C
+SNES_OAM_LOW = 0x20
+SNES_OAM_HIGH = 0x02
+DMA_TO_ONE_REGISTER = 0x00
+OAMDATA_LOW = 0x04
+CHANNEL_0 = 0x01
+
+# Where the SNES puts a sprite below its picture, of 224 lines or more.
+SNES_BELOW = 0xF0
 HIT_LINE_AFTER_Y = 2
 LEAD = 3
 RENDERING = 0x18
@@ -708,82 +724,46 @@ def ppudata_sty():
 # priority 1 or 2, the pattern table from PPUCTRL bit 3 to bit 0) and the
 # high table's 32 bytes zero. OAMADDR is taken and not used. ----
 
-# Copy a page of work RAM to nes_oam, the page's number in A. The NES has
-# 2 KB of it, so eight pages.
+# Note the page of work RAM, its number in A (the NES has 2 KB of it, so
+# eight pages), for the conversion at the end of the interrupt, and take
+# sprite 0's line from it. The page is read through the direct page, which is
+# made to be nes_oam_pointer for the time.
 def oamdma_set():
     asm.assume(e(1), db(NES_BANK), dp(0))
-    asm.phx()
-    asm.ldx(imm8(0))
-    asm.cmp(imm8(0))
-    asm.beq(relative("page_0"))
-    asm.cmp(imm8(1))
-    asm.beq(relative("page_1"))
-    asm.cmp(imm8(2))
-    asm.beq(relative("page_2"))
-    asm.cmp(imm8(3))
-    asm.beq(relative("page_3"))
-    asm.cmp(imm8(4))
-    asm.beq(relative("page_4"))
-    asm.cmp(imm8(5))
-    asm.beq(relative("page_5"))
-    asm.cmp(imm8(6))
-    asm.beq(relative("page_6"))
-    asm.cmp(imm8(7))
-    asm.beq(relative("page_7"))
-    asm.bra(relative("done"))
-    label("page_0")
-    asm.lda(absolute_x(0x0000))
-    asm.sta(absolute_x(nes_oam))
-    asm.inx()
-    asm.bne(relative("page_0"))
-    asm.bra(relative("convert"))
-    label("page_1")
-    asm.lda(absolute_x(0x0100))
-    asm.sta(absolute_x(nes_oam))
-    asm.inx()
-    asm.bne(relative("page_1"))
-    asm.bra(relative("convert"))
-    label("page_2")
-    asm.lda(absolute_x(0x0200))
-    asm.sta(absolute_x(nes_oam))
-    asm.inx()
-    asm.bne(relative("page_2"))
-    asm.bra(relative("convert"))
-    label("page_3")
-    asm.lda(absolute_x(0x0300))
-    asm.sta(absolute_x(nes_oam))
-    asm.inx()
-    asm.bne(relative("page_3"))
-    asm.bra(relative("convert"))
-    label("page_4")
-    asm.lda(absolute_x(0x0400))
-    asm.sta(absolute_x(nes_oam))
-    asm.inx()
-    asm.bne(relative("page_4"))
-    asm.bra(relative("convert"))
-    label("page_5")
-    asm.lda(absolute_x(0x0500))
-    asm.sta(absolute_x(nes_oam))
-    asm.inx()
-    asm.bne(relative("page_5"))
-    asm.bra(relative("convert"))
-    label("page_6")
-    asm.lda(absolute_x(0x0600))
-    asm.sta(absolute_x(nes_oam))
-    asm.inx()
-    asm.bne(relative("page_6"))
-    asm.bra(relative("convert"))
-    label("page_7")
-    asm.lda(absolute_x(0x0700))
-    asm.sta(absolute_x(nes_oam))
-    asm.inx()
-    asm.bne(relative("page_7"))
-    label("convert")
-    asm.jsr(absolute(nes_oam_convert))
-    asm.jsr(absolute(nes_sprite0_take))
-    label("done")
-    asm.plx()
-    asm.rts()
+    asm.and_(imm8(0x07))
+    asm.sta(absolute(nes_oam_pointer + 1))
+    asm.stz(absolute(nes_oam_pointer))
+    asm.phy()
+    asm.pea(imm16(POINTER_PAGE))
+    asm.pld()
+    asm.ldy(imm8(0))
+    asm.lda(direct_indirect_y(0))
+    asm.pea(imm16(0))
+    asm.pld()
+    asm.ply()
+    asm.jmp(absolute(nes_sprite0_take))
+
+# Send the table to the SNES's sprite memory by DMA on channel 0, from
+# address 0 of its own: 544 bytes, the 128 sprites and the high table.
+@inline
+def oam_send():
+    asm.stz(absolute(oamaddl))
+    asm.stz(absolute(oamaddh))
+    asm.lda(imm8(DMA_TO_ONE_REGISTER))
+    asm.sta(absolute(dmap0))
+    asm.lda(imm8(OAMDATA_LOW))
+    asm.sta(absolute(bbad0))
+    asm.lda(imm8(OAM_TABLE_LOW))
+    asm.sta(absolute(a1t0))
+    asm.lda(imm8(OAM_TABLE_HIGH))
+    asm.sta(absolute(a1t0 + 1))
+    asm.stz(absolute(a1b0))
+    asm.lda(imm8(SNES_OAM_LOW))
+    asm.sta(absolute(das0))
+    asm.lda(imm8(SNES_OAM_HIGH))
+    asm.sta(absolute(das0 + 1))
+    asm.lda(imm8(CHANNEL_0))
+    asm.sta(absolute(mdmaen))
 
 def oam_convert():
     asm.assume(e(1), db(NES_BANK), dp(0))
@@ -792,47 +772,72 @@ def oam_convert():
     asm.lsr(reg.a)
     asm.lsr(reg.a)
     asm.lsr(reg.a)
-    asm.sta(absolute(nes_run))
-    asm.stz(absolute(oamaddl))
-    asm.stz(absolute(oamaddh))
+    asm.sta(absolute(nes_convert_table))
+    asm.pea(imm16(POINTER_PAGE))
+    asm.pld()
     asm.ldx(imm8(0))
+    asm.ldy(imm8(0))
     label("sprite")
-    asm.lda(absolute_x(nes_oam + 3))
-    asm.sta(absolute(oamdata))
-    asm.lda(absolute_x(nes_oam))
-    asm.sta(absolute(oamdata))
-    asm.lda(absolute_x(nes_oam + 1))
-    asm.sta(absolute(oamdata))
-    asm.lda(absolute_x(nes_oam + 2))
-    asm.sta(absolute(nes_work))
+    asm.lda(direct_indirect_y(0))
+    asm.cmp(imm8(SPRITE_HIDDEN))
+    asm.bcs(relative("below"))
+    asm.inc(reg.a)
+    asm.bra(relative("put"))
+    label("below")
+    asm.lda(imm8(SNES_BELOW))
+    label("put")
+    asm.sta(absolute_x(nes_snes_oam + 1))
+    asm.iny()
+    asm.lda(direct_indirect_y(0))
+    asm.sta(absolute_x(nes_snes_oam + 2))
+    asm.iny()
+    asm.lda(direct_indirect_y(0))
+    asm.sta(absolute(nes_convert_work))
     asm.and_(imm8(ATTRIBUTE_PALETTE))
     asm.asl(reg.a)
-    asm.ora(absolute(nes_run))
-    asm.sta(absolute(nes_origin))
-    asm.lda(absolute(nes_work))
+    asm.ora(absolute(nes_convert_table))
+    asm.sta(absolute(nes_convert_low))
+    asm.lda(absolute(nes_convert_work))
     asm.and_(imm8(ATTRIBUTE_BEHIND))
     asm.lsr(reg.a)
-    asm.sta(absolute(nes_origin + 1))
+    asm.sta(absolute(nes_convert_behind))
     asm.lda(imm8(SNES_FRONT))
     asm.sec()
-    asm.sbc(absolute(nes_origin + 1))
-    asm.ora(absolute(nes_origin))
-    asm.sta(absolute(nes_origin))
-    asm.lda(absolute(nes_work))
+    asm.sbc(absolute(nes_convert_behind))
+    asm.ora(absolute(nes_convert_low))
+    asm.sta(absolute(nes_convert_low))
+    asm.lda(absolute(nes_convert_work))
     asm.and_(imm8(ATTRIBUTE_FLIPS))
-    asm.ora(absolute(nes_origin))
-    asm.sta(absolute(oamdata))
+    asm.ora(absolute(nes_convert_low))
+    asm.sta(absolute_x(nes_snes_oam + 3))
+    asm.iny()
+    asm.lda(direct_indirect_y(0))
+    asm.sta(absolute_x(nes_snes_oam))
+    asm.iny()
     asm.inx()
     asm.inx()
     asm.inx()
     asm.inx()
     asm.bne(relative("sprite"))
-    asm.ldx(imm8(OAM_HIGH_BYTES))
-    label("high")
-    asm.stz(absolute(oamdata))
-    asm.dex()
-    asm.bne(relative("high"))
+    asm.pea(imm16(0))
+    asm.pld()
     asm.rts()
+
+# The end of the program's interrupt: the interrupt entry (boot.glorp, nmi)
+# made it return here, with the registers as the program left them. The
+# sprites it DMA'd are converted into nes_snes_oam, which the next interrupt
+# sends to the SNES in the vertical blank, as doing it all at the DMA takes
+# longer than the blank. Then it returns to what was interrupted.
+def nmi_tail():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.pha()
+    asm.phx()
+    asm.phy()
+    asm.jsr(absolute(nes_oam_convert))
+    asm.ply()
+    asm.plx()
+    asm.pla()
+    asm.rti()
 
 def oamdma_sta():
     store_from_a(nes_oamdma_set)
@@ -957,16 +962,17 @@ def sprite0():
     asm.lda(imm8(0))
     asm.rts()
 
-# Sprite 0's line for the next picture, from the page that the DMA copied.
-# A sprite hidden below the picture never hits.
+# Sprite 0's line for the next picture, from its Y byte in A, which the DMA
+# brought. A sprite hidden below the picture never hits.
 def sprite0_take():
     asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.sta(absolute(nes_convert_work))
     asm.lda(absolute(nes_s0_pending))
     asm.beq(relative("fresh"))
     asm.lda(absolute(nes_s0_next))
     asm.sta(absolute(nes_s0_line))
     label("fresh")
-    asm.lda(absolute(nes_oam))
+    asm.lda(absolute(nes_convert_work))
     asm.cmp(imm8(SPRITE_HIDDEN))
     asm.bcs(relative("hidden"))
     asm.clc()

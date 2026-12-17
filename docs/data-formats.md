@@ -713,3 +713,21 @@ worth fixing as it is touched:
 - `values` written number first in a few entries; make it name first.
 - A region whose `end` is before its `start`.
 - Two entries at one address with identical value tables.
+
+### NES runtime: the sprites and the interrupt (step 9)
+
+The SNES's sprite table (544 bytes, `nes_snes_oam` at 0x0C00 in work RAM) is
+sent to the SNES by DMA at the start of each vertical blank, because writing
+it a byte at a time outlasts the blank. An OAMDMA only notes its page and
+reads sprite 0's Y byte from it for the hit. The converting, of 64 sprites
+into the table (the SNES's Y is the NES's plus 1, or 0xF0 from 0xEF; the 64
+sprites the NES has not are below the picture, set at boot), is done at the
+end of the program's interrupt: `nes_nmi` pushes a frame that makes the
+program's `rti` return to `nes_nmi_tail`, which converts and returns to what
+was interrupted. So a page DMA'd in one interrupt is on the screen one
+frame later than on the NES. A program that writes sprites between its DMA
+and the end of its interrupt is read as it is at the end. The tail is at
+0xC1A000 and `nes_nmi` pushes its address as a constant (`NMI_TAIL`).
+The shims' scratch in work RAM is shared by the interrupt and the main
+program, as snesai's was.
+

@@ -26,6 +26,26 @@ IRQ_VECTOR = 4
 # 0.
 STATE_BYTES = 0x50
 
+# The sprites' table: the 64 sprites the NES has are the first 256 bytes,
+# made by every conversion; the rest are put out of sight once, and the high
+# table follows them.
+FIRST_HIDDEN = 0x100
+HIGH_TABLE = 0x200
+HIDDEN_SPRITE_BYTES = 0x100
+SNES_OAM_BYTES = 0x220
+# Where nes_snes_oam is, and how long, as bytes (map.yaml has them whole).
+# Where nes_nmi_tail is, in the program's bank.
+NMI_TAIL = 0xA000
+OAM_TABLE_LOW = 0x00
+OAM_TABLE_HIGH = 0x0C
+SNES_OAM_LOW = 0x20
+SNES_OAM_HIGH = 0x02
+DMA_TO_ONE_REGISTER = 0x00
+OAMDATA_LOW = 0x04
+CHANNEL_0 = 0x01
+BELOW_PICTURE = 0xF0
+OAM_HIGH_BYTES = 32
+
 # The picture as boot leaves it: blank, mode 0, BG1's tiles at word 0 and
 # its 64 by 32 tilemap at word 0x1800. PPUCTRL picks the pattern table, at
 # word 0 or 0x1000.
@@ -122,6 +142,28 @@ def boot():
 
 # One tile's two planes: a byte of each in turn, a row, into a word; then
 # on to the next tile.
+# Send the table to the SNES's sprite memory by DMA on channel 0, from
+# address 0 of its own: 544 bytes, the 128 sprites and the high table.
+@inline
+def oam_send():
+    asm.stz(absolute(oamaddl))
+    asm.stz(absolute(oamaddh))
+    asm.lda(imm8(DMA_TO_ONE_REGISTER))
+    asm.sta(absolute(dmap0))
+    asm.lda(imm8(OAMDATA_LOW))
+    asm.sta(absolute(bbad0))
+    asm.lda(imm8(OAM_TABLE_LOW))
+    asm.sta(absolute(a1t0))
+    asm.lda(imm8(OAM_TABLE_HIGH))
+    asm.sta(absolute(a1t0 + 1))
+    asm.stz(absolute(a1b0))
+    asm.lda(imm8(SNES_OAM_LOW))
+    asm.sta(absolute(das0))
+    asm.lda(imm8(SNES_OAM_HIGH))
+    asm.sta(absolute(das0 + 1))
+    asm.lda(imm8(CHANNEL_0))
+    asm.sta(absolute(mdmaen))
+
 @inline
 def planes():
     asm.ldy(imm16(TILE_ROWS))
@@ -194,6 +236,30 @@ def upload():
     background_tiles(0, TABLE_BYTES, BG_TABLE_0)
     background_tiles(TABLE_BYTES, CHR_BYTES, BG_TABLE_1)
     sprite_tiles(0, CHR_BYTES, SPRITE_WORD)
+
+    # The 64 sprites the NES does not have, below the picture, and the high
+    # table (the sizes and the ninth bit of X) all zero, in the table that
+    # is sent to the SNES. The conversion of a page of sprites leaves them be.
+    asm.ldx(imm16(0))
+    label("hide")
+    asm.stz(absolute_x(nes_snes_oam + FIRST_HIDDEN))
+    asm.lda(imm8(BELOW_PICTURE))
+    asm.sta(absolute_x(nes_snes_oam + FIRST_HIDDEN + 1))
+    asm.stz(absolute_x(nes_snes_oam + FIRST_HIDDEN + 2))
+    asm.stz(absolute_x(nes_snes_oam + FIRST_HIDDEN + 3))
+    asm.inx()
+    asm.inx()
+    asm.inx()
+    asm.inx()
+    asm.cpx(imm16(HIDDEN_SPRITE_BYTES))
+    asm.bne(relative("hide"))
+    asm.ldx(imm16(1))
+    label("high")
+    asm.stz(absolute_x(nes_snes_oam + HIGH_TABLE - 1))
+    asm.inx()
+    asm.cpx(imm16(OAM_HIGH_BYTES + 1))
+    asm.bne(relative("high"))
+    oam_send()
     asm.sec()
     asm.xce()
     asm.rts()
@@ -306,7 +372,18 @@ def spc_run():
     asm.sta(absolute(apuio0))
     asm.rts()
 
+# The vertical blank: the sprites converted at the end of the last one go
+# to the SNES, and the program's handler is run with a frame pushed that
+# returns to nes_nmi_tail, so that what it DMA'd is converted when it ends.
+# The registers are the program's, which is why they are kept. The tail is
+# at NMI_TAIL in the program's bank.
 def nmi():
+    asm.assume(e(1), db(NES_BANK), dp(0))
+    asm.pha()
+    oam_send()
+    asm.pla()
+    asm.pea(imm16(NMI_TAIL))
+    asm.php()
     asm.jml(indirect_long(nes_nmi_pointer))
 
 # The SNES's own IRQ, which the shims turn on while sound writes wait: each

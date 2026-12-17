@@ -65,6 +65,7 @@ ON_A:dict[int, tuple[str, str]] = {
     0xA9: ("lda", "immediate"),
     0xA3: ("lda", "stack"),
     0xB7: ("lda", "direct_indirect_long_y"),
+    0xB1: ("lda", "direct_indirect_y"),
     0xBF: ("lda", "long_x"),
     0xAF: ("lda", "long"),
     0xBD: ("lda", "absolute_x"),
@@ -524,6 +525,11 @@ class Trace:
             case "direct_indirect_long_y":
                 pointer:int = (self.d + self._fetch(1)) & 0xFFFF
                 address = (self.peek(pointer, 3) + self.y) & 0xFFFFFF
+            case "direct_indirect_y":
+                pointer = (self.d + self._fetch(1)) & 0xFFFF
+                address = (
+                    (self.db << 16) + self.peek(pointer, 2) + self.y
+                ) & 0xFFFFFF
             case "absolute":
                 address = (self.db << 16) | self._fetch(2)
             case _:
@@ -760,6 +766,9 @@ class Trace:
                 size = self._width(X)
                 self.x = self._fetch(size)
                 self._note(self.x, size)
+            case 0x1A:
+                size = self._width(M)
+                self._set_a((self.a + 1) & ((1 << (size * 8)) - 1), size)
             case 0x3A:
                 size = self._width(M)
                 self._set_a((self.a - 1) & ((1 << (size * 8)) - 1), size)

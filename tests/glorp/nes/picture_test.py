@@ -31,6 +31,7 @@ VMDATAL:int = 0x2118
 VMDATAH:int = 0x2119
 CGADD:int = 0x2121
 CGDATA:int = 0x2122
+MDMAEN:int = 0x420B
 OAMADDL:int = 0x2102
 OAMADDH:int = 0x2103
 OAMDATA:int = 0x2104
@@ -62,6 +63,9 @@ class Snes:
         self.cg_address:int = 0
         self.cg_latch:int|None = None
         self.oam_address:int = 0
+        self.oam_word:int = 0
+        self.dma:dict[int, int] = {}
+        self.memory:Any = None
 
     def write(self, writes:list[tuple[Any, ...]]) -> None:
         """
@@ -73,6 +77,22 @@ class Snes:
         for register, value in writes:
             self._write_one(register, value)
 
+    def _dma_to_oam(self) -> None:
+        """
+        Do a DMA of channel 0 from memory to OAMDATA, as a program sets it:
+        one register, the address and the count in the channel's registers.
+        """
+        assert (self.dma[0x4300] == 0)
+        assert (self.dma[0x4301] == 0x04)
+        source:int = (
+            self.dma[0x4302] | (self.dma[0x4303] << 8) |
+            (self.dma[0x4304] << 16)
+        )
+        count:int = self.dma[0x4305] | (self.dma[0x4306] << 8)
+
+        for place in range(count):
+            self._write_one(OAMDATA, self.memory.peek(source + place, 1))
+
     def _write_one(self, register:int, value:int) -> None:
         """
         Do one write.
@@ -81,7 +101,12 @@ class Snes:
             register: which
             value: what
         """
-        if (register == VMAIN):
+        if (0x4300 <= register < 0x4310):
+            self.dma[register] = value
+        elif (register == MDMAEN):
+            if (value & 1):
+                self._dma_to_oam()
+        elif (register == VMAIN):
             self.vmain = value
         elif (register == VMADDL):
             self.vm_address = (self.vm_address & 0xFF00) | value
@@ -112,9 +137,11 @@ class Snes:
                 self.cg_address += 1
                 self.cg_latch = None
         elif (register == OAMADDL):
-            self.oam_address = (self.oam_address & 0x100) | value
+            self.oam_word = (self.oam_word & 0x100) | value
+            self.oam_address = self.oam_word * 2
         elif (register == OAMADDH):
-            self.oam_address = (self.oam_address & 0xFF) | ((value & 1) << 8)
+            self.oam_word = (self.oam_word & 0xFF) | ((value & 1) << 8)
+            self.oam_address = self.oam_word * 2
         elif (register == OAMDATA):
             self.oam[self.oam_address] = value
             self.oam_address += 1
@@ -323,7 +350,7 @@ def nes_sprite_to_snes(entry:list[int], table:int) -> list[int]:
     in front), flips alike, and the pattern table in bit 0.
 
     Args:
-        entry: Y, tile, attributes, X
+        entry: Y (the NES's), tile, attributes, X
         table: the sprites' pattern table, 0 or 1
 
     Returns:
@@ -338,14 +365,25 @@ def nes_sprite_to_snes(entry:list[int], table:int) -> list[int]:
 
     snes |= priority << 4
 
+    # The SNES draws a sprite a line above where the NES does, relative to
+    # the background; below the NES's picture it is below the SNES's.
+    if (y >= 0xEF):
+        y = 0xF0
+    else:
+        y += 1
+
     return [x, y, tile, snes]
 
 @pytest.mark.parametrize("page", (0, 2, 7))
 @pytest.mark.parametrize("table", (0, 1))
-def test_the_dma_makes_the_snes_oam_from_a_page(page:int, table:int) -> None:
+def test_the_dma_notes_a_page_and_the_conversion_makes_the_table(
+    page:int,
+    table:int,
+) -> None:
     """
-    Sixty-four sprites from a page of work RAM are the low table, and the
-    high table is 32 zero bytes. Nothing the caller has changes.
+    The DMA only notes its page of work RAM; the conversion at the end of the
+    interrupt makes 64 sprites of the table that is sent to the SNES, from
+    that page, and nothing the caller has changes.
     """
     chance:random.Random = random.Random(page + (10 * table))
     trace:Trace = machine()
@@ -359,19 +397,25 @@ def test_the_dma_makes_the_snes_oam_from_a_page(page:int, table:int) -> None:
     trace.a, trace.x, trace.y = page, 0x22, 0x33
     trace.p |= w65816_trace.C
     before:tuple[int, ...] = registers(trace)
-    snes:Snes = Snes()
-    snes.write(call(trace, "nes_oamdma_sta"))
+    written:list[tuple[Any, ...]] = call(trace, "nes_oamdma_sta")
 
     assert (registers(trace)[1:] == before[1:])
+    assert (not any(0x2100 <= address < 0x2200 for address, _ in written))
+
+    trace.a, trace.x, trace.y = 0x44, 0x22, 0x33
+    call(trace, "nes_oam_convert")
 
     expected:list[int] = []
 
     for entry in entries:
         expected.extend(nes_sprite_to_snes(entry, table))
 
-    assert (snes.oam[:0x100] == expected)
-    assert (snes.oam[0x100:0x200] == [0] * 0x100)
-    assert (snes.oam[0x200:0x220] == [0] * 0x20)
+    made:list[int] = [
+        trace.peek(0x000C00 + place, 1) for place in range(0x100)
+    ]
+
+    assert (made == expected)
+    assert (trace.d == 0)
 
 def test_oamaddr_is_taken_and_does_nothing() -> None:
     """
@@ -389,7 +433,7 @@ def test_boot_uploads_the_pattern_tables_as_the_snes_draws_them() -> None:
     Boot clears the tilemap and puts the program's 8 KB of tiles in the
     VRAM for the backgrounds, 2 bits a pixel at words 0 and 0x1000, and for
     the sprites, 4 bits a pixel at word 0x4000, and sets the sprites' base
-    and the 239 lines. The tiles are made up.
+    and the 239 lines, and puts the sprites the NES has not out of sight. The tiles are made up.
     """
     chance:random.Random = random.Random(3)
     chr_rom:bytes = bytes(chance.randrange(256) for _ in range(0x2000))
@@ -402,11 +446,16 @@ def test_boot_uploads_the_pattern_tables_as_the_snes_draws_them() -> None:
     trace.run(0x01C000, most=400000)
 
     snes:Snes = Snes()
+    snes.memory = trace
     snes.vram[0x1800:0x2000] = [0xFFFF] * 0x800
     registers_written:dict[int, int] = {}
 
     for kind, address, size, value in trace.seen:
-        if ((kind == "write") and (0x2100 <= address < 0x2200)):
+        if (
+            (kind == "write") and
+            ((0x2100 <= address < 0x2200) or (0x4300 <= address < 0x4310) or
+             (address == MDMAEN))
+        ):
             for place in range(size):
                 snes.write([(address + place, (value >> (8 * place)) & 0xFF)])
                 registers_written[address + place] = (
@@ -419,6 +468,11 @@ def test_boot_uploads_the_pattern_tables_as_the_snes_draws_them() -> None:
     assert (registers_written[0x2101] == 0x02)
     assert (registers_written[0x2133] == 0x04)
     assert (snes.vram[0x1800:0x2000] == [0] * 0x800)
+
+    # The 64 sprites the NES has not are below the picture, and the high
+    # table is zero; the first 64 are left to the conversion.
+    assert (snes.oam[0x100:0x200] == [0, 0xF0, 0, 0] * 0x40)
+    assert (snes.oam[0x200:0x220] == [0] * 0x20)
 
     for table in range(2):
         for tile in range(256):

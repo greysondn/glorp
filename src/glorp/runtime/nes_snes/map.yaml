@@ -41,6 +41,10 @@ variables:
     -   {name: nes_beam_v, address: 0x000844, length: 2}
     -   {name: nes_beam_h, address: 0x000846, length: 2}
     -   {name: nes_target, address: 0x000848, length: 1}
+    # The SNES's sprite table (544 bytes) as the conversion makes it, which
+    # a DMA sends to the SNES at once, as writing it a byte at a time is
+    # slower than the vertical blank.
+    -   {name: nes_snes_oam, address: 0x000C00, length: 0x220}
     -   {name: nes_apu_write, address: 0x000830, length: 1}
     -   {name: nes_apu_read, address: 0x000831, length: 1}
     -   {name: nes_apu_seq, address: 0x000832, length: 1}
@@ -50,7 +54,11 @@ variables:
     -   {name: nes_irq_pointer, address: 0x000816, length: 3}
     # The sprites' page, as the program's DMA left it and before it is
     # converted. It is above the 2 KB the NES has, with the state.
-    -   {name: nes_oam, address: 0x000900, length: 0x100}
+    -   {name: nes_oam_pointer, address: 0x000900, length: 2}
+    -   {name: nes_convert_table, address: 0x00084A, length: 1}
+    -   {name: nes_convert_work, address: 0x00084B, length: 1}
+    -   {name: nes_convert_low, address: 0x00084C, length: 1}
+    -   {name: nes_convert_behind, address: 0x00084D, length: 1}
     # The sound writes waiting to be sent: each one's register and its value,
     # at the same index, which wraps with the byte.
     -   {name: nes_apu_registers, address: 0x000A00, length: 0x100}
@@ -91,6 +99,11 @@ variables:
     -   {name: mdmaen, address: 0x00420B, length: 1}
     -   {name: hdmaen, address: 0x00420C, length: 1}
     -   {name: wrio, address: 0x004201, length: 1}
+    -   {name: dmap0, address: 0x004300, length: 1}
+    -   {name: bbad0, address: 0x004301, length: 1}
+    -   {name: a1t0, address: 0x004302, length: 2}
+    -   {name: a1b0, address: 0x004304, length: 1}
+    -   {name: das0, address: 0x004305, length: 2}
     -   {name: slhv, address: 0x002137, length: 1}
     -   {name: ophct, address: 0x00213C, length: 1}
     -   {name: opvct, address: 0x00213D, length: 1}
@@ -113,7 +126,7 @@ functions:
     -   {name: nes_boot, address: 0xC08000, length: 0x90,
         bank: rom, action: {type: replace,
             body: nes_snes.boot::boot}}
-    -   {name: nes_nmi, address: 0xC08098, length: 0x4,
+    -   {name: nes_nmi, address: 0xC08098, length: 0x60,
         bank: rom, action: {type: replace,
             body: nes_snes.boot::nmi}}
     -   {name: nes_upload, address: 0xC08100, length: 0x100,
@@ -274,7 +287,10 @@ functions:
     -   {name: nes_oamdma_set, address: 0xC187C0, length: 0xC0,
         bank: rom, action: {type: replace,
             body: nes_snes.shims::oamdma_set}}
-    -   {name: nes_oam_convert, address: 0xC18880, length: 0x70,
+    -   {name: nes_nmi_tail, address: 0xC1A000, length: 0x20,
+        bank: rom, action: {type: replace,
+            body: nes_snes.shims::nmi_tail}}
+    -   {name: nes_oam_convert, address: 0xC19C00, length: 0x100,
         bank: rom, action: {type: replace,
             body: nes_snes.shims::oam_convert}}
     -   {name: nes_oamdma_sta, address: 0xC188F0, length: 0x20,
