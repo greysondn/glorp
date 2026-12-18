@@ -1332,6 +1332,75 @@ class ASTBranch(ASTNode):
         self.target:ASTLabelReference = target
 
 
+class ASTCompareBranch(ASTNode):
+    """
+    A jump to a label of the function when a register compares so with an
+    operand, as two instructions of the processor: its compare, then the
+    branch that reads what the compare set. `if reg.a >= imm8(5): goto top`.
+
+    It is at the machine level. The relations are unsigned, which is what the
+    carry says after a compare: ==, !=, < and >=. Layout gives the compare
+    and the branch; the decoder writes one where a compare is directly
+    followed by a branch on what it sets, so nothing between could change it.
+    """
+
+    MEANING:tuple[str, ...] = ("register", "operator", "operand", "target")
+    """
+    A compare and branch is the register, how it compares, what it is
+    compared with and the label it goes to.
+    """
+
+    OPERATORS:tuple[str, ...] = ("==", "!=", "<", ">=")
+    """
+    How a register may compare.
+    """
+
+    def __init__(
+        self,
+        register:str,
+        operator:str,
+        operand:ASTNode,
+        target:ASTNode,
+    ) -> None:
+        """
+        Make a compare and branch.
+
+        Args:
+            register: the register, as `a`
+            operator: ==, !=, < or >=
+            operand: what it is compared with, an operand
+            target: the label, as a reference to it
+
+        Raises:
+            TypeError: when the operand is not an operand, or the target not
+                       a reference to a label
+            ValueError: when the operator is not one of those
+        """
+        super().__init__()
+
+        if (not isinstance(operand, ASTOperand)):
+            raise TypeError(
+                f"A register is compared with an operand, not a " +
+                type(operand).__name__
+            )
+
+        if (not isinstance(target, ASTLabelReference)):
+            raise TypeError(
+                f"A branch goes to a label, not a {type(target).__name__}"
+            )
+
+        if (operator not in self.OPERATORS):
+            raise ValueError(
+                f"{operator!r} is no way to compare: " +
+                ", ".join(self.OPERATORS)
+            )
+
+        self.register:str = register
+        self.operator:str = operator
+        self.operand:ASTNode = operand
+        self.target:ASTLabelReference = target
+
+
 class ASTGoto(ASTNode):
     """
     An unconditional jump to a label of the function, whichever instruction
@@ -2446,6 +2515,7 @@ def _check_statement(node:ASTNode) -> None:
         (
             ASTAssignment,
             ASTBranch,
+            ASTCompareBranch,
             ASTData,
             ASTFunctionCall,
             ASTGoto,
@@ -2916,7 +2986,14 @@ def _is_machine_level(node:ASTNode) -> bool:
     """
     ret:bool = isinstance(
         node,
-        (ASTInstruction, ASTLabel, ASTGoto, ASTBranch, ASTData),
+        (
+            ASTInstruction,
+            ASTLabel,
+            ASTGoto,
+            ASTBranch,
+            ASTCompareBranch,
+            ASTData,
+        ),
     )
 
     return ret

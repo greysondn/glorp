@@ -200,3 +200,142 @@ def test_a_branch_on_registers_holds_only_a_goto() -> None:
 
     with pytest.raises(ValueError, match="holds only a goto"):
         goto_test.parsed(text, "mips_i")
+
+
+@pytest.mark.parametrize("code, text", [
+    ("e230c905d0fc", "if reg.a != "),
+    ("e230c905f0fc", "if reg.a == "),
+    ("e230c905b0fc", "if reg.a >= "),
+    ("e230c90590fc", "if reg.a < "),
+    ("e230e005d0fc", "if reg.x != "),
+    ("e230c005f0fc", "if reg.y == "),
+    ("e230cd3412b0fb", "if reg.a >= "),
+])
+def test_the_65816_lifts_a_compare_and_the_branch_after_it(
+    code:str,
+    text:str,
+) -> None:
+    """
+    Checks that a compare directly followed by a branch on what it sets is
+    one statement, and lays out as the same bytes.
+    """
+    isa:Any = goto_test.snes_isa()
+    start:Any = goto_test.SNES_START
+    written:str = goto_test.decoded_text(bytes.fromhex(code), isa, start)
+
+    assert (text in written), written
+    assert ("asm.c" not in written), written
+    assert (goto_test.laid(
+        goto_test.parsed(written, "w65816"),
+        isa,
+        start,
+    ) == bytes.fromhex(code)), written
+
+
+def test_a_compare_is_not_joined_to_a_branch_that_something_jumps_into() -> None:
+    """
+    Checks that a label between the compare and the branch keeps them apart,
+    as does a signed branch, which a compare does not decide alone.
+    """
+    isa:Any = goto_test.snes_isa()
+    start:Any = goto_test.SNES_START
+    between:str = goto_test.decoded_text(
+        bytes.fromhex("e230c905d0fe"),
+        isa,
+        start,
+    )
+    signed:str = goto_test.decoded_text(
+        bytes.fromhex("e230c90530fc"),
+        isa,
+        start,
+    )
+
+    assert ("asm.cmp(" in between)
+    assert ("if not flags.zero:" in between)
+    assert ("asm.cmp(" in signed)
+    assert ("if flags.negative:" in signed)
+
+
+def test_the_other_processors_lift_a_compare() -> None:
+    """
+    Checks the SPC700, the 6502 and the Game Boy, whose carry after a
+    compare says smaller.
+    """
+    for code, isa, start, name, text, rebuilds in (
+        ("6805d0fc", glorp.isa.spc700.InstructionSet(),
+         goto_test.APU_START, "spc700", "if reg.a != ", True),
+        ("c905b0fc", glorp.isa.mos6502.Reader(), NES_START, "mos6502",
+         "if reg.a >= ", False),
+        ("fe0520fc", glorp.isa.sm83.Reader(), GB_START, "sm83",
+         "if reg.a != ", False),
+        ("fe0538fc", glorp.isa.sm83.Reader(), GB_START, "sm83",
+         "if reg.a < ", False),
+        ("fe0530fc", glorp.isa.sm83.Reader(), GB_START, "sm83",
+         "if reg.a >= ", False),
+    ):
+        written:str = goto_test.decoded_text(bytes.fromhex(code), isa, start)
+
+        assert (text in written), written
+
+        if (rebuilds):
+            assert (goto_test.laid(
+                goto_test.parsed(written, name),
+                isa,
+                start,
+            ) == bytes.fromhex(code)), written
+
+
+def test_a_branch_out_of_reach_is_the_opposite_over_a_long_jump() -> None:
+    """
+    Checks that a branch that cannot reach is made as its opposite stepping
+    over a jump that does, on the 65816 and the SPC700, and that a near one
+    stays short.
+    """
+    far:str = "def f():\n    if not flags.zero:\n        goto far\n"
+    far += "    asm.nop()\n" * 200 + "    label far\n    asm.nop()\n"
+    near:str = "def f():\n    if not flags.zero:\n        goto far\n" + (
+        "    asm.nop()\n    label far\n    asm.nop()\n"
+    )
+    snes:Any = goto_test.snes_isa()
+    code:bytes = goto_test.laid(
+        goto_test.parsed(far, "w65816"),
+        snes,
+        goto_test.SNES_START,
+    )
+
+    assert (code[:3] == bytes.fromhex("f00382"))
+    assert (len(code) == 5 + 200 + 1)
+
+    short:bytes = goto_test.laid(
+        goto_test.parsed(near, "w65816"),
+        snes,
+        goto_test.SNES_START,
+    )
+
+    assert (short == bytes.fromhex("d001eaea"))
+
+    spc:Any = glorp.isa.spc700.InstructionSet()
+    long_spc:bytes = goto_test.laid(
+        goto_test.parsed(far, "spc700"),
+        spc,
+        goto_test.APU_START,
+    )
+
+    assert (long_spc[:2] == bytes.fromhex("f003"))
+    assert (long_spc[2] == 0x5F)
+
+
+def test_a_compare_and_branch_that_cannot_reach_is_long_too() -> None:
+    """
+    Checks that the compare is kept and only the branch is made long.
+    """
+    text:str = "def f():\n    if reg.a >= imm8(5):\n        goto far\n"
+    text += "    asm.nop()\n" * 200 + "    label far\n    asm.nop()\n"
+    code:bytes = goto_test.laid(
+        goto_test.parsed("def f():\n    asm.sep(imm8(0x30))\n" + text.split("\n", 1)[1], "w65816"),
+        goto_test.snes_isa(),
+        goto_test.SNES_START,
+    )[2:]
+
+    assert (code[:4] == bytes.fromhex("c905" + "9003"))
+    assert (code[4] == 0x82)

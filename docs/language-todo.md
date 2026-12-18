@@ -21,7 +21,7 @@ Each has no section of its own yet unless it says so. The author's ranking:
 | arrays | **Built 2026-12-18 (see "Arrays: the meaning" and the lowering notes under it)**: in a struct, in the map, as locals, passed by value and by `&`, rows, elements, struct fields. Left: array results, arrays that are not integers, a struct from another module as a field | |
 | `label` | **Built 2026-12-18**: a keyword; `label wait`, no quotes, an identifier in its function, hiding another name is a warning (see intermediate-language.md); also allowed among portable statements, 2026-12-18, at the top of a body only | lowest hanging fruit |
 | `goto` | **Built 2026-12-18**: an unconditional jump to a label, and nothing else; lowered to each processor's short or long jump, lifted by the decoder (see "goto and conditionals" below and intermediate-language.md); also allowed among portable statements, 2026-12-18 | |
-| proper conditionals | **First step built 2026-12-18**: a branch is `if <condition>: goto label`, lowered to and lifted from each processor's own branch, the condition being what the instruction tests (see "Conditionals: the first step" below). Left: conditions that say what set the flag (the analysis), long branches, loops | |
+| proper conditionals | **Built 2026-12-18**: a branch is `if <condition>: goto label`, and a compare and branch is `if reg.a >= imm8(5): goto label`; both lowered to and lifted from each processor's own instructions; a branch out of reach is made long (see "Conditionals: the first step" and "Conditionals: compare and long" below). Left: loops, and a compare that is not directly before its branch | |
 | literals | **Built 2026-12-18** (a charset class; see "Charsets" under "Arrays, declarations, literals"). Left: `credits:Text[] = "CREDITS"` as a typed declaration, and a charset call on a whole text outside data | highest value |
 
 Every item above needs its meaning written down (what it is, what it lowers
@@ -951,16 +951,38 @@ the next statement, as for `goto`. An `if` whose condition is one of these
 and which holds only a `goto` and no `else` is a branch; registers are no
 portable values, so `if reg.a == reg.b:` that holds more is refused. The
 processors take it through `branch(condition, label)` and `branch_of(node)`
-(contract.py). **Limits:** a branch is the short relative form only (a label
-out of reach fails in the encoder, as a hand-written `bne` does); a condition
+(contract.py). **Limits:** a branch out of reach is made long (below); a condition
 a processor has no branch for (`flags.overflow` on the Game Boy, a flag on MIPS)
 is refused when laying out; the 6502 and Game Boy readers only decode, so
 their round trip is tested as text; the SPC700's `cbne`, `dbnz` and bit
 branches, the 65816's `bra`, and the Game Boy's conditional `jp`, `call` and
-`ret` are left as instructions. **Not done, and the real work:** lifting a
-comparison (`if a == b` from `cmp` then `beq`), which needs the analysis of
-what sets the flag and whether anything between could change it; long
-branches (an inverted branch over a long jump); loops after that.
+`ret` are left as instructions. Lifting a comparison and long branches
+followed the same day: see "Conditionals: compare and long" below.
+
+**Conditionals: compare and long (built 2026-12-18).** *Compare and
+branch.* `ASTCompareBranch(register, operator, operand, target)` is written
+`if reg.a >= imm8(5): goto top` and is two instructions: the processor's
+compare, then the branch on what it set. The relations are the four a
+compare decides alone, and **unsigned**: `==`, `!=`, `<`, `>=` (`>` and `<=`
+need two branches and are not written). The 65816 and 6502 compare a, x or y
+(`cmp`, `cpx`, `cpy`), the SPC700 `cmp` of a, x or y with an operand, the Game
+Boy `cp` of a; on the Game Boy the carry after a compare says *smaller*, so
+`<` is `jr c` there (`COMPARE_BORROWS`). MIPS I has no compare of this kind
+(its branch compares two registers). The decoder joins a compare to the branch
+**directly after it** that reads one of those flags. That is the whole
+analysis, on purpose: with nothing between them nothing could change the flag,
+and a label between them (something jumping into the branch alone) keeps
+them apart; a signed branch (`bmi`, `bpl`, `bvs`, `bvc`) is not joined, as
+a compare alone does not decide it. The two are joined only where layout would
+give both back exactly. *Long branches.* A branch that does not reach is made
+as its opposite stepping over a long jump (`beq +3` then `brl`), the way a
+`goto` is made long, so layout settles both together; the lifting does not
+rejoin that form, so a decoded long branch stays two instructions. MIPS I
+has none (`LONG_BRANCHES` is false). **Not done:** a compare that is not
+directly before its branch (with other instructions between, which means
+knowing each one's flag effects and that it does not move the register or the
+operand); signed relations; loops, which come after this (inferring them and
+defining the basic ones).
 
 **Proposed, not agreed: the smallest first step of conditionals.** A
 conditional goto written `if <comparison>: goto label` already lowers today,

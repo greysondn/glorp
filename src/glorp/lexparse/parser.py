@@ -23,6 +23,7 @@ from .ast import (
     ASTIf,
     ASTInstruction,
     ASTBranch,
+    ASTCompareBranch,
     ASTGoto,
     ASTLabel,
     ASTLabelReference,
@@ -1427,7 +1428,7 @@ class Parser:
 
         # Only the line's own errors get its line: a block's have theirs.
         try:
-            registers:str|None = None
+            registers:str|tuple[str, str, ASTNode]|None = None
 
             if (word.type == TokenType.IF):
                 registers = self._read_register_condition()
@@ -1472,16 +1473,56 @@ class Parser:
 
         return ret
 
-    def _read_register_condition(self) -> str|None:
+    def _compare_branch_of(
+        self,
+        node:ASTIf,
+        compared:tuple[str, str, ASTNode],
+        line:int,
+    ) -> ASTNode:
         """
-        Read a condition of two registers, `reg.a == reg.b`, if one is next.
-        Registers are not portable values, so it is not read as an
-        expression.
+        Make a compare and branch of an if on a register and an operand.
+
+        Args:
+            node: the if
+            compared: the register, how it compares and the operand
+            line: the line it is on
 
         Returns:
-            the condition's text, or None with nothing read
+            the compare and branch
+
+        Raises:
+            ValueError: when the if holds more than a goto
         """
-        ret:str|None = None
+        if (not (
+            (len(node.body) == 1) and
+            (isinstance(node.body[0], ASTGoto)) and
+            (len(node.otherwise) == 0)
+        )):
+            raise ValueError(
+                "A compare and branch holds only a goto, and has no else " +
+                f"(in the statement at line {line})"
+            )
+
+        ret:ASTNode = ASTCompareBranch(*compared, node.body[0].target)
+        ret.annotations.update(node.annotations)
+
+        return ret
+
+    def _read_register_condition(
+        self,
+    ) -> str|tuple[str, str, ASTNode]|None:
+        """
+        Read a condition of a register, if one is next: two registers
+        equal, `reg.a == reg.b`, or a register compared with an operand,
+        `reg.a >= imm8(5)`. Registers are not portable values, so it is not
+        read as an expression.
+
+        Returns:
+            the condition's text for two registers, the register, how it
+            compares and the operand for a compare, or None with nothing
+            read
+        """
+        ret:str|tuple[str, str, ASTNode]|None = None
         start:int = self.position
         words:list[str]|None = None
 
@@ -1497,21 +1538,26 @@ class Parser:
         if ((words is not None) and (len(words) == 2)):
             sign:str = self.current_token.value
 
-            if (sign in ("==", "!=")):
+            if (sign in ASTCompareBranch.OPERATORS):
                 self._advance()
                 other:list[str] = []
 
                 if (
                     (self.current_token.type == TokenType.IDENTIFIER) and
-                    (self.current_token.value == REGISTER_ROOT)
+                    (self.current_token.value == REGISTER_ROOT) and
+                    (sign in ("==", "!="))
                 ):
                     other = self._read_dotted()
-
-                if (len(other) == 2):
-                    ret = (
-                        f"{REGISTER_ROOT}.{words[1]} {sign} " +
-                        f"{REGISTER_ROOT}.{other[1]}"
-                    )
+                    if (len(other) == 2):
+                        ret = (
+                            f"{REGISTER_ROOT}.{words[1]} {sign} " +
+                            f"{REGISTER_ROOT}.{other[1]}"
+                        )
+                elif (
+                    (self.current_token.type == TokenType.IDENTIFIER) and
+                    (self.current_token.value != REGISTER_ROOT)
+                ):
+                    ret = (words[1], sign, self._read_value())
 
         if (ret is None):
             self.position = start
@@ -1519,6 +1565,33 @@ class Parser:
         return ret
 
     def _branch_of(
+        self,
+        node:ASTIf,
+        registers:str|tuple[str, str, ASTNode]|None,
+        line:int,
+    ) -> ASTNode:
+        """
+        Make a branch or a compare and branch of an if that is one.
+
+        Args:
+            node: the if
+            registers: its condition where it is of a register, or None
+            line: the line it is on
+
+        Returns:
+            the branch, or the if as it was
+
+        Raises:
+            ValueError: when a condition of a register holds more than a goto
+        """
+        if (isinstance(registers, tuple)):
+            ret:ASTNode = self._compare_branch_of(node, registers, line)
+        else:
+            ret = self._flag_branch_of(node, registers, line)
+
+        return ret
+
+    def _flag_branch_of(
         self,
         node:ASTIf,
         registers:str|None,
@@ -1541,6 +1614,7 @@ class Parser:
             ValueError: when a condition of registers holds more than a goto
         """
         ret:ASTNode = node
+
         condition:str|None = registers or _machine_condition(node.condition)
 
         if (

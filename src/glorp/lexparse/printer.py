@@ -28,6 +28,7 @@ from .ast import (
     ASTIf,
     ASTInstruction,
     ASTBranch,
+    ASTCompareBranch,
     ASTGoto,
     ASTLabel,
     ASTLabelReference,
@@ -435,6 +436,16 @@ class Printer:
             match statement:
                 case ASTIf():
                     ret.extend(self._if(statement, indent, "if"))
+                case ASTCompareBranch():
+                    ret.append(
+                        f"{indent}if {REGISTER_ROOT}.{statement.register} " +
+                        f"{statement.operator} " +
+                        f"{self._values([statement.operand])}:"
+                    )
+                    ret.append(
+                        f"{indent}{INDENT}{GOTO_WORD} " +
+                        statement.target.name
+                    )
                 case ASTBranch():
                     ret.append(f"{indent}if {statement.condition}:")
                     ret.append(

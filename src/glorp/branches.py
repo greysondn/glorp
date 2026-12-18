@@ -126,3 +126,133 @@ def relative_condition(node:ASTInstruction) -> tuple[str, str]|None:
         ret = (BY_MNEMONIC[node.mnemonic], operands[0].values[0].name)
 
     return ret
+
+
+COMPARES:dict[str, str] = {"a": "cmp", "x": "cpx", "y": "cpy"}
+"""
+The compare of each register of the 6502 family.
+"""
+
+INVERSE:dict[str, str] = {"==": "!=", "!=": "==", "<": ">=", ">=": "<"}
+"""
+Each relation's opposite. They are unsigned: what the carry says after a
+compare.
+"""
+
+
+def flag_of(operator:str, borrows:bool) -> str:
+    """
+    Say which flag condition a compare's relation is.
+
+    Args:
+        operator: the relation, ==, !=, < or >=
+        borrows: whether carry set means the register was the smaller, as on
+                 the Game Boy, and not the larger or equal
+
+    Returns:
+        the condition
+    """
+    ret:str = ZERO
+
+    if (operator == "!="):
+        ret = NOT + ZERO
+    elif (operator == "<"):
+        ret = CARRY if (borrows) else NOT + CARRY
+    elif (operator == ">="):
+        ret = NOT + CARRY if (borrows) else CARRY
+
+    return ret
+
+
+def relation_of(condition:str, borrows:bool) -> str|None:
+    """
+    Say which relation a flag condition is, after a compare.
+
+    Args:
+        condition: the condition a branch reads
+        borrows: as for `flag_of`
+
+    Returns:
+        the relation, or None where it is no one a compare gives
+    """
+    ret:str|None = None
+
+    for operator in INVERSE:
+        if (flag_of(operator, borrows) == condition):
+            ret = operator
+
+    return ret
+
+
+def inverse_of(condition:str) -> str:
+    """
+    Give the condition that holds when another does not.
+
+    Args:
+        condition: a flag or two registers compared
+
+    Returns:
+        its opposite
+    """
+    ret:str = condition
+
+    if (condition.startswith(NOT)):
+        ret = condition[len(NOT):]
+    elif (condition.startswith(f"{FLAGS_ROOT}.")):
+        ret = NOT + condition
+    elif (" == " in condition):
+        ret = condition.replace(" == ", " != ")
+    else:
+        ret = condition.replace(" != ", " == ")
+
+    return ret
+
+
+def index_compare(
+    isa:str,
+    register:str,
+    operand:ASTOperand,
+) -> ASTInstruction:
+    """
+    Make the compare of a register of the 6502 family with an operand.
+
+    Args:
+        isa: the processor's name
+        register: a, x or y
+        operand: what it is compared with
+
+    Returns:
+        the instruction
+
+    Raises:
+        ValueError: when it is no register of the processor
+    """
+    if (register not in COMPARES):
+        raise ValueError(f"{isa} compares a, x or y, not {register}")
+
+    ret:ASTInstruction = ASTInstruction(isa, COMPARES[register], [operand])
+
+    return ret
+
+
+def index_compared(node:ASTInstruction) -> tuple[str, ASTOperand]|None:
+    """
+    Read a compare of the 6502 family.
+
+    Args:
+        node: an instruction
+
+    Returns:
+        the register and what it is compared with, or None
+    """
+    ret:tuple[str, ASTOperand]|None = None
+    names:dict[str, str] = {mnemonic: name for name, mnemonic in COMPARES.items()}
+
+    if (
+        (node.mnemonic in names) and
+        (len(node.operands) == 1) and
+        (isinstance(node.operands[0], ASTOperand))
+    ):
+        ret = (names[node.mnemonic], node.operands[0])
+
+    return ret

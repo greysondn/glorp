@@ -496,6 +496,18 @@ class Reader:
 
         return ret
 
+    COMPARE_BORROWS:bool = True
+    """
+    Whether the carry after a compare says the register was the smaller (as
+    on the Game Boy), and not the larger or equal.
+    """
+
+    LONG_BRANCHES:bool = True
+    """
+    Whether a branch out of reach is made of the opposite branch over a long
+    jump. Where it is not, it has no such reach to run out of.
+    """
+
     def goto(self, label:str, distance:int|None) -> ASTInstruction:
         """
         Give the instruction a goto is: the short relative jump where it
@@ -589,6 +601,58 @@ class Reader:
                 branches.BY_WORD[operands[0].kind],
                 operands[1].values[0].name,
             )
+
+        return ret
+
+    def compare(self, register:str, operand:ASTOperand) -> ASTInstruction:
+        """
+        Give the instruction that compares a register with an operand: cp,
+        which has only the accumulator.
+
+        Args:
+            register: a
+            operand: what it is compared with
+
+        Returns:
+            the instruction
+
+        Raises:
+            ValueError: when the register is not a
+        """
+        if (register != "a"):
+            raise ValueError(f"{self.name} compares a, not {register}")
+
+        ret:ASTInstruction = ASTInstruction(
+            self.name,
+            "cp",
+            [ASTRegister("a"), operand],
+        )
+
+        return ret
+
+    def compared(
+        self,
+        node:ASTInstruction,
+    ) -> tuple[str, ASTOperand]|None:
+        """
+        Read an instruction as a compare of a with an operand.
+
+        Args:
+            node: the instruction
+
+        Returns:
+            the register and what it is compared with, or None
+        """
+        ret:tuple[str, ASTOperand]|None = None
+
+        if (
+            (node.mnemonic == "cp") and
+            (len(node.operands) == 2) and
+            (isinstance(node.operands[0], ASTRegister)) and
+            (node.operands[0].name == "a") and
+            (isinstance(node.operands[1], ASTOperand))
+        ):
+            ret = ("a", node.operands[1])
 
         return ret
 

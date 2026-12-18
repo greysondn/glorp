@@ -44,6 +44,7 @@ from glorp.lexparse.ast import (
     ASTFunctionDef,
     ASTInstruction,
     ASTLabelReference,
+    ASTNode,
     ASTRegister,
     Part,
 )
@@ -154,6 +155,18 @@ class InstructionSet:
 
         return ret
 
+    COMPARE_BORROWS:bool = False
+    """
+    Whether the carry after a compare says the register was the smaller (as
+    on the Game Boy), and not the larger or equal.
+    """
+
+    LONG_BRANCHES:bool = False
+    """
+    Whether a branch out of reach is made of the opposite branch over a long
+    jump. Where it is not, it has no such reach to run out of.
+    """
+
     def goto(self, label:str, distance:int|None) -> ASTInstruction:
         """
         Give the instruction a goto is. MIPS I has the one jump that reaches
@@ -242,6 +255,32 @@ class InstructionSet:
             )
 
         return ret
+
+    def compare(self, register:str, operand:ASTNode) -> ASTInstruction:
+        """
+        Refuse a compare: MIPS I branches on two registers' being equal, so
+        what a branch compares is written in the branch.
+
+        Args:
+            register: a register
+            operand: what it is compared with
+
+        Raises:
+            ValueError: always
+        """
+        raise ValueError(f"{self.name} has no compare apart from its branch")
+
+    def compared(self, node:ASTInstruction) -> None:
+        """
+        Read an instruction as a compare, which none is.
+
+        Args:
+            node: the instruction
+
+        Returns:
+            None
+        """
+        return None
 
     def following(self, node:ASTInstruction) -> tuple[bool, list[str]]:
         """

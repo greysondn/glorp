@@ -14,7 +14,10 @@ from typing import (
     Optional,
 )
 
-from glorp import flow
+from glorp import (
+    branches,
+    flow,
+)
 from glorp.address import (
     Address,
     AddressRange,
@@ -27,6 +30,7 @@ from glorp.lexparse.ast import (
     ASTData,
     ASTFunctionDef,
     ASTBranch,
+    ASTCompareBranch,
     ASTGoto,
     ASTInstruction,
     ASTLabel,
@@ -522,6 +526,83 @@ def lift_jumps(function:ASTFunctionDef, instruction_set:Reader) -> None:
                 labels,
                 instruction_set,
             )
+
+    function.body[:] = _compared(function.body, instruction_set)
+
+
+def _compared(
+    body:list[ASTNode],
+    instruction_set:Reader,
+) -> list[ASTNode]:
+    """
+    Join each compare to the branch directly after it that reads what it
+    sets, as one compare and branch. With nothing between them, nothing
+    could change the flag, and no label means nothing jumps in between.
+
+    Args:
+        body: the statements, their branches lifted
+        instruction_set: the processor
+
+    Returns:
+        the statements
+    """
+    ret:list[ASTNode] = []
+
+    for node in body:
+        joined:ASTNode|None = None
+
+        if ((isinstance(node, ASTBranch)) and (len(ret) > 0)):
+            joined = _compare_and_branch(ret[-1], node, instruction_set)
+
+        if (joined is None):
+            ret.append(node)
+        else:
+            ret[-1] = joined
+
+    return ret
+
+
+def _compare_and_branch(
+    before:ASTNode,
+    branch:ASTBranch,
+    instruction_set:Reader,
+) -> ASTCompareBranch|None:
+    """
+    Join a compare and the branch after it, where layout would give both
+    back exactly.
+
+    Args:
+        before: the statement before the branch
+        branch: the branch
+        instruction_set: the processor
+
+    Returns:
+        the compare and branch, or None where they are not one
+    """
+    ret:ASTCompareBranch|None = None
+    compared:tuple[str, Any]|None = None
+
+    if (isinstance(before, ASTInstruction)):
+        compared = instruction_set.compared(before)
+
+    relation:str|None = branches.relation_of(
+        branch.condition,
+        instruction_set.COMPARE_BORROWS,
+    )
+
+    if ((compared is not None) and (relation is not None)):
+        joined:ASTCompareBranch = ASTCompareBranch(
+            compared[0],
+            relation,
+            compared[1],
+            branch.target,
+        )
+        joined.annotations.update(before.annotations)
+
+        if (_same(before, instruction_set.compare(*compared))):
+            ret = joined
+
+    return ret
 
 
 def _lifted(

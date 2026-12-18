@@ -8,6 +8,7 @@ assembler".
 
 import bisect
 import collections
+import copy
 import functools
 from collections.abc import (
     Collection,
@@ -22,10 +23,12 @@ from typing import (
 )
 
 from glorp import (
+    branches,
     constants,
     flow,
     names,
 )
+from glorp.isa.base import reaches_short
 from glorp.address import (
     Address,
     AddressRange,
@@ -41,6 +44,7 @@ from glorp.lexparse.ast import (
     ASTData,
     ASTFunctionDef,
     ASTBranch,
+    ASTCompareBranch,
     ASTGoto,
     ASTInstruction,
     ASTLabel,
@@ -820,10 +824,11 @@ def expand_gotos(
     name:str,
 ) -> list[ASTNode]:
     """
-    Turn each goto into the processor's jump: the short one where its label
-    is near enough, and else the one that reaches anywhere.
+    Turn each goto and branch into the processor's own instructions: the
+    short jump where the label is near enough, and else the one that
+    reaches anywhere (for a branch, its opposite over a long jump).
 
-    Every goto starts short. One that cannot reach is made long, and then
+    Every one starts short. One that cannot reach is made long, and then
     the others are looked at again, as that moved things. A long one never
     goes back, so it ends.
 
@@ -834,39 +839,34 @@ def expand_gotos(
         name: the function's name, for a message
 
     Returns:
-        the statements with no goto in them, or the same list if there was
-        none
+        the statements with no goto or branch in them, or the same list if
+        there was none
 
     Raises:
-        ValueError: when a goto goes to a label the function has not
+        ValueError: when one goes to a label the function has not
     """
-    gotos:list[int] = []
-
-    for number, node in enumerate(body):
-        if (isinstance(node, ASTGoto)):
-            gotos.append(number)
-
-    ret:list[ASTNode] = body
-    long:set[int] = set()
-    changed:bool = (len(gotos) > 0)
+    ret:list[ASTNode] = _compared(body, instruction_set)
+    body = ret
+    jumpers:list[int] = [
+        number for number, node in enumerate(body)
+        if (isinstance(node, (ASTGoto, ASTBranch)))
+    ]
     names:set[str] = {
         node.name for node in body if (isinstance(node, ASTLabel))
     }
 
-    # A branch is the one instruction, short or not, so it has no length to
-    # settle, only a label to find.
-    for node in body:
-        if ((isinstance(node, ASTBranch)) and (node.target.name not in names)):
-            raise ValueError(
-                f"{name} goes to {node.target.name}, which it has not"
-            )
+    for number in jumpers:
+        label:str = body[number].target.name
 
-    if ((not changed) and (any(isinstance(n, ASTBranch) for n in body))):
-        ret = _jumps_for(body, instruction_set, long)
+        if (label not in names):
+            raise ValueError(f"{name} goes to {label}, which it has not")
+
+    long:set[int] = set()
+    changed:bool = (len(jumpers) > 0)
 
     while (changed):
         changed = False
-        ret = _jumps_for(body, instruction_set, long)
+        ret, where = _jumps_for(body, instruction_set, long, names)
         states:list[Any] = reaching_states(ret, instruction_set, entered)
         starts:list[int] = []
         labels:dict[str, int] = {}
@@ -880,26 +880,97 @@ def expand_gotos(
 
             here += length_of(node, state, instruction_set, name)
 
-        for number in gotos:
-            label:str = body[number].target.name
+        for number in jumpers:
+            if (number in long):
+                continue
 
-            if (label not in labels):
-                raise ValueError(f"{name} goes to {label}, which it has not")
+            node = body[number]
+            at:int = where[number]
+            short:ASTInstruction = _short_jump(node, instruction_set)
 
-            if (number not in long):
-                short:ASTInstruction = instruction_set.goto(label, 0)
-                ends:int = starts[number] + instruction_set.length(
-                    short,
-                    states[number],
-                )
+            if (short is None):
+                continue
+
+            ends:int = starts[at] + instruction_set.length(
+                short,
+                states[at],
+            )
+            distance:int = labels[node.target.name] - ends
+
+            if (isinstance(node, ASTGoto)):
                 wanted:ASTInstruction = instruction_set.goto(
-                    label,
-                    labels[label] - ends,
+                    node.target.name,
+                    distance,
                 )
+                is_long:bool = (wanted.mnemonic != short.mnemonic)
+            else:
+                is_long = (not reaches_short(distance))
 
-                if (wanted.mnemonic != short.mnemonic):
-                    long.add(number)
-                    changed = True
+            if (is_long):
+                long.add(number)
+                changed = True
+
+    return ret
+
+
+def _short_jump(
+    node:ASTNode,
+    instruction_set:Reader,
+) -> ASTInstruction|None:
+    """
+    Give the short form of a goto or branch.
+
+    Args:
+        node: a goto or a branch
+        instruction_set: the processor
+
+    Returns:
+        the instruction, or None where it has no long form to move to
+    """
+    ret:ASTInstruction|None = None
+
+    if (isinstance(node, ASTGoto)):
+        ret = instruction_set.goto(node.target.name, 0)
+    elif (instruction_set.LONG_BRANCHES):
+        ret = instruction_set.branch(node.condition, node.target.name)
+
+    return ret
+
+
+def _compared(body:list[ASTNode], instruction_set:Reader) -> list[ASTNode]:
+    """
+    Write each compare and branch as the compare and the branch that reads
+    what it sets.
+
+    Args:
+        body: the statements
+        instruction_set: their processor
+
+    Returns:
+        the statements, or the same list if there was none
+    """
+    ret:list[ASTNode] = body
+
+    if (any(isinstance(node, ASTCompareBranch) for node in body)):
+        ret = []
+
+        for node in body:
+            if (isinstance(node, ASTCompareBranch)):
+                compare:ASTInstruction = instruction_set.compare(
+                    node.register,
+                    copy.deepcopy(node.operand),
+                )
+                compare.annotations.update(node.annotations)
+                ret.append(compare)
+                ret.append(ASTBranch(
+                    branches.flag_of(
+                        node.operator,
+                        instruction_set.COMPARE_BORROWS,
+                    ),
+                    node.target,
+                ))
+            else:
+                ret.append(node)
 
     return ret
 
@@ -908,27 +979,28 @@ def _jumps_for(
     body:list[ASTNode],
     instruction_set:Reader,
     long:set[int],
-) -> list[ASTNode]:
+    names:set[str],
+) -> tuple[list[ASTNode], list[int]]:
     """
-    Put a jump in place of each goto.
+    Put the processor's instructions in place of each goto and branch.
 
     Args:
         body: the statements
         instruction_set: their processor
-        long: which gotos, by place in the body, are the long jump
+        long: which, by place in the body, are the long form
+        names: the labels there are, which the ones made keep clear of
 
     Returns:
-        the statements, a new list
+        the statements, a new list, and where each of the body's is in it
     """
     ret:list[ASTNode] = []
+    where:list[int] = []
 
     for number, node in enumerate(body):
+        where.append(len(ret))
+
         if (isinstance(node, ASTGoto)):
-            distance:int|None = 0
-
-            if (number in long):
-                distance = None
-
+            distance:int|None = None if (number in long) else 0
             jump:ASTInstruction = instruction_set.goto(
                 node.target.name,
                 distance,
@@ -936,16 +1008,32 @@ def _jumps_for(
             jump.annotations.update(node.annotations)
             ret.append(jump)
         elif (isinstance(node, ASTBranch)):
-            branch:ASTInstruction = instruction_set.branch(
-                node.condition,
-                node.target.name,
-            )
-            branch.annotations.update(node.annotations)
-            ret.append(branch)
+            if (number in long):
+                # The opposite branch steps over a jump that reaches.
+                skip:str = f"branch_skip_{number}"
+
+                while (skip in names):
+                    skip += "_"
+
+                over:ASTInstruction = instruction_set.branch(
+                    branches.inverse_of(node.condition),
+                    skip,
+                )
+                over.annotations.update(node.annotations)
+                ret.append(over)
+                ret.append(instruction_set.goto(node.target.name, None))
+                ret.append(ASTLabel(skip))
+            else:
+                branch:ASTInstruction = instruction_set.branch(
+                    node.condition,
+                    node.target.name,
+                )
+                branch.annotations.update(node.annotations)
+                ret.append(branch)
         else:
             ret.append(node)
 
-    return ret
+    return ret, where
 
 
 def reaching_states(
