@@ -425,6 +425,13 @@ What each annotation means
 (zero page, alignment and so on) is not decided. The existing decorators
 (`@static`, `@pack_into`, `@reserved`) are not changed by this.
 
+**No templates, macros or compile-time marks (the author, 2026-12-18).** There
+is no way to say "this is a job for the compiler", and none is wanted. The
+compiler is expected to do as much at build time as it can, and to report
+the rest on the console. What templates and macros exist for is already a
+design constant here. "Clever redefinitions" are not done yet and will
+probably come.
+
 **To do (not started):** look at what glorp already knows about each platform
 before designing the platform map.
 
