@@ -513,6 +513,10 @@ class Printer:
         """
         texts:list[str] = []
 
+        # A load or a store says its type first, as it is, not as a value.
+        if (node.type is not None):
+            texts.append(node.type)
+
         # Each argument is in brackets of its own already.
         for argument in node.arguments:
             texts.append(self._expression(argument))

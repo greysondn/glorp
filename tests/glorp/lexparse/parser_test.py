@@ -579,7 +579,7 @@ def test_constants_are_read_and_printed() -> None:
     """
     source:str = (
         "import a\n\n"
-        "TICK:u8 = 0x10\n"
+        "TICK:U8 = 0x10\n"
         "MASK = ~TICK & 0xFF\n"
         "NEXT = a.BASE + 1\n\n"
         "def f():\n"
@@ -590,7 +590,7 @@ def test_constants_are_read_and_printed() -> None:
     assert ([constant.name for constant in tree.constants] == [
         "TICK", "MASK", "NEXT",
     ])
-    assert (tree.constants[0].type == "u8")
+    assert (tree.constants[0].type == "U8")
     assert (lexparse.Printer().print_tree(tree) == source)
 
 @pytest.mark.parametrize("text, message", [
@@ -642,3 +642,49 @@ def test_misshapen_decorators_are_refused(text:str, message:str) -> None:
     """
     with pytest.raises(ValueError, match=message):
         parse(text)
+
+@pytest.mark.parametrize("source, fix", [
+    ("def f(a:u8):\n    pass\n", "U8"),
+    ("def f() -> s16:\n    return 1\n", "S16"),
+    ("def f():\n    a:u32 = 1\n", "U32"),
+    ("A:u16f8 = 1\n", "U16F8"),
+    ("A:str = \"x\"\n", "Str"),
+    ("A:char = \"x\"\n", "Char"),
+    ("A:bool = True\n", "Bool"),
+    ("struct Box:\n    a:u8\n", "U8"),
+    ("def f(a:U8):\n    return u8(a)\n", "U8"),
+    ("def f(a:U16):\n    return load_u16(a)\n", "load(U16, ...)"),
+    ("def f(a:U16):\n    store_s8(a, 1)\n", "store(S8, ...)"),
+])
+def test_a_lower_case_type_is_refused_and_says_the_new_spelling(
+    source:str,
+    fix:str,
+) -> None:
+    """
+    Checks that the spelling types had before they took a capital fails at
+    once, and says what to write.
+    """
+    with pytest.raises(ValueError, match=f"written .*{fix[:3]}"):
+        parse(source)
+
+def test_load_and_store_take_their_type_first_and_print_it_back() -> None:
+    """
+    Checks that load and store name a type as their first argument, which
+    is kept apart from the arguments, and that it prints as written.
+    """
+    tree:ast.AST = parse(
+        "def f(a:U32) -> U16:\n"
+        "    store(U8, a, 1)\n"
+        "    return load(U16, a)\n"
+    )
+    function:ast.ASTFunctionDef = tree.body[0]
+    store:ast.ASTFunctionCall = function.body[0]
+
+    assert (store.type == "U8")
+    assert (len(store.arguments) == 2)
+
+    with pytest.raises(ValueError, match="no type to load"):
+        parse("def f(a:U32):\n    return load(Pad, a)\n")
+
+    with pytest.raises(ValueError, match="U16"):
+        parse("def f(a:U32):\n    return load(a)\n")

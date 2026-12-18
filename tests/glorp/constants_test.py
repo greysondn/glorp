@@ -59,12 +59,12 @@ def test_constants_are_put_in_as_numbers() -> None:
     an import, are put in as numbers, with their type when they have one.
     """
     trees:dict[str, Any] = folded({
-        "apu.ports": "PORT:u8 = 0xF4\n",
+        "apu.ports": "PORT:U8 = 0xF4\n",
         "apu.driver": (
             "from .ports import PORT\n"
             "NEXT = PORT + STEP\n"
             "STEP = 1 << 2\n"
-            "MASK:u16 = ~STEP & 0xFFFF\n"
+            "MASK:U16 = ~STEP & 0xFFFF\n"
             "def f():\n"
             "    asm.mov(direct(PORT), reg.a)\n"
             "    asm.mov(direct(NEXT), reg.a)\n"
@@ -79,7 +79,7 @@ def test_constants_are_put_in_as_numbers() -> None:
     ])
     assert ([
         value.annotations.get(ast.CONSTANT_TYPE) for value in found
-    ] == ["u8", None, "u16", "u8"])
+    ] == ["U8", None, "U16", "U8"])
 
 def test_arithmetic_on_a_name_is_its_addend() -> None:
     """
@@ -122,8 +122,8 @@ def test_a_portable_constant_keeps_its_arithmetic() -> None:
     """
     trees:dict[str, Any] = folded({
         "m": (
-            "LIMIT:u8 = 200\n"
-            "def f(x:u8) -> u8:\n"
+            "LIMIT:U8 = 200\n"
+            "def f(x:U8) -> U8:\n"
             "    if (x < LIMIT):\n"
             "        x = x + LIMIT\n"
             "    return LIMIT\n"
@@ -132,13 +132,13 @@ def test_a_portable_constant_keeps_its_arithmetic() -> None:
     body:list[Any] = trees["m"].body[0].body
 
     assert (body[0].condition.right.value == 200)
-    assert (body[0].body[0].value.right.annotations[ast.CONSTANT_TYPE] == "u8")
+    assert (body[0].body[0].value.right.annotations[ast.CONSTANT_TYPE] == "U8")
     assert (isinstance(body[0].body[0].value, ast.ASTBinaryOperation))
     assert (body[1].value.value == 200)
 
 @pytest.mark.parametrize("sources, message", [
-    ({"m": "A:u8 = 0x100\n"}, "no u8"),
-    ({"m": "A:s8 = 128\n"}, "no s8"),
+    ({"m": "A:U8 = 0x100\n"}, "no U8"),
+    ({"m": "A:S8 = 128\n"}, "no S8"),
     ({"m": "A = B\nB = A + 1\n"}, "each other"),
     ({"m": "A = A\n"}, "each other"),
     ({"m": "A = 1 << 65\n"}, "further"),
@@ -155,7 +155,7 @@ def test_a_portable_constant_keeps_its_arithmetic() -> None:
      "only adding"),
     ({"m": "def f():\n    asm.mov(direct(low(table) + 1), reg.a)\n"},
      "around the sum"),
-    ({"m": "A = 1\ndef f(x:u8) -> u8:\n    A = x\n    return x\n"},
+    ({"m": "A = 1\ndef f(x:U8) -> U8:\n    A = x\n    return x\n"},
      "assigned"),
     ({"m": "A = 1\ndef f():\n    A()\n"}, "called"),
 ])
@@ -205,8 +205,8 @@ def test_a_typed_constant_fits_its_field() -> None:
     including a narrow type in a wide field.
     """
     assert (built(
-        "TICK:u8 = 0x10\n"
-        "WIDE:u16 = 0x1234\n"
+        "TICK:U8 = 0x10\n"
+        "WIDE:U16 = 0x1234\n"
         "def f():\n"
         "    asm.mov(reg.a, imm8(TICK))\n"
         "    asm.mov(reg.a, absolute(TICK))\n"
@@ -221,11 +221,11 @@ def test_a_typed_constant_fits_its_field() -> None:
 ])
 def test_a_typed_constant_is_refused_a_narrower_field(line:str) -> None:
     """
-    Checks that a u16 constant is refused an 8-bit field even though its
+    Checks that a U16 constant is refused an 8-bit field even though its
     value fits, as its type says what it may be; an untyped one is not.
     """
     with pytest.raises(ValueError, match="wider than the 8-bit field"):
-        built(f"WIDE:u16 = 0x10\ndef f():\n    {line}\n")
+        built(f"WIDE:U16 = 0x10\ndef f():\n    {line}\n")
 
     assert (len(built(
         f"WIDE = 0x10\ndef f():\n    {line}\n"
@@ -271,10 +271,10 @@ def test_the_65816_checks_a_typed_constant_too() -> None:
 
     text:str = "{0} = 0x80\ndef f():\n    asm.lda(imm8(MASK))\n"
 
-    assert (built_65816(text.format("MASK:u8")) == bytes.fromhex("a980"))
+    assert (built_65816(text.format("MASK:U8")) == bytes.fromhex("a980"))
 
     with pytest.raises(ValueError, match="wider"):
-        built_65816(text.format("MASK:u16"))
+        built_65816(text.format("MASK:U16"))
 
 def test_a_constant_as_a_place_is_warned_of() -> None:
     """
@@ -310,10 +310,10 @@ def test_text_and_truth_are_built() -> None:
     char is its byte where a number goes, and that a bool is 0 or 1.
     """
     assert (built(
-        "NAME:str = \"SNESAI\"\n"
+        "NAME:Str = \"SNESAI\"\n"
         "UNTYPED = \"AB\"\n"
-        "LETTER:char = \"A\"\n"
-        "DEBUG:bool = True\n"
+        "LETTER:Char = \"A\"\n"
+        "DEBUG:Bool = True\n"
         "def f():\n"
         "    data(\"ascii\", 7, NAME, 0)\n"
         "    data(\"ascii\", 4, UNTYPED, LETTER, 0)\n"
@@ -327,10 +327,10 @@ def test_text_and_truth_are_built() -> None:
     ))
 
 @pytest.mark.parametrize("text, message", [
-    ("A:char = \"AB\"\n", "one character, not 2"),
-    ("A:u8 = \"A\"\n", "is text, which is no u8"),
-    ("A:str = 1\n", "is a number, which is no str"),
-    ("A:bool = 2\n", "no bool"),
+    ("A:Char = \"AB\"\n", "one character, not 2"),
+    ("A:U8 = \"A\"\n", "is text, which is no U8"),
+    ("A:Str = 1\n", "is a number, which is no Str"),
+    ("A:Bool = 2\n", "no Bool"),
     ("A = \"A\" + 1\n", "no arithmetic on text"),
     ("A = ~\"A\"\n", "no arithmetic on text"),
     ("A = \"AB\"\ndef f():\n    asm.mov(reg.a, imm8(A))\n", "goes in data"),
@@ -358,11 +358,11 @@ def test_fixed_point_constants_are_their_bits() -> None:
     others.
     """
     assert (built(
-        "RATE:u16f8 = 1.5\n"
-        "STEP:u8f4 = 0.25\n"
-        "NEG:s16f8 = -RATE\n"
-        "SUM:u16f8 = RATE + 0.125 - 1\n"
-        "WHOLE:u8f4 = 2\n"
+        "RATE:U16F8 = 1.5\n"
+        "STEP:U8F4 = 0.25\n"
+        "NEG:S16F8 = -RATE\n"
+        "SUM:U16F8 = RATE + 0.125 - 1\n"
+        "WHOLE:U8F4 = 2\n"
         "def f():\n"
         "    data(\"uint\", 2, RATE)\n"
         "    data(\"uint\", 1, STEP)\n"
@@ -372,14 +372,14 @@ def test_fixed_point_constants_are_their_bits() -> None:
     ) == bytes.fromhex("8001" + "04" + "80fe" + "a000" + "e820"))
 
 @pytest.mark.parametrize("text, message", [
-    ("A:u16f8 = 1.001\n", "not exact in u16f8: it is a multiple of 1/256"),
-    ("A:u8f4 = 16\n", "no u8f4"),
+    ("A:U16F8 = 1.001\n", "not exact in U16F8: it is a multiple of 1/256"),
+    ("A:U8F4 = 16\n", "no U8F4"),
     ("A = 1.5\n", "give it a fixed-point type"),
-    ("A:u16 = 1.5\n", "give it a fixed-point type"),
-    ("A:u16f8 = 1.5 << 1\n", "only \\+ and -"),
-    ("A:u16f8 = ~1.5\n", "only \\+ and -"),
+    ("A:U16 = 1.5\n", "give it a fixed-point type"),
+    ("A:U16F8 = 1.5 << 1\n", "only \\+ and -"),
+    ("A:U16F8 = ~1.5\n", "only \\+ and -"),
     ("def f():\n    asm.mov(reg.a, imm8(1.5))\n", "constant of a fixed"),
-    ("A:u16f8 = 1.5\ndef f():\n    asm.mov(reg.a, imm8(A))\n",
+    ("A:U16F8 = 1.5\ndef f():\n    asm.mov(reg.a, imm8(A))\n",
      "wider than the 8-bit field"),
 ])
 def test_bad_fixed_point_is_refused(text:str, message:str) -> None:
@@ -395,11 +395,11 @@ def test_bad_fixed_point_is_refused(text:str, message:str) -> None:
 
 STRUCTS:str = (
     "struct Channel:\n"
-    "    duty:u8 = 0\n"
+    "    duty:U8 = 0\n"
     "    spare:Pad(PADDING)\n"
-    "    volume:u16\n"
+    "    volume:U16\n"
     "struct Voice(Channel):\n"
-    "    pitch:u16\n"
+    "    pitch:U16\n"
 )
 """
 Two structs, the second a child of the first, with a pad as long as a
@@ -547,11 +547,11 @@ def test_a_static_constant_belongs_to_the_struct() -> None:
         "apu.driver": (
             "BASE = 3\n"
             "struct Channel:\n"
-            "    duty:u8 = 0\n"
+            "    duty:U8 = 0\n"
             "    @static\n"
             "    DEFAULT_DUTY = BASE + 1\n"
             "    @static\n"
-            "    LIMIT:u16 = Channel.DEFAULT_DUTY << 2\n"
+            "    LIMIT:U16 = Channel.DEFAULT_DUTY << 2\n"
             "def f():\n"
             "    asm.mov(direct(Channel.DEFAULT_DUTY), reg.a)\n"
             "    asm.mov(direct(Channel.LIMIT), reg.a)\n"

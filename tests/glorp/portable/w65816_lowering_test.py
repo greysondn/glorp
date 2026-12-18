@@ -48,21 +48,21 @@ How many programs are tried.
 
 WORLD:random_program.World = random_program.World(
     variables={
-        "seen_u8":  ("u8", 0x7E1234),
-        "seen_s8":  ("s8", 0x7FFFFF),
-        "seen_u16": ("u16", 0x7E3FFF),
-        "seen_s16": ("s16", 0x0021F0),
-        "seen_u32": ("u32", 0x7E2FFE),
-        "seen_s32": ("s32", 0x700123),
+        "seen_u8":  ("U8", 0x7E1234),
+        "seen_s8":  ("S8", 0x7FFFFF),
+        "seen_u16": ("U16", 0x7E3FFF),
+        "seen_s16": ("S16", 0x0021F0),
+        "seen_u32": ("U32", 0x7E2FFE),
+        "seen_s32": ("S32", 0x700123),
     },
     buffer=0x7F0008,
     callees={
-        "none_given":  (0x808000, (), "u32"),
-        "one_given":   (0x808010, ("s8",), "u8"),
-        "three_given": (0x808020, ("u16", "s8", "u8"), "s16"),
-        "wide_first":  (0x818030, ("u32", "s16"), "s32"),
-        "wide_last":   (0x9F8040, ("u16", "u32"), "u16"),
-        "gives_none":  (0x808050, ("s32",), None),
+        "none_given":  (0x808000, (), "U32"),
+        "one_given":   (0x808010, ("S8",), "U8"),
+        "three_given": (0x808020, ("U16", "S8", "U8"), "S16"),
+        "wide_first":  (0x818030, ("U32", "S16"), "S32"),
+        "wide_last":   (0x9F8040, ("U16", "U32"), "U16"),
+        "gives_none":  (0x808050, ("S32",), None),
     },
     asm_lines=(),
     most_words=3,
@@ -101,7 +101,7 @@ def value_block(type_:str) -> dict[str, Any]:
     """
     format_:str = "uint"
 
-    if (type_.startswith("s")):
+    if (type_.startswith("S")):
         format_ = "int"
 
     ret:dict[str, Any] = {
@@ -692,7 +692,7 @@ def test_word_is_not_passed_in_a_byte_of_x() -> None:
     """
     with pytest.raises(ValueError, match="x 1"):
         lowered(
-            "def tried() -> u32:\n    return seen_u32\n",
+            "def tried() -> U32:\n    return seen_u32\n",
             entered={"m": 1, "x": 1},
         )
 
@@ -701,7 +701,7 @@ def test_four_words_are_refused() -> None:
     A, X and Y hold three.
     """
     with pytest.raises(NotImplementedError, match="4 words"):
-        lowered("def tried(first:u32, second:u32):\n    seen_u32 = first\n")
+        lowered("def tried(first:U32, second:U32):\n    seen_u32 = first\n")
 
 def test_too_deep_a_frame_is_refused() -> None:
     """
@@ -710,7 +710,7 @@ def test_too_deep_a_frame_is_refused() -> None:
     lines:list[str] = ["def tried():"]
 
     for number in range(70):
-        lines.append(f"    held{number}:u32 = seen_u32")
+        lines.append(f"    held{number}:U32 = seen_u32")
 
     with pytest.raises(ValueError, match="255"):
         built(lowered("\n".join(lines) + "\n"))

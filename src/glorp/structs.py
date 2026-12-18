@@ -28,6 +28,7 @@ from glorp.lexparse.ast import (
     ASTReference,
     ASTStruct,
     ASTUnaryOperation,
+    BOOL_TYPE,
     field_bytes,
     fixed_parts,
     Operator,
@@ -641,11 +642,11 @@ def _check_fits(value:int, type_:str, who:str) -> None:
     lowest:int = 0
     highest:int = (1 << bits) - 1
 
-    if (type_.startswith("s")):
+    if (type_.startswith("S")):
         lowest = -(1 << (bits - 1))
         highest = (1 << (bits - 1)) - 1
 
-    if (type_ == "bool"):
+    if (type_ == BOOL_TYPE):
         highest = 1
 
     if ((value < lowest) or (value > highest)):

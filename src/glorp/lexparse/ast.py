@@ -163,22 +163,37 @@ The word for the same place seen through another bank, as
 mirror(name, 0x00).
 """
 
-INTEGER_TYPES:tuple[str, ...] = ("u8", "s8", "u16", "s16", "u32", "s32")
+INTEGER_TYPES:tuple[str, ...] = ("U8", "S8", "U16", "S16", "U32", "S32")
 """
 The portable level's types: signed or not, and how many bits.
 """
 
-CHAR_TYPE:str = "char"
+LOAD_WORD:str = "load"
+"""
+The call that reads at a computed address, as load(U16, address).
+"""
+
+STORE_WORD:str = "store"
+"""
+The call that writes at a computed address, as store(U16, address, value).
+"""
+
+ACCESS_WORDS:tuple[str, ...] = (LOAD_WORD, STORE_WORD)
+"""
+The calls that take a type as their first argument.
+"""
+
+CHAR_TYPE:str = "Char"
 """
 The type of one character of text.
 """
 
-TEXT_TYPES:tuple[str, ...] = ("str", CHAR_TYPE)
+TEXT_TYPES:tuple[str, ...] = ("Str", CHAR_TYPE)
 """
 The types of text: a string, and a string of one character.
 """
 
-BOOL_TYPE:str = "bool"
+BOOL_TYPE:str = "Bool"
 """
 The type of true or false.
 """
@@ -188,10 +203,22 @@ CONSTANT_TYPES:tuple[str, ...] = (*INTEGER_TYPES, BOOL_TYPE, *TEXT_TYPES)
 The types a constant may say it is.
 """
 
-FIXED_TYPE:re.Pattern[str] = re.compile(r"([us])(8|16|32)f([1-9][0-9]*)")
+FIXED_TYPE:re.Pattern[str] = re.compile(r"([US])(8|16|32)F([1-9][0-9]*)")
 """
-How a fixed-point type is spelled: signed or not, its width, then "f" and
-how many of its bits are fraction, as u16f8.
+How a fixed-point type is spelled: signed or not, its width, then "F" and
+how many of its bits are fraction, as U16F8.
+"""
+
+OLD_TYPES:tuple[str, ...] = (
+    "u8", "s8", "u16", "s16", "u32", "s32", "bool", "str", "char",
+)
+"""
+How the types were spelled before they took a capital.
+"""
+
+OLD_FIXED:re.Pattern[str] = re.compile(r"[us](8|16|32)f[1-9][0-9]*")
+"""
+How a fixed-point type was spelled before it took capitals.
 """
 
 TRUTHS:dict[str, int] = {"True": 1, "False": 0}
@@ -577,15 +604,17 @@ class ASTFunctionCall(ASTNode):
     name too (see docs/intermediate-language.md).
     """
 
-    MEANING:tuple[str, ...] = ("reference", "arguments")
+    MEANING:tuple[str, ...] = ("reference", "arguments", "type")
     """
-    A call is what it calls and what with.
+    A call is what it calls and what with, and the type a load or store is
+    of.
     """
 
     def __init__(
         self,
         reference:ASTReference,
         arguments:Optional[list[ASTNode]]=None,
+        type_:str|None=None,
     ) -> None:
         """
         Make a call.
@@ -593,6 +622,8 @@ class ASTFunctionCall(ASTNode):
         Args:
             reference: what is called
             arguments: the expressions given, in order
+            type_: for a load or a store, the type it is of, which is written
+                   as the call's first argument and is no expression
 
         Raises:
             TypeError: when an argument is no expression
@@ -617,8 +648,29 @@ class ASTFunctionCall(ASTNode):
         if (arguments is not None):
             given.extend(arguments)
 
+        is_access:bool = (reference.name in ACCESS_WORDS)
+
+        if ((is_access) and (type_ is None)):
+            raise ValueError(
+                f"{reference.name} is given a type first, as " +
+                f"{reference.name}(U16, address)"
+            )
+
+        if ((not is_access) and (type_ is not None)):
+            raise ValueError(
+                f"{reference.name} is given no type: only " +
+                f"{', '.join(ACCESS_WORDS)} are"
+            )
+
+        if ((type_ is not None) and (type_ not in INTEGER_TYPES)):
+            raise ValueError(
+                f"{type_!r} is no type to {reference.name}. They are " +
+                ", ".join(INTEGER_TYPES)
+            )
+
         self.reference:ASTReference = reference
         self.arguments:list[ASTNode] = given
+        self.type:str|None = type_
         self.depth:int = _depth_over(given)
 
         for argument in given:
@@ -1441,7 +1493,7 @@ class ASTConstant(ASTNode):
         if ((type_ is not None) and (not is_constant_type(type_))):
             raise ValueError(
                 f"{type_!r} is no type of constant. They are " +
-                ", ".join(CONSTANT_TYPES) + ", and fixed point, as u16f8"
+                ", ".join(CONSTANT_TYPES) + ", and fixed point, as U16F8"
             )
 
         self.name:str = name
@@ -1512,7 +1564,7 @@ class ASTField(ASTNode):
             raise ValueError(
                 f"{type_!r} is no type of field. They are " +
                 ", ".join((*INTEGER_TYPES, BOOL_TYPE, CHAR_TYPE)) +
-                f", fixed point as u16f8, and {PAD_TYPE}(bytes)"
+                f", fixed point as U16F8, and {PAD_TYPE}(bytes)"
             )
 
         is_pad:bool = (type_ == PAD_TYPE)
@@ -2012,6 +2064,48 @@ def _depth_over(children:list[ASTNode]) -> int:
 
     return ret
 
+def spelled_before(word:str) -> str|None:
+    """
+    Say what a word that was a type's name, or a call by a type's name, is
+    now written as.
+
+    Args:
+        word: a name as written
+
+    Returns:
+        what to write instead, or None when the word is not one that was
+    """
+    ret:str|None = None
+    start:str = ""
+    rest:str = word
+
+    for start in (f"{LOAD_WORD}_", f"{STORE_WORD}_"):
+        if (word.startswith(start)):
+            rest = word.removeprefix(start)
+
+    if (rest != word):
+        if ((rest in OLD_TYPES) or (OLD_FIXED.fullmatch(rest) is not None)):
+            kind:str = word.removesuffix(f"_{rest}")
+            ret = f"{kind}({_capital(rest)}, ...)"
+    elif ((word in OLD_TYPES) or (OLD_FIXED.fullmatch(word) is not None)):
+        ret = _capital(word)
+
+    return ret
+
+def _capital(word:str) -> str:
+    """
+    Spell an old type name as it is now.
+
+    Args:
+        word: the old name, as u16, u16f8 or bool
+
+    Returns:
+        the new one, as U16, U16F8 or Bool
+    """
+    ret:str = word[:1].upper() + word[1:].replace("f", "F")
+
+    return ret
+
 def _check_type(name:str) -> None:
     """
     Refuse what is not one of the portable types.
@@ -2042,6 +2136,7 @@ def _check_local(name:str) -> None:
         DATA_WORD,
         LABEL_WORD,
         REGISTER_ROOT,
+        *ACCESS_WORDS,
         *INTEGER_TYPES,
     )):
         raise ValueError(f"{name!r} cannot be a local's name")

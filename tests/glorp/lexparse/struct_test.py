@@ -77,21 +77,21 @@ SOURCE:str = lines(
     f"    {QUOTES}",
     "    A made up gizmo.",
     f"    {QUOTES}",
-    "    spin:u8 = 3",
+    "    spin:U8 = 3",
     f"    {QUOTES}",
     "    How fast.",
     f"    {QUOTES}",
-    "    wobble:u16f8 = 0x100",
+    "    wobble:U16F8 = 0x100",
     "    spare:Pad(2)",
     "    @reserved",
     "    gap:Pad(3)",
     "",
     "struct Widget(Gizmo):",
     "    @pack_into(spare, 1)",
-    "    tick:u8",
+    "    tick:U8",
     "    @pack_into(spare)",
-    "    tock:u8",
-    "    extra:s16 = -2",
+    "    tock:U8",
+    "    extra:S16 = -2",
 )
 """
 A struct with a doc comment, a pad that is reserved, and a child that packs.
@@ -124,7 +124,7 @@ def test_a_struct_reads_with_its_fields_and_docs() -> None:
     assert ([each.name for each in gizmo.fields] == [
         "spin", "wobble", "spare", "gap",
     ])
-    assert (spin.type == "u8")
+    assert (spin.type == "U8")
     assert (spin.doc == "How fast.")
     assert (isinstance(spin.default, ast.ASTNumber))
     assert (spin.default.value == 3)
@@ -187,7 +187,7 @@ def test_a_struct_prints_between_the_constants_and_the_functions() -> None:
         "TOTAL = 2",
         "",
         "struct Box:",
-        "    side:u8",
+        "    side:U8",
         "",
         "def a():",
         "    asm.jr(reg.ra)",
@@ -221,12 +221,12 @@ def test_a_doc_comment_is_not_part_of_what_a_struct_means() -> None:
         f"    {QUOTES}",
         "    A box.",
         f"    {QUOTES}",
-        "    side:u8",
+        "    side:U8",
         f"    {QUOTES}",
         "    One side.",
         f"    {QUOTES}",
     ))
-    without:ast.AST = parse(lines("struct Box:", "    side:u8"))
+    without:ast.AST = parse(lines("struct Box:", "    side:U8"))
 
     assert (with_doc.meaning() == without.meaning())
 
@@ -240,7 +240,7 @@ def test_a_length_value_and_offset_are_worked_out() -> None:
         "    a:Pad(WIDTH << 1)",
         "struct Crate(Box):",
         "    @pack_into(a, WIDTH + 1)",
-        "    b:u8 = LOW | 4",
+        "    b:U8 = LOW | 4",
     ))
     crate:ast.ASTStruct = tree.structs[1]
 
@@ -252,7 +252,7 @@ def test_a_length_value_and_offset_are_worked_out() -> None:
         "",
         "struct Crate(Box):",
         "    @pack_into(a, WIDTH + 1)",
-        "    b:u8 = LOW | 4",
+        "    b:U8 = LOW | 4",
     ))
 
 
@@ -262,7 +262,7 @@ def test_a_module_doc_may_not_come_after_a_struct() -> None:
     """
     source:str = lines(
         "struct Box:",
-        "    side:u8",
+        "    side:U8",
         f"{QUOTES}",
         "Late.",
         f"{QUOTES}",
@@ -275,19 +275,19 @@ def test_a_module_doc_may_not_come_after_a_struct() -> None:
 @pytest.mark.parametrize(
     "source, message",
     [
-        (["struct box:", "    a:u8"], "no struct name"),
-        (["struct BOX:", "    a:u8"], "no struct name"),
-        (["struct Box_A:", "    a:u8"], "no struct name"),
-        (["struct Box(Box):", "    a:u8"], "its own parent"),
-        (["struct Box:", "    A:u8"], "no field name"),
+        (["struct box:", "    a:U8"], "no struct name"),
+        (["struct BOX:", "    a:U8"], "no struct name"),
+        (["struct Box_A:", "    a:U8"], "no struct name"),
+        (["struct Box(Box):", "    a:U8"], "its own parent"),
+        (["struct Box:", "    A:U8"], "no field name"),
         (["struct Box:", "    a:float"], "no type of field"),
-        (["struct Box:", "    a:str"], "no type of field"),
-        (["struct Box:", "    a:u8", "    a:u8"], "twice"),
+        (["struct Box:", "    a:Str"], "no type of field"),
+        (["struct Box:", "    a:U8", "    a:U8"], "twice"),
         (["struct Box:", "    a:Pad"], "Expected symbol of type .LPAREN"),
         (["struct Box:", "    a:Pad()"], "RPAREN|number"),
         (["struct Box:", "    a:Pad(2) = 1"], "holds no value"),
-        (["struct Box:", "    a:u8(2)"], "Expected symbol of type .NEWLINE"),
-        (["struct Box:", "    @reserved", "    a:u8"], "only a Pad"),
+        (["struct Box:", "    a:U8(2)"], "Expected symbol of type .NEWLINE"),
+        (["struct Box:", "    @reserved", "    a:U8"], "only a Pad"),
         (
             ["struct Box:", "    @pack_into(x)", "    a:Pad(1)"],
             "is not packed",
@@ -297,27 +297,27 @@ def test_a_module_doc_may_not_come_after_a_struct() -> None:
                 "struct Box:",
                 "    @pack_into(x)",
                 "    @pack_into(y)",
-                "    a:u8",
+                "    a:U8",
             ],
             "no decorator of a field",
         ),
         (
-            ["struct Box:", "    @inline", "    a:u8"],
+            ["struct Box:", "    @inline", "    a:U8"],
             "no decorator of a field",
         ),
         (
             ["struct Box:", "    @reserved", "    @reserved", "    a:Pad(1)"],
             "no decorator of a field",
         ),
-        (["@inline", "struct Box:", "    a:u8"], "of a function"),
+        (["@inline", "struct Box:", "    a:U8"], "of a function"),
         (["@size(1)", "def a():", "    asm.jr(reg.ra)"], "of a struct"),
-        (["@size(1)", "@size(2)", "struct Box:", "    a:u8"], "twice"),
-        (["struct Box:", "    a:u8", "    pass"], "Expected symbol"),
-        (["struct Box:", "    a:u8 = 1 + \"x\""], "with no quotes"),
+        (["@size(1)", "@size(2)", "struct Box:", "    a:U8"], "twice"),
+        (["struct Box:", "    a:U8", "    pass"], "Expected symbol"),
+        (["struct Box:", "    a:U8 = 1 + \"x\""], "with no quotes"),
         (
             [
                 "struct Box:",
-                "    a:u8",
+                "    a:U8",
                 f"    {QUOTES}",
                 "    One.",
                 f"    {QUOTES}",
@@ -349,7 +349,7 @@ def test_an_error_in_a_field_says_its_line() -> None:
     """
     The line is of the field, not the struct.
     """
-    source:str = lines("struct Box:", "    a:u8", "    b:float")
+    source:str = lines("struct Box:", "    a:U8", "    b:float")
 
     with pytest.raises(ValueError, match="line 3"):
         parse(source)
@@ -365,13 +365,13 @@ def test_a_field_that_is_built_wrongly_is_refused() -> None:
         ast.ASTField("a", "Pad")
 
     with pytest.raises(ValueError, match="has no length"):
-        ast.ASTField("a", "u8", length=length)
+        ast.ASTField("a", "U8", length=length)
 
     with pytest.raises(ValueError, match="no pad to be in"):
-        ast.ASTField("a", "u8", offset=length)
+        ast.ASTField("a", "U8", offset=length)
 
     with pytest.raises(ValueError, match="no type of field"):
-        ast.ASTField("a", "str")
+        ast.ASTField("a", "Str")
 
     assert (ast.ASTField("a", "Pad", length=length).length is length)
 
@@ -381,12 +381,12 @@ def test_how_many_bytes_a_type_takes() -> None:
     Integers by their bits, fixed point by the integer that holds it, bool
     and char by one, and what is no type of field by none.
     """
-    assert (ast.field_bytes("u8") == 1)
-    assert (ast.field_bytes("s16") == 2)
-    assert (ast.field_bytes("u32") == 4)
-    assert (ast.field_bytes("u32f8") == 4)
-    assert (ast.field_bytes("s16f4") == 2)
-    assert (ast.field_bytes("bool") == 1)
-    assert (ast.field_bytes("char") == 1)
-    assert (ast.field_bytes("str") is None)
-    assert (ast.field_bytes("u16f17") is None)
+    assert (ast.field_bytes("U8") == 1)
+    assert (ast.field_bytes("S16") == 2)
+    assert (ast.field_bytes("U32") == 4)
+    assert (ast.field_bytes("U32F8") == 4)
+    assert (ast.field_bytes("S16F4") == 2)
+    assert (ast.field_bytes("Bool") == 1)
+    assert (ast.field_bytes("Char") == 1)
+    assert (ast.field_bytes("Str") is None)
+    assert (ast.field_bytes("U16F17") is None)

@@ -42,6 +42,7 @@ from .ast import (
     SIZE_WORD,
     STATIC_WORD,
     ASTUnaryOperation,
+    ACCESS_WORDS,
     ASTWhile,
     BINARY_BINDING,
     COMPARISONS,
@@ -58,6 +59,7 @@ from .ast import (
     TRUTHS,
     REGISTER_ROOT,
     SOURCE_WORD,
+    spelled_before,
     SPELLING,
     UNARY_BINDING,
 )
@@ -295,6 +297,25 @@ class Parser:
 
         return ret
 
+    def _take_type(self) -> str:
+        """
+        Eat a type's name, and give it.
+
+        Returns:
+            the name
+
+        Raises:
+            ValueError: when it is a name that types had before they took a
+                        capital
+        """
+        ret:str = self._take(TokenType.IDENTIFIER).value
+        found:str|None = spelled_before(ret)
+
+        if (found is not None):
+            raise ValueError(f"{ret} is no type, now written {found}")
+
+        return ret
+
     def _handle_module_doc(self) -> None:
         """
         Read the module's doc comment, which has to be the first thing in
@@ -448,7 +469,7 @@ class Parser:
 
             if (self.current_token.type == TokenType.COLON):
                 self._advance()
-                type_ = self._take(TokenType.IDENTIFIER).value
+                type_ = self._take_type()
 
             # A label means nothing in a constant, so a string is text.
             self._expect(TokenType.ASSIGN)
@@ -655,7 +676,7 @@ class Parser:
 
         name:str = self._take(TokenType.IDENTIFIER).value
         self._expect(TokenType.COLON)
-        type_:str = self._take(TokenType.IDENTIFIER).value
+        type_:str = self._take_type()
         length:ASTNode|None = None
         default:ASTNode|None = None
 
@@ -737,7 +758,7 @@ class Parser:
 
             if (self.current_token.type == TokenType.COLON):
                 self._advance()
-                type_ = self._take(TokenType.IDENTIFIER).value
+                type_ = self._take_type()
 
             self._expect(TokenType.ASSIGN)
             self._strings_are_text = True
@@ -788,7 +809,7 @@ class Parser:
 
             if (self.current_token.type == TokenType.ARROW):
                 self._advance()
-                result = self._take(TokenType.IDENTIFIER).value
+                result = self._take_type()
 
             # The entry says which processor and namespace, if anything does.
             definition = ASTFunctionDef(
@@ -876,7 +897,7 @@ class Parser:
 
             if (self.current_token.type == TokenType.COLON):
                 self._advance()
-                type_ = self._take(TokenType.IDENTIFIER).value
+                type_ = self._take_type()
 
             ret.append(ASTParameter(name, type_))
 
@@ -1160,7 +1181,7 @@ class Parser:
         # A colon declares a local.
         if (self.current_token.type == TokenType.COLON):
             self._advance()
-            type_ = self._take(TokenType.IDENTIFIER).value
+            type_ = self._take_type()
 
         self._expect(TokenType.ASSIGN)
 
@@ -1299,12 +1320,24 @@ class Parser:
                         no expression
         """
         # Check the name first, as a bad one is wrong whatever follows it.
-        reference:ASTReference = ASTFunctionCall(
-            ASTReference(".".join(words))
-        ).reference
+        name:str = ".".join(words)
+        found:str|None = spelled_before(name)
+
+        if (found is not None):
+            raise ValueError(f"{name} is now written {found}")
+
+        reference:ASTReference = ASTReference(name)
         arguments:list[ASTNode] = []
+        type_:str|None = None
 
         self._expect(TokenType.LPAREN)
+
+        # A load or store says its type first, raw, then the rest.
+        if (name in ACCESS_WORDS):
+            type_ = self._take_type()
+
+            if (self.current_token.type != TokenType.RPAREN):
+                self._expect(TokenType.COMMA)
 
         # A comma may trail, as in Python.
         while (self.current_token.type != TokenType.RPAREN):
@@ -1314,7 +1347,7 @@ class Parser:
                 self._expect(TokenType.COMMA)
 
         self._expect(TokenType.RPAREN)
-        ret:ASTFunctionCall = ASTFunctionCall(reference, arguments)
+        ret:ASTFunctionCall = ASTFunctionCall(reference, arguments, type_)
 
         return ret
 

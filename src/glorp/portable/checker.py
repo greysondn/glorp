@@ -36,9 +36,12 @@ from glorp.lexparse.ast import (
     COMPARISONS,
     INTEGER_TYPES,
     LINE,
+    LOAD_WORD,
     Operator,
+    STORE_WORD,
     expression_nodes,
     expressions_of,
+    spelled_before,
     statements_in,
 )
 from glorp.portable import integers
@@ -53,21 +56,8 @@ ADDRESS_OF:str = "address_of"
 The named call that gives where something is.
 """
 
-LOAD_START:str = "load_"
-"""
-How the named calls that read at a computed address start.
-"""
-
-STORE_START:str = "store_"
-"""
-How the named calls that write at a computed address start.
-"""
-
 OWN_WORDS:frozenset[str] = frozenset(
-    (ADDRESS_OF,) +
-    INTEGER_TYPES +
-    tuple(f"{LOAD_START}{type_}" for type_ in INTEGER_TYPES) +
-    tuple(f"{STORE_START}{type_}" for type_ in INTEGER_TYPES)
+    (ADDRESS_OF, LOAD_WORD, STORE_WORD) + INTEGER_TYPES
 )
 """
 The level's own words, which a module may not take as a name of its own.
@@ -790,7 +780,7 @@ class Checker:
             if (type_ is None):
                 raise ValueError(
                     "Two bare numbers have no type to compare as: convert " +
-                    "one, as in u32(1)"
+                    "one, as in U32(1)"
                 )
 
             self._value(node.left, type_)
@@ -979,7 +969,7 @@ class Checker:
         if (found is None):
             raise LookupError(
                 f"{reference.name!r} is no local and no variable in the " +
-                f"map. A local is declared as {reference.name}:u32 = ..."
+                f"map. A local is declared as {reference.name}:U32 = ..."
             )
 
         if (found not in self._scope.variables):
@@ -1036,8 +1026,10 @@ class Checker:
             convention=None,
             address=None,
         )
-        loaded:str = word.removeprefix(LOAD_START)
-        stored:str = word.removeprefix(STORE_START)
+        found:str|None = spelled_before(word)
+
+        if (found is not None):
+            raise ValueError(f"{word} is now written {found}")
 
         if (word in INTEGER_TYPES):
             # What is converted may be of any type, so it states none.
@@ -1047,16 +1039,16 @@ class Checker:
             self._check_addressed(node.arguments[0])
             ret["kind"] = Kind.ADDRESS_OF
             ret["type"] = self._pointer
-        elif ((word.startswith(LOAD_START)) and (loaded in INTEGER_TYPES)):
+        elif (word == LOAD_WORD):
             _check_count(node, 1)
             ret["kind"] = Kind.LOAD
-            ret["type"] = loaded
+            ret["type"] = node.type
             ret["parameters"] = [self._pointer]
-        elif ((word.startswith(STORE_START)) and (stored in INTEGER_TYPES)):
+        elif (word == STORE_WORD):
             _check_count(node, 2)
             ret["kind"] = Kind.STORE
-            ret["type"] = stored
-            ret["parameters"] = [self._pointer, stored]
+            ret["type"] = node.type
+            ret["parameters"] = [self._pointer, node.type]
         else:
             ret = self._function_called(node)
 

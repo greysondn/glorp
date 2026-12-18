@@ -42,12 +42,12 @@ How wide a register is.
 """
 
 LOADS:dict[str, str] = {
-    "u8":  "lbu",
-    "s8":  "lb",
-    "u16": "lhu",
-    "s16": "lh",
-    "u32": "lw",
-    "s32": "lw",
+    "U8":  "lbu",
+    "S8":  "lb",
+    "U16": "lhu",
+    "S16": "lh",
+    "U32": "lw",
+    "S32": "lw",
 }
 """
 What loads each type.

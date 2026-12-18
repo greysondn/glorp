@@ -55,8 +55,8 @@ How Python's own parser names each operator.
 """
 
 EVERYTHING:str = """\
-def blend(first:u8, second:u8, count) -> u8:
-    total:u16 = u16(first) + u16(second)
+def blend(first:U8, second:U8, count) -> U8:
+    total:U16 = U16(first) + U16(second)
     if count == 0:
         return first
     elif not (first < 4 or second >= 0x80) and count != 1:
@@ -66,8 +66,8 @@ def blend(first:u8, second:u8, count) -> u8:
     while count > 0:
         count = count - 1
         game.tick(count, ~first, -(1))
-    store_u16(address_of(game.sum) + 2, total >> 1 ^ total & 3)
-    return u8(total << 1)
+    store(U16, address_of(game.sum) + 2, total >> 1 ^ total & 3)
+    return U8(total << 1)
 """
 """
 Every kind of portable statement, written as the printer writes it.
@@ -339,7 +339,7 @@ def test_operators_lex_as_python_lexes_them() -> None:
         "a>>=b": [],
         "a<=b":  ["a", "<=", "b"],
         "a==-1": ["a", "==", "-", "1"],
-        "x->u8": ["x", "->", "u8"],
+        "x->U8": ["x", "->", "U8"],
         "a+=1":  [],
         "a:=1":  [],
         "a!b":   [],
@@ -366,9 +366,9 @@ def test_what_python_would_read_differently_is_refused() -> None:
         "return 1 +",
         "return reg.t0",
         "x:int = 1",
-        "game.x:u8 = 1",
-        "u8:u8 = 1",
-        "x:u8",
+        "game.x:U8 = 1",
+        "U8:U8 = 1",
+        "x:U8",
         "reg.t0 = 1",
         "if a < b < c:\n        pass",
         "return low(a) + (",
@@ -410,7 +410,7 @@ def test_too_deep_is_an_error_and_not_a_crash() -> None:
 
     for body in cases:
         with pytest.raises(ValueError, match="deep"):
-            parsed(f"def f(a:u8):\n{body}")
+            parsed(f"def f(a:U8):\n{body}")
 
 def test_an_elif_is_an_if_in_an_else() -> None:
     """

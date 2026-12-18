@@ -73,17 +73,17 @@ WORKED_OUT:dict[Operator, Callable[[int, int], int]] = {
 How each operator of arithmetic in an operand is worked out.
 """
 
-BYTE_TYPE:str = "u8"
+BYTE_TYPE:str = "U8"
 """
 The type of one byte: what a bool or a char is where it is used.
 """
 
-STR_TYPE:str = "str"
+STR_TYPE:str = "Str"
 """
 The type of text of any length, and of text a constant does not type.
 """
 
-CHAR_TYPE:str = "char"
+CHAR_TYPE:str = "Char"
 """
 The type of text of one character, which is its byte where a number goes.
 """
@@ -528,7 +528,7 @@ class _Known:
         elif (isinstance(worked, ASTDecimal)):
             raise ValueError(
                 f"{name} is {worked.value}, which has a fraction: give it " +
-                "a fixed-point type, as u16f8"
+                "a fixed-point type, as U16F8"
             )
         else:
             ret = _number_of(name, worked.value, constant.type)
@@ -1098,7 +1098,7 @@ def _number_of(name:str, value:int, type_:str|None) -> ASTNumber:
         kept = BYTE_TYPE
 
         if (value not in (0, 1)):
-            raise ValueError(f"{name} is {value}, which is no bool")
+            raise ValueError(f"{name} is {value}, which is no Bool")
 
     if ((kept is not None) and (not integers.fits(value, kept))):
         raise ValueError(f"{name} is {value}, which is no {kept}")
@@ -1116,7 +1116,7 @@ def _as_number(node:ASTNode) -> ASTNode:
         node: a value, worked out
 
     Returns:
-        it, or a char's byte, which is a u8
+        it, or a char's byte, which is a U8
 
     Raises:
         ValueError: when it is text of more than one character, a char that
@@ -1127,7 +1127,7 @@ def _as_number(node:ASTNode) -> ASTNode:
     if (isinstance(node, ASTDecimal)):
         raise ValueError(
             f"{node.value} has a fraction, so it is written as a constant " +
-            "of a fixed-point type, as u16f8"
+            "of a fixed-point type, as U16F8"
         )
 
     if (isinstance(node, ASTText)):
