@@ -58,6 +58,13 @@ index known when building), the element's type, and the (index, bytes) of each
 index that is only known at run time.
 """
 
+ARRAY_ROW:str = "array_row"
+"""
+The annotation that says an element of one of the map's arrays (marked with
+ARRAY_PLACE) is a row, with fewer indexes than lengths: the lengths that are
+left, as a tuple.
+"""
+
 ARRAY_WHOLE:str = "array_whole"
 """
 The annotation that says a name is a whole array of the map, as an argument:

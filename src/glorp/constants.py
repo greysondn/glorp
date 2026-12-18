@@ -26,6 +26,7 @@ from glorp.diagnostic import (
 )
 from glorp.lexparse.ast import (
     ARRAY_PLACE,
+    ARRAY_ROW,
     ARRAY_WHOLE,
     ArrayIndexError,
     CONSTANT_TYPE,
@@ -1047,7 +1048,7 @@ class _Known:
                     self._map_types[node.name],
                     self._map_arrays[node.name][1],
                 )
-            case ASTSubscript() if (self._is_element(node)):
+            case ASTSubscript() if (self._is_element(node, True)):
                 self._place_element(node)
             case ASTSubscript():
                 node.index = self._portable(node.index)
@@ -1075,13 +1076,15 @@ class _Known:
 
         return ret
 
-    def _is_element(self, node:ASTNode) -> bool:
+    def _is_element(self, node:ASTNode, rows:bool=False) -> bool:
         """
         Say whether a node is an element of one of the map's arrays, with
         an index for every length and no field.
 
         Args:
             node: the node
+            rows: whether a row, with fewer indexes than lengths (and at
+                  least one), is one too
 
         Returns:
             whether it is
@@ -1099,7 +1102,13 @@ class _Known:
             ret = (
                 (isinstance(base, ASTReference)) and
                 (base.name in self._map_arrays) and
-                (len(self._map_arrays[base.name][1]) == count)
+                (
+                    (len(self._map_arrays[base.name][1]) == count) or
+                    (
+                        (rows) and
+                        (len(self._map_arrays[base.name][1]) > count)
+                    )
+                )
             )
 
         return ret
@@ -1152,6 +1161,9 @@ class _Known:
             type_,
             terms,
         )
+
+        if (len(indexes) < len(dims)):
+            node.annotations[ARRAY_ROW] = tuple(dims[len(indexes):])
 
     def _constant(self, node:ASTReference) -> ASTNumber|ASTText:
         """

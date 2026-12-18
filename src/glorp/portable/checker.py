@@ -19,6 +19,7 @@ from glorp import (
 from glorp.address import Address
 from glorp.lexparse.ast import (
     ARRAY_PLACE,
+    ARRAY_ROW,
     ARRAY_WHOLE,
     PASSED_AS,
     REFERENCE_MARK,
@@ -530,9 +531,7 @@ class Checker:
 
                 while (isinstance(base, ASTSubscript)):
                     base = base.base
-
-                    if (isinstance(base, ASTReference)):
-                        kept.add(id(base))
+                    kept.add(id(base))
 
                 if (
                     (isinstance(part, ASTFunctionCall)) and
@@ -557,6 +556,17 @@ class Checker:
                         f"{part.name} is an array, so it is no value: " +
                         "write which element, as " +
                         f"{part.name}[0], or pass it to a function"
+                    )
+
+                if (
+                    (isinstance(part, ASTSubscript)) and
+                    (self._is_row(part)) and
+                    (id(part) not in kept)
+                ):
+                    raise ValueError(
+                        f"{self._root_of(part).name} has more lengths than " +
+                        "indexes here, so this is a row, no value: write an " +
+                        "index for each length, or pass the row to a function"
                     )
 
     def _load_in_block(self, block:list[ASTNode]) -> None:
@@ -712,10 +722,72 @@ class Checker:
         """
         ret:bool = (
             (isinstance(node, ASTSubscript)) and
+            (ARRAY_ROW not in node.annotations) and
             ((ARRAY_PLACE in node.annotations) or
              (self._root_of(node).name in self._arrays) or
              (self._root_of(node).name in self._references))
         )
+
+        return ret
+
+    def _is_row(self, node:ASTNode) -> bool:
+        """
+        Say whether a node is a row: an array of arrays, or a longer one,
+        with fewer indexes than it has lengths.
+
+        Args:
+            node: the node
+
+        Returns:
+            whether it is
+        """
+        ret:bool = False
+
+        if (isinstance(node, ASTSubscript)):
+            if (ARRAY_ROW in node.annotations):
+                ret = True
+            elif (ARRAY_PLACE not in node.annotations):
+                root:ASTNode = self._root_of(node)
+                shape:tuple|None = None
+
+                if (isinstance(root, ASTReference)):
+                    shape = (
+                        self._arrays.get(root.name) or
+                        self._references.get(root.name)
+                    )
+
+                if ((shape is not None) and (root.name not in self._boxed)):
+                    count:int = 0
+                    base:ASTNode = node
+
+                    while (isinstance(base, ASTSubscript)):
+                        count += 1
+                        base = base.base
+
+                    ret = (count < len(shape[1]))
+
+        return ret
+
+    @staticmethod
+    def _root_of_any(node:ASTNode) -> str|None:
+        """
+        Find the name a name or a subscript of one is of.
+
+        Args:
+            node: the node
+
+        Returns:
+            the name, or None when it is of none
+        """
+        base:ASTNode = node
+
+        while (isinstance(base, ASTSubscript)):
+            base = base.base
+
+        ret:str|None = None
+
+        if (isinstance(base, ASTReference)):
+            ret = base.name
 
         return ret
 
@@ -991,7 +1063,7 @@ class Checker:
         ):
             ret = self._referenced(node)
         elif (
-            (isinstance(node, ASTReference)) and
+            (isinstance(node, (ASTReference, ASTSubscript))) and
             (self._whole_array_of(node) is not None)
         ):
             ret = self._copied(node, call, place)
@@ -1002,21 +1074,29 @@ class Checker:
 
     def _whole_array_of(
         self,
-        node:ASTReference,
+        node:ASTNode,
     ) -> tuple[ASTNode, tuple[str, tuple[int|None, ...]]]|None:
         """
-        Find where a whole array is, and its shape, if the name is one.
+        Find where a whole array is, and its shape, if the name is one, or
+        where a row of an array of arrays is.
 
         Args:
-            node: the name
+            node: the name, or a row
 
         Returns:
             an expression for its address and its element and lengths, or
             None when it is no array
+
+        Raises:
+            ValueError: when a row's index is not worked out the same each
+                        time it is
         """
         ret:tuple[ASTNode, tuple[str, tuple[int|None, ...]]]|None = None
 
-        if ((node.name in self._arrays) and (node.name not in self._boxed)):
+        if (isinstance(node, ASTSubscript)):
+            if (self._is_row(node)):
+                ret = self._row_of(node)
+        elif ((node.name in self._arrays) and (node.name not in self._boxed)):
             ret = (self._array_start(node.name), self._arrays[node.name])
         elif (node.name in self._references):
             ret = (ASTReference(node.name), self._references[node.name])
@@ -1029,6 +1109,59 @@ class Checker:
                 ),
                 (element, dims),
             )
+
+        return ret
+
+    def _row_of(
+        self,
+        node:ASTSubscript,
+    ) -> tuple[ASTNode, tuple[str, tuple[int|None, ...]]]:
+        """
+        Find where a row is, and its shape.
+
+        Args:
+            node: the row
+
+        Returns:
+            an expression for its address and its element and the lengths
+            that are left
+
+        Raises:
+            ValueError: when an index is not worked out the same each time
+        """
+        base:ASTNode = node
+        count:int = 0
+
+        while (isinstance(base, ASTSubscript)):
+            count += 1
+
+            if (
+                (not isinstance(base.index, ASTNumber)) and
+                (not all(
+                    _is_repeatable(part)
+                    for part in expression_nodes(base.index)
+                ))
+            ):
+                raise ValueError(
+                    "A row's index is worked out more than once, as the " +
+                    "row is copied by element: write it in a local first"
+                )
+
+            base = base.base
+
+        if (ARRAY_PLACE in node.annotations):
+            element:str = node.annotations[ARRAY_PLACE][1]
+            dims:tuple[int|None, ...] = node.annotations[ARRAY_ROW]
+        else:
+            name:str = self._root_of(node).name
+            shape:tuple = self._arrays.get(name) or self._references[name]
+            element = shape[0]
+            dims = tuple(shape[1][count:])
+
+        ret:tuple[ASTNode, tuple[str, tuple[int|None, ...]]] = (
+            self._address_of_element(node, True),
+            (element, dims),
+        )
 
         return ret
 
@@ -1049,10 +1182,10 @@ class Checker:
         ret:ASTNode|None = None
         info:tuple|None = None
 
-        if (not isinstance(target, ASTReference)):
+        if (not isinstance(target, (ASTReference, ASTSubscript))):
             raise ValueError(
-                f"{REFERENCE_MARK} is written before a variable's name, " +
-                "and nothing else"
+                f"{REFERENCE_MARK} is written before a variable's name or " +
+                "an element of an array, and nothing else"
             )
 
         whole:tuple[ASTNode, tuple[str, tuple[int|None, ...]]]|None = (
@@ -1062,6 +1195,15 @@ class Checker:
         if (whole is not None):
             ret = whole[0]
             info = ("array", *whole[1])
+        elif (isinstance(target, ASTSubscript)):
+            if (not self._is_element(target)):
+                raise ValueError(
+                    f"{REFERENCE_MARK} is written before an element of an " +
+                    "array, or before a row of one, and nothing else"
+                )
+
+            ret = self._address_of_element(target)
+            info = ("scalar", self._element_type(target))
         elif (target.name in self._boxed):
             ret = self._scalar_address(target.name)
             info = ("scalar", self._boxed[target.name])
@@ -1091,7 +1233,7 @@ class Checker:
 
     def _copied(
         self,
-        node:ASTReference,
+        node:ASTNode,
         call:ASTFunctionCall,
         place:int,
     ) -> ASTNode:
@@ -1115,8 +1257,9 @@ class Checker:
 
         if (any(count is None for count in dims)):
             raise ValueError(
-                f"{node.name} has no length known here, so a copy of it " +
-                "does not know how much to make: pass &" + node.name
+                f"{self._root_of_any(node)} has no length known here, so a " +
+                "copy of it does not know how much to make: pass &" +
+                self._root_of_any(node)
             )
 
         # Whether it is allowed cannot depend on whether it is skipped.
@@ -1127,7 +1270,7 @@ class Checker:
                 "condition is worked out"
             )
 
-        if (self._can_share(node.name, call, place)):
+        if (self._can_share(self._root_of_any(node), call, place)):
             source.annotations[PASSED_AS] = (
                 "value",
                 ("array", element, dims),
@@ -1192,8 +1335,7 @@ class Checker:
                 if (
                     (isinstance(part, ASTFunctionCall)) and
                     (part.name == REFERENCE_WORD) and
-                    (isinstance(part.arguments[0], ASTReference)) and
-                    (part.arguments[0].name == name)
+                    (self._root_of_any(part.arguments[0]) == name)
                 ):
                     ret = False
 
@@ -1289,8 +1431,7 @@ class Checker:
             if (
                 (isinstance(argument, ASTFunctionCall)) and
                 (argument.name == REFERENCE_WORD) and
-                (isinstance(argument.arguments[0], ASTReference)) and
-                (argument.arguments[0].name == name)
+                (self._root_of_any(argument.arguments[0]) == name)
             ):
                 declared:Declared|None = self._scope.functions.get(found)
                 inner:ASTFunctionDef|None = None
@@ -1409,7 +1550,11 @@ class Checker:
 
         return ret
 
-    def _address_of_element(self, node:ASTSubscript) -> ASTNode:
+    def _address_of_element(
+        self,
+        node:ASTSubscript,
+        partial:bool=False,
+    ) -> ASTNode:
         """
         Write where an element is: its array's address, and for each index
         known only at run time, the index as an address times the bytes of
@@ -1417,6 +1562,8 @@ class Checker:
 
         Args:
             node: the element
+            partial: whether a row, with fewer indexes than lengths, is
+                     allowed
 
         Returns:
             the expression
@@ -1436,7 +1583,7 @@ class Checker:
             )
             ret = self._offset(ret, start.addend)
         else:
-            ret, terms = self._place_in_local(node)
+            ret, terms = self._place_in_local(node, partial)
 
         for index, stride in terms:
             ret = ASTBinaryOperation(
@@ -1450,12 +1597,15 @@ class Checker:
     def _place_in_local(
         self,
         node:ASTSubscript,
+        partial:bool=False,
     ) -> tuple[ASTNode, list[tuple[ASTNode, int]]]:
         """
         Find where an element of a local array, or of one passed in, is.
 
         Args:
             node: the element
+            partial: whether a row, with fewer indexes than lengths, is
+                     allowed
 
         Returns:
             the array's address moved on by each index known when building,
@@ -1476,7 +1626,10 @@ class Checker:
         element, dims = self._arrays.get(name) or self._references[name]
         size:int = integers.bits(element) // 8
 
-        if (len(indexes) != len(dims)):
+        if (
+            (len(indexes) > len(dims)) or
+            ((len(indexes) != len(dims)) and (not partial))
+        ):
             raise ValueError(
                 f"{name} has {len(dims)} lengths and is given " +
                 f"{len(indexes)} indexes: an element is one number"

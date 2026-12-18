@@ -629,3 +629,195 @@ def test_a_copy_is_skipped_only_where_nobody_could_tell(
         wanted += 2
 
     assert (stores_in(helper, call) == wanted)
+
+def ran_helped(source:str, folder:pathlib.Path, registers:dict) -> Any:
+    """
+    Build with a helper and run `it`.
+
+    Args:
+        source: the bodies
+        folder: a folder
+        registers: what to set first
+
+    Returns:
+        the trace
+    """
+    return ran(built_with_helper(folder, source), registers)
+
+def test_an_element_is_given_by_reference(tmp_path:pathlib.Path) -> None:
+    """
+    Checks that `&a[2]` gives the element of a local array, and only it
+    changes.
+    """
+    trace = ran_helped(
+        "def put(x:&U8, v:U8):\n    x = v\n\n" +
+        "def it() -> U32:\n" +
+        "    a:U8[4] = 1\n" +
+        "    put(&a[2], 7)\n" +
+        "    return U32(a[0]) + (U32(a[1]) << 4) + (U32(a[2]) << 8) + " +
+        "(U32(a[3]) << 12)\n",
+        tmp_path,
+        {},
+    )
+
+    assert trace.registers[2] == 1 + 16 + 7 * 256 + 4096
+
+@pytest.mark.parametrize("source, address, expected", [
+    # An element in the map, at a run time index.
+    (
+        "def put(x:&U8, v:U8):\n    x = v\n\n" +
+        "def it(i:U32):\n    put(&table[i], 99)\n",
+        0x80100300,
+        bytes([10, 11, 12, 99, 14, 15, 16, 17]),
+    ),
+    # A word of a grid.
+    (
+        "def put(x:&U16, v:U16):\n    x = v\n\n" +
+        "def it(i:U32):\n    put(&grid[1][2], 999)\n",
+        0x80100310,
+        b"".join(
+            number.to_bytes(2, "little")
+            for number in (100, 101, 102, 103, 104, 999)
+        ),
+    ),
+    # A row of the grid, by reference, is written by its callee.
+    (
+        "def put(r:&U16[3], v:U16):\n    r[1] = v\n\n" +
+        "def it(i:U32):\n    put(&grid[1], 7)\n",
+        0x80100310,
+        b"".join(
+            number.to_bytes(2, "little")
+            for number in (100, 101, 102, 103, 7, 105)
+        ),
+    ),
+])
+def test_an_element_or_row_in_the_map_is_given_by_reference(
+    tmp_path:pathlib.Path,
+    source:str,
+    address:int,
+    expected:bytes,
+) -> None:
+    """
+    Checks that a reference to an element or a row of an array in the map
+    is that place itself.
+    """
+    trace = ran_helped(source, tmp_path, {4: 3})
+
+    assert trace.peek(address, len(expected)) == expected
+
+@pytest.mark.parametrize("source, registers, expected", [
+    # A row of a local grid, by value.
+    (
+        "def put(r:U8[3]) -> U32:\n    return U32(r[2])\n\n" +
+        "def it() -> U32:\n" +
+        "    g:U8[2][3] = [[1, 2, 3], [4, 5, 6]]\n" +
+        "    return put(g[1])\n",
+        {},
+        6,
+    ),
+    # At a run time index.
+    (
+        "def put(r:U8[3]) -> U32:\n    return U32(r[1])\n\n" +
+        "def it(i:U32) -> U32:\n" +
+        "    g:U8[2][3] = [[1, 2, 3], [4, 5, 6]]\n" +
+        "    return put(g[i])\n",
+        {4: 0},
+        2,
+    ),
+    (
+        "def put(r:U8[3]) -> U32:\n    return U32(r[1])\n\n" +
+        "def it(i:U32) -> U32:\n" +
+        "    g:U8[2][3] = [[1, 2, 3], [4, 5, 6]]\n" +
+        "    return put(g[i])\n",
+        {4: 1},
+        5,
+    ),
+    # A row of a grid in the map, by value, is copied.
+    (
+        "def put(r:U16[3]) -> U32:\n    return U32(r[1])\n\n" +
+        "def it(i:U32) -> U32:\n    return put(grid[1])\n",
+        {},
+        104,
+    ),
+    # A row of a grid passed in by reference, given on by value.
+    (
+        "def put(r:U16[3]) -> U32:\n    return U32(r[2])\n\n" +
+        "def it(i:U32) -> U32:\n    return put(grid[0])\n",
+        {},
+        102,
+    ),
+])
+def test_a_row_is_given_by_value(
+    tmp_path:pathlib.Path,
+    source:str,
+    registers:dict[int, int],
+    expected:int,
+) -> None:
+    """
+    Checks that a row of an array of arrays is given as an array of its own,
+    for a local, for the map's, and at an index known only when running.
+    """
+    trace = ran_helped(source, tmp_path, registers)
+
+    assert trace.registers[2] == expected
+
+def test_a_row_by_reference_is_the_locals_own(
+    tmp_path:pathlib.Path,
+) -> None:
+    """
+    Checks that a callee changes a local grid's row through a reference and
+    not the other row.
+    """
+    trace = ran_helped(
+        "def put(r:&U8[3], v:U8):\n    r[0] = v\n\n" +
+        "def it() -> U32:\n" +
+        "    g:U8[2][3] = 1\n" +
+        "    put(&g[1], 9)\n" +
+        "    return U32(g[0][0]) + (U32(g[1][0]) << 4)\n",
+        tmp_path,
+        {},
+    )
+
+    assert trace.registers[2] == 1 + 9 * 16
+
+@pytest.mark.parametrize("source, reason", [
+    ("def put():\n    pass\n" +
+     "def it() -> U32:\n    g:U8[2][3] = 0\n    x:U8 = g[1]\n    return 1\n",
+     "is a row"),
+    ("def put():\n    pass\n" +
+     "def it() -> U32:\n    return U32(grid[1])\n",
+     "is a row"),
+    ("def put(x:&U8):\n    pass\n" +
+     "def it() -> U32:\n    g:U8[2][3] = 0\n    put(&g[1][2][0])\n" +
+     "    return 1\n",
+     "indexes"),
+    ("def put(r:U8[3]) -> U32:\n    return 1\n" +
+     "def it() -> U32:\n    g:U8[2][4] = 0\n    return put(g[1])\n",
+     "is passed where U8"),
+    ("def put(r:U8[3]) -> U32:\n    return 1\n" +
+     "def it() -> U32:\n    g:U8[2][3] = 0\n    return put(g[table[0]])\n",
+     "worked out more than once"),
+    ("def put(x:&U8):\n    pass\n" +
+     "def it() -> U32:\n    g:U8[2][3] = 0\n    put(&g[1])\n    return 1\n",
+     "is passed where U8"),
+])
+def test_a_row_is_refused_where_it_does_not_fit(
+    tmp_path:pathlib.Path,
+    source:str,
+    reason:str,
+) -> None:
+    """
+    Checks that a row is no value, and one given on has to be what is taken.
+    """
+    tmp_path.mkdir(exist_ok=True)
+    written(tmp_path, bodies=source)
+    with_tables(tmp_path)
+    made_up.patch_file(
+        tmp_path,
+        "patch.yaml",
+        "    - {name: put, what: 'main::first', to: 'better::put'}\n" +
+        "    - {name: it, what: 'main::second', to: 'better::it'}\n",
+    )
+
+    with pytest.raises((ValueError, LookupError), match=reason):
+        project_test.opened(tmp_path, "patch.yaml")
