@@ -766,3 +766,50 @@ def test_an_element_of_a_map_array_lowers_to_a_load_and_a_store() -> None:
 
         assert (mark in text)
         assert (len(built(function)) > 0)
+
+@pytest.mark.parametrize("source, given, expected", [
+    (
+        "def tried(i:U16) -> U16:\n" +
+        "    a:U8[4] = [5, 6, 7, 8]\n" +
+        "    return U16(a[i])\n",
+        3,
+        8,
+    ),
+    (
+        "def tried(i:U16) -> U16:\n" +
+        "    a:U16[3] = 9\n" +
+        "    a[1] = 300\n" +
+        "    return a[0] + a[1] + a[i]\n",
+        2,
+        318,
+    ),
+    (
+        "def tried(i:U16) -> U16:\n" +
+        "    g:U16[2][3] = [[1, 2, 3], [4, 5, 6]]\n" +
+        "    return g[1][2] + g[0][1] + g[i][i]\n",
+        1,
+        13,
+    ),
+    (
+        "def tried(i:U16) -> U16:\n" +
+        "    a:U8[40] = 3\n" +
+        "    a[39] = 4\n" +
+        "    return U16(a[39]) + U16(a[i])\n",
+        7,
+        7,
+    ),
+])
+def test_a_local_array_is_on_the_stack_and_works_on_the_trace(
+    source:str,
+    given:int,
+    expected:int,
+) -> None:
+    """
+    Checks that a local array of the 65816's frame is read and written, from
+    a list or a fill (a long one a loop), at constant and run time indexes,
+    and that the stack comes back as it was.
+    """
+    code:bytes = built(lowered(source))
+    trace, _ = ran(code, [given, 0, 0], {}, 0, False, 1)
+
+    assert (trace.a == expected)

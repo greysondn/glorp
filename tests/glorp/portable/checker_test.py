@@ -133,7 +133,6 @@ def test_local_covers_the_map_for_all_of_the_body() -> None:
     )
 
 @pytest.mark.parametrize("lines", [
-    ["a:U8[2] = [1, 2]", "return 1"],
     ["a = [1, 2]", "return 1"],
 ])
 def test_an_array_in_portable_code_is_refused_for_now(

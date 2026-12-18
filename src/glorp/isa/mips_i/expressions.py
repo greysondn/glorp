@@ -734,6 +734,14 @@ class Expressions:
                 named:ASTReference = node.arguments[0]
                 self._out.op("lui", ret, emitter.carried_high(named))
                 self._out.op("addiu", ret, ret, emitter.low(named))
+            case Kind.LOCAL_ADDRESS:
+                ret = self._destination(into)
+                self._out.op(
+                    "addiu",
+                    ret,
+                    STACK,
+                    self._frame.arrays[node.arguments[0].name],
+                )
             case _:
                 raise TypeError("A store is not a value")
 

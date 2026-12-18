@@ -2348,6 +2348,30 @@ How an array's type is spelled: an element's type, then each length in
 brackets, outermost first, as U8[3][4], or empty for one a value gives, as U8[].
 """
 
+class ArrayIndexError(ValueError, IndexError):
+    """
+    An index past the end of an array, found when building.
+    """
+
+
+def check_index(name:str, index:int, length:int) -> None:
+    """
+    Refuse an index outside an array.
+
+    Args:
+        name: the array, for the message
+        index: the index
+        length: how many elements the array has
+
+    Raises:
+        ArrayIndexError: when it is below zero or at or past the length
+    """
+    if ((index < 0) or (index >= length)):
+        raise ArrayIndexError(
+            f"index {index} of {name} is out of range: it has {length} " +
+            f"elements, from 0 to {length - 1}"
+        )
+
 def array_parts(type_:str) -> tuple[str, tuple[int|None, ...]]|None:
     """
     Take an array's type apart.

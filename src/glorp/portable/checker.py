@@ -7,6 +7,7 @@ docs/intermediate-language.md, "The portable level, first version".
 """
 
 import copy
+import math
 from enum import Enum
 from typing import TypedDict
 
@@ -45,6 +46,7 @@ from glorp.lexparse.ast import (
     Operator,
     STORE_WORD,
     blocks_of,
+    check_index,
     expression_nodes,
     array_parts,
     expressions_of,
@@ -57,6 +59,17 @@ from glorp.portable.scope import (
     Scope,
     Signature,
 )
+
+LOCAL_ADDRESS:str = "local_address"
+"""
+The call that checking writes for where a local array is on the stack. It is
+no word of source: a name of one is no array unless checking wrote it.
+"""
+
+MOST_UNROLLED:int = 16
+"""
+The most elements that a fill is written out as stores for, and not a loop.
+"""
 
 ADDRESS_OF:str = "address_of"
 """
@@ -99,6 +112,7 @@ class Kind(Enum):
     LOAD = "a load"
     STORE = "a store"
     ADDRESS_OF = "an address"
+    LOCAL_ADDRESS = "the address of a local array"
 
 
 class Callee(TypedDict):
@@ -144,6 +158,7 @@ class Checked:
         self.parameters:list[tuple[str, str]] = []
         self.result:str|None = signature["result"]
         self.locals:dict[str, str] = {}
+        self.arrays:dict[str, tuple[str, tuple[int, ...]]] = {}
         self.types:dict[ASTNode, str] = {}
         self.variables:dict[ASTNode, values.Variable] = {}
         self.calls:dict[ASTNode, Callee] = {}
@@ -243,6 +258,7 @@ class Checker:
         """
         self._scope:Scope = scope
         self._pointer:str = pointer_type
+        self._arrays:dict[str, tuple[str, tuple[int, ...]]] = {}
         self._function:ASTFunctionDef = self._with_elements_loaded(function)
         function = self._function
         self._natural_types:dict[ASTNode, str|None] = {}
@@ -258,6 +274,7 @@ class Checker:
             scope.signature_of_body(function, declared),
             convention,
         )
+        self._checked.arrays.update(self._arrays)
 
     def check(self) -> Checked:
         """
@@ -303,29 +320,128 @@ class Checker:
         function:ASTFunctionDef,
     ) -> ASTFunctionDef:
         """
-        Write each element of one of the map's arrays as the load or store
-        at its address that it means, in a copy of the body, as the address
-        type is the processor's.
+        Write each element of an array as the load or store at its address
+        that it means, and each local array's start as stack space, in a
+        copy of the body, as the address type is the processor's.
 
         Args:
             function: the body
 
         Returns:
-            the body, or when it has such an element a copy with them
-            written out
+            the body, or when it has such an element or a local array a copy
+            with them written out
+
+        Raises:
+            ArrayIndexError: when an index known when building is past the end
+            NotImplementedError: when a local array is of what is not built
+            ValueError: when a local array is used as a whole, or is
+                        declared as two shapes
         """
         ret:ASTFunctionDef = function
         found:bool = any(
-            ARRAY_PLACE in part.annotations
+            (_is_local_array(node)) or
+            any(ARRAY_PLACE in part.annotations for part in _parts_of(node))
             for node in statements_in(function.body)
-            for part in _parts_of(node)
         )
 
         if (found):
             ret = copy.deepcopy(function)
+            self._find_local_arrays(ret.body)
+            self._refuse_whole_arrays(ret.body)
             self._load_in_block(ret.body)
 
         return ret
+
+    def _find_local_arrays(self, body:list[ASTNode]) -> None:
+        """
+        Take note of every local array that is declared.
+
+        Args:
+            body: the body
+
+        Raises:
+            NotImplementedError: when its elements are not integers
+            ValueError: when one is declared twice as different shapes, or
+                        its length is not known
+        """
+        for node in statements_in(body):
+            if (not _is_local_array(node)):
+                continue
+
+            parts:tuple[str, tuple[int|None, ...]] = array_parts(node.type)
+            element, counts = parts
+            name:str = node.target.name
+
+            if (element not in INTEGER_TYPES):
+                raise NotImplementedError(
+                    f"{name} is {node.type}: only an array of integers can " +
+                    "be a local for now"
+                )
+
+            dims:list[int|None] = list(counts)
+
+            if (dims[0] is None):
+                if (isinstance(node.value, ASTList)):
+                    dims[0] = len(node.value.elements)
+                else:
+                    raise ValueError(
+                        f"{name} is a fill with no length: it has to be " +
+                        "known in advance"
+                    )
+
+            known:tuple[str, tuple[int, ...]] = (element, tuple(dims))
+            was:tuple[str, tuple[int, ...]] = self._arrays.setdefault(
+                name,
+                known,
+            )
+
+            if (was != known):
+                raise ValueError(f"{name} is {was[0]}{list(was[1])} " +
+                                 "already, and cannot be another as well")
+
+
+    def _refuse_whole_arrays(self, body:list[ASTNode]) -> None:
+        """
+        Refuse a local array named as a whole where only an element can be.
+
+        Args:
+            body: the body
+
+        Raises:
+            ValueError: when one is
+        """
+        for node in statements_in(body):
+            kept:set[int] = set()
+            parts:list[ASTNode] = _parts_of(node)
+
+            if (
+                (isinstance(node, ASTAssignment)) and
+                (node.target.name in self._arrays) and
+                (isinstance(node.target, ASTReference))
+            ):
+                kept.add(id(node.target))
+
+            for part in parts:
+                base:ASTNode = part
+
+                while (isinstance(base, ASTSubscript)):
+                    base = base.base
+
+                    if (isinstance(base, ASTReference)):
+                        kept.add(id(base))
+
+            for part in parts:
+                if (
+                    (isinstance(part, ASTReference)) and
+                    (part.name in self._arrays) and
+                    (id(part) not in kept)
+                ):
+                    raise ValueError(
+                        f"{part.name} is an array, so it is no value: " +
+                        "write which element, as " +
+                        f"{part.name}[0] (passing and copying a whole array " +
+                        "is not built)"
+                    )
 
     def _load_in_block(self, block:list[ASTNode]) -> None:
         """
@@ -334,19 +450,24 @@ class Checker:
         Args:
             block: the statements
         """
-        for place, node in enumerate(block):
+        place:int = 0
+
+        while (place < len(block)):
+            node:ASTNode = block[place]
+            made:list[ASTNode]|None = None
+
             match node:
-                case ASTAssignment() if (ARRAY_PLACE in (
-                    node.target.annotations
-                )):
-                    block[place] = ASTFunctionCall(
+                case ASTAssignment() if (self._is_whole_array(node.target)):
+                    made = self._initialised(node)
+                case ASTAssignment() if (self._is_element(node.target)):
+                    made = [ASTFunctionCall(
                         ASTReference(STORE_WORD),
                         [
                             self._address_of_element(node.target),
                             self._elements_loaded(node.value),
                         ],
-                        node.target.annotations[ARRAY_PLACE][1],
-                    )
+                        self._element_type(node.target),
+                    )]
                 case ASTAssignment() | ASTReturn():
                     if (node.value is not None):
                         node.value = self._elements_loaded(node.value)
@@ -359,6 +480,238 @@ class Checker:
 
             for inner in blocks_of(node):
                 self._load_in_block(inner)
+
+            if (made is not None):
+                block[place:place + 1] = made
+                place += len(made)
+            else:
+                place += 1
+
+    def _is_whole_array(self, target:ASTNode) -> bool:
+        """
+        Say whether an assignment's target is a local array as a whole.
+
+        Args:
+            target: the target
+
+        Returns:
+            whether it is
+        """
+        ret:bool = (
+            (isinstance(target, ASTReference)) and
+            (target.name in self._arrays)
+        )
+
+        return ret
+
+    def _is_element(self, node:ASTNode) -> bool:
+        """
+        Say whether a node is an element of an array, map's or local.
+
+        Args:
+            node: the node
+
+        Returns:
+            whether it is
+        """
+        ret:bool = (
+            (isinstance(node, ASTSubscript)) and
+            ((ARRAY_PLACE in node.annotations) or
+             (self._root_of(node).name in self._arrays))
+        )
+
+        return ret
+
+    @staticmethod
+    def _root_of(node:ASTSubscript) -> ASTReference:
+        """
+        Find the name under a subscript's indexes.
+
+        Args:
+            node: the subscript
+
+        Returns:
+            the name
+        """
+        base:ASTNode = node
+
+        while (isinstance(base, ASTSubscript)):
+            base = base.base
+
+        return base
+
+    def _element_type(self, node:ASTSubscript) -> str:
+        """
+        Say what an element's type is.
+
+        Args:
+            node: the element
+
+        Returns:
+            the type
+        """
+        ret:str = ""
+
+        if (ARRAY_PLACE in node.annotations):
+            ret = node.annotations[ARRAY_PLACE][1]
+        else:
+            ret = self._arrays[self._root_of(node).name][0]
+
+        return ret
+
+    def _initialised(self, node:ASTAssignment) -> list[ASTNode]:
+        """
+        Write a local array's start values or fill as stores.
+
+        Args:
+            node: the assignment of a list or a number to the whole array
+
+        Returns:
+            the statements: a store for each element, or for a long fill a
+            loop
+
+        Raises:
+            ValueError: when a list is not the array's shape
+        """
+        name:str = node.target.name
+        element, dims = self._arrays[name]
+        size:int = integers.bits(element) // 8
+        ret:list[ASTNode] = []
+        start:ASTNode = ASTFunctionCall(
+            ASTReference(LOCAL_ADDRESS),
+            [ASTReference(name)],
+        )
+
+        if (isinstance(node.value, ASTList)):
+            values:list[ASTNode] = _flattened(name, node.value, dims)
+
+            for place, value in enumerate(values):
+                ret.append(ASTFunctionCall(
+                    ASTReference(STORE_WORD),
+                    [
+                        self._offset(start, place * size),
+                        self._elements_loaded(value),
+                    ],
+                    element,
+                ))
+        elif (math.prod(dims) <= MOST_UNROLLED):
+            for place in range(math.prod(dims)):
+                ret.append(ASTFunctionCall(
+                    ASTReference(STORE_WORD),
+                    [
+                        self._offset(start, place * size),
+                        self._elements_loaded(copy.deepcopy(node.value)),
+                    ],
+                    element,
+                ))
+        else:
+            ret = self._filled(name, node.value, element, math.prod(dims))
+
+        return ret
+
+    def _filled(
+        self,
+        name:str,
+        value:ASTNode,
+        element:str,
+        count:int,
+    ) -> list[ASTNode]:
+        """
+        Write a fill of many elements as a loop.
+
+        Args:
+            name: the array
+            value: what each is set to
+            element: their type
+            count: how many
+
+        Returns:
+            the statements
+        """
+        counter:ASTReference = ASTReference(f"fill_{name}")
+        size:int = integers.bits(element) // 8
+        step:ASTNode = ASTFunctionCall(ASTReference(self._pointer), [counter])
+        address:ASTNode = ASTBinaryOperation(
+            Operator.ADD,
+            ASTFunctionCall(
+                ASTReference(LOCAL_ADDRESS),
+                [ASTReference(name)],
+            ),
+            self._shifted(step, size),
+        )
+        loop:ASTWhile = ASTWhile(
+            ASTBinaryOperation(
+                Operator.LESS,
+                ASTReference(counter.name),
+                ASTNumber(count),
+            ),
+        )
+        loop.body = [
+            ASTFunctionCall(
+                ASTReference(STORE_WORD),
+                [address, self._elements_loaded(value)],
+                element,
+            ),
+            ASTAssignment(
+                ASTReference(counter.name),
+                ASTBinaryOperation(
+                    Operator.ADD,
+                    ASTReference(counter.name),
+                    ASTNumber(1),
+                ),
+            ),
+        ]
+        ret:list[ASTNode] = [
+            ASTAssignment(
+                ASTReference(counter.name),
+                ASTNumber(0),
+                self._pointer,
+            ),
+            loop,
+        ]
+
+        return ret
+
+    def _shifted(self, step:ASTNode, size:int) -> ASTNode:
+        """
+        Multiply by a power of two, as a shift.
+
+        Args:
+            step: what is multiplied
+            size: the power of two
+
+        Returns:
+            the expression
+        """
+        ret:ASTNode = step
+
+        if (size > 1):
+            ret = ASTBinaryOperation(
+                Operator.SHIFT_LEFT,
+                step,
+                ASTNumber(size.bit_length() - 1),
+            )
+
+        return ret
+
+    @staticmethod
+    def _offset(start:ASTNode, number:int) -> ASTNode:
+        """
+        Write an address and a number of bytes on.
+
+        Args:
+            start: the address
+            number: the bytes
+
+        Returns:
+            the expression
+        """
+        ret:ASTNode = start
+
+        if (number != 0):
+            ret = ASTBinaryOperation(Operator.ADD, start, ASTNumber(number))
+
+        return ret
 
     def _elements_loaded(self, node:ASTNode) -> ASTNode:
         """
@@ -373,11 +726,11 @@ class Checker:
         ret:ASTNode = node
 
         match node:
-            case ASTSubscript() if (ARRAY_PLACE in node.annotations):
+            case ASTSubscript() if (self._is_element(node)):
                 ret = ASTFunctionCall(
                     ASTReference(LOAD_WORD),
                     [self._address_of_element(node)],
-                    node.annotations[ARRAY_PLACE][1],
+                    self._element_type(node),
                 )
             case ASTUnaryOperation():
                 node.operand = self._elements_loaded(node.operand)
@@ -394,7 +747,7 @@ class Checker:
 
         return ret
 
-    def _address_of_element(self, node:ASTNode) -> ASTNode:
+    def _address_of_element(self, node:ASTSubscript) -> ASTNode:
         """
         Write where an element is: its array's address, and for each index
         known only at run time, the index as an address times the bytes of
@@ -405,19 +758,23 @@ class Checker:
 
         Returns:
             the expression
-        """
-        start, _, terms = node.annotations[ARRAY_PLACE]
-        ret:ASTNode = ASTFunctionCall(
-            ASTReference(ADDRESS_OF),
-            [ASTReference(start.name)],
-        )
 
-        if (start.addend != 0):
-            ret = ASTBinaryOperation(
-                Operator.ADD,
-                ret,
-                ASTNumber(start.addend),
+        Raises:
+            ArrayIndexError: when an index known now is past the end
+            ValueError: when a local array has fewer indexes than lengths
+        """
+        ret:ASTNode|None = None
+        terms:list[tuple[ASTNode, int]] = []
+
+        if (ARRAY_PLACE in node.annotations):
+            start, _, terms = node.annotations[ARRAY_PLACE]
+            ret = ASTFunctionCall(
+                ASTReference(ADDRESS_OF),
+                [ASTReference(start.name)],
             )
+            ret = self._offset(ret, start.addend)
+        else:
+            ret, terms = self._place_in_local(node)
 
         for index, stride in terms:
             ret = ASTBinaryOperation(
@@ -427,6 +784,61 @@ class Checker:
             )
 
         return ret
+
+    def _place_in_local(
+        self,
+        node:ASTSubscript,
+    ) -> tuple[ASTNode, list[tuple[ASTNode, int]]]:
+        """
+        Find where an element of a local array is.
+
+        Args:
+            node: the element
+
+        Returns:
+            the stack address of the array moved on by each index known when
+            building, and each index that is not with its step in bytes
+
+        Raises:
+            ArrayIndexError: when an index known now is past the end
+            ValueError: when there are not as many indexes as lengths
+        """
+        indexes:list[ASTSubscript] = []
+        base:ASTNode = node
+
+        while (isinstance(base, ASTSubscript)):
+            indexes.insert(0, base)
+            base = base.base
+
+        name:str = base.name
+        element, dims = self._arrays[name]
+        size:int = integers.bits(element) // 8
+
+        if (len(indexes) != len(dims)):
+            raise ValueError(
+                f"{name} has {len(dims)} lengths and is given " +
+                f"{len(indexes)} indexes: an element is one number"
+            )
+
+        delta:int = 0
+        terms:list[tuple[ASTNode, int]] = []
+
+        for place, each in enumerate(indexes):
+            stride:int = size * math.prod(dims[place + 1:])
+            each.index = self._elements_loaded(each.index)
+
+            if (isinstance(each.index, ASTNumber)):
+                check_index(name, each.index.value, dims[place])
+                delta += each.index.value * stride
+            else:
+                terms.append((each.index, stride))
+
+        ret:ASTNode = self._offset(
+            ASTFunctionCall(ASTReference(LOCAL_ADDRESS), [base]),
+            delta,
+        )
+
+        return ret, terms
 
     def _scaled(self, index:ASTNode, stride:int) -> ASTNode:
         """
@@ -974,7 +1386,11 @@ class Checker:
         """
         callee:Callee = self._callee(node)
 
-        if (callee["kind"] in (Kind.CONVERT, Kind.ADDRESS_OF)):
+        if (callee["kind"] in (
+            Kind.CONVERT,
+            Kind.ADDRESS_OF,
+            Kind.LOCAL_ADDRESS,
+        )):
             raise ValueError(f"{node.name}(...) by itself does nothing")
 
         # A result that nobody wants is dropped.
@@ -1271,6 +1687,9 @@ class Checker:
             self._check_addressed(node.arguments[0])
             ret["kind"] = Kind.ADDRESS_OF
             ret["type"] = self._pointer
+        elif ((word == LOCAL_ADDRESS) and (self._is_written_by_checking(node))):
+            ret["kind"] = Kind.LOCAL_ADDRESS
+            ret["type"] = self._pointer
         elif (word == LOAD_WORD):
             _check_count(node, 1)
             ret["kind"] = Kind.LOAD
@@ -1286,6 +1705,25 @@ class Checker:
 
         if (ret["kind"] != Kind.CALL):
             self._check_not_mapped(word)
+
+        return ret
+
+    def _is_written_by_checking(self, node:ASTFunctionCall) -> bool:
+        """
+        Say whether a call of the local address is one that checking wrote,
+        which has one argument, a local array's name.
+
+        Args:
+            node: the call
+
+        Returns:
+            whether it is
+        """
+        ret:bool = (
+            (len(node.arguments) == 1) and
+            (isinstance(node.arguments[0], ASTReference)) and
+            (node.arguments[0].name in self._arrays)
+        )
 
         return ret
 
@@ -1431,6 +1869,67 @@ def _check_count(node:ASTFunctionCall, count:int) -> None:
         raise ValueError(
             f"{node.name} takes {count} and is given {len(node.arguments)}"
         )
+
+def _is_local_array(node:ASTNode) -> bool:
+    """
+    Say whether a statement declares a local array.
+
+    Args:
+        node: the statement
+
+    Returns:
+        whether it does
+    """
+    ret:bool = (
+        (isinstance(node, ASTAssignment)) and
+        (node.type is not None) and
+        (array_parts(node.type) is not None) and
+        (isinstance(node.target, ASTReference))
+    )
+
+    return ret
+
+def _flattened(
+    name:str,
+    value:ASTList,
+    dims:tuple[int, ...],
+) -> list[ASTNode]:
+    """
+    Take the elements of a list in the order they are in memory.
+
+    Args:
+        name: the array, for an error
+        value: the list
+        dims: each length
+
+    Returns:
+        the elements
+
+    Raises:
+        ValueError: when a list is not as long as its length, or is not
+                    as deep
+    """
+    ret:list[ASTNode] = []
+
+    if (len(value.elements) != dims[0]):
+        raise ValueError(
+            f"{name}: a list of {len(value.elements)} is given for a " +
+            f"length of {dims[0]}: there is no padding and no zero fill"
+        )
+
+    for element in value.elements:
+        if (len(dims) > 1):
+            if (not isinstance(element, ASTList)):
+                raise ValueError(f"{name}: a list is needed for each row")
+
+            ret.extend(_flattened(name, element, dims[1:]))
+        else:
+            if (isinstance(element, ASTList)):
+                raise ValueError(f"{name}: a list is deeper than its type")
+
+            ret.append(element)
+
+    return ret
 
 def _parts_of(node:ASTNode) -> list[ASTNode]:
     """

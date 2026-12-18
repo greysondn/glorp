@@ -684,10 +684,28 @@ with a lowering to the 65816 checked to lay out. The element must be an
 integer; a struct as an element is refused in portable code. A step that is
 not a power of two needs its index worked out more than once, so the index
 must be a plain expression (a local, a number, arithmetic): a call or another
-element in it is refused, with "write it in a local first". **Not built:** an
-array that is a local or a parameter, a list or a fill assigned in portable
-code, an element of a struct's array field, `copy`, passing by reference and
-inference.
+element in it is refused, with "write it in a local first". **Not built:** a
+list or a fill assigned to a map array in portable code, an element of a
+struct's array field, `copy`, passing by reference and inference.
+
+**Lowering, second piece: local arrays (2026-12-18).** A local array,
+`a:U8[4] = [5, 6, 7, 8]`, `g:U16[2][3] = 0`, or one whose first length is left
+out and worked out from its list, lives in the function's frame, in both
+compilers (MIPS I: whole slots in a row; 65816: words in a row). Checking
+writes it the same way as a map array: `local_address(a)` (a call checking
+writes, no word of source) is where it is, and an element is a load or store
+at that plus the scaled index, so the compilers add only the address: MIPS
+`addiu` from `sp`, the 65816 `tsc` and an add, in bank 0 (the offset moves
+with what is pushed at that moment). A list is a store for each element, in
+memory order; a fill of 16 elements or fewer is stores, and a longer one a
+loop on a counter. An index known when building is checked then, past the end
+is the index error. A list of the wrong length or depth is refused (no padding,
+no zero fill). **A whole array named as a value** (`b = a`, `f(a)`, `return a`)
+is refused with "write which element": passing and copying wait for `copy` and
+by-reference. Only arrays of integers are local for now. Tested on both traces
+(a list, a fill, a fill as a loop, signed elements, arrays of arrays, run time
+and number indexes). **Not built:** an array as a parameter or result, `copy`,
+by reference, a fill with no length, and inference.
 
 **Order of building.** 1: the type, the literal and the subscript in the
 language (lexer, tree, parser, printer), array fields in structs (layout,

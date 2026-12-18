@@ -7,7 +7,10 @@ the result in v0, and s0 to s7, gp, sp, fp and ra as they were found.
 There is no liveness: a local has one home for all of the body.
 """
 
-from collections.abc import Collection
+from collections.abc import (
+    Collection,
+    Mapping,
+)
 
 CONVENTION:str = "o32"
 """
@@ -112,6 +115,7 @@ class Frame:
         avoided:Collection[str],
         written:Collection[str],
         has_asm:bool,
+        arrays:Mapping[str, int]|None=None,
     ) -> None:
         """
         Give every local a home.
@@ -123,6 +127,8 @@ class Frame:
             avoided: registers asm names, which never hold a value
             written: registers asm writes
             has_asm: whether any asm is in the body
+            arrays: how many bytes each local array is, which are kept in
+                    the frame, as they have to be where an address is
 
         Raises:
             NotImplementedError: when asm leaves too few registers
@@ -134,6 +140,13 @@ class Frame:
         self._parked:list[Home] = []
         self._active:list[str] = []
         self._saved:set[str] = set()
+        self.arrays:dict[str, int] = {}
+
+        # An array is whole slots in a row, so that it is where one address
+        # reaches all of it.
+        for name, size in (arrays or {}).items():
+            self.arrays[name] = self.outgoing + (self._slots * SLOT_BYTES)
+            self._slots += -(-size // SLOT_BYTES)
 
         pool:tuple[str, ...] = PRESERVED
         temps:tuple[str, ...] = CALLER_TEMPS

@@ -26,6 +26,7 @@ from glorp.diagnostic import (
 )
 from glorp.lexparse.ast import (
     ARRAY_PLACE,
+    ArrayIndexError,
     CONSTANT_TYPE,
     AST,
     ASTAssignment,
@@ -50,6 +51,7 @@ from glorp.lexparse.ast import (
     BOOL_TYPE,
     TEXT_FORMATS,
     array_parts,
+    check_index as _check_index,
     field_bytes,
     fixed_parts,
     Operator,
@@ -1521,31 +1523,6 @@ class _Known:
                 pass
 
         return ret
-
-
-class ArrayIndexError(ValueError, IndexError):
-    """
-    An index past the end of an array, found when building.
-    """
-
-
-def _check_index(name:str, index:int, length:int) -> None:
-    """
-    Refuse an index outside an array.
-
-    Args:
-        name: the array, for the message
-        index: the index
-        length: how many elements the array has
-
-    Raises:
-        ArrayIndexError: when it is below zero or at or past the length
-    """
-    if ((index < 0) or (index >= length)):
-        raise ArrayIndexError(
-            f"index {index} of {name} is out of range: it has {length} " +
-            f"elements, from 0 to {length - 1}"
-        )
 
 
 def _unary(operator_:Operator, value:int) -> int:

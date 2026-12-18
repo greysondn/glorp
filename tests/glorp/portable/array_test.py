@@ -45,6 +45,11 @@ def with_tables(folder:pathlib.Path) -> None:
     path:pathlib.Path = folder / "game.yaml"
     text:str = path.read_text(encoding="utf-8")
 
+    # The variables move off the free space, which grows to the game's end.
+    text = text.replace("address: 0x100040", "address: 0x100150")
+    text = text.replace("address: 0x100044", "address: 0x100154")
+    text = text.replace("end: 0x100040", "end: 0x100080")
+
     path.write_text(
         text.replace("variables:\n", "variables:\n" + TABLE, 1),
         encoding="utf-8",
@@ -218,4 +223,88 @@ def test_an_index_worked_out_twice_has_to_be_plain(
     )
 
     with pytest.raises(ValueError, match="write it in a local first"):
+        project_test.opened(tmp_path, "patch.yaml")
+
+@pytest.mark.parametrize("source, registers, expected", [
+    (
+        "def it(i:U32) -> U32:\n" +
+        "    a:U8[4] = [5, 6, 7, 8]\n" +
+        "    return U32(a[i])\n",
+        {4: 2},
+        7,
+    ),
+    (
+        "def it(i:U32) -> U32:\n" +
+        "    a:U16[3] = 9\n" +
+        "    a[1] = 300\n" +
+        "    return U32(a[0]) + U32(a[1]) + U32(a[i])\n",
+        {4: 2},
+        318,
+    ),
+    (
+        "def it(r:U32, c:U32) -> U32:\n" +
+        "    g:U8[2][3] = [[1, 2, 3], [4, 5, 6]]\n" +
+        "    return U32(g[r][c])\n",
+        {4: 1, 5: 2},
+        6,
+    ),
+    (
+        "def it(i:U32) -> U32:\n" +
+        "    a:U8[40] = 3\n" +
+        "    a[39] = 4\n" +
+        "    return U32(a[39]) + U32(a[i])\n",
+        {4: 7},
+        7,
+    ),
+    (
+        "def it(i:U32) -> U32:\n" +
+        "    a:S16[2] = [-5, 6]\n" +
+        "    return U32(a[i] + 5)\n",
+        {4: 0},
+        0,
+    ),
+])
+def test_a_local_array_is_kept_in_the_frame(
+    tmp_path:pathlib.Path,
+    source:str,
+    registers:dict[int, int],
+    expected:int,
+) -> None:
+    """
+    Checks that a local array, from a list or a fill, is read and written
+    at constant and run time indexes, of arrays of arrays too, and that a
+    long fill is a loop.
+    """
+    game:bytes = built(tmp_path, source)
+
+    assert ran(game, registers).registers[2] == expected
+
+@pytest.mark.parametrize("source, reason", [
+    ("def it() -> U32:\n    a:U8[2] = [1, 2]\n    return U32(a[2])\n",
+     "out of range"),
+    ("def it() -> U32:\n    a:U8[2] = [1, 2, 3]\n    return 1\n",
+     "no padding"),
+    ("def it() -> U32:\n    a:U8[2] = 0\n    b:U8 = a\n    return 1\n",
+     "write which element"),
+    ("def it() -> U32:\n    a:U8[2] = 0\n    return U32(a[0][1])\n",
+     "lengths"),
+])
+def test_a_local_array_is_refused_when_wrong(
+    tmp_path:pathlib.Path,
+    source:str,
+    reason:str,
+) -> None:
+    """
+    Checks the errors of a local array.
+    """
+    tmp_path.mkdir(exist_ok=True)
+    made_up.written(tmp_path, bodies=source)
+    with_tables(tmp_path)
+    made_up.patch_file(
+        tmp_path,
+        "patch.yaml",
+        "    - {name: it, what: 'main::second', to: 'better::it'}\n",
+    )
+
+    with pytest.raises((ValueError, LookupError), match=reason):
         project_test.opened(tmp_path, "patch.yaml")

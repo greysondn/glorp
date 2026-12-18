@@ -6,6 +6,7 @@ out, for layout and encode. It sets its own widths, so it runs whichever
 way it is entered, and glorp.isa.w65816.frame says its convention.
 """
 
+import math
 from collections.abc import Mapping
 
 from glorp.address import Address
@@ -124,7 +125,14 @@ class Compiler:
                 )
 
         self._out:emitter.Emitter = emitter.Emitter(isa)
-        self._frame:frame.Frame = frame.Frame(checked.locals)
+        self._frame:frame.Frame = frame.Frame(
+            checked.locals,
+            {
+                name: (
+                    integers.bits(element) // 8 * math.prod(dims)
+                ) for name, (element, dims) in checked.arrays.items()
+            },
+        )
         self._result:frame.Value = ()
 
         if (checked.result is not None):

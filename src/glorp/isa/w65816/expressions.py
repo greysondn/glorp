@@ -365,6 +365,17 @@ class Expressions:
                         part=Part.BANK,
                     ),
                 )
+            case Kind.LOCAL_ADDRESS:
+                # The stack is in bank 0, and the array is that far on.
+                ret = self._frame.acquire(words_in(type_))
+                self._out.op("tsc")
+                self._out.op("clc")
+                self._out.on_word("adc", ASTNumber(
+                    self._frame.arrays[node.arguments[0].name] +
+                    self._out.pushed
+                ))
+                self._out.on_word("sta", ret[0])
+                self._out.copy(ret[1], ASTNumber(0))
             case _:
                 raise TypeError("A store is not a value")
 

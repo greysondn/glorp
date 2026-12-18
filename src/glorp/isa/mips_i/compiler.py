@@ -6,6 +6,8 @@ out, for layout and encode. The MIPS I has 32 general registers, and
 glorp.isa.mips_i.frame says which of them lowering uses for what.
 """
 
+import math
+
 from glorp.isa.mips_i import (
     emitter,
     frame,
@@ -107,6 +109,11 @@ class Compiler:
             named,
             written,
             has_asm,
+            {
+                name: (
+                    integers.bits(element) // 8 * math.prod(dims)
+                ) for name, (element, dims) in checked.arrays.items()
+            },
         )
         self._expressions:Expressions = Expressions(
             checked,
