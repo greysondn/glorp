@@ -470,29 +470,32 @@ before designing the platform map.
 - Repointing everything, variables included: not designed up front; it is
   being worked out as the rest is resolved.
 
+**Decided (continued).**
+
+- **A declaration in the middle of code is nothing special.** It is a variable
+  like any other, and a function is one of the scopes a variable can have.
+- **Constants are marked, not guessed.** `@constant()` (section 0) marks a
+  constant. So `x:U8 = 5` without it is a variable with a start value, and
+  there is nothing to settle about ROM against RAM here. A data table in a
+  routine is a constant array with that decorator. (`@constant()` is decided
+  in section 0; not checked here whether it is built.)
+- **Static constants may not name a field offset.** `VOLUME_AT =
+  Channel.volume` reads like the value of the field, and sugaring a pointer
+  is a trap. Offsets are wanted, so the way is a dedicated class, `Offset`,
+  later. Not designed. (This is about a *static constant*; the offset forms
+  already built, such as `Channel.duty` in an operand, were not discussed
+  today.)
+
 **Likely, not yet ruled.** `data(...)` may go, since a declaration with a type
-and a value says the same. Two things have to be settled first: how a
-declaration is placed in the middle of code (data in a routine's body), and
-whether `x:u8 = 5` is a constant in ROM or a RAM variable with a start value.
+and a value says the same.
 
-**Open.** A single character as an operand (`lda "A"`): it would be an
-immediate number, the character's code in the charset of its type. It is not a
-register. Which charset applies there is not decided.
-
-**Open, with an example.** May a static constant name a field's offset of its
-own struct?
-
-```
-struct Channel:
-    duty:U8
-    volume:U8
-
-    @static
-    VOLUME_AT = Channel.volume
-```
-
-Today this is refused: a static is worked out of numbers and other constants,
-and field offsets are not among them yet.
+**To be resolved by a class.** A single character as an operand (`lda "A"`) is
+an immediate number, the character's code in a charset, and not a register.
+The charset belongs to a type, so a class gives the literal its meaning. Where
+a declared type is in context (`credits:Text[] = "CREDITS"`) that type's
+charset applies; with no type in context the class is named. Not designed.
+For the class to turn a character into a number at build time, its code has
+to run at build time, and a charset is a table, so it rests on arrays.
 
 ## 5. One name for what is the same on every machine
 
