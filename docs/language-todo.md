@@ -9,6 +9,56 @@ The order below is the suggested order of work, not the order the author gave
 (which is the numbers). 1 before 2, because 2 reads what 1 keeps; 3 before 4,
 because a class is a struct.
 
+## 0. Types start with a capital
+
+**Decided in principle (the author, 2026-12-18); not built.** Every type
+name starts with a capital, including the ones that are hints to the
+compiler, so that a type used raw reads as a type (a typed initializer) and
+not as a magic function. A breaking change, taken at once: the lowercase
+spelling stops being a type and says what it is now.
+
+**Proposed spellings** (the author to rule on each):
+
+| Now | Proposed |
+|---|---|
+| `u8` `s8` `u16` `s16` `u32` `s32` | `U8` `S8` `U16` `S16` `U32` `S32` |
+| `u16f8` (fixed point) | `U16F8` |
+| `bool` `str` `char` | `Bool` `Str` `Char` |
+| `f32` `f64` | `F32` `F64` |
+| struct names, `pad(n)`, `reserved(n)` (see 3) | `Channel`, `Pad(n)`, `Reserved(n)` |
+
+**Open.**
+
+- A constant is written in upper case (`TICK:u8 = 0x10`), and `U8` and `F32`
+  are upper case too. They are reserved words, so no clash, but they read as
+  constants. `Uint8`, `Int16` and so on would not. Which?
+- Calls with a type in their name: `load_u16`, `store_u16`, `load_u32`.
+  Proposed: `load(U16, address)`, the type passed raw, which is the point of
+  the change. Or `load_U16`.
+- Data format hints are strings and are not types: `data("uint", 2, x)`,
+  `data("ascii", 21, ...)`, and `format: uint` in YAML. Proposed: leave them.
+  They say how bytes are read, not what a value is.
+
+**The todo.** A smaller job than it looks, as the language is young: no
+`.glorp` file in the repo names a type yet.
+
+1. `ast.py`: `INTEGER_TYPES`, `BOOL_TYPE`, `TEXT_TYPES`, `CONSTANT_TYPES`,
+   `FIXED_TYPE` (the pattern, and `fixed_parts`), `_check_type`, and the
+   error texts that list them.
+2. A lowercase type is an error that says what it was meant to be
+   (`u8 is no type, did you mean U8`), in the parser, so that old text fails
+   loudly and tells the author the fix.
+3. `portable/` (checker, integers, scope), `lowering.py` and both
+   compilers, `constants.py`, `modules.py` (the language's own words that a
+   module may not take), `printer.py` (it prints type names), `parser.py`.
+4. The calls with a type in their name, once ruled on.
+5. Tests: the type names in text inside tests, about 60 across
+   `constants_test.py`, `random_program.py`, the lowering tests and the
+   parser and printer tests; the snesai example tests if they print types.
+6. Docs: `intermediate-language.md` (the types table, the fixed point
+   spelling, the constants rules), `command.md`, this page and the handoff.
+7. Structs (3) and classes (4) are written with capitals from the start.
+
 ## 1. Doc comments
 
 **Built for `.glorp` files (2026-12-18), on a module and on a function.**
