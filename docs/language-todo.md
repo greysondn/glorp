@@ -432,10 +432,6 @@ cannot is left to run on the game console. What templates and macros exist
 for is already a design constant here. "Clever redefinitions" are not done
 yet and will probably come.
 
-**Open, left on the table:** the class rule above makes an untraceable type
-a build error, not a run-time fallback. That sits oddly beside "the rest runs
-on the console". It is not resolved.
-
 **To do (not started):** look at what glorp already knows about each platform
 before designing the platform map.
 
