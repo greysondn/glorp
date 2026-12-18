@@ -108,6 +108,22 @@ The type of text of any length, and of text a constant does not type.
 """
 
 CHAR_TYPE:str = "Char"
+
+CHARS_STATIC:str = "CHARS"
+"""
+The static of a charset class that is its characters, in one text.
+"""
+
+CODES_STATIC:str = "CODES"
+"""
+The static of a charset class that is the byte of each character, in order.
+When it is not there each character's byte is its place.
+"""
+
+CHARSET_DATA_FORMAT:str = "bytes"
+"""
+What the data of a charset is once its text is bytes.
+"""
 """
 The type of text of one character, which is its byte where a number goes.
 """
@@ -382,6 +398,7 @@ class _Known:
         self._holders:dict[str, str] = {}
         self._exact:dict[str, Fraction] = {}
         self._working_out:bool = False
+        self._charsets:dict[str, dict[str, int]] = {}
         self._places:Mapping[str, Mapping[str, tuple[int, ...]]] = places
         self.function:str = ""
         self.warnings:list[Diagnostic] = []
@@ -1013,6 +1030,12 @@ class _Known:
                         self._machine(value, statement.isa)
                         for value in statement.operands
                     ]
+                case ASTData() if (self._charset(statement.format) is not None):
+                    statement.values = self._encoded(
+                        statement.format,
+                        statement.values,
+                    )
+                    statement.format = CHARSET_DATA_FORMAT
                 case ASTData():
                     statement.values = [
                         self._datum(value, statement.format)
@@ -1096,6 +1119,184 @@ class _Known:
 
             node.values = worked
             ret = node
+
+        return ret
+
+    def _charset(self, name:str) -> dict[str, int]|None:
+        """
+        Find a charset: a struct or class whose statics `CHARS` (text) and,
+        when the codes are not the characters' places, `CODES` (a list of
+        numbers, as many as the characters) say each character's byte.
+
+        Args:
+            name: the class's name, as written
+
+        Returns:
+            each character and its code, or None when the name is no
+            charset
+
+        Raises:
+            ValueError: when two classes of that name are charsets, or the
+                        statics are not written plainly or do not agree
+        """
+        found:list[str] = sorted(
+            full for full in self._defined
+            if (
+                (
+                    (full == f"{name}.{CHARS_STATIC}") or
+                    (full.endswith(f".{name}.{CHARS_STATIC}"))
+                ) and
+                (isinstance(self._defined[full].value, ASTText))
+            )
+        )
+        here:str = self.function.rpartition(".")[0]
+        near:list[str] = [
+            full for full in found if (full == f"{here}.{name}.{CHARS_STATIC}")
+        ]
+        ret:dict[str, int]|None = None
+
+        if ((len(near) == 0) and (len(found) > 1)):
+            raise ValueError(
+                f"{name} is a charset in more than one module: " +
+                f"{', '.join(found)}"
+            )
+
+        if (len(found) > 0):
+            full:str = (near or found)[0]
+
+            if (full not in self._charsets):
+                self._charsets[full] = self._charset_of(full)
+
+            ret = self._charsets[full]
+
+        return ret
+
+    def _charset_of(self, chars_name:str) -> dict[str, int]:
+        """
+        Read a charset's statics.
+
+        Args:
+            chars_name: the full name of its `CHARS`
+
+        Returns:
+            each character and its code
+
+        Raises:
+            ValueError: when the codes are not a list of as many bytes as
+                        there are characters, or a character is twice
+        """
+        chars:str = self._defined[chars_name].value.text
+        codes_name:str = chars_name[:-len(CHARS_STATIC)] + CODES_STATIC
+        codes:list[int] = list(range(len(chars)))
+
+        if (codes_name in self._defined):
+            value:ASTNode = self._defined[codes_name].value
+
+            if (
+                (not isinstance(value, ASTList)) or
+                (not all(
+                    isinstance(element, ASTNumber)
+                    for element in value.elements
+                ))
+            ):
+                raise ValueError(
+                    f"{codes_name} is written as a list of numbers"
+                )
+
+            codes = [element.value for element in value.elements]
+
+        if (len(codes) != len(chars)):
+            raise ValueError(
+                f"{codes_name} has {len(codes)} codes for {len(chars)} " +
+                "characters"
+            )
+
+        if (len(set(chars)) != len(chars)):
+            raise ValueError(f"{chars_name} has a character twice")
+
+        for code in codes:
+            if (not integers.fits(code, BYTE_TYPE)):
+                raise ValueError(f"{codes_name} has {code}, which is no byte")
+
+        ret:dict[str, int] = dict(zip(chars, codes))
+
+        return ret
+
+    def _character(self, name:str, text:str) -> ASTNumber:
+        """
+        Make the code of one character in a charset.
+
+        Args:
+            name: the charset's name
+            text: the character
+
+        Returns:
+            its code, a byte
+
+        Raises:
+            ValueError: when it is not one character, or is not in the
+                        charset
+        """
+        if (len(text) != 1):
+            raise ValueError(
+                f"{name}(\"{text}\") is {len(text)} characters: one is a " +
+                "number, and text of more is written as data"
+            )
+
+        ret:ASTNumber = _typed(self._code(name, text), BYTE_TYPE)
+
+        return ret
+
+    def _code(self, name:str, character:str) -> int:
+        """
+        Look a character up in a charset.
+
+        Args:
+            name: the charset's name
+            character: the character
+
+        Returns:
+            its code
+
+        Raises:
+            ValueError: when the charset has none
+        """
+        codes:dict[str, int] = self._charset(name)
+
+        if (character not in codes):
+            raise ValueError(
+                f"\"{character}\" is not in the charset {name}: it cannot " +
+                "be resolved"
+            )
+
+        return codes[character]
+
+    def _encoded(self, name:str, values:list[ASTNode]) -> list[ASTNode]:
+        """
+        Write data of a charset as its bytes.
+
+        Args:
+            name: the charset's name, which is the data's format
+            values: text and numbers
+
+        Returns:
+            a byte for each character, the numbers as they were
+
+        Raises:
+            ValueError: when a character is not in the charset
+        """
+        ret:list[ASTNode] = []
+
+        for value in values:
+            worked:ASTNode = self._arithmetic(value)
+
+            if (isinstance(worked, ASTText)):
+                ret.extend(
+                    _typed(self._code(name, character), BYTE_TYPE)
+                    for character in worked.text
+                )
+            else:
+                ret.append(_as_number(worked))
 
         return ret
 
@@ -1200,6 +1401,12 @@ class _Known:
                 )
             case ASTReference() if (self.is_constant(node.name)):
                 ret = _as_number(self._constant(node))
+            case ASTFunctionCall() if (
+                (len(node.arguments) == 1) and
+                (isinstance(node.arguments[0], ASTText)) and
+                (self._charset(node.name) is not None)
+            ):
+                ret = self._character(node.name, node.arguments[0].text)
             case ASTUnaryOperation():
                 node.operand = self._portable(node.operand)
             case ASTBinaryOperation():
@@ -1841,6 +2048,12 @@ class _Known:
                 ret = node
             case ASTReference() if (self.is_constant(node.name)):
                 ret = self._constant(node)
+            case ASTOperand() if (
+                (len(node.values) == 1) and
+                (isinstance(node.values[0], ASTText)) and
+                (self._charset(node.kind) is not None)
+            ):
+                ret = self._character(node.kind, node.values[0].text)
             case ASTUnaryOperation():
                 operand:ASTNode = self._arithmetic(node.operand)
 

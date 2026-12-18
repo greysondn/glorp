@@ -22,7 +22,7 @@ Each has no section of its own yet unless it says so. The author's ranking:
 | `label` | **Built 2026-12-18**: a keyword; `label wait`, no quotes, an identifier in its function, hiding another name is a warning (see intermediate-language.md); also allowed among portable statements, 2026-12-18, at the top of a body only | lowest hanging fruit |
 | `goto` | **Built 2026-12-18**: an unconditional jump to a label, and nothing else; lowered to each processor's short or long jump, lifted by the decoder (see "goto and conditionals" below and intermediate-language.md); also allowed among portable statements, 2026-12-18 | |
 | proper conditionals | lifted from and lowered to the machine's branches (lift / lower); needs an analysis, first of the two (see "goto and conditionals" below) | |
-| literals | a class owns the charset; see "Arrays, declarations, literals" | highest value |
+| literals | **Built 2026-12-18** (a charset class; see "Charsets" under "Arrays, declarations, literals"). Left: `credits:Text[] = "CREDITS"` as a typed declaration, and a charset call on a whole text outside data | highest value |
 
 Every item above needs its meaning written down (what it is, what it lowers
 to, what the printer writes) before it is built; none has been.
@@ -572,6 +572,25 @@ a declared type is in context (`credits:Text[] = "CREDITS"`) that type's
 charset applies; with no type in context the class is named. Not designed.
 For the class to turn a character into a number at build time, its code has
 to run at build time, and a charset is a table, so it rests on arrays.
+
+**Charsets: built 2026-12-18** (the author chose "a class with a table"; the
+spellings are mine, for the author to review). A charset is a struct or class
+with two `@static` members: `CHARS`, one text of its characters, and `CODES`,
+a list of numbers (`CODES:U8[5] = [0x80, ...]`, a list is now allowed in a
+static), one byte for each character in order. With no `CODES` each character's
+byte is its place in `CHARS`. Written plainly (text and a list of numbers):
+they are read when building, before anything is worked out. Used three ways,
+all looked up when building, never at run time: `data("Text", 5, "CAB", 0)`
+(a format that starts with a capital names a charset: its text becomes bytes,
+numbers stay as written); `imm8(Text("B"))`, or `Text("B")` in any operand
+or constant arithmetic of the machine level; and `Text("B")` in portable
+code, a `U8`. A character the charset lacks is an error ("cannot be
+resolved"), and so is text of more than one character where a number goes. A
+name found in more than one module is taken from the caller's own module, or
+is an error. **Left:** `Text("CREDITS")` as an array value, a typed
+declaration (`credits:Text[] = "CREDITS"`), arithmetic on a lookup in an
+operand (`imm8(Text("A") + 1)`, which the operand rules refuse), and a charset
+as a parameter or field type.
 
 ### Arrays: the meaning (the author, 2026-12-18; written down before building)
 

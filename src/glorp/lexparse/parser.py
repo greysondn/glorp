@@ -1074,7 +1074,11 @@ class Parser:
             self._strings_are_text = True
             constant:ASTConstant = ASTConstant(
                 name,
-                self._read_worked_out(),
+                (
+                    self._read_list()
+                    if (self.current_token.type == TokenType.LBRACKET)
+                    else self._read_worked_out()
+                ),
                 type_,
             )
             self._strings_are_text = False
@@ -1613,7 +1617,10 @@ class Parser:
 
         # What follows is written values, or the one range. In a format of
         # text, a string is text, not a label.
-        self._strings_are_text = (format_ in TEXT_FORMATS)
+        # A capital makes the format a charset's name, whose text is bytes.
+        self._strings_are_text = (
+            (format_ in TEXT_FORMATS) or (format_[:1].isupper())
+        )
         values:list[ASTNode] = self._read_to_close()
         self._strings_are_text = False
         source:tuple[int, int]|None = None
@@ -1692,6 +1699,11 @@ class Parser:
 
         self._expect(TokenType.LPAREN)
 
+        # A capital is a charset's name, and what is in its brackets is
+        # text to look up.
+        before:bool = self._strings_are_text
+        self._strings_are_text = (before or name[:1].isupper())
+
         # A load or store says its type first, raw, then the rest.
         if (name in ACCESS_WORDS):
             type_ = self._take_type()
@@ -1706,6 +1718,7 @@ class Parser:
             if (self.current_token.type != TokenType.RPAREN):
                 self._expect(TokenType.COMMA)
 
+        self._strings_are_text = before
         self._expect(TokenType.RPAREN)
         ret:ASTFunctionCall = ASTFunctionCall(reference, arguments, type_)
 
@@ -1858,6 +1871,8 @@ class Parser:
                 ret = self._read_number()
             case TokenType.TRUE | TokenType.FALSE:
                 ret = self._read_truth()
+            case TokenType.STRING if (self._strings_are_text):
+                ret = ASTText(self._read_text())
             case TokenType.LBRACKET:
                 ret = self._read_list(False)
             case TokenType.LPAREN:
@@ -2122,7 +2137,15 @@ class Parser:
                     f"An operand's kind is one word, not {'.'.join(words)}"
                 )
 
-            ret = self._read_worded(words[0])
+            # A capital is a charset's name, and what is in its brackets is
+            # text to look up.
+            before:bool = self._strings_are_text
+            self._strings_are_text = (before or words[0][:1].isupper())
+
+            try:
+                ret = self._read_worded(words[0])
+            finally:
+                self._strings_are_text = before
         elif (words[0] == REGISTER_ROOT):
             if (len(words) != 2):
                 raise ValueError(f"A register is {REGISTER_ROOT}.name")

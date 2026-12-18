@@ -934,10 +934,18 @@ class ASTFunctionCall(ASTNode):
         self.reference:ASTReference = reference
         self.arguments:list[ASTNode] = given
         self.type:str|None = type_
-        self.depth:int = _depth_over(given)
+
+        # A charset's name called on one text is looked up when building.
+        is_lookup:bool = (
+            (reference.name[:1].isupper()) and
+            (len(given) == 1) and
+            (isinstance(given[0], ASTText))
+        )
+        self.depth:int = 1 if (is_lookup) else _depth_over(given)
 
         for argument in given:
-            _check_expression(argument)
+            if (not is_lookup):
+                _check_expression(argument)
 
     @property
     def name(self) -> str:
@@ -1367,7 +1375,8 @@ class ASTData(ASTNode):
         # and text only to data that has an encoding.
         for value in written:
             is_text:bool = (
-                (isinstance(value, ASTText)) and (format_ in TEXT_FORMATS)
+                (isinstance(value, ASTText)) and
+                ((format_ in TEXT_FORMATS) or (format_[:1].isupper()))
             )
 
             if ((not _is_worked_out(value)) and (not is_text)):
@@ -2481,7 +2490,15 @@ def _check_term(node:ASTNode) -> None:
             f"\"{node.text}\" is text: there is no arithmetic on text"
         )
 
-    if (not isinstance(
+    # A charset's name called on text is a number once it is looked up.
+    is_lookup:bool = (
+        (isinstance(node, ASTOperand)) and
+        (node.kind[:1].isupper()) and
+        (len(node.values) == 1) and
+        (isinstance(node.values[0], ASTText))
+    )
+
+    if ((not is_lookup) and (not isinstance(
         node,
         (
             ASTBinaryOperation,
@@ -2494,7 +2511,7 @@ def _check_term(node:ASTNode) -> None:
             ASTSubscript,
             ASTUnaryOperation,
         ),
-    )):
+    ))):
         raise TypeError(f"{type(node).__name__} is not a portable value")
 
 def _depth_over(children:list[ASTNode]) -> int:

@@ -351,6 +351,54 @@ def test_bad_text_is_refused(text:str, message:str) -> None:
 
         built(text)
 
+CHARSET:str = (
+    "class Text:\n"
+    "    @static\n"
+    "    CHARS = \"ABC 0\"\n"
+    "    @static\n"
+    "    CODES:U8[5] = [0x80, 0x81, 0x82, 0xFF, 0x10]\n\n"
+    "class Plain:\n"
+    "    @static\n"
+    "    CHARS = \"xyz\"\n\n"
+)
+
+def test_a_charset_class_gives_text_and_characters_their_bytes() -> None:
+    """
+    Checks that data names a charset as its format, and that a charset
+    called on a character is a byte where a number goes; a charset with no
+    codes uses each character's place.
+    """
+    assert (built(
+        CHARSET +
+        "def f():\n"
+        "    data(\"Text\", 5, \"CAB\", \" \", \"0\")\n"
+        "    data(\"Plain\", 4, \"zyx\", 7)\n"
+        "    asm.mov(reg.a, imm8(Text(\"B\")))\n"
+        "    asm.mov(reg.a, imm8(Plain(\"y\")))\n"
+    ) == (
+        bytes.fromhex("82808" + "1ff10") + bytes.fromhex("02010007") +
+        bytes.fromhex("e881" + "e801")
+    ))
+
+@pytest.mark.parametrize("text, message", [
+    ("def f():\n    data(\"Text\", 1, \"Z\")\n", "not in the charset Text"),
+    ("def f():\n    data(\"Text\", 3, \"AB\")\n", "do not make|bytes"),
+    ("def f():\n    asm.mov(reg.a, imm8(Text(\"AB\")))\n",
+     "2 characters"),
+    ("def f():\n    asm.mov(reg.a, imm8(Text(\"?\")))\n",
+     "not in the charset Text"),
+])
+def test_a_character_outside_the_charset_is_refused(
+    text:str,
+    message:str,
+) -> None:
+    """
+    Checks that a character the charset lacks, or text where one character
+    goes, is an error.
+    """
+    with pytest.raises(ValueError, match=message):
+        built(CHARSET + text)
+
 def test_fixed_point_constants_are_their_bits() -> None:
     """
     Checks that a fixed-point constant is its value times two to its
