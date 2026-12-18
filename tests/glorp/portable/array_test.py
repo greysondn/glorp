@@ -3,6 +3,7 @@ Tests of arrays in portable bodies, through projects and the trace.
 """
 
 import pathlib
+from typing import Any
 
 import pytest
 
@@ -14,11 +15,13 @@ from .. import (
     project_test,
 )
 
+from glorp import portable
+
 glorp = context.glorp
 
 TABLE:str = (
-    "    -   {name: table, address: 0x100100, length: 8, type: 'U8[]'}\n" +
-    "    -   {name: grid, address: 0x100110, length: 12, type: 'U16[2][3]'}\n"
+    "    -   {name: table, address: 0x100300, length: 8, type: 'U8[]'}\n" +
+    "    -   {name: grid, address: 0x100310, length: 12, type: 'U16[2][3]'}\n"
 )
 """
 A byte array and a grid of words, in the made-up map.
@@ -35,6 +38,33 @@ Its stack pointer.
 """
 
 
+def written(folder:pathlib.Path, bodies:str) -> pathlib.Path:
+    """
+    Write the made-up game, longer than usual so that bodies fit, with its
+    map and bodies.
+
+    Args:
+        folder: the folder
+        bodies: the bodies
+
+    Returns:
+        the game's file
+    """
+    ret:pathlib.Path = folder / "GAME.EXE"
+    data:bytes = made_up.executable(size=0x200)
+    ret.write_bytes(data)
+    (folder / "game.yaml").write_text(
+        made_up.MAP.format(
+            sha1=glorp.image.checksum(data),
+            grade="unreached",
+            extra="",
+        ),
+        encoding="utf-8",
+    )
+    (folder / "better.glorp").write_text(bodies, encoding="utf-8")
+
+    return ret
+
 def with_tables(folder:pathlib.Path) -> None:
     """
     Put the arrays in the map's variables.
@@ -45,10 +75,20 @@ def with_tables(folder:pathlib.Path) -> None:
     path:pathlib.Path = folder / "game.yaml"
     text:str = path.read_text(encoding="utf-8")
 
-    # The variables move off the free space, which grows to the game's end.
-    text = text.replace("address: 0x100040", "address: 0x100150")
-    text = text.replace("address: 0x100044", "address: 0x100154")
-    text = text.replace("end: 0x100040", "end: 0x100080")
+    # The variables move off the free space, which grows to the game's end,
+    # and the first function has room for a longer helper.
+    text = text.replace("address: 0x100040", "address: 0x100250")
+    text = text.replace("address: 0x100044", "address: 0x100254")
+    text = text.replace("start: 0x100020", "start: 0x100040")
+    text = text.replace("end: 0x100040", "end: 0x100200")
+    text = text.replace(
+        "address: 0x80100010\n        length: 0x10",
+        "address: 0x80100030\n        length: 0x10",
+    )
+    text = text.replace(
+        "address: 0x80100000\n        length: 0x10",
+        "address: 0x80100000\n        length: 0x30",
+    )
 
     path.write_text(
         text.replace("variables:\n", "variables:\n" + TABLE, 1),
@@ -71,7 +111,7 @@ def built(
     """
     folder.mkdir(exist_ok=True)
 
-    game:pathlib.Path = made_up.written(folder, bodies=bodies)
+    game:pathlib.Path = written(folder, bodies=bodies)
 
     with_tables(folder)
 
@@ -99,12 +139,12 @@ def ran(game:bytes, registers:dict[int, int]) -> mips_trace.Trace:
     Returns:
         the trace, once it has returned
     """
-    trace:mips_trace.Trace = mips_trace.Trace(made_up.LOAD + 0x10, STACK)
+    trace:mips_trace.Trace = mips_trace.Trace(made_up.LOAD + 0x30, STACK)
 
     trace.poke(made_up.LOAD, game)
-    trace.poke(0x80100100, bytes(range(10, 18)))
+    trace.poke(0x80100300, bytes(range(10, 18)))
     trace.poke(
-        0x80100110,
+        0x80100310,
         b"".join(number.to_bytes(2, "little") for number in range(100, 106)),
     )
 
@@ -114,11 +154,14 @@ def ran(game:bytes, registers:dict[int, int]) -> mips_trace.Trace:
     trace.registers[29] = STACK
     trace.registers[31] = RETURN_TO
 
+    trace.steps = 0
+
     for _ in range(2000):
         if (trace.pc == RETURN_TO):
             break
 
         trace.step()
+        trace.steps += 1
 
     assert trace.pc == RETURN_TO
 
@@ -153,7 +196,7 @@ def test_an_element_is_written_at_a_run_time_index(
     )
     trace:mips_trace.Trace = ran(game, {4: 3, 5: 99})
 
-    assert trace.peek(0x80100100, 8) == bytes([10, 11, 12, 99, 14, 15, 16, 17])
+    assert trace.peek(0x80100300, 8) == bytes([10, 11, 12, 99, 14, 15, 16, 17])
 
 @pytest.mark.parametrize("row, column", [(0, 0), (1, 1), (1, 2), (0, 2)])
 def test_a_grid_is_read_with_each_index_at_its_own_step(
@@ -189,7 +232,7 @@ def test_an_index_known_when_building_is_checked_then(
     assert ran(game, {}).registers[2] == 15
 
     (tmp_path / "out").mkdir()
-    made_up.written(
+    written(
         tmp_path / "out",
         bodies="def it() -> U32:\n    return U32(table[8])\n",
     )
@@ -211,7 +254,7 @@ def test_an_index_worked_out_twice_has_to_be_plain(
     out once for each bit, may not hold another element.
     """
     tmp_path.mkdir(exist_ok=True)
-    made_up.written(
+    written(
         tmp_path,
         bodies="def it(i:U32) -> U32:\n    return U32(grid[table[i]][0])\n",
     )
@@ -298,7 +341,7 @@ def test_a_local_array_is_refused_when_wrong(
     Checks the errors of a local array.
     """
     tmp_path.mkdir(exist_ok=True)
-    made_up.written(tmp_path, bodies=source)
+    written(tmp_path, bodies=source)
     with_tables(tmp_path)
     made_up.patch_file(
         tmp_path,
@@ -323,7 +366,7 @@ def built_with_helper(folder:pathlib.Path, bodies:str) -> bytes:
     """
     folder.mkdir(exist_ok=True)
 
-    game:pathlib.Path = made_up.written(folder, bodies=bodies)
+    game:pathlib.Path = written(folder, bodies=bodies)
 
     with_tables(folder)
 
@@ -372,6 +415,15 @@ A function that writes into an array it is given by reference.
         "    put(&table, 99)\n" +
         "    return U32(table[1])\n",
         99,
+    ),
+    # By value, a write to a scalar parameter reaches nothing outside.
+    (
+        "def put(x:U8, v:U8):\n    x = 0\n\n" +
+        "def it() -> U32:\n" +
+        "    n:U8 = 1\n" +
+        "    put(n, 7)\n" +
+        "    return U32(n)\n",
+        1,
     ),
     # A scalar by reference: a local, whose address is taken.
     (
@@ -448,7 +500,7 @@ def test_passing_is_refused_when_it_does_not_fit(
     its element and lengths, and that nothing but a variable is one.
     """
     tmp_path.mkdir(exist_ok=True)
-    made_up.written(tmp_path, bodies=source)
+    written(tmp_path, bodies=source)
     with_tables(tmp_path)
     made_up.patch_file(
         tmp_path,
@@ -459,3 +511,121 @@ def test_passing_is_refused_when_it_does_not_fit(
 
     with pytest.raises((ValueError, LookupError), match=reason):
         project_test.opened(tmp_path, "patch.yaml")
+
+@pytest.mark.parametrize("helper, call, expected", [
+    # Only read: nothing to tell from a copy.
+    ("def put(a:U8[2]) -> U32:\n    return U32(a[1])\n\n",
+     "put(a)", 4),
+    # Written: the callee changes a copy, and the original stays as it was.
+    ("def put(a:U8[2]) -> U32:\n    a[1] = 9\n    return U32(a[1])\n\n",
+     "put(a) + U32(a[1])", 13),
+    # Read, but a reference to the same array is also given.
+    ("def put(a:U8[2], b:&U8[2]) -> U32:\n" +
+     "    b[1] = 9\n    return U32(a[1])\n\n",
+     "put(a, &a)", 4),
+])
+def test_a_value_has_the_same_answer_whether_or_not_it_was_copied(
+    tmp_path:pathlib.Path,
+    helper:str,
+    call:str,
+    expected:int,
+) -> None:
+    """
+    Checks that what is given by value never lets the callee change the
+    caller's array, whichever way it is passed, with the answer the one the
+    copy would give.
+    """
+    game:bytes = built_with_helper(
+        tmp_path,
+        helper +
+        "def it() -> U32:\n" +
+        "    a:U8[2] = [3, 4]\n" +
+        f"    return {call}\n",
+    )
+
+    assert ran(game, {}).registers[2] == expected
+
+def stores_in(helper:str, call:str) -> int:
+    """
+    Check a caller against a callee, and count the stores that copy.
+
+    Args:
+        helper: the callee, and what it may call
+        call: the expression that calls it
+
+    Returns:
+        how many stores the caller has, which are the array's start values
+        (2) and any copy of it
+    """
+    tree:Any = glorp.lexparse.Parser().parse(
+        glorp.lexparse.Lexer().tokenize(
+            helper +
+            "def it() -> U32:\n" +
+            "    a:U8[2] = [3, 4]\n" +
+            f"    return {call}\n"
+        ),
+        namespace="main",
+        main_isa="mips_i",
+    )
+    bodies:dict[str, Any] = {body.name: body for body in tree.body}
+    functions:dict[str, Any] = {}
+    symbols:dict[str, Any] = {}
+
+    for place, (name, body) in enumerate(bodies.items()):
+        symbols[f"main.{name}"] = glorp.address.Address(
+            "psx", None, 0x80100000 + place * 0x100,
+        )
+        functions[f"main.{name}"] = portable.Declared(
+            args=None,
+            returns=None,
+            convention=None,
+            defaults={},
+            body=body,
+            where=name,
+        )
+
+    scope:portable.Scope = portable.Scope(symbols, {}, functions, "little")
+    caller:Any = bodies["it"]
+    checked:portable.Checked = portable.Checker(
+        caller,
+        scope,
+        "U32",
+        functions["main.it"],
+    ).check()
+    ret:int = sum(
+        1 for node in glorp.lexparse.ast.statements_in(checked.function.body)
+        if (isinstance(node, glorp.lexparse.ast.ASTFunctionCall)) and
+        (node.name == "store")
+    )
+
+    return ret
+
+@pytest.mark.parametrize("helper, call, copies", [
+    ("def put(a:U8[2]) -> U32:\n    return U32(a[1])\n", "put(a)", False),
+    ("def put(a:U8[2]) -> U32:\n    a[1] = 9\n    return U32(a[1])\n",
+     "put(a)", True),
+    ("def put(a:U8[2], b:&U8[2]) -> U32:\n    return U32(a[1])\n",
+     "put(a, &a)", True),
+    ("def put(a:U8[2]) -> U32:\n    inner(&a)\n    return U32(a[1])\n" +
+     "def inner(b:&U8[2]):\n    b[1] = 9\n", "put(a)", True),
+    ("def put(a:U8[2]) -> U32:\n    inner(&a)\n    return U32(a[1])\n" +
+     "def inner(b:&U8[2]):\n    pass\n", "put(a)", False),
+    ("def put(a:U8[2]) -> U32:\n    inner(a)\n    return U32(a[1])\n" +
+     "def inner(b:U8[2]):\n    b[1] = 9\n", "put(a)", False),
+])
+def test_a_copy_is_skipped_only_where_nobody_could_tell(
+    helper:str,
+    call:str,
+    copies:bool,
+) -> None:
+    """
+    Checks, on what checking writes, that an array given by value to a
+    callee is copied only when the callee may write it, passes it by
+    reference to what may, or the same statement holds a reference to it.
+    """
+    wanted:int = 2
+
+    if (copies):
+        wanted += 2
+
+    assert (stores_in(helper, call) == wanted)

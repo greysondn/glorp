@@ -270,6 +270,8 @@ class Checker:
         self._wanted:dict[ASTNode, list[Passing|None]] = {}
         self._hoisted:list[ASTNode] = []
         self._copies:int = 0
+        self._owned:set[str] = set()
+        self._current:ASTNode = function
         signature:Signature = scope.signature_of_body(function, declared)
         self._parameter_types:dict[str, str] = {}
 
@@ -281,6 +283,9 @@ class Checker:
             if (passing is not None):
                 if (passing[1][0] == "array"):
                     self._references[parameter.name] = passing[1][1:]
+
+                    if (passing[0] == "value"):
+                        self._owned.add(parameter.name)
                 else:
                     self._ref_scalars[parameter.name] = passing[1][1]
 
@@ -566,6 +571,7 @@ class Checker:
         while (place < len(block)):
             node:ASTNode = block[place]
             made:list[ASTNode]|None = None
+            self._current = node
 
             match node:
                 case ASTAssignment() if (self._is_stored_through(node.target)):
@@ -948,15 +954,20 @@ class Checker:
                 )
             case ASTFunctionCall():
                 node.arguments = [
-                    self._argument_loaded(node, argument)
-                    for argument in node.arguments
+                    self._argument_loaded(node, argument, place)
+                    for place, argument in enumerate(node.arguments)
                 ]
             case _:
                 pass
 
         return ret
 
-    def _argument_loaded(self, call:ASTFunctionCall, node:ASTNode) -> ASTNode:
+    def _argument_loaded(
+        self,
+        call:ASTFunctionCall,
+        node:ASTNode,
+        place:int,
+    ) -> ASTNode:
         """
         Write out an argument: an element or a scalar that is in memory
         as the load it is; `&name` as the address of the variable; a whole
@@ -965,6 +976,7 @@ class Checker:
         Args:
             call: the call it is given to
             node: the argument
+            place: which of the call's arguments it is
 
         Returns:
             it as it is to be lowered
@@ -982,7 +994,7 @@ class Checker:
             (isinstance(node, ASTReference)) and
             (self._whole_array_of(node) is not None)
         ):
-            ret = self._copied(node)
+            ret = self._copied(node, call, place)
         else:
             ret = self._elements_loaded(node)
 
@@ -1077,16 +1089,24 @@ class Checker:
 
         return ret
 
-    def _copied(self, node:ASTReference) -> ASTNode:
+    def _copied(
+        self,
+        node:ASTReference,
+        call:ASTFunctionCall,
+        place:int,
+    ) -> ASTNode:
         """
         Make a value of an array that is passed by value: a new local array,
-        copied into before the statement, and its address.
+        copied into before the statement, and its address. Where nobody could
+        tell, the array's own address is given and nothing is copied.
 
         Args:
             node: the array's name
+            call: the call it is given to
+            place: which of its arguments it is
 
         Returns:
-            the new array's address, marked as a value
+            the address, marked as a value
 
         Raises:
             ValueError: when its length is not known here
@@ -1098,6 +1118,22 @@ class Checker:
                 f"{node.name} has no length known here, so a copy of it " +
                 "does not know how much to make: pass &" + node.name
             )
+
+        # Whether it is allowed cannot depend on whether it is skipped.
+        if (isinstance(self._current, (ASTIf, ASTWhile))):
+            raise ValueError(
+                "An array passed by value is not allowed in a condition: " +
+                "its copy would be made once, and not as often as the " +
+                "condition is worked out"
+            )
+
+        if (self._can_share(node.name, call, place)):
+            source.annotations[PASSED_AS] = (
+                "value",
+                ("array", element, dims),
+            )
+
+            return source
 
         self._copies += 1
         name:str = f"copy_{self._copies}"
@@ -1113,6 +1149,165 @@ class Checker:
         ))
         ret:ASTNode = self._array_start(name)
         ret.annotations[PASSED_AS] = ("value", ("array", element, dims))
+
+        return ret
+
+    def _can_share(
+        self,
+        name:str,
+        call:ASTFunctionCall,
+        place:int,
+    ) -> bool:
+        """
+        Say whether an array given by value can be given as it is, because
+        nobody could tell it from a copy. Only an array that is the body's
+        own can be: a local, or one that was given by value, which nothing
+        else holds an address of. That is so when also:
+
+        - the callee never writes it, nor gives it by reference to what does
+          (a callee whose body is not known is taken to);
+        - no `&name` of it is anywhere in the same statement, as that could
+          change it between the copy and the call.
+
+        An array in the map, or given by reference, may be changed by what
+        else runs (an interrupt, a function that is called), so it is always
+        copied.
+
+        Args:
+            name: the array
+            call: the call it is given to
+            place: which of its arguments it is
+
+        Returns:
+            whether it need not be copied
+        """
+        is_own:bool = (
+            ((name in self._arrays) and (name not in self._boxed)) or
+            (name in self._owned)
+        )
+        ret:bool = is_own
+
+        if (ret):
+            for part in _parts_of(self._current):
+                if (
+                    (isinstance(part, ASTFunctionCall)) and
+                    (part.name == REFERENCE_WORD) and
+                    (isinstance(part.arguments[0], ASTReference)) and
+                    (part.arguments[0].name == name)
+                ):
+                    ret = False
+
+        if (ret):
+            found:str|None = self._scope.resolve(
+                self._function.namespace,
+                call.name,
+            )
+            declared:Declared|None = self._scope.functions.get(found)
+            body:ASTFunctionDef|None = None
+
+            if (declared is not None):
+                body = declared["body"]
+
+            ret = (
+                (body is not None) and
+                (place < len(body.parameters)) and
+                (not self._writes(body, body.parameters[place].name, set()))
+            )
+
+        return ret
+
+    def _writes(
+        self,
+        body:ASTFunctionDef,
+        name:str,
+        seen:set[tuple[int, str]],
+    ) -> bool:
+        """
+        Say whether a body may write an array it was given by value: an
+        element or the whole is assigned, it is given by reference to what
+        may, or there is asm, which could do anything.
+
+        Args:
+            body: the body
+            name: the parameter
+            seen: the bodies and parameters already looked at (one that comes
+                  round again adds nothing)
+
+        Returns:
+            whether it may
+        """
+        ret:bool = False
+        key:tuple[int, str] = (id(body), name)
+
+        if (key not in seen):
+            seen.add(key)
+
+            for node in statements_in(body.body):
+                if (isinstance(node, (ASTInstruction, ASTData))):
+                    ret = True
+                elif (
+                    (isinstance(node, ASTAssignment)) and
+                    (isinstance(node.target, (ASTReference, ASTSubscript))) and
+                    (node.target.name == name)
+                ):
+                    ret = True
+
+                for part in _parts_of(node):
+                    if (isinstance(part, ASTFunctionCall)):
+                        ret = ret or self._writes_by_call(
+                            body,
+                            part,
+                            name,
+                            seen,
+                        )
+
+        return ret
+
+    def _writes_by_call(
+        self,
+        body:ASTFunctionDef,
+        call:ASTFunctionCall,
+        name:str,
+        seen:set[tuple[int, str]],
+    ) -> bool:
+        """
+        Say whether a call gives an array by reference to what may write it.
+
+        Args:
+            body: the body the call is in
+            call: the call
+            name: the array
+            seen: what is already looked at
+
+        Returns:
+            whether it does
+        """
+        ret:bool = False
+        found:str|None = self._scope.resolve(body.namespace, call.name)
+
+        for number, argument in enumerate(call.arguments):
+            if (
+                (isinstance(argument, ASTFunctionCall)) and
+                (argument.name == REFERENCE_WORD) and
+                (isinstance(argument.arguments[0], ASTReference)) and
+                (argument.arguments[0].name == name)
+            ):
+                declared:Declared|None = self._scope.functions.get(found)
+                inner:ASTFunctionDef|None = None
+
+                if (declared is not None):
+                    inner = declared["body"]
+
+                if (
+                    (inner is None) or
+                    (number >= len(inner.parameters)) or
+                    (self._writes(
+                        inner,
+                        inner.parameters[number].name,
+                        seen,
+                    ))
+                ):
+                    ret = True
 
         return ret
 

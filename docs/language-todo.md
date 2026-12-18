@@ -756,10 +756,25 @@ variable in the map or an array in the map. Tested on the MIPS I trace (a
 callee writing a local array, an array of the map and a scalar local through a
 reference, a copy leaving the original) and the 65816 trace (an array and a
 scalar given in, each with its length stated or left out), and every refusal
-through the project's build. `copy` is deleted and the name released. **Not
-built:** the compiler's skipping a copy it can show is not needed (the write
-trace), a row of an array of arrays as an argument, an array as a result,
-arrays other than of integers, an element or field as `&a[2]`, and pointers.
+through the project's build. `copy` is deleted and the name released.
+**The copy is skipped where nobody could tell (built, same day).** An array
+given by value is given as it is, with no copy, only when it is the body's own
+(a local, or one that was itself given by value: nothing else holds its
+address) *and* the callee's body is known and never writes it (no assignment
+to it or its elements, no asm, and where it passes it by reference, to a body
+that never does either, taken as far as bodies go) *and* no `&` of the same
+array is anywhere in the same statement, as that could change it between the
+copy and the call. Anything else is copied: an array in the map, one given by
+reference (what else runs, an interrupt included, could change it), a callee
+that is not a body glorp has (a game function), anything that cannot be shown.
+**What is allowed never depends on the skip:** a length that is not known, or a
+copy in a condition, is refused whether or not it would have been skipped.
+Tested on the code checking writes (a store for each element of a copy, or not,
+for each way above) and on the MIPS I trace (the same answers either way).
+**Not built:** a row of an array of arrays as an argument, an array as a
+result, arrays other than of integers, an element or field as `&a[2]`, a
+skip for what is given by reference or lives in the map (it needs what runs
+alongside, which glorp does not know), and pointers.
 
 **Order of building.** 1: the type, the literal and the subscript in the
 language (lexer, tree, parser, printer), array fields in structs (layout,
