@@ -904,7 +904,16 @@ class Trace:
                 raise Stopped(f"stp at {(self.pc - 1) & 0xFFFFFF:#x}")
             case 0x40:
                 self.set_status(self.pull(1))
-                self.pc = (self.pc & 0xFF0000) | self.pull(2)
+                inside = self.pull(2)
+                bank = self.pc & 0xFF0000
+
+                if (not self.emulation):
+                    bank = self.pull(1) << 16
+
+                self.pc = bank | inside
+            case 0x5B:
+                self.d = self.a & 0xFFFF
+                self._note(self.d, 2)
             case 0x60:
                 self.back(False)
             case 0x6B:

@@ -310,6 +310,10 @@ functions:
   each frame (left WX plus 41 from line WY plus 41, right 255), and BG1 is
   masked inside that window and BG2 outside it. A WX under 7 is not
   special-cased.
+  `glorp.gbc.boot` (step 12j): `gb_boot(entry)` is the reset, `gb_nmi` the
+  vertical blank, which runs the picture's routines in the order of
+  `FRAME_ORDER` and keeps every register, and `gb_read_ly` reads LY from
+  the SNES's line. No interrupt of the Game Boy's own is delivered yet.
   `Reader.leaves` tells liveness that a conditional return or a jump to a
   place that is no label of the function may leave it.
 - A translated NES program runs on the SNES with what

@@ -166,6 +166,36 @@ def indirect_y(offset:int) -> ASTOperand:
     return ret
 
 
+def immediate_word(number:int) -> ASTOperand:
+    """
+    Write a word as an immediate, for a register that is sixteen bits.
+
+    Args:
+        number: its value
+
+    Returns:
+        the operand
+    """
+    ret:ASTOperand = ASTOperand("imm", [ASTNumber(number)], 16)
+
+    return ret
+
+
+def reference(name:str) -> ASTOperand:
+    """
+    Name a place by what the map or a module calls it.
+
+    Args:
+        name: the name
+
+    Returns:
+        the operand
+    """
+    ret:ASTOperand = ASTOperand("absolute", [ASTReference(name)])
+
+    return ret
+
+
 def long(number:int) -> ASTOperand:
     """
     Name a place on the whole bus by its address and bank, which is how a
@@ -246,7 +276,7 @@ def _line(line:Step) -> ASTNode:
     Make one line of a routine.
 
     Args:
-        line: ("label", name), (mnemonic,), (mnemonic, "a"),
+        line: ("call", name), ("label", name), (mnemonic,), (mnemonic, "a"),
               (mnemonic, kind, number) with the kind imm, abs, abs_x,
               abs_y, long, dir, ind (the byte a direct page word points to),
               ind_y (that, plus Y), or
@@ -258,6 +288,8 @@ def _line(line:Step) -> ASTNode:
     ret:ASTNode
     kinds:dict[str, Any] = {
         "imm": immediate,
+        "imm16": immediate_word,
+        "ref": reference,
         "abs": absolute,
         "abs_x": absolute_x,
         "abs_y": absolute_y,
@@ -295,6 +327,10 @@ def routine(name:str, lines:Sequence[Step]) -> ASTFunctionDef:
     ret:ASTFunctionDef = ASTFunctionDef(name, isa=TARGET)
 
     for line in lines:
-        ret.add_node(_line(line))
+        if (line[0] == "call"):
+            for node in call(line[1]):
+                ret.add_node(node)
+        else:
+            ret.add_node(_line(line))
 
     return ret
