@@ -555,20 +555,35 @@ to run at build time, and a charset is a table, so it rests on arrays.
   when building (an index error) wherever it is provable: a constant, or one
   whose range the analysis knows. One that cannot be proven is not checked and
   costs nothing at run time. There is no guard the author did not write.
-- **Everything passes by reference.** A parameter is the thing itself, so a
-  callee that writes to it changes the caller's. The calling convention is the
-  compiler's (as for `self`): a reference is an address, and nothing is copied.
-  `copy(x)` makes a value: a fresh array (or struct) with the same contents,
-  passed in place of the original. `copy` is a **reserved builtin**, one of the
-  language's own words that a module may not take.
-- **Scalar variables pass by reference too (the author, 2026-12-18).** A
-  variable passed to a function is the variable itself, so a callee that
-  writes to its parameter changes the caller's. A literal is a value and has
-  nothing to point at: it is passed as a value (an immediate), as is any
-  expression, which makes a value in a place of the compiler's choosing. **Not
-  built:** today a parameter is a local of the callee and a write to it changes
-  nothing outside, in both compilers; this is a change of meaning for every
-  portable function that writes to a parameter, and wants its own step.
+- **Passing is by value, and a reference is asked for (the author,
+  2026-12-18, replacing the same day's "everything passes by reference").**
+  A parameter is a copy unless its type says otherwise. `&Type` as a
+  parameter's type (`x:&U8`, `a:&U8[4]`) takes a **reference**: the caller's
+  own variable, so a write to it reaches the caller's. The call site says so
+  as well and **must**: `f(&x)`. A missing `&` where a reference is taken, or
+  one where it is not, is an error. A function is compiled once, so its
+  signature says which parameters are addresses; a plain parameter stays a
+  value, which keeps the ABI of what the map describes. A reference exists only
+  at an interface (a parameter), not in a loose variable, a field or an array:
+  an alias local (`r:&U8 = &x`) is refused, as inline use through the
+  reference does what is needed. A literal or any other value passed to a
+  reference is an error (there is nothing to refer to; declare where the value
+  is kept). Arrays follow the same rule: `a:U8[4]` is a copy and `a:&U8[4]` the
+  array itself. `copy` is no longer needed to pass a value (the default is one),
+  and its place is for the author to say.
+- **Four things, not one (the author, 2026-12-18; being settled).** A *value*
+  (any type), a *reference* (above: a place bound to a name, a binding mode, an
+  address underneath with every use read through it), a *pointer* (a value
+  that holds where something is and remembers what: a type of its own) and an
+  *address* (a bare unsigned integer of the machine's width, which `address_of`
+  gives today). **Decided:** `*identifier` turns a value into a pointer (taking
+  where it is; today `address_of`). **Open:** the way back from a pointer to
+  the value or place, and whether `*` is its own reverse (the type tells
+  them apart, so it can be: but the address of a pointer variable and
+  forwarding something that is already a reference are the two places it
+  fails, and a pointer is a plain `U32` until it has a type); whether
+  `*` gives a pointer or a bare address; how a pointer steps (in bytes today,
+  by element size in C); and how pointer and address convert.
 - **Held:** an array in a module level declaration with a start value and no
   `@constant()` waits on the variable design ("Variables, maps and platforms").
 
@@ -706,6 +721,12 @@ by-reference. Only arrays of integers are local for now. Tested on both traces
 (a list, a fill, a fill as a loop, signed elements, arrays of arrays, run time
 and number indexes). **Not built:** an array as a parameter or result, `copy`,
 by reference, a fill with no length, and inference.
+
+**Superseded in part (the author, 2026-12-18, later the same day):** what is
+built below passes an array by reference *by default* and `copy` opts out;
+the ruling is now the other way round (a copy by default, `&` for the array
+itself, required at the call site and in the parameter's type), and the code
+has not been changed to it yet.
 
 **Passing by reference and `copy`, for arrays (2026-12-18).** A parameter may
 be an array (`a:U8[4]`, or `a:U8[]` where only the caller knows the length),
