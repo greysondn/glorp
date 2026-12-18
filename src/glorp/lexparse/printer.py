@@ -551,6 +551,10 @@ class Printer:
         binding:int = ATOM_BINDING
 
         match node:
+            case ASTList():
+                ret = "[" + ", ".join(
+                    self._expression(element) for element in node.elements
+                ) + "]"
             case ASTNumber():
                 ret = self._number(node, node.value)
             case ASTReference():

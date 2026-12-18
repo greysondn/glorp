@@ -27,6 +27,7 @@ from glorp.lexparse.ast import (
     ASTLabel,
     ASTLabelReference,
     ASTNode,
+    ASTList,
     ASTNumber,
     ASTOperand,
     ASTReference,
@@ -40,6 +41,7 @@ from glorp.lexparse.ast import (
     Operator,
     STORE_WORD,
     expression_nodes,
+    array_parts,
     expressions_of,
     spelled_before,
     statements_in,
@@ -263,6 +265,7 @@ class Checker:
             NotImplementedError: when it needs what is not built
             ValueError: when it breaks one of the portable level's rules
         """
+        self._refuse_arrays()
         self._declare_locals()
         self._check_labels()
 
@@ -288,6 +291,38 @@ class Checker:
         ret:Checked = self._checked
 
         return ret
+
+    def _refuse_arrays(self) -> None:
+        """
+        Refuse an array, which the portable level does not lower yet.
+
+        Raises:
+            NotImplementedError: when a parameter, the result or a local is
+                                 an array or a list is written
+        """
+        found:str|None = None
+        types:list[str|None] = [parameter.type for parameter in (
+            self._function.parameters
+        )]
+        types.append(self._function.result)
+
+        for node in statements_in(self._function.body):
+            if (isinstance(node, ASTAssignment)):
+                types.append(node.type)
+
+                if (isinstance(node.value, ASTList)):
+                    found = node.target.name
+
+        for type_ in types:
+            if ((type_ is not None) and (array_parts(type_) is not None)):
+                found = type_
+
+        if (found is not None):
+            raise NotImplementedError(
+                f"{self._function.name} uses an array ({found}): arrays are " +
+                "read and printed, but not lowered by either compiler yet " +
+                "(docs/language-todo.md, \"Arrays: the meaning\")"
+            )
 
     def _declare_locals(self) -> None:
         """

@@ -580,3 +580,36 @@ def test_a_constant_in_a_struct_needs_static() -> None:
     with pytest.raises(ValueError):
         read({"m": "struct Box:\n    @static\n    duty = 1\n"})
 
+
+def test_an_array_constant_is_checked_where_it_is_worked_out() -> None:
+    """
+    Checks that array constants of both forms, a nested one, one worked out
+    of other constants and one with its length from its list are accepted,
+    even when nothing uses them.
+    """
+    for text in (
+        "@constant()\nT:U8[3] = [1, 2, 3]\n",
+        "@constant()\nT:U8[4] = 7\n",
+        "@constant()\nT:U16[2][2] = [[1, 2], [3, 4]]\n",
+        "A = 2\n@constant()\nT:U8[] = [A, A + 1]\n",
+        "@constant()\nT:U16F8[2] = [1.5, 2]\n",
+    ):
+        built(text + "def f():\n    asm.nop()\n")
+
+@pytest.mark.parametrize("text, message", [
+    ("T:U8[3] = [1, 2]\n", "no padding and no zero fill"),
+    ("T:U8[2] = [1, 256]\n", "which is no U8"),
+    ("T:U8[2][2] = [1, 2]\n", "different depth"),
+    ("T:U8[2] = [[1], [2]]\n", "different depth"),
+    ("T:U8[] = 0\n", "known in advance"),
+    ("T = [1, 2]\n", "could not be inferred, please declare it"),
+    ("T:U8[2] = [1, 2]\nU:U8 = T\n", "is an array, so it is no number"),
+    ("T:U8[2] = [1, MISSING]\n", "MISSING"),
+])
+def test_a_bad_array_constant_says_why(text:str, message:str) -> None:
+    """
+    Checks that a wrong length, depth, value, a fill with no length, an array
+    with no type and an array used as a number are each refused.
+    """
+    with pytest.raises(ValueError, match=message):
+        built(text + "def f():\n    asm.nop()\n")

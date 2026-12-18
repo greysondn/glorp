@@ -720,3 +720,43 @@ def test_a_marked_constant_that_is_not_one_is_refused(
     """
     with pytest.raises(ValueError, match=message):
         parse(source)
+
+def test_arrays_are_read_and_printed_wherever_a_type_is() -> None:
+    """
+    Checks that parameters, results, locals and constants take an array's
+    type and a list or a fill, and print as they were written.
+    """
+    text:str = (
+        "@constant()\n"
+        "TABLE:U8[3] = [1, 2, 3]\n"
+        "\n"
+        "def f(a:U8[4], n:U16) -> U8[2]:\n"
+        "    local:U8[2][2] = [[1, 2], [n, 4]]\n"
+        "    fill:U8[] = 0\n"
+        "    return [1, n + 1]\n"
+    )
+    tree:ast.AST = parse(text)
+
+    assert (lexparse.Printer().print_tree(tree) == text)
+    assert (ast.array_parts("U8[2][2]") == ("U8", (2, 2)))
+    assert (ast.array_parts("U8[]") == ("U8", (None,)))
+    assert (ast.array_parts("U8") is None)
+    assert (tree.body[0].parameters[0].type == "U8[4]")
+    assert (isinstance(tree.body[0].body[0].value, ast.ASTList))
+
+@pytest.mark.parametrize("source, message", [
+    ("def f(a:U8[2][]):\n    pass\n", "only the first length"),
+    ("def f(a:U8[0]):\n    pass\n", "at least one element"),
+    ("def f(a:u8[2]):\n    pass\n", "now written U8"),
+    ("def f(a:U8[2):\n    pass\n", "still open"),
+    ("X = []\n", "at least one element"),
+])
+def test_a_bad_array_type_or_list_is_refused(
+    source:str,
+    message:str,
+) -> None:
+    """
+    Checks the lengths and spellings an array's type may not have.
+    """
+    with pytest.raises((ValueError, SyntaxError), match=message):
+        parse(source)

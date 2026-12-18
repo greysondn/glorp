@@ -541,11 +541,11 @@ class ASTList(ASTNode):
         Make a list.
 
         Args:
-            elements: what is in it, in order: values worked out when
-                      building, or lists
+            elements: what is in it, in order: expressions, or lists
 
         Raises:
-            ValueError: when it is empty, or an element is not worked out
+            TypeError: when an element is no expression
+            ValueError: when it is empty
         """
         super().__init__()
 
@@ -553,16 +553,9 @@ class ASTList(ASTNode):
             raise ValueError("A list has at least one element")
 
         for element in elements:
-            if (isinstance(element, ASTList)):
-                continue
-
+            # What is worked out when building may name a place and add to it.
             if (not _is_worked_out(element)):
-                raise ValueError(
-                    "An element of a list is worked out of numbers and " +
-                    "constants, or is a list"
-                )
-
-            _check_constant_terms("a list", element)
+                _check_expression(element)
 
         self.elements:list[ASTNode] = list(elements)
 
@@ -1663,9 +1656,6 @@ class ASTField(ASTNode):
         _check_dims(name, type_, counts, default)
 
         for value in (length, default, offset, *counts):
-            if (isinstance(value, ASTList)):
-                continue
-
             if ((value is not None) and (not _is_worked_out(value))):
                 raise ValueError(
                     f"{name}: a length, value or offset is worked out of " +
@@ -2060,6 +2050,9 @@ def _check_expression(node:ASTNode) -> None:
 
     # A call checked its own arguments when it was made.
     match node:
+        case ASTList():
+            for element in node.elements:
+                _check_expression(element)
         case ASTReference():
             _check_plain(node)
         case ASTUnaryOperation():
@@ -2095,6 +2088,7 @@ def _check_term(node:ASTNode) -> None:
             ASTBinaryOperation,
             ASTDecimal,
             ASTFunctionCall,
+            ASTList,
             ASTNumber,
             ASTReference,
             ASTUnaryOperation,
@@ -2179,9 +2173,57 @@ def _capital(word:str) -> str:
 
     return ret
 
+ARRAY_TYPE:re.Pattern[str] = re.compile(r"([^\[\]]+)((?:\[[0-9]*\])+)")
+"""
+How an array's type is spelled: an element's type, then each length in
+brackets, outermost first, as U8[3][4], or empty for one a value gives, as U8[].
+"""
+
+def array_parts(type_:str) -> tuple[str, tuple[int|None, ...]]|None:
+    """
+    Take an array's type apart.
+
+    Args:
+        type_: a type's name
+
+    Returns:
+        the element's type and each length, outermost first (None for one
+        left empty), or None when it is no array's type
+    """
+    ret:tuple[str, tuple[int|None, ...]]|None = None
+    found:re.Match[str]|None = ARRAY_TYPE.fullmatch(type_)
+
+    if (found is not None):
+        counts:list[int|None] = [
+            int(count) if (count != "") else None
+            for count in re.findall(r"\[([0-9]*)\]", found.group(2))
+        ]
+        ret = (found.group(1), tuple(counts))
+
+    return ret
+
+def _check_array_lengths(type_:str, counts:tuple[int|None, ...]) -> None:
+    """
+    Refuse the lengths of an array's type that cannot be.
+
+    Args:
+        type_: the type, for the message
+        counts: each length, outermost first
+
+    Raises:
+        ValueError: when one is below one, or one is left empty but the first
+    """
+    if (any(count is None for count in counts[1:])):
+        raise ValueError(
+            f"{type_!r}: only the first length may be left out"
+        )
+
+    if (any((count is not None) and (count < 1) for count in counts)):
+        raise ValueError(f"{type_!r}: an array has at least one element")
+
 def _check_type(name:str) -> None:
     """
-    Refuse what is not one of the portable types.
+    Refuse what is not one of the portable types, or an array of one.
 
     Args:
         name: the type's name
@@ -2189,6 +2231,12 @@ def _check_type(name:str) -> None:
     Raises:
         ValueError: when it is not one
     """
+    parts:tuple[str, tuple[int|None, ...]]|None = array_parts(name)
+
+    if (parts is not None):
+        _check_array_lengths(name, parts[1])
+        name = parts[0]
+
     if (name not in INTEGER_TYPES):
         raise ValueError(
             f"{name!r} is no type. They are {', '.join(INTEGER_TYPES)}"
@@ -2459,6 +2507,8 @@ def _is_worked_out(node:ASTNode) -> bool:
     ret:bool = isinstance(node, (ASTNumber, ASTDecimal, ASTReference))
 
     match node:
+        case ASTList():
+            ret = all(_is_worked_out(element) for element in node.elements)
         case ASTUnaryOperation() if (node.operator in WORKED_OUT_UNARY):
             ret = _is_worked_out(node.operand)
         case ASTBinaryOperation() if (node.operator in ARITHMETIC):
@@ -2528,6 +2578,11 @@ def is_constant_type(type_:str) -> bool:
     Returns:
         True when it is one of the constant types or a fixed-point type
     """
+    parts:tuple[str, tuple[int|None, ...]]|None = array_parts(type_)
+
+    if (parts is not None):
+        type_ = parts[0]
+
     ret:bool = (
         (type_ in CONSTANT_TYPES) or (fixed_parts(type_) is not None)
     )
@@ -2546,6 +2601,9 @@ def _check_constant_terms(name:str, node:ASTNode) -> None:
         ValueError: when there is one
     """
     match node:
+        case ASTList():
+            for element in node.elements:
+                _check_constant_terms(name, element)
         case ASTReference():
             if (
                 (isinstance(node, ASTLabelReference)) or

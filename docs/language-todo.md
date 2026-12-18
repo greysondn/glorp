@@ -605,6 +605,25 @@ constant, a local) is not read yet. **Not built:** the subscript in an operand
 and its index error, `copy`, arrays as parameters, arrays in portable code,
 inference, and the map's `type:`.
 
+**Built so far (2026-12-18, step 1, part two): arrays wherever a type is
+written.** A type may now be followed by lengths in a parameter, a result, a
+local and a constant (`U8[4]`, `U8[2][2]`, `U8[]`). It is kept as the
+text it was written as, and `array_parts("U8[2][2]")` takes it apart (lengths
+here are numbers; a struct field's may name a constant). A list is an
+expression: `[1, n + 1]`, nested for more dimensions, and a fill is the plain
+value (`fill:U8[] = 0`). A constant may be an array (`@constant()` then
+`TABLE:U8[3] = [1, 2, 3]`), checked when constants are worked out, used or not:
+its length against its list, the depth, each element against the element's
+type, a fill with its length known, and a list with no declared type is
+refused with "could not be inferred, please declare it". Naming an array
+constant as a number is an error that says to write which element. **The
+portable level refuses an array** (parameter, result, local or list) with
+"not lowered by either compiler yet", so nothing is silently wrong. Still
+not built: the subscript (in an expression, as a target and in an operand,
+with its index error), `copy`, passing by reference (arrays and, as ruled,
+scalar variables), lowering in both compilers, inference, the map's `type:`,
+and elements that are text.
+
 **Order of building.** 1: the type, the literal and the subscript in the
 language (lexer, tree, parser, printer), array fields in structs (layout,
 offsets, `Name.field`), and a subscript with a constant index in a machine

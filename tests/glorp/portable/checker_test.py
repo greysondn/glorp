@@ -131,3 +131,16 @@ def test_local_covers_the_map_for_all_of_the_body() -> None:
     assert "may not have a value yet" in refused(
         ["c:U8 = seen_u8", "seen_u8:U8 = 1", "return a"],
     )
+
+@pytest.mark.parametrize("lines", [
+    ["a:U8[2] = [1, 2]", "return 1"],
+    ["a = [1, 2]", "return 1"],
+])
+def test_an_array_in_portable_code_is_refused_for_now(
+    lines:list[str],
+) -> None:
+    """
+    Checks that arrays are read but refused, with the reason, until the
+    compilers lower them.
+    """
+    assert ("not lowered by either compiler yet" in refused(lines))

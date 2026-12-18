@@ -322,9 +322,13 @@ class Parser:
 
         return ret
 
-    def _read_list(self) -> ASTList:
+    def _read_list(self, worked_out:bool=True) -> ASTList:
         """
         Read an array written out, as [1, 2, 3] or [[1, 2], [3, 4]].
+
+        Args:
+            worked_out: whether each element is arithmetic worked out when
+                        building (a constant's), and not any expression
 
         Returns:
             the list
@@ -339,9 +343,11 @@ class Parser:
         # A comma may trail, as in Python.
         while (self.current_token.type != TokenType.RBRACKET):
             if (self.current_token.type == TokenType.LBRACKET):
-                elements.append(self._read_list())
-            else:
+                elements.append(self._read_list(worked_out))
+            elif (worked_out):
                 elements.append(self._read_worked_out())
+            else:
+                elements.append(self._read_expression())
 
             if (self.current_token.type != TokenType.RBRACKET):
                 self._expect(TokenType.COMMA)
@@ -351,12 +357,17 @@ class Parser:
 
         return ret
 
-    def _take_type(self) -> str:
+    def _take_type(self, arrays:bool=True) -> str:
         """
-        Eat a type's name, and give it.
+        Eat a type's name, and give it, with the lengths of an array after it
+        as [3][4], or [] for one a value gives.
+
+        Args:
+            arrays: whether lengths may follow (a struct's field reads its
+                    own)
 
         Returns:
-            the name
+            the name, as written
 
         Raises:
             ValueError: when it is a name that types had before they took a
@@ -367,6 +378,16 @@ class Parser:
 
         if (found is not None):
             raise ValueError(f"{ret} is no type, now written {found}")
+
+        while ((arrays) and (self.current_token.type == TokenType.LBRACKET)):
+            self._advance()
+            count:str = ""
+
+            if (self.current_token.type == TokenType.NUMBER):
+                count = str(self._read_number().value)
+
+            self._expect(TokenType.RBRACKET)
+            ret += f"[{count}]"
 
         return ret
 
@@ -531,12 +552,12 @@ class Parser:
             # A label means nothing in a constant, so a string is text.
             self._expect(TokenType.ASSIGN)
             self._strings_are_text = True
-            constant:ASTConstant = ASTConstant(
-                name,
-                self._read_worked_out(),
-                type_,
-                marked,
+            value:ASTNode = (
+                self._read_list()
+                if (self.current_token.type == TokenType.LBRACKET)
+                else self._read_worked_out()
             )
+            constant:ASTConstant = ASTConstant(name, value, type_, marked)
             self._strings_are_text = False
 
             if (self.current_token.type == TokenType.NEWLINE):
@@ -753,7 +774,7 @@ class Parser:
 
         name:str = self._take(TokenType.IDENTIFIER).value
         self._expect(TokenType.COLON)
-        type_:str = self._take_type()
+        type_:str = self._take_type(False)
         length:ASTNode|None = None
         default:ASTNode|None = None
 
@@ -1557,6 +1578,8 @@ class Parser:
                 ret = self._read_number()
             case TokenType.TRUE | TokenType.FALSE:
                 ret = self._read_truth()
+            case TokenType.LBRACKET:
+                ret = self._read_list(False)
             case TokenType.LPAREN:
                 self._advance()
                 ret = self._read_expression()

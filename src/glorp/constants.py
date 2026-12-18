@@ -10,6 +10,7 @@ how far past it. See docs/intermediate-language.md, "Constants, types and
 choices made when building".
 """
 
+import math
 import operator
 from fractions import Fraction
 from collections.abc import (
@@ -32,6 +33,7 @@ from glorp.lexparse.ast import (
     ASTFunctionCall,
     ASTIf,
     ASTInstruction,
+    ASTList,
     ASTNode,
     ASTNumber,
     ASTOperand,
@@ -42,6 +44,7 @@ from glorp.lexparse.ast import (
     ASTWhile,
     BOOL_TYPE,
     TEXT_FORMATS,
+    array_parts,
     fixed_parts,
     Operator,
     Part,
@@ -269,6 +272,7 @@ class _Known:
         self._defined:dict[str, ASTConstant] = {}
         self._derived:set[str] = set()
         self._values:dict[str, ASTNumber|ASTText] = {}
+        self._tables:dict[str, tuple[tuple[int, ...], tuple[int, ...]]] = {}
         self._exact:dict[str, Fraction] = {}
         self._working_out:bool = False
         self._places:Mapping[str, Mapping[str, tuple[int, ...]]] = places
@@ -478,7 +482,11 @@ class _Known:
 
         while (len(ready) > 0):
             name:str = ready.pop()
-            self._values[name] = self._work_out(name)
+
+            if (self._is_table(name)):
+                self._tables[name] = self._work_out_table(name)
+            else:
+                self._values[name] = self._work_out(name)
 
             for waiting in needed_by.get(name, []):
                 waiting_on[waiting].discard(name)
@@ -486,7 +494,9 @@ class _Known:
                 if (len(waiting_on[waiting]) == 0):
                     ready.append(waiting)
 
-        stuck:list[str] = sorted(set(self._defined) - set(self._values))
+        stuck:list[str] = sorted(
+            set(self._defined) - set(self._values) - set(self._tables)
+        )
 
         if (len(stuck) > 0):
             raise ValueError(
@@ -508,32 +518,188 @@ class _Known:
             ValueError: when it does not fit its type
         """
         constant:ASTConstant = self._defined[name]
+        ret:ASTNumber|ASTText = self._scalar(
+            name,
+            constant.value,
+            constant.type,
+        )
 
+        return ret
+
+    def _scalar(
+        self,
+        name:str,
+        value:ASTNode,
+        type_:str|None,
+    ) -> ASTNumber|ASTText:
+        """
+        Work out one value of a type, whose names are all worked out.
+
+        Args:
+            name: what has it, for an error
+            value: what it is worked out of
+            type_: the type it says, or None
+
+        Returns:
+            its number or text, with its type
+
+        Raises:
+            ValueError: when it does not fit its type
+        """
         # Other constants are their exact values here, not their bits.
         self._working_out = True
-        worked:ASTNode = self._arithmetic(constant.value)
+        worked:ASTNode = self._arithmetic(value)
         self._working_out = False
         ret:ASTNumber|ASTText|None = None
         fixed:tuple[str, int]|None = None
 
-        if (constant.type is not None):
-            fixed = fixed_parts(constant.type)
+        if (type_ is not None):
+            fixed = fixed_parts(type_)
 
         # Every name in it is a constant, so it is a number or text.
         if (isinstance(worked, ASTText)):
-            ret = _text_of(name, worked.text, constant.type)
+            ret = _text_of(name, worked.text, type_)
         elif (fixed is not None):
             self._exact[name] = Fraction(worked.value)
-            ret = _fixed_of(name, worked.value, constant.type, fixed)
+            ret = _fixed_of(name, worked.value, type_, fixed)
         elif (isinstance(worked, ASTDecimal)):
             raise ValueError(
                 f"{name} is {worked.value}, which has a fraction: give it " +
                 "a fixed-point type, as U16F8"
             )
         else:
-            ret = _number_of(name, worked.value, constant.type)
+            ret = _number_of(name, worked.value, type_)
 
         return ret
+
+    def _is_table(self, name:str) -> bool:
+        """
+        Say whether a constant is an array.
+
+        Args:
+            name: its full name
+
+        Returns:
+            True when its type is an array's or its value is a list
+        """
+        constant:ASTConstant = self._defined[name]
+        ret:bool = (
+            (isinstance(constant.value, ASTList)) or
+            ((constant.type is not None) and
+             (array_parts(constant.type) is not None))
+        )
+
+        return ret
+
+    def _work_out_table(
+        self,
+        name:str,
+    ) -> tuple[tuple[int, ...], tuple[int, ...]]:
+        """
+        Work out an array constant, whose names are all worked out.
+
+        Args:
+            name: its full name
+
+        Returns:
+            how many elements in each dimension, outermost first, and every
+            element's number, the last dimension running fastest
+
+        Raises:
+            ValueError: when it has no type, a length is wrong, a list is at
+                        the wrong depth, a fill has no length, or an element
+                        does not fit its type or is text
+        """
+        constant:ASTConstant = self._defined[name]
+        parts:tuple[str, tuple[int|None, ...]]|None = None
+
+        if (constant.type is not None):
+            parts = array_parts(constant.type)
+
+        if (parts is None):
+            raise ValueError(
+                f"{name} is a list or an array, and the type of its elements " +
+                "could not be inferred, please declare it, as " +
+                f"{name}:U8[n] = ..."
+            )
+
+        element:str = parts[0]
+        counts:list[int|None] = list(parts[1])
+        values:list[int] = []
+
+        if (isinstance(constant.value, ASTList)):
+            self._flatten(name, constant.value, counts, 0, element, values)
+        elif (counts[0] is None):
+            raise ValueError(
+                f"{name} is a fill with no length: it has to be known in advance"
+            )
+        else:
+            number:ASTNumber|ASTText = self._scalar(
+                name, constant.value, element,
+            )
+
+            if (isinstance(number, ASTText)):
+                raise ValueError(f"{name} is text, which is no array's fill")
+
+            values = [number.value] * math.prod(count or 0 for count in counts)
+
+        shape:tuple[int, ...] = tuple(count or 0 for count in counts)
+
+        return (shape, tuple(values))
+
+    def _flatten(
+        self,
+        name:str,
+        node:ASTList,
+        counts:list[int|None],
+        depth:int,
+        element:str,
+        into:list[int],
+    ) -> None:
+        """
+        Check a list against the lengths of its type, and add its numbers.
+
+        Args:
+            name: the constant, for an error
+            node: the list
+            counts: each length; a first that is None is set to the list's
+            depth: which dimension this list is
+            element: the element's type
+            into: the numbers so far
+
+        Raises:
+            ValueError: as `_work_out_table` says
+        """
+        wanted:int|None = counts[depth]
+
+        if (wanted is None):
+            counts[depth] = len(node.elements)
+        elif (wanted != len(node.elements)):
+            raise ValueError(
+                f"{name} has {len(node.elements)} elements written and a " +
+                f"length of {wanted}: there is no padding and no zero fill"
+            )
+
+        inner:bool = (depth + 1 < len(counts))
+
+        for place, item in enumerate(node.elements):
+            if (inner != isinstance(item, ASTList)):
+                raise ValueError(
+                    f"{name} is {len(counts)} dimensions, and a list is " +
+                    "written to a different depth"
+                )
+
+            if (isinstance(item, ASTList)):
+                self._flatten(name, item, counts, depth + 1, element, into)
+            else:
+                number:ASTNumber|ASTText = self._scalar(
+                    f"{name}[{place}]", item, element,
+                )
+
+                if (isinstance(number, ASTText)):
+                    raise ValueError(f"{name} holds text, which is no element")
+
+                into.append(number.value)
 
     def unused(self) -> list[str]:
         """
@@ -748,9 +914,16 @@ class _Known:
                 "is a number with no parts: work it out with & and >>"
             )
 
+        self._used.add(node.name)
+
+        if (node.name in self._tables):
+            raise ValueError(
+                f"{node.name} is an array, so it is no number: write which " +
+                f"element, as {node.name}[0]"
+            )
+
         found:ASTNumber|ASTText = self._values[node.name]
         ret:ASTNumber|ASTText|None = None
-        self._used.add(node.name)
 
         if ((self._working_out) and (node.name in self._exact)):
             ret = ASTDecimal(self._exact[node.name] + node.addend)
@@ -1198,6 +1371,9 @@ def _names_in(node:ASTNode) -> list[str]:
     ret:list[str] = []
 
     match node:
+        case ASTList():
+            for element in node.elements:
+                ret.extend(_names_in(element))
         case ASTReference():
             ret.append(node.name)
         case ASTUnaryOperation():
