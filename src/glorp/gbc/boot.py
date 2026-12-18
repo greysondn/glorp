@@ -217,7 +217,7 @@ def boot_function(entry:str) -> ASTFunctionDef:
         ("call", sprites.CLEAR_NAME),
         ("lda", "imm", NMI_ON),
         ("sta", "long", NMITIMEN),
-        ("jmp", "ref", entry),
+        ("jml", "ref_long", entry),
     ]
     ret:ASTFunctionDef = emit.routine(BOOT_NAME, lines)
 

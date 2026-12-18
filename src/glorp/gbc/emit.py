@@ -212,6 +212,21 @@ def reference(name:str) -> ASTOperand:
     return ret
 
 
+def far_reference(name:str) -> ASTOperand:
+    """
+    Name a place in any bank by what the map or a module calls it.
+
+    Args:
+        name: the name
+
+    Returns:
+        the operand
+    """
+    ret:ASTOperand = ASTOperand("long", [ASTReference(name)])
+
+    return ret
+
+
 def long(number:int) -> ASTOperand:
     """
     Name a place on the whole bus by its address and bank, which is how a
@@ -294,7 +309,8 @@ def _line(line:Step) -> ASTNode:
     Args:
         line: ("call", name), ("label", name), (mnemonic,), (mnemonic, "a"),
               (mnemonic, kind, number) with the kind imm, abs, abs_x,
-              abs_y, long, dir, ind (the byte a direct page word points to),
+              abs_y, long, ref_long (a name in any bank), dir, ind (the byte a
+              direct page word points to),
               ind_y (that, plus Y), or
               (mnemonic, "br", label)
 
@@ -306,6 +322,7 @@ def _line(line:Step) -> ASTNode:
         "imm": immediate,
         "imm16": immediate_word,
         "ref": reference,
+        "ref_long": far_reference,
         "abs": absolute,
         "abs_x": absolute_x,
         "abs_y": absolute_y,
