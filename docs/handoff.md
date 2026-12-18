@@ -29,6 +29,12 @@ How sure each statement is:
    M7a and M7b, done; M7c for the SM83). M6c is done: glorp builds
    snesai's loader stub and sound drivers from the intermediate form, to
    asar's bytes (`examples/snesai`, `tests/glorp/examples/snesai_test.py`).
+   **The author's priority (2026-12-18): the Game Boy as a platform glorp
+   reads, properly in the AST, comes before the Game Boy to SNES
+   translation.** The five gaps are under "The Game Boy as a read platform:
+   what is missing" in M7. The switch of the machine's routines to long
+   calls (`jsl`/`rtl`, so a program may span banks) was agreed and is not
+   started.
 3. **The decisions that blocked M6 and M7 are made.** What is left for the
    author is under "For the author".
 
@@ -456,6 +462,44 @@ so the made-up program is the test)
 Code that no recording reached must trap loudly. Neither driver reads
 channel status back, both mixers are approximations, and each has been
 proved on one game.
+
+### The Game Boy as a read platform: what is missing
+
+Found 2026-12-18 by decoding a made-up cartridge (a valid header, two
+functions) with the project's `platform: gb`. What works: `Platform` reads
+the header, the entry points and vectors, the bank layout and the boards;
+the SM83 `Reader` decodes every opcode into the AST, with flow, effects and
+cycles; `Decoder` and `Printer` give glorp assembly (`asm.ld(reg.a,
+imm8(0xe4))`, `asm.call(absolute(0x170))`, labels for jump targets). Five
+gaps, in the order they were found:
+
+1. **`glorp decode` cannot read a source image.** It looks the function up
+   among the functions of the images the project builds, so for a Game Boy
+   (or NES) image it says "'start' is the name of 0 functions". The way in
+   is `Analysis(...).project.source_functions[image]` and `Decoder`, as the
+   tests do. The command should take a source function too.
+2. **`glorp identify` does not try the Game Boy.** It loops over
+   `PLATFORMS`, which has no `gb` or `nes` (those are in `MACHINES`), and
+   reports any file as loading into the sound chip's memory ("loads at apu
+   0x0 to 0x8000"). It should try the machines, and a file no platform
+   claims should not be given to the sound chip.
+3. **Calls print as numbers.** A `call` to a function the project names
+   printed as `absolute(0x170)`. The command passes the decoder a table of
+   names by address, which my check did not, so it may already print the
+   name. Not checked either way; if it does not, a call into a switched bank
+   is the case to look at, since its name depends on the bank.
+4. **Nothing finds functions.** Each function and its length must be named
+   in the map. The platform lists the entry point and the interrupt vectors
+   (`Platform.entries`), but nothing follows jumps and calls from them to
+   propose the rest, which a cartridge of thousands of functions needs.
+5. **Code is not told from data, and a call into a switched bank has no
+   target.** Tables inside code (jump tables, data after a `call`) are only
+   known by the author's annotations, and `call 0x4000..0x7FFF` goes to
+   whichever bank is switched in at run time, which static reading cannot
+   say. The translator's `dispatch` is a run-time answer (by the ROM bank
+   register); the read side needs a static one, from the bank register's
+   value at the call where it is known and a recorded unknown where it is
+   not.
 
 ### Not in M7
 
