@@ -332,6 +332,8 @@ functions:
   (`REGISTERS`, `VALUES`, indices in `STATE`) and keeps the value for
   `gb_read_<name>`, which sets the bits the hardware reads as 1.
   `gb_irq` is the pump that sends the ring to the sound chip's ports.
+  `glorp.gbc.upload` sends the driver at boot from a table of blocks (7-byte
+  rows, a size-0 row, then the entry).
 - `glorp.gbc.runtime` collects every routine the Game Boy's machine needs
   (`all_functions(entry, board, base)`) and lays them out end to end in one
   bank (`place`), each with the facts it is entered with (`entry_facts`).

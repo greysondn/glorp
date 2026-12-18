@@ -33,6 +33,7 @@ from glorp.gbc import (
     pad,
     picture,
     sprites,
+    upload,
     vram,
 )
 from glorp.lexparse.ast import ASTFunctionDef
@@ -173,16 +174,23 @@ sprites' tiles come before the tiles, which clears the marks they both go by.
 """
 
 
-def boot_function(entry:str) -> ASTFunctionDef:
+def boot_function(entry:str, driver:bool=False) -> ASTFunctionDef:
     """
     Make the routine the reset goes to.
 
     Args:
         entry: the name of where the program starts
+        driver: whether there is a sound driver to send to the chip, which
+                is after the state is clear and before the picture's setup
 
     Returns:
         the function, for the 65816 in emulation mode, which does not return
     """
+    driver_lines:list[emit.Step] = []
+
+    if (driver):
+        driver_lines.append(("call", upload.NAME))
+
     lines:list[emit.Step] = [
         ("sei",),
         ("clc",),
@@ -217,6 +225,7 @@ def boot_function(entry:str) -> ASTFunctionDef:
         ("inx",),
         ("bne", "br", "clear"),
         *_state(),
+        *driver_lines,
         ("call", border.SETUP_NAME),
         ("call", sprites.CLEAR_NAME),
         ("lda", "imm", NMI_ON),

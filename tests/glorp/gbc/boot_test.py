@@ -177,6 +177,45 @@ def test_the_boot_leaves_the_machine_as_the_routines_expect() -> None:
     assert (order[0] == boot.INIDISP)
     assert (registers[boot.INIDISP] == boot.BLANKED)
 
+def test_a_sound_driver_is_sent_after_the_state_is_clear() -> None:
+    """
+    With a driver the upload is called, after the memory is cleared (the
+    pump's counter it sets must survive) and before the picture's setup.
+    """
+    called:list[str] = []
+    code, where = build(
+        boot.boot_function("entry", True),
+        [
+            glorp.gbc.upload.NAME,
+            border.SETUP_NAME,
+            sprites.CLEAR_NAME,
+            "entry",
+        ],
+    )
+    running:Any = stubbed(code, where, called)
+    running.poke(WORK, bytes(random_bytes(0x1000)))
+
+    def sending(machine:Any) -> None:
+        """
+        Be the upload: note that the memory is clear and set the counter.
+
+        Args:
+            machine: the trace
+        """
+        called.append(glorp.gbc.upload.NAME)
+        assert (machine.peek(WORK + 0x0800, 1) == 0)
+        assert (machine.peek(WORK + 0x0F00, 1) == 0)
+        machine.back(False)
+
+    running.natives[running.bus(where[glorp.gbc.upload.NAME])] = sending
+
+    with pytest.raises(trace.Stopped):
+        running.run(0)
+
+    assert (called == [
+        glorp.gbc.upload.NAME, border.SETUP_NAME, sprites.CLEAR_NAME, "entry",
+    ])
+
 
 def random_bytes(count:int) -> list[int]:
     """

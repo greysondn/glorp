@@ -310,23 +310,6 @@ def all_functions() -> list[ASTFunctionDef]:
     return ret
 
 
-def initial() -> list[emit.Step]:
-    """
-    Say how the pump starts: the counter is what the chip's port 0 shows,
-    so that the chip counts as having answered. It is for after the driver
-    is uploaded, which leaves the chip's last answer there.
-
-    Returns:
-        the lines, which spoil A
-    """
-    ret:list[emit.Step] = [
-        ("lda", "long", APUIO0),
-        ("sta", "abs", COUNTER),
-    ]
-
-    return ret
-
-
 def irq_function() -> ASTFunctionDef:
     """
     Make the routine the IRQ goes to: it sends one entry of the ring if the

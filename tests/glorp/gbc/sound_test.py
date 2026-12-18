@@ -447,16 +447,3 @@ def test_every_write_arrives_in_order_through_the_ring() -> None:
         interrupt.chip.running.peek(sound.NMITIMEN, 1) == sound.NMI_AND_PAD
     )
     assert (interrupt.chip.running.peek(WORK + sound.LOST, 1) == 0)
-
-
-def test_the_pump_starts_from_what_the_chip_shows() -> None:
-    """
-    The counter is set to port 0's value, so a chip that shows 0x5C counts as
-    having answered.
-    """
-    chip:Chip = Chip()
-    lines:list[Any] = sound.initial()
-
-    assert ([line[0] for line in lines] == ["lda", "sta"])
-    assert (lines[0][2] == sound.APUIO0)
-    assert (lines[1][2] == sound.COUNTER)

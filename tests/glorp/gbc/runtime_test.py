@@ -131,3 +131,19 @@ def test_the_boot_and_the_vertical_blank_are_entered_as_they_are() -> None:
     assert (runtime.entry_facts("gb_boot") == {"e": 1})
     assert (runtime.entry_facts("gb_nmi") == {"e": 0})
     assert (runtime.entry_facts("gb_read_hl") == {"m": 1, "x": 1})
+
+
+def test_a_driver_adds_the_upload_and_the_boot_calls_it() -> None:
+    """
+    Given a table of blocks the upload is made once and everything still
+    lays out; without one it is not made.
+    """
+    with_driver:list[Any] = runtime.all_functions(
+        "entry", "none", 0xC0, 0xC10000,
+    )
+    names:list[str] = [function.name for function in with_driver]
+    layout, _ = runtime.place(with_driver, START, {"entry": ENTRY})
+
+    assert (names.count("gb_spc_upload") == 1)
+    assert (len(layout.build()) == len(with_driver))
+    assert ("gb_spc_upload" not in [function.name for function in made()])

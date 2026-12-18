@@ -23,6 +23,7 @@ from glorp.gbc import (
     pointer,
     sound,
     sprites,
+    upload,
     vram,
 )
 from glorp.lexparse.ast import ASTFunctionDef
@@ -60,6 +61,7 @@ def all_functions(
     entry:str,
     board:str,
     base:int,
+    blocks:int|None=None,
 ) -> list[ASTFunctionDef]:
     """
     Make every routine of the machine, once each.
@@ -69,12 +71,14 @@ def all_functions(
         board: the cartridge's board, as `cartridge.write_rom_function`
                takes it
         base: the SNES bank the ROM file starts at
+        blocks: where the sound driver's table of blocks is, or None for
+                no driver
 
     Returns:
         the functions
     """
     ret:list[ASTFunctionDef] = [
-        boot.boot_function(entry),
+        boot.boot_function(entry, blocks is not None),
         boot.nmi_function(),
         border.setup_function(),
         border.build_function(),
@@ -97,6 +101,9 @@ def all_functions(
         *sound.all_functions()[2:],
         *pointer.all_functions(registers()),
     ]
+
+    if (blocks is not None):
+        ret.append(upload.function(blocks))
 
     return ret
 

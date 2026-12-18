@@ -24,6 +24,7 @@ from . import (
     sound,
     sprites,
     to_snes,
+    upload,
     vram,
 )
 
@@ -46,5 +47,6 @@ __all__ = [
     "sound",
     "sprites",
     "to_snes",
+    "upload",
     "vram",
 ]
