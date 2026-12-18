@@ -57,6 +57,12 @@ from glorp.lexparse.ast import (
     TEXT_FORMATS,
 )
 
+BYTE_MAX:int = 0xFF
+"""
+The largest number a byte holds, which a constant made one more must stay
+within.
+"""
+
 BYTES_FORMAT:str = "bytes"
 """
 The format that is a byte for each value.
@@ -953,24 +959,96 @@ def _compared(body:list[ASTNode], instruction_set:Reader) -> list[ASTNode]:
 
     if (any(isinstance(node, ASTCompareBranch) for node in body)):
         ret = []
+        taken:set[str] = {
+            node.name for node in body if (isinstance(node, ASTLabel))
+        }
 
-        for node in body:
+        for number, node in enumerate(body):
             if (isinstance(node, ASTCompareBranch)):
-                compare:ASTInstruction = instruction_set.compare(
-                    node.register,
-                    copy.deepcopy(node.operand),
-                )
-                compare.annotations.update(node.annotations)
-                ret.append(compare)
-                ret.append(ASTBranch(
-                    branches.flag_of(
-                        node.operator,
-                        instruction_set.COMPARE_BORROWS,
-                    ),
-                    node.target,
+                ret.extend(_compare_and_branches(
+                    node,
+                    instruction_set,
+                    f"compare_skip_{number}",
+                    taken,
                 ))
             else:
                 ret.append(node)
+
+    return ret
+
+
+def _compare_and_branches(
+    node:ASTCompareBranch,
+    instruction_set:Reader,
+    skip:str,
+    taken:set[str],
+) -> list[ASTNode]:
+    """
+    Write one compare and branch as its compare and the branches after it.
+
+    The processor has branches for the four relations a compare decides.
+    For the other two there is no swapping of the sides, as the compare has
+    the register on the left only. A constant is made one more, so that
+    `reg.a > 5` is `reg.a >= 6` and `reg.a <= 5` is `reg.a < 6`, one branch.
+    Anything else is the compare with two branches: `>` is not equal and
+    larger or equal, `<=` is smaller or equal.
+
+    Args:
+        node: the compare and branch
+        instruction_set: the processor
+        skip: the start of the name of the label made, if one is
+        taken: the labels there are
+
+    Returns:
+        the compare, then its branches, and a label where one jumps over
+        another
+    """
+    operator:str = node.operator
+    operand:ASTNode = copy.deepcopy(node.operand)
+    borrows:bool = instruction_set.COMPARE_BORROWS
+    wanted:list[str] = []
+    steps:list[str] = []
+
+    if (operator in (">", "<=")):
+        written:list[ASTNode] = operand.values
+
+        # One more fits whichever width the register is, so nothing is lost.
+        if (
+            (len(written) == 1) and
+            (isinstance(written[0], ASTNumber)) and
+            (0 <= written[0].value < BYTE_MAX)
+        ):
+            written[0] = ASTNumber(written[0].value + 1)
+            operator = ">=" if (operator == ">") else "<"
+
+    if (operator == ">"):
+        while (skip in taken):
+            skip += "_"
+
+        steps = [
+            branches.flag_of("==", borrows),
+            branches.flag_of(">=", borrows),
+        ]
+        wanted = [skip, node.target.name]
+    elif (operator == "<="):
+        steps = [
+            branches.flag_of("<", borrows),
+            branches.flag_of("==", borrows),
+        ]
+        wanted = [node.target.name, node.target.name]
+    else:
+        steps = [branches.flag_of(operator, borrows)]
+        wanted = [node.target.name]
+
+    compare:ASTInstruction = instruction_set.compare(node.register, operand)
+    compare.annotations.update(node.annotations)
+    ret:list[ASTNode] = [compare]
+
+    for flag, label in zip(steps, wanted):
+        ret.append(ASTBranch(flag, ASTLabelReference(label)))
+
+    if (operator == ">"):
+        ret.append(ASTLabel(skip))
 
     return ret
 

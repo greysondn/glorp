@@ -339,3 +339,59 @@ def test_a_compare_and_branch_that_cannot_reach_is_long_too() -> None:
 
     assert (code[:4] == bytes.fromhex("c905" + "9003"))
     assert (code[4] == 0x82)
+
+
+@pytest.mark.parametrize("compare, expected", [
+    # A constant is made one more, so one branch: a > 5 is a >= 6.
+    ("reg.a > imm8(5)", "c906b0fc"),
+    ("reg.a <= imm8(5)", "c90690fc"),
+    # Anything else is the compare with two branches.
+    ("reg.a > absolute(0x1234)", "cd3412f002b0f9"),
+    ("reg.a <= absolute(0x1234)", "cd341290fbf0f9"),
+    ("reg.a > imm8(255)", "c9fff002b0fa"),
+])
+def test_greater_and_not_greater_are_made_of_the_branches_there_are(
+    compare:str,
+    expected:str,
+) -> None:
+    """
+    Checks that `>` and `<=` are written as they read, and laid out as one
+    branch with a constant one more or else as two branches.
+    """
+    text:str = (
+        "def f():\n    asm.sep(imm8(0x30))\n    label top\n" +
+        f"    if {compare}:\n        goto top\n"
+    )
+    code:bytes = goto_test.laid(
+        goto_test.parsed(text, "w65816"),
+        goto_test.snes_isa(),
+        goto_test.SNES_START,
+    )
+
+    assert (code[2:] == bytes.fromhex(expected)), code.hex()
+
+
+def test_greater_is_the_other_way_round_where_the_carry_borrows() -> None:
+    """
+    Checks the Game Boy's: its carry says smaller, so `<=` is a jr on the
+    carry and the zero.
+    """
+    text:str = (
+        "def f():\n    label top\n    if reg.a <= imm8(255):\n" +
+        "        goto top\n"
+    )
+    function:Any = goto_test.parsed(text, "sm83")
+    reader:Any = glorp.isa.sm83.Reader()
+    body:list[Any] = glorp.layout.expand_gotos(
+        function.body,
+        reader,
+        reader.initial_state(),
+        "f",
+    )
+    names:list[str] = [
+        node.mnemonic for node in body if (hasattr(node, "mnemonic"))
+    ]
+
+    assert (names == ["cp", "jr", "jr"])
+    assert (body[2].operands[0].kind == "if_c")
+    assert (body[3].operands[0].kind == "if_z")

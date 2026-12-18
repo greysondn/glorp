@@ -963,8 +963,9 @@ followed the same day: see "Conditionals: compare and long" below.
 branch.* `ASTCompareBranch(register, operator, operand, target)` is written
 `if reg.a >= imm8(5): goto top` and is two instructions: the processor's
 compare, then the branch on what it set. The relations are the four a
-compare decides alone, and **unsigned**: `==`, `!=`, `<`, `>=` (`>` and `<=`
-need two branches and are not written). The 65816 and 6502 compare a, x or y
+compare decides alone, and **unsigned**: `==`, `!=`, `<`, `>=`; `>` and `<=`
+are written too and made of those, with nothing for the programmer to do (next
+paragraph but one). The 65816 and 6502 compare a, x or y
 (`cmp`, `cpx`, `cpy`), the SPC700 `cmp` of a, x or y with an operand, the Game
 Boy `cp` of a; on the Game Boy the carry after a compare says *smaller*, so
 `<` is `jr c` there (`COMPARE_BORROWS`). MIPS I has no compare of this kind
@@ -978,10 +979,20 @@ give both back exactly. *Long branches.* A branch that does not reach is made
 as its opposite stepping over a long jump (`beq +3` then `brl`), the way a
 `goto` is made long, so layout settles both together; the lifting does not
 rejoin that form, so a decoded long branch stays two instructions. MIPS I
-has none (`LONG_BRANCHES` is false). **Not done:** a compare that is not
+has none (`LONG_BRANCHES` is false). *`>` and `<=`.* A compare has the register on
+its left only, so swapping the sides (`a > x` as `x < a`) is not possible: the
+other side is an operand, a constant or a place in memory, and would have to be
+loaded into a register first, clobbering one. What is done instead: with a
+constant one more, `reg.a > 5` is `reg.a >= 6` and `reg.a <= 5` is `reg.a < 6`
+(one branch, when the constant is under 0xFF, so one more fits whichever
+width); otherwise `>` is the compare, `beq` over a `bcs` to the label, and `<=`
+is the compare, then the branch on smaller and the branch on equal, each to the
+label. The decoder does not rejoin these into `>` or `<=` (it lifts the single
+branch it sees). **Not done:** a compare that is not
 directly before its branch (with other instructions between, which means
 knowing each one's flag effects and that it does not move the register or the
-operand); signed relations; loops, which come after this (inferring them and
+operand); signed relations (a signed `>` is a different compare of the overflow and
+negative flags); loops, which come after this (inferring them and
 defining the basic ones).
 
 **Proposed, not agreed: the smallest first step of conditionals.** A

@@ -1339,8 +1339,8 @@ class ASTCompareBranch(ASTNode):
     branch that reads what the compare set. `if reg.a >= imm8(5): goto top`.
 
     It is at the machine level. The relations are unsigned, which is what the
-    carry says after a compare: ==, !=, < and >=. Layout gives the compare
-    and the branch; the decoder writes one where a compare is directly
+    carry says after a compare: ==, !=, < and >=, and > and <= made of them.
+    Layout gives the compare and the branch; the decoder writes one where a compare is directly
     followed by a branch on what it sets, so nothing between could change it.
     """
 
@@ -1350,9 +1350,10 @@ class ASTCompareBranch(ASTNode):
     compared with and the label it goes to.
     """
 
-    OPERATORS:tuple[str, ...] = ("==", "!=", "<", ">=")
+    OPERATORS:tuple[str, ...] = ("==", "!=", "<", ">=", ">", "<=")
     """
-    How a register may compare.
+    How a register may compare. A compare decides the first four with one
+    branch; layout makes the last two of them, which are not the processor's.
     """
 
     def __init__(
