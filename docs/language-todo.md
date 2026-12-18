@@ -282,7 +282,8 @@ struct NoiseChannel(Channel):
 - A class has the struct's syntax. A method is sugar: `x.foo(a, b)` is
   `foo(x, a, b)`, and the rename of `self` is invisible to the person
   writing it.
-- **Single inheritance.** (Not none, and not several.)
+- **Single inheritance.** (Not none, and not several.) *Replaced on
+  2026-12-18: see "Multiple inheritance" below.*
 - **Type compatibility is pure:** a child can stand wherever its parent is
   wanted, so a child cannot delete a parent's field, and a parent's fields
   come first, in the parent's order, so a parent's offsets hold in the child.
@@ -334,9 +335,9 @@ where they differ.
 - **An override cannot change the convention, the parameters or their types.**
   Only the code differs.
 - **`Super` is a reserved class name.** `Super.foo(self, ...)` calls the
-  nearest ancestor's `foo` of the class the method is written in; `self` is
-  passed explicitly. It means nothing at run time. If the parent is a struct,
-  which has no methods, it is an error. (Not `super()`.)
+  next class's `foo` in the order below; `self` is passed explicitly. It
+  means nothing at run time. If nothing later in the order has a `foo` (a
+  struct has no methods), it is an error. (Not `super()`.)
 - **The actual type decides which method runs**, not the static type of the
   expression. The meaning is one meaning whether the method is inlined or
   not. The compiler gets there by the cheapest route that works:
@@ -351,6 +352,35 @@ where they differ.
      declares it or asks for a tag. Never a silent jump table.
 - A run-time choice, when a case truly needs one, is a separate and visible
   feature that costs what it costs. It is not designed.
+
+### Multiple inheritance (the author, 2026-12-18)
+
+**Decided.**
+
+- `class Child(A, B)` is allowed. The order is **Python's**: Child, then A,
+  then B, so **A wins** where both define a method. For a longer graph the
+  order is Python's C3 linearization; an order that cannot be made
+  consistent is a build error.
+- **`Super` is cooperative, as in Python:** it means the next class after the
+  current one in the **actual type's** order, not the class's own parent.
+  With the actual type deciding (above), this is settled per concrete type
+  when the build inlines or clones, so it costs nothing at run time. If A and
+  B both call `Super.foo` in a diamond, the shared ancestor's `foo` runs
+  once.
+- Methods that A and B both define must agree on parameters, types and
+  calling convention, or it is an error.
+- Types are still not dynamic. This is a static type system written in
+  Python's shape, which the author finds odd. The syntax promises Python's
+  looks and not Python's run-time meaning; the errors should say so where
+  the two differ.
+
+**Proposed, not yet ruled.**
+
+- Fields: the first data parent keeps today's rule (its offsets hold in the
+  child). A later data parent is placed after it, and converting a child to
+  that parent adds the parent's offset to the address at build time.
+- A diamond whose shared ancestor has fields is refused at first. A diamond
+  of methods only is allowed.
 
 ## 5. One name for what is the same on every machine
 
