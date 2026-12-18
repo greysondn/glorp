@@ -312,6 +312,7 @@ class _State:
 def layouts(
     structs:Sequence[ASTStruct],
     constants:Mapping[str, int]|None=None,
+    foreign:Mapping[str, ASTStruct]|None=None,
 ) -> dict[str, StructLayout]:
     """
     Work out where everything is in each struct.
@@ -320,6 +321,9 @@ def layouts(
         structs: the structs, every parent among them
         constants: the value of each constant a length, size, offset or
                    value is worked out of, by name
+        foreign: the structs of other modules, each by its full name, which
+                 a field may be of; one is laid out only where a field is of
+                 it, and is then among the result under that name
 
     Returns:
         each struct's layout, by its name
@@ -332,7 +336,7 @@ def layouts(
                     a value does not fit its type, or the size a struct says
                     it is is not the size it comes to
     """
-    by_name:dict[str, ASTStruct] = {}
+    by_name:dict[str, ASTStruct] = dict(foreign or {})
     built:dict[str, tuple[_State, ASTStruct]] = {}
     ret:dict[str, StructLayout] = {}
 

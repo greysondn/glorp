@@ -969,3 +969,116 @@ def test_a_bad_element_of_a_held_struct_is_refused(
             },
             {"game.c": ("apu::chan::Channel", 17, "c")},
         )
+
+VOICES:str = (
+    "struct Voice:\n"
+    "    pitch:U16\n"
+    "    volume:U8\n"
+    "    table:U8[2]\n"
+)
+"""
+A struct for another module to hold.
+"""
+
+CHANNELS:str = (
+    "from .voice import Voice\n"
+    "from . import voice\n"
+    "struct Channel:\n"
+    "    mode:U8\n"
+    "    main:Voice\n"
+    "    backing:voice.Voice[2]\n"
+    "    last:U8\n"
+)
+"""
+A struct that holds another module's struct, by the name it imported and by
+its module's.
+"""
+
+def test_a_struct_of_another_module_is_a_field() -> None:
+    """
+    Checks that a field may be of a struct of an imported module, by its own
+    name or through the module, and is laid out as a struct of the same
+    module is.
+    """
+    trees:dict[str, Any] = folded({
+        "apu.voice": VOICES,
+        "apu.chan": CHANNELS + (
+            "def f():\n"
+            "    asm.mov(direct(Channel.main.volume), reg.a)\n"
+            "    asm.mov(direct(Channel.main.table[1]), reg.a)\n"
+            "    asm.mov(direct(Channel.SIZE), reg.a)\n"
+        ),
+    })
+
+    # mode 0; main 1 to 5; backing 6 to 15; last 16.
+    assert [item.value for item in operands(trees["apu.chan"])] == [
+        3, 5, 17,
+    ]
+
+def test_the_fields_of_a_struct_of_another_module_are_places() -> None:
+    """
+    Checks that in a map variable that is an instance, the fields of a held
+    struct of another module, and the elements of an array of them, are
+    places.
+    """
+    trees:dict[str, Any] = folded_with(
+        {
+            "apu.voice": VOICES,
+            "apu.chan": CHANNELS,
+            "apu.driver": (
+                "import game\n"
+                "def f():\n"
+                "    asm.mov(absolute(game.c.main.pitch), reg.a)\n"
+                "    asm.mov(absolute(game.c.backing[1].volume), reg.a)\n"
+                "    asm.mov(absolute(game.c.backing[0].table[1]), reg.a)\n"
+            ),
+        },
+        {"game.c": ("apu::chan::Channel", 17, "c")},
+    )
+    found:list[Any] = operands(trees["apu.driver"])
+
+    assert [(item.name, item.addend) for item in found] == [
+        ("game.c", 1), ("game.c", 13), ("game.c", 10),
+    ]
+
+def test_a_struct_of_another_module_that_is_not_imported_is_refused() -> None:
+    """
+    Checks that a field of a struct that is not imported, or not there, is
+    refused with that said.
+    """
+    with pytest.raises(ValueError, match="not imported"):
+        folded({
+            "apu.voice": VOICES,
+            "apu.chan": "struct Channel:\n    main:voice.Voice\n",
+        })
+
+    with pytest.raises(ValueError, match="no struct of this module"):
+        folded({
+            "apu.voice": VOICES,
+            "apu.chan": (
+                "from .voice import Voice\n"
+                "struct Channel:\n    main:Nope\n"
+            ),
+        })
+
+def test_a_struct_of_another_module_may_hold_its_own_modules() -> None:
+    """
+    Checks that a struct of another module that holds a struct of its own
+    module is laid out, and a parent of its own module is too.
+    """
+    trees:dict[str, Any] = folded({
+        "apu.voice": (
+            "struct Wave:\n    shape:U8\n"
+            "struct Voice(Wave):\n    pitch:U16\n    inner:Wave\n"
+        ),
+        "apu.chan": (
+            "from .voice import Voice\n"
+            "struct Channel:\n    main:Voice\n    last:U8\n"
+            "def f():\n"
+            "    asm.mov(direct(Channel.main.inner.shape), reg.a)\n"
+            "    asm.mov(direct(Channel.SIZE), reg.a)\n"
+        ),
+    })
+
+    # Voice: shape 0, pitch 1 and 2, inner 3: 4 bytes; last 4.
+    assert [item.value for item in operands(trees["apu.chan"])] == [3, 5]

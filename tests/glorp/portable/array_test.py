@@ -143,7 +143,8 @@ def ran(game:bytes, registers:dict[int, int]) -> mips_trace.Trace:
 
     trace.poke(made_up.LOAD, game)
     trace.poke(0x80100300, bytes(range(10, 18)))
-    trace.poke(0x80100320, bytes(range(40, 56)))
+    trace.poke(0x80100320, bytes(range(40, 60)))
+    trace.poke(0x80100340, bytes(range(60, 70)))
     trace.poke(
         0x80100310,
         b"".join(number.to_bytes(2, "little") for number in range(100, 106)),
@@ -874,7 +875,13 @@ PHYSICS:str = (
     "struct Phys:\n" +
     "    mode:U8\n" +
     "    force:U8[3]\n" +
-    "    grid:U16[2][3]\n\n"
+    "    grid:U16[2][3]\n" +
+    "    flags:Bool[2]\n" +
+    "    gain:U16F8\n\n" +
+    "struct Voice:\n" +
+    "    pitch:U16\n" +
+    "    volume:U8\n" +
+    "    table:U8[2]\n\n"
 )
 """
 A struct with arrays in it, held by a variable in the map.
@@ -909,7 +916,11 @@ def built_with_struct(
         path.read_text(encoding="utf-8").replace(
             "variables:\n",
             "variables:\n    -   {name: phys, address: 0x100320, " +
-            "length: 16, type: 'better::Phys'}\n",
+            "length: 20, type: 'better::Phys'}\n" +
+            "    -   {name: voices, address: 0x100340, length: 10, " +
+            "type: 'better::Voice[2]'}\n" +
+            "    -   {name: flags, address: 0x100350, length: 3, " +
+            "type: 'Bool[]'}\n",
             1,
         ),
         encoding="utf-8",
@@ -1074,3 +1085,91 @@ def test_a_bare_list_with_no_use_to_say_is_refused(
         match="could not be inferred, please declare it",
     ):
         project_test.opened(tmp_path, "patch.yaml")
+
+@pytest.mark.parametrize("source, registers, expected", [
+    # A scalar field of an instance.
+    ("def it() -> U32:\n    return U32(phys.mode)\n", {}, 40),
+    # A word field.
+    ("def it() -> U32:\n    return U32(phys.gain)\n", {},
+     int.from_bytes(bytes([58, 59]), "little")),
+    # A field of an element of an array of structs.
+    ("def it(i:U32) -> U32:\n    return U32(voices[i].volume)\n", {4: 1},
+     67),
+    # (An odd place would be an unaligned word, which a MIPS load refuses.)
+    ("def it(i:U32) -> U32:\n    return U32(voices[i].pitch)\n", {4: 0},
+     int.from_bytes(bytes([60, 61]), "little")),
+    # An array in an element.
+    ("def it(i:U32, j:U32) -> U32:\n    return U32(voices[i].table[j])\n",
+     {4: 1, 5: 1}, 69),
+    ("def it() -> U32:\n    return U32(voices[0].table[0])\n", {}, 63),
+    # Bools in an array.
+    ("def it(i:U32) -> U32:\n    return U32(phys.flags[i])\n", {4: 1}, 57),
+    ("def it(i:U32) -> U32:\n    return U32(flags[i])\n", {4: 2}, 0),
+])
+def test_a_field_and_an_element_of_structs_are_read(
+    tmp_path:pathlib.Path,
+    source:str,
+    registers:dict[int, int],
+    expected:int,
+) -> None:
+    """
+    Checks that a scalar field, a field of an element of an array of
+    structs, and an array in one, are read from portable code, and a Bool
+    array is a byte array.
+    """
+    trace:mips_trace.Trace = ran(
+        built_with_struct(tmp_path, source),
+        registers,
+    )
+
+    assert trace.registers[2] == expected
+
+@pytest.mark.parametrize("source, address, expected", [
+    ("def it():\n    phys.mode = 5\n", 0x80100320, bytes([5, 41])),
+    ("def it(i:U32):\n    voices[i].volume = 99\n", 0x80100347,
+     bytes([99, 68])),
+    ("def it(i:U32):\n    voices[1].table[i] = 7\n", 0x80100348,
+     bytes([68, 7])),
+])
+def test_a_field_of_an_element_is_written(
+    tmp_path:pathlib.Path,
+    source:str,
+    address:int,
+    expected:bytes,
+) -> None:
+    """
+    Checks that a scalar field and a field of an element are written, and
+    their neighbours are not.
+    """
+    trace:mips_trace.Trace = ran(
+        built_with_struct(tmp_path, source),
+        {4: 1},
+    )
+
+    assert trace.peek(address, len(expected)) == expected
+
+@pytest.mark.parametrize("source, expected", [
+    ("def put(a:&Bool[3], v:U8):\n    a[1] = v\n\n" +
+     "def it() -> U32:\n    a:Bool[3] = 0\n    put(&a, 1)\n" +
+     "    return U32(a[1]) + U32(a[0])\n",
+     1),
+    ("def put(a:Char[2]) -> U32:\n    return U32(a[1])\n\n" +
+     "def it() -> U32:\n    a:Char[2] = [65, 66]\n    return put(a)\n",
+     66),
+    ("def put(a:&U16F8[2], v:U16):\n    a[1] = v\n\n" +
+     "def it() -> U32:\n    a:U16F8[2] = 0\n    put(&a, 700)\n" +
+     "    return U32(a[1])\n",
+     700),
+])
+def test_bools_chars_and_fixed_point_numbers_are_arrays_of_their_bytes(
+    tmp_path:pathlib.Path,
+    source:str,
+    expected:int,
+) -> None:
+    """
+    Checks that a local array, and one given on, of bools, chars or fixed
+    point numbers is loaded and stored as the integer that holds them.
+    """
+    trace = ran_helped(source, tmp_path, {})
+
+    assert trace.registers[2] == expected

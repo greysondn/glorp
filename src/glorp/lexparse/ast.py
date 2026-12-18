@@ -157,6 +157,14 @@ How a struct is named: a capital first, at least one lower case letter so
 that it is no constant's name, and no underscore.
 """
 
+QUALIFIED_STRUCT_NAME:re.Pattern[str] = re.compile(
+    r"([a-z_][a-z0-9_]*\.)*" + STRUCT_NAME.pattern
+)
+"""
+How a struct is named where it may be of another module, as Python names it:
+the module's name, a dot, and the struct's (`audio.Voice`).
+"""
+
 FIELD_NAME:re.Pattern[str] = re.compile(r"[a-z][a-z0-9_]*")
 """
 How a field is named: lower case, as a variable is.
@@ -2476,12 +2484,19 @@ def _check_type(name:str) -> None:
         ValueError: when it is not one
     """
     parts:tuple[str, tuple[int|None, ...]]|None = array_parts(name)
+    held:bool = False
 
     if (parts is not None):
         _check_array_lengths(name, parts[1])
         name = parts[0]
 
-    if (name not in INTEGER_TYPES):
+        # An array of these is one of the integers that hold them.
+        held = (
+            (name in (BOOL_TYPE, CHAR_TYPE)) or
+            (fixed_parts(name) is not None)
+        )
+
+    if ((name not in INTEGER_TYPES) and (not held)):
         raise ValueError(
             f"{name!r} is no type. They are {', '.join(INTEGER_TYPES)}"
         )
@@ -2830,7 +2845,7 @@ def is_struct_type(type_:str) -> bool:
         True when it could be, which says nothing of whether there is one
     """
     ret:bool = (
-        (STRUCT_NAME.fullmatch(type_) is not None) and
+        (QUALIFIED_STRUCT_NAME.fullmatch(type_) is not None) and
         (type_ not in CONSTANT_TYPES) and
         (type_ != PAD_TYPE) and
         (fixed_parts(type_) is None)

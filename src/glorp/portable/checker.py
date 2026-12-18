@@ -45,6 +45,8 @@ from glorp.lexparse.ast import (
     ASTUnaryOperation,
     ASTWhile,
     COMPARISONS,
+    BOOL_TYPE,
+    CHAR_TYPE,
     INTEGER_TYPES,
     LINE,
     LOAD_WORD,
@@ -55,6 +57,7 @@ from glorp.lexparse.ast import (
     expression_nodes,
     array_parts,
     expressions_of,
+    fixed_parts,
     reference_to,
     spelled_before,
     statements_in,
@@ -565,12 +568,14 @@ class Checker:
 
             parts:tuple[str, tuple[int|None, ...]] = array_parts(node.type)
             element, counts = parts
+            element = _underlying(element)
             name:str = node.target.name
 
             if (element not in INTEGER_TYPES):
                 raise NotImplementedError(
-                    f"{name} is {node.type}: only an array of integers can " +
-                    "be a local for now"
+                    f"{name} is {node.type}: only an array of integers, " +
+                    "bools, chars and fixed point numbers can be a local " +
+                    "for now"
                 )
 
             dims:list[int|None] = list(counts)
@@ -672,7 +677,7 @@ class Checker:
             for part in parts:
                 base:ASTNode = part
 
-                while (isinstance(base, ASTSubscript)):
+                while (isinstance(base, (ASTSubscript, ASTMember))):
                     base = base.base
                     kept.add(id(base))
 
@@ -869,11 +874,15 @@ class Checker:
             whether it is
         """
         ret:bool = (
-            (isinstance(node, ASTSubscript)) and
             (ARRAY_ROW not in node.annotations) and
-            ((ARRAY_PLACE in node.annotations) or
-             (self._root_of(node).name in self._arrays) or
-             (self._root_of(node).name in self._references))
+            (
+                (ARRAY_PLACE in node.annotations) or
+                (
+                    (isinstance(node, ASTSubscript)) and
+                    ((self._root_of(node).name in self._arrays) or
+                     (self._root_of(node).name in self._references))
+                )
+            )
         )
 
         return ret
@@ -891,10 +900,13 @@ class Checker:
         """
         ret:bool = False
 
-        if (isinstance(node, ASTSubscript)):
+        if (isinstance(node, (ASTSubscript, ASTMember))):
             if (ARRAY_ROW in node.annotations):
                 ret = True
-            elif (ARRAY_PLACE not in node.annotations):
+            elif (
+                (isinstance(node, ASTSubscript)) and
+                (ARRAY_PLACE not in node.annotations)
+            ):
                 root:ASTNode = self._root_of(node)
                 shape:tuple|None = None
 
@@ -929,7 +941,7 @@ class Checker:
         """
         base:ASTNode = node
 
-        while (isinstance(base, ASTSubscript)):
+        while (isinstance(base, (ASTSubscript, ASTMember))):
             base = base.base
 
         ret:str|None = None
@@ -1145,7 +1157,9 @@ class Checker:
         ret:ASTNode = node
 
         match node:
-            case ASTSubscript() if (self._is_element(node)):
+            case ASTSubscript() | ASTMember() | ASTReference() if (
+                self._is_element(node)
+            ):
                 ret = ASTFunctionCall(
                     ASTReference(LOAD_WORD),
                     [self._address_of_element(node)],
@@ -1242,7 +1256,7 @@ class Checker:
         """
         ret:tuple[ASTNode, tuple[str, tuple[int|None, ...]]]|None = None
 
-        if (isinstance(node, ASTSubscript)):
+        if (isinstance(node, (ASTSubscript, ASTMember))):
             if (self._is_row(node)):
                 ret = self._row_of(node)
         elif ((node.name in self._arrays) and (node.name not in self._boxed)):
@@ -1284,10 +1298,11 @@ class Checker:
         base:ASTNode = node
         count:int = 0
 
-        while (isinstance(base, ASTSubscript)):
+        while (isinstance(base, (ASTSubscript, ASTMember))):
             count += 1
 
             if (
+                (isinstance(base, ASTSubscript)) and
                 (not isinstance(base.index, ASTNumber)) and
                 (not all(
                     _is_repeatable(part)
@@ -1334,7 +1349,7 @@ class Checker:
         ret:ASTNode|None = None
         info:tuple|None = None
 
-        if (not isinstance(target, (ASTReference, ASTSubscript))):
+        if (not isinstance(target, (ASTReference, ASTSubscript, ASTMember))):
             raise ValueError(
                 f"{REFERENCE_MARK} is written before a variable's name or " +
                 "an element of an array, and nothing else"
@@ -1347,7 +1362,10 @@ class Checker:
         if (whole is not None):
             ret = whole[0]
             info = ("array", *whole[1])
-        elif (isinstance(target, ASTSubscript)):
+        elif (
+            (isinstance(target, (ASTSubscript, ASTMember))) or
+            (ARRAY_PLACE in target.annotations)
+        ):
             if (not self._is_element(target)):
                 raise ValueError(
                     f"{REFERENCE_MARK} is written before an element of an " +
@@ -1541,7 +1559,10 @@ class Checker:
                     ret = True
                 elif (
                     (isinstance(node, ASTAssignment)) and
-                    (isinstance(node.target, (ASTReference, ASTSubscript))) and
+                    (isinstance(
+                        node.target,
+                        (ASTReference, ASTSubscript, ASTMember),
+                    )) and
                     (node.target.name == name)
                 ):
                     ret = True
@@ -2966,13 +2987,13 @@ def _passing_of(type_:str|None, name:str) -> Passing|None:
         parts:tuple[str, tuple[int|None, ...]]|None = array_parts(written)
 
         if (parts is not None):
-            if (parts[0] not in INTEGER_TYPES):
+            if (_underlying(parts[0]) not in INTEGER_TYPES):
                 raise NotImplementedError(
-                    f"{name} is {type_}: only an array of integers can be " +
-                    "passed for now"
+                    f"{name} is {type_}: only an array of integers, bools, " +
+                    "chars and fixed point numbers can be passed for now"
                 )
 
-            ret = (mode, ("array", parts[0], parts[1]))
+            ret = (mode, ("array", _underlying(parts[0]), parts[1]))
         elif (inner is not None):
             if (inner not in INTEGER_TYPES):
                 raise ValueError(f"{name} is {type_}: no reference to that")
@@ -3043,6 +3064,28 @@ def _is_local_array(node:ASTNode) -> bool:
         (array_parts(node.type) is not None) and
         (isinstance(node.target, ASTReference))
     )
+
+    return ret
+
+def _underlying(type_:str) -> str:
+    """
+    Say which integer type holds an array element's bytes: a bool and a char
+    are one byte, and a fixed point number is its integer's. They are
+    loaded and stored as those integers, which is all portable code has.
+
+    Args:
+        type_: the element's type
+
+    Returns:
+        the integer type, or the type itself when it is none of those
+    """
+    ret:str = type_
+    parts:tuple[str, int]|None = fixed_parts(type_)
+
+    if (parts is not None):
+        ret = parts[0]
+    elif (type_ in (BOOL_TYPE, CHAR_TYPE)):
+        ret = "U8"
 
     return ret
 

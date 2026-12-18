@@ -691,8 +691,11 @@ come from the held struct's own defaults. Nested names are flattened
 (`Channel.main.volume`), and a map instance resolves `game.c.main.pitch`,
 `game.c.backing[1].volume` and `game.c.backing[0].table[1]`, with the same index
 error. A struct that holds itself, directly or through others, is refused with
-the chain (`Ant > Bee > Ant`). Not built: a struct from another module as a
-field.
+the chain (`Ant > Bee > Ant`). **A struct from another module as a field (built, 2026-12-18, as Python does
+it: import it, then use it).** `from .voice import Voice` and `main:Voice`, or
+`from . import voice` and `backing:voice.Voice[2]`; one not imported is
+"not imported". Its parent and the structs it holds are its own module's.
+Not built: a parent from another module.
 
 **Lowering, first piece: map arrays (2026-12-18).** An element of an array
 in the map, read or written in a portable body, is lowered by both compilers,
@@ -789,14 +792,28 @@ function that takes an array (by value, by `&`, or as a row), or read into a
 declared variable; with none, "could not be inferred, please declare it".
 Tested on the MIPS I trace.
 
-**Not built, and why.** *An array as a result:* the author has not ruled how
-it is given back (the likely form is the caller's space as a hidden reference
-parameter, which touches every call and both compilers); *arrays that are not
-integers as locals or parameters:* portable code has no struct value yet to be
-an element; *a struct from another module as a field:* how it is written
-across modules is not ruled; *pointers* (above); *a skip for what is given by
-reference or lives in the map* (it needs what runs alongside, which glorp does
-not know).
+**Structs and the other element types in portable code (built, same day).**
+The map's places are now followed the way the machine level follows them, with
+run time indexes as well: a scalar field of an instance (`phys.mode`), an
+element of an array of structs and its fields (`voices[i].volume`,
+`voices[1].table[j]`, `voices[i].main.volume`), read, written or given by
+`&`. A struct as a whole, or an array of structs as one, is still no value
+("name a field of it"). A `Bool`, `Char` or fixed point array (a local, a
+parameter, the map's or a struct field's) is loaded and stored as the integer
+that holds it (`U8`, or the fixed point's integer), so `Bool[3]` and `U8[3]`
+are one shape to a call. Portable code has no `Bool`, `Char` or fixed point
+scalar, only these arrays. An odd place for a word is the processor's to
+refuse (MIPS does not load an unaligned halfword). Still refused: a local
+array or parameter of structs, as portable code has no struct value.
+
+**Array results (the author, 2026-12-18): nothing to build.** An array is not
+a result; where one can be, an address is what is handed back (the natural way
+on these machines), and the likelier use is a reference passed in. To be
+revisited when real use shows what is wanted.
+
+**Not built.** *Pointers* (the author will take them up); *a parent from
+another module;* *a skip for what is given by reference or lives in the map*
+(it needs what runs alongside, which glorp does not know).
 
 **Order of building.** 1: the type, the literal and the subscript in the
 language (lexer, tree, parser, printer), array fields in structs (layout,

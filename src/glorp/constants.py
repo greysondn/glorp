@@ -10,6 +10,7 @@ how far past it. See docs/intermediate-language.md, "Constants, types and
 choices made when building".
 """
 
+import copy
 import math
 import operator
 from fractions import Fraction
@@ -38,6 +39,8 @@ from glorp.lexparse.ast import (
     ASTDecimal,
     ASTFunctionCall,
     ASTIf,
+    ASTField,
+    ASTStruct,
     ASTInstruction,
     ASTList,
     ASTMember,
@@ -194,6 +197,47 @@ def _full_name(module:str, name:str) -> str:
     return ret
 
 
+def _qualified(
+    module:str,
+    structs:list[ASTStruct],
+) -> dict[str, ASTStruct]:
+    """
+    Make each struct of a module as another module reaches it: named in
+    full, with its parent and the structs it holds, which are the module's
+    own, in full as well.
+
+    Args:
+        module: the module
+        structs: its structs
+
+    Returns:
+        copies, by their full names
+    """
+    own:set[str] = {struct.name for struct in structs}
+    ret:dict[str, ASTStruct] = {}
+
+    for struct in structs:
+        made:ASTStruct = copy.copy(struct)
+        made.name = _full_name(module, struct.name)
+
+        if (struct.parent in own):
+            made.parent = _full_name(module, struct.parent)
+
+        made.fields = []
+
+        for field in struct.fields:
+            held:ASTField = copy.copy(field)
+
+            if (field.type in own):
+                held.type = _full_name(module, field.type)
+
+            made.fields.append(held)
+
+        ret[made.name] = made
+
+    return ret
+
+
 def _typed(value:int, type_:str|None) -> ASTNumber:
     """
     Make the number a constant stands for, noting its type if it has one.
@@ -290,6 +334,8 @@ class _Known:
         self._map_arrays:dict[str, tuple[int|str, tuple[int, ...]]] = {}
         self._map_types:dict[str, str] = {}
         self._shape_types:dict[str, str] = {}
+        self._field_types:dict[str, str] = {}
+        self._holders:dict[str, str] = {}
         self._exact:dict[str, Fraction] = {}
         self._working_out:bool = False
         self._places:Mapping[str, Mapping[str, tuple[int, ...]]] = places
@@ -555,12 +601,22 @@ class _Known:
         """
         for slot in fields:
             name:str = f"{prefix}.{slot.name}"
+            self._field_types[_full_name(module, name)] = slot.type
+
+            if ((slot.inner is not None) and (len(slot.dims) == 0)):
+                self._holders[_full_name(module, name)] = (
+                    slot.type if (slot.type in self._struct_names)
+                    else _full_name(module, slot.type)
+                )
 
             if (len(slot.dims) > 0):
                 element:int|str = slot.size // math.prod(slot.dims)
 
                 if (slot.inner is not None):
-                    element = _full_name(module, slot.type)
+                    element = (
+                        slot.type if (slot.type in self._struct_names)
+                        else _full_name(module, slot.type)
+                    )
 
                 self._shapes[_full_name(module, name)] = (element, slot.dims)
                 self._shape_types[_full_name(module, name)] = slot.type
@@ -581,10 +637,16 @@ class _Known:
         """
         import glorp.structs as structs  # noqa: PLC0415
 
+        qualified:dict[str, dict[str, ASTStruct]] = {
+            module: _qualified(module, tree.structs)
+            for module, tree in trees.items()
+        }
+
         for module, tree in trees.items():
             if (len(tree.structs) == 0):
                 continue
 
+            tree_names:set[str] = {struct.name for struct in tree.structs}
             given:dict[str, int] = {
                 name: value.value for name, value in self._values.items()
                 if (isinstance(value, ASTNumber))
@@ -592,12 +654,23 @@ class _Known:
 
             try:
                 laid:dict[str, structs.StructLayout] = structs.layouts(
-                    tree.structs, given,
+                    tree.structs,
+                    given,
+                    {
+                        name: struct
+                        for other, found in qualified.items()
+                        if (other != module)
+                        for name, struct in found.items()
+                    },
                 )
             except ValueError as error:
                 raise ValueError(f"{module}: {error}") from error
 
             for layout in laid.values():
+                # A struct of another module is that module's to name.
+                if (layout.name not in tree_names):
+                    continue
+
                 made:dict[str, int] = structs.offsets(layout)
                 made[f"{layout.name}.{SIZE_NAME}"] = layout.size
 
@@ -905,7 +978,7 @@ class _Known:
                     self._refuse_target(statement.target)
 
                     if (
-                        (self._is_element(statement.target)) or
+                        (self._is_place(statement.target)) or
                         (
                             (isinstance(statement.target, ASTReference)) and
                             (self._portable_array(statement.target.name)
@@ -1063,8 +1136,10 @@ class _Known:
 
                 self._used.add(start.name)
                 node.annotations[ARRAY_WHOLE] = (start, type_, dims)
-            case ASTSubscript() if (self._is_element(node, True)):
-                self._place_element(node)
+            case ASTReference() | ASTSubscript() | ASTMember() if (
+                self._is_place(node)
+            ):
+                self._place_path(node)
             case ASTSubscript():
                 node.index = self._portable(node.index)
             case ASTMember():
@@ -1092,44 +1167,6 @@ class _Known:
                 ]
             case _:
                 pass
-
-        return ret
-
-    def _is_element(self, node:ASTNode, rows:bool=False) -> bool:
-        """
-        Say whether a node is an element of one of the map's arrays, with
-        an index for every length and no field.
-
-        Args:
-            node: the node
-            rows: whether a row, with fewer indexes than lengths (and at
-                  least one), is one too
-
-        Returns:
-            whether it is
-        """
-        ret:bool = False
-
-        if (isinstance(node, ASTSubscript)):
-            count:int = 0
-            base:ASTNode = node
-
-            while (isinstance(base, ASTSubscript)):
-                count += 1
-                base = base.base
-
-            found:tuple|None = None
-
-            if (isinstance(base, ASTReference)):
-                found = self._portable_array(base.name)
-
-            ret = (
-                (found is not None) and
-                (
-                    (len(found[2]) == count) or
-                    ((rows) and (len(found[2]) > count))
-                )
-            )
 
         return ret
 
@@ -1175,56 +1212,186 @@ class _Known:
 
         return ret
 
-    def _place_element(self, node:ASTSubscript) -> None:
+    def _held(self, type_:str) -> str:
         """
-        Note where an element of one of the map's arrays is, for the portable
-        level to load or store it: the array's start, moved on by each index
-        known when building, and each index that is not with its size in
-        bytes. An index known when building is checked here.
+        Say which integer type holds a type's bytes: a bool and a char are
+        one byte, and a fixed point number is its integer's.
 
         Args:
-            node: the element, changed where it stands
+            type_: the type
+
+        Returns:
+            the integer type, or the type itself when it is none of those
+        """
+        ret:str = type_
+        parts:tuple[str, int]|None = fixed_parts(type_)
+
+        if (parts is not None):
+            ret = parts[0]
+        elif (type_ in (BOOL_TYPE, CHAR_TYPE)):
+            ret = BYTE_TYPE
+
+        return ret
+
+    def _path_start(self, name:str) -> tuple[ASTReference, tuple]|None:
+        """
+        Say whether a name starts a place that portable code reads and
+        writes in place, and where, and what is there.
+
+        Args:
+            name: the full name
+
+        Returns:
+            where it starts (the map variable and how far past it) and its
+            shape: ("array", element, lengths, type), ("struct", name) or
+            ("leaf", type); or None
+        """
+        ret:tuple[ASTReference, tuple]|None = None
+        array:tuple|None = self._portable_array(name)
+
+        if (array is not None):
+            origin, element, dims, type_ = array
+            ret = (origin, ("array", element, dims, type_))
+        else:
+            for instance, field in self._splits(name):
+                key:str = _full_name(self._instances[instance], field)
+
+                if (key in self._derived):
+                    origin = ASTReference(instance, self._values[key].value)
+
+                    if (key in self._holders):
+                        ret = (origin, ("struct", self._holders[key]))
+                    else:
+                        ret = (
+                            origin,
+                            ("leaf", self._field_types.get(key, "")),
+                        )
+
+        return ret
+
+    def _is_place(self, node:ASTNode) -> bool:
+        """
+        Say whether a node is a place in the map for portable code: a
+        field of an instance, an element of an array of the map or of a
+        struct, a field of an element, or a row of an array.
+
+        Args:
+            node: the node
+
+        Returns:
+            whether it is
+        """
+        ret:bool = False
+        base:ASTNode = node
+
+        while (isinstance(base, (ASTSubscript, ASTMember))):
+            base = base.base
+
+        if (isinstance(base, ASTReference)):
+            start:tuple|None = self._path_start(base.name)
+
+            ret = (
+                (start is not None) and
+                ((base is not node) or (start[1][0] == "leaf"))
+            )
+
+        return ret
+
+    def _place_path(self, node:ASTNode) -> None:
+        """
+        Note where a place in the map is, for the portable level to load or
+        store it: the variable it is in, moved on by each index and field
+        known when building, and each index that is not with its step in
+        bytes. An index known when building is checked here. A place that is
+        an array (a row, or a struct's array field) is marked as one, with
+        the lengths that are left.
+
+        Args:
+            node: the place, changed where it stands
 
         Raises:
             ArrayIndexError: when an index known now is past the end
-            ValueError: when the element is not one of an integer type
+            ValueError: when an index is where no array is, a field where
+                        no struct is, or the place is a struct or an array
+                        of structs
         """
-        indexes:list[ASTNode] = []
+        steps:list[ASTNode] = []
         base:ASTNode = node
 
-        while (isinstance(base, ASTSubscript)):
-            indexes.insert(0, base)
+        while (isinstance(base, (ASTSubscript, ASTMember))):
+            steps.insert(0, base)
             base = base.base
 
         name:str = base.name
-        origin, element, dims, type_ = self._portable_array(name)
+        origin, shape = self._path_start(name)
         delta:int = origin.addend
         terms:list[tuple[ASTNode, int]] = []
 
-        if (isinstance(element, str)):
+        for step in steps:
+            if (isinstance(step, ASTSubscript)):
+                if (shape[0] != "array"):
+                    raise ValueError(f"{name}: an index is where no array is")
+
+                _, element, dims, type_ = shape
+                step.index = self._portable(step.index)
+                stride:int = self._size_of(element) * math.prod(dims[1:])
+
+                if (isinstance(step.index, ASTNumber)):
+                    _check_index(name, step.index.value, dims[0])
+                    delta += step.index.value * stride
+                else:
+                    terms.append((step.index, stride))
+
+                if (len(dims) > 1):
+                    shape = ("array", element, dims[1:], type_)
+                elif (isinstance(element, str)):
+                    shape = ("struct", element)
+                else:
+                    shape = ("leaf", type_)
+            else:
+                if (shape[0] != "struct"):
+                    raise ValueError(
+                        f"{name}: .{step.member} is where no struct is"
+                    )
+
+                key:str = _full_name(shape[1], step.member)
+
+                if (key not in self._derived):
+                    raise ValueError(f"{shape[1]} has no field {step.member}")
+
+                delta += self._values[key].value
+
+                if (key in self._shapes):
+                    shape = (
+                        "array",
+                        *self._shapes[key],
+                        self._shape_types.get(key, ""),
+                    )
+                elif (key in self._holders):
+                    shape = ("struct", self._holders[key])
+                else:
+                    shape = ("leaf", self._field_types.get(key, ""))
+
+        if (shape[0] == "struct"):
             raise ValueError(
-                f"{name}: portable code cannot read a struct as an element, " +
-                "only a number"
+                f"{name} here is a struct, which portable code cannot " +
+                "read as a whole: name a field of it"
             )
 
-        for place, each in enumerate(indexes):
-            stride:int = element * math.prod(dims[place + 1:])
-            each.index = self._portable(each.index)
-
-            if (isinstance(each.index, ASTNumber)):
-                _check_index(name, each.index.value, dims[place])
-                delta += each.index.value * stride
-            else:
-                terms.append((each.index, stride))
+        if ((shape[0] == "array") and (isinstance(shape[1], str))):
+            raise ValueError(
+                f"{name}: portable code cannot read a struct as an " +
+                "element, only a number"
+            )
 
         node.annotations[ARRAY_PLACE] = (
             ASTReference(origin.name, delta),
-            type_,
+            self._held(shape[-1]),
             terms,
         )
 
-        if (len(indexes) < len(dims)):
-            node.annotations[ARRAY_ROW] = tuple(dims[len(indexes):])
+        if (shape[0] == "array"):
+            node.annotations[ARRAY_ROW] = tuple(shape[2])
 
     def _constant(self, node:ASTReference) -> ASTNumber|ASTText:
         """

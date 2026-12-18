@@ -30,6 +30,7 @@ from glorp.lexparse.ast import (
     ASTNode,
     ASTReference,
     ASTStruct,
+    is_struct_type,
 )
 
 SEPARATOR:str = "."
@@ -331,6 +332,15 @@ class _Bindings:
                         imported
         """
         _walk(struct, {ENV_ROOT}, self._full)
+
+        # A field of a struct of another module is written in full; one of
+        # this module's own stays as it is, as the module lays them out.
+        for field in struct.fields:
+            if (is_struct_type(field.type)):
+                full:str = self._full(field.type)
+
+                if (full.rpartition(SEPARATOR)[0] != self._module):
+                    field.type = full
 
     def rewrite_constant(self, constant:ASTConstant) -> None:
         """

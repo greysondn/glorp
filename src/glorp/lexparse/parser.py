@@ -423,6 +423,11 @@ class Parser:
         if (found is not None):
             raise ValueError(f"{ret} is no type, now written {found}")
 
+        # A type of another module is its module's name, a dot, and its own.
+        while (self.current_token.type == TokenType.DOT):
+            self._advance()
+            ret += "." + self._take(TokenType.IDENTIFIER).value
+
         ret = prefix + ret
 
         while ((arrays) and (self.current_token.type == TokenType.LBRACKET)):
