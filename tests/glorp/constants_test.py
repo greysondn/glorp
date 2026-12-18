@@ -613,3 +613,142 @@ def test_a_bad_array_constant_says_why(text:str, message:str) -> None:
     """
     with pytest.raises(ValueError, match=message):
         built(text + "def f():\n    asm.nop()\n")
+
+TABLES:str = (
+    "struct Physics:\n"
+    "    mode:U8\n"
+    "    force:U8[3]\n"
+    "    grid:U16[2][3]\n"
+    "    last:U8\n"
+)
+"""
+A struct with a one dimensional array and a two dimensional one.
+"""
+
+def test_an_array_constants_elements_are_numbers() -> None:
+    """
+    Checks that an element of an array constant is its number where one goes,
+    in an operand and in a constant, for one and two dimensions.
+    """
+    trees:dict[str, Any] = folded({"m": (
+        "@constant()\nT:U8[3] = [5, 6, 7]\n"
+        "@constant()\nG:U8[2][2] = [[1, 2], [3, 4]]\n"
+        "@constant()\nF:U8[3] = 9\n"
+        "I = 1\n"
+        "BOTH = T[I] + G[1][0]\n"
+        "def f():\n"
+        "    asm.mov(direct(T[0]), reg.a)\n"
+        "    asm.mov(direct(T[I + 1]), reg.a)\n"
+        "    asm.mov(direct(G[1][1]), reg.a)\n"
+        "    asm.mov(direct(F[2]), reg.a)\n"
+        "    asm.mov(direct(BOTH), reg.a)\n"
+    )})
+
+    assert [item.value for item in operands(trees["m"])] == [5, 7, 4, 9, 9]
+
+@pytest.mark.parametrize("text, message", [
+    ("T[3]", "index 3 of m.T is out of range: it has 3 elements"),
+    ("T[-1]", "index -1 of m.T is out of range"),
+    ("G[2][0]", "index 2 of m.G is out of range"),
+    ("G[0][2]", "index 2 of m.G is out of range"),
+    ("G[0]", "2 dimensions and is given 1 indexes"),
+    ("T[0][0]", "1 dimensions and is given 2 indexes"),
+    ("T[reg.a]", "not a portable value"),
+    ("NOPE[0]", "no array known when building"),
+])
+def test_an_index_past_the_end_is_an_error_when_building(
+    text:str,
+    message:str,
+) -> None:
+    """
+    Checks the index error, and the wrong number of indexes, and an index or
+    a name that is not known when building.
+    """
+    with pytest.raises((ValueError, SyntaxError, TypeError), match=message):
+        folded({"m": (
+            "@constant()\nT:U8[3] = [5, 6, 7]\n"
+            "@constant()\nG:U8[2][2] = [[1, 2], [3, 4]]\n"
+            f"def f():\n    asm.mov(direct({text}), reg.a)\n"
+        )})
+
+def test_an_index_error_is_an_index_error() -> None:
+    """
+    Checks that it can be caught as either kind, so no caller misses it.
+    """
+    with pytest.raises(IndexError):
+        folded({"m": (
+            "@constant()\nT:U8[3] = [5, 6, 7]\n"
+            "def f():\n    asm.mov(direct(T[3]), reg.a)\n"
+        )})
+
+def test_an_array_fields_elements_are_places_in_the_field() -> None:
+    """
+    Checks that an element of an array field of an instance is the variable
+    with the field's offset and the index times the element's size as its
+    addend, for one and two dimensions, and that a row is where it starts.
+    """
+    trees:dict[str, Any] = folded_with(
+        {
+            "apu.chan": TABLES,
+            "apu.driver": (
+                "import game\n"
+                "def f():\n"
+                "    asm.mov(absolute(game.p.force[0]), reg.a)\n"
+                "    asm.mov(absolute(game.p.force[2]), reg.a)\n"
+                "    asm.mov(absolute(game.p.grid[1][2]), reg.a)\n"
+                "    asm.mov(absolute(game.p.grid[1]), reg.a)\n"
+                "    asm.mov(absolute(game.p.last), reg.a)\n"
+            ),
+        },
+        {"game.p": ("apu::chan::Physics", 17, "p")},
+    )
+    found:list[Any] = operands(trees["apu.driver"])
+
+    # mode 0, force 1 to 3, grid 4 to 15 in rows of three words, last 16.
+    assert [(item.name, item.addend) for item in found] == [
+        ("game.p", 1), ("game.p", 3), ("game.p", 14), ("game.p", 10),
+        ("game.p", 16),
+    ]
+
+def test_an_array_field_of_a_struct_is_an_offset() -> None:
+    """
+    Checks that an element of an array field named through the struct is the
+    number of its offset, and that its index is checked.
+    """
+    trees:dict[str, Any] = folded({
+        "apu.driver": (
+            TABLES +
+            "def f():\n"
+            "    asm.mov(direct(Physics.force[2]), reg.a)\n"
+            "    asm.mov(direct(Physics.grid[1][0]), reg.a)\n"
+        ),
+    })
+
+    assert [item.value for item in operands(trees["apu.driver"])] == [3, 10]
+
+    with pytest.raises(IndexError, match="out of range"):
+        folded({"apu.driver": (
+            TABLES +
+            "def f():\n    asm.mov(direct(Physics.force[3]), reg.a)\n"
+        )})
+
+def test_a_constant_array_is_read_in_portable_code_by_a_number() -> None:
+    """
+    Checks that an element at a constant index is a number in portable code
+    too, with the index checked, and that a local array is left for the
+    checker.
+    """
+    trees:dict[str, Any] = folded({"m": (
+        "@constant()\nT:U8[3] = [5, 6, 7]\n"
+        "def f() -> U8:\n    return T[1]\n"
+    )})
+    value:Any = trees["m"].body[0].body[0].value
+
+    assert (isinstance(value, glorp.lexparse.ast.ASTNumber))
+    assert (value.value == 6)
+
+    with pytest.raises(IndexError, match="out of range"):
+        folded({"m": (
+            "@constant()\nT:U8[3] = [5, 6, 7]\n"
+            "def f() -> U8:\n    return T[3]\n"
+        )})

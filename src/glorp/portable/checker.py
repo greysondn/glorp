@@ -32,6 +32,7 @@ from glorp.lexparse.ast import (
     ASTOperand,
     ASTReference,
     ASTReturn,
+    ASTSubscript,
     ASTUnaryOperation,
     ASTWhile,
     COMPARISONS,
@@ -312,6 +313,14 @@ class Checker:
 
                 if (isinstance(node.value, ASTList)):
                     found = node.target.name
+
+                if (isinstance(node.target, ASTSubscript)):
+                    found = f"{node.target.name}[...]"
+
+            for expression in expressions_of(node):
+                for part in expression_nodes(expression):
+                    if (isinstance(part, ASTSubscript)):
+                        found = f"{part.name}[...]"
 
         for type_ in types:
             if ((type_ is not None) and (array_parts(type_) is not None)):

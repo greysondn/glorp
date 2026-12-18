@@ -34,6 +34,7 @@ from .ast import (
     ASTRegister,
     ASTReturn,
     ASTStruct,
+    ASTSubscript,
     ASTText,
     ENV_IF_WORD,
     INLINE_WORD,
@@ -296,6 +297,33 @@ class Parser:
 
         # Expecting it is what checks it and moves past it.
         self._expect(type_)
+
+        return ret
+
+    def _read_subscripts(self, base:ASTNode, worked_out:bool) -> ASTNode:
+        """
+        Read the indexes after a name, as [3] or [row][column].
+
+        Args:
+            base: the name
+            worked_out: whether each index is arithmetic worked out when
+                        building (an operand's), and not any expression
+
+        Returns:
+            the name, or the subscript of it
+        """
+        ret:ASTNode = base
+
+        while (self.current_token.type == TokenType.LBRACKET):
+            self._advance()
+
+            if (worked_out):
+                index:ASTNode = self._read_worked_out()
+            else:
+                index = self._read_expression()
+
+            self._expect(TokenType.RBRACKET)
+            ret = ASTSubscript(ret, index)
 
         return ret
 
@@ -1259,7 +1287,11 @@ class Parser:
 
         if (words[0] == ASM_ROOT):
             ret = self._read_instruction(words, definition)
-        elif (following in (TokenType.ASSIGN, TokenType.COLON)):
+        elif (following in (
+            TokenType.ASSIGN,
+            TokenType.COLON,
+            TokenType.LBRACKET,
+        )):
             ret = self._read_assignment(words)
         elif (words == [DATA_WORD]):
             ret = self._read_data()
@@ -1282,16 +1314,19 @@ class Parser:
             ValueError: when it is misshapen
         """
         type_:str|None = None
+        target:ASTNode = ASTReference(".".join(words))
 
-        # A colon declares a local.
+        # A colon declares a local, and brackets give an element.
         if (self.current_token.type == TokenType.COLON):
             self._advance()
             type_ = self._take_type()
+        elif (self.current_token.type == TokenType.LBRACKET):
+            target = self._read_subscripts(target, False)
 
         self._expect(TokenType.ASSIGN)
 
         ret:ASTAssignment = ASTAssignment(
-            ASTReference(".".join(words)),
+            target,
             self._read_expression(),
             type_,
         )
@@ -1590,7 +1625,10 @@ class Parser:
                 if (self.current_token.type == TokenType.LPAREN):
                     ret = self._read_call(words)
                 else:
-                    ret = ASTReference(".".join(words))
+                    ret = self._read_subscripts(
+                        ASTReference(".".join(words)),
+                        False,
+                    )
             case _:
                 raise ValueError(
                     f"Expected a value, found {self._describe_current()}"
@@ -1848,7 +1886,7 @@ class Parser:
         elif ((len(words) == 1) and (words[0] in self._labels)):
             ret = ASTLabelReference(words[0])
         else:
-            ret = ASTReference(".".join(words))
+            ret = self._read_subscripts(ASTReference(".".join(words)), True)
 
         return ret
 

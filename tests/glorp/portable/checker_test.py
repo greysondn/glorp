@@ -144,3 +144,18 @@ def test_an_array_in_portable_code_is_refused_for_now(
     compilers lower them.
     """
     assert ("not lowered by either compiler yet" in refused(lines))
+
+@pytest.mark.parametrize("lines", [
+    ["return a + b"],
+])
+def test_a_subscript_that_is_not_known_when_building_is_refused_for_now(
+    lines:list[str],
+) -> None:
+    """
+    Checks that an element with an index only known at run time is read but
+    refused by the portable level until the compilers lower it.
+    """
+    assert ("not lowered by either compiler yet" in refused(
+        ["t[b] = 1", *lines],
+        "def tried(a:U32, b:U8) -> U32:",
+    ))

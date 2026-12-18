@@ -39,6 +39,7 @@ from glorp.lexparse.ast import (
     ASTOperand,
     ASTReference,
     ASTReturn,
+    ASTSubscript,
     ASTText,
     ASTUnaryOperation,
     ASTWhile,
@@ -272,7 +273,10 @@ class _Known:
         self._defined:dict[str, ASTConstant] = {}
         self._derived:set[str] = set()
         self._values:dict[str, ASTNumber|ASTText] = {}
-        self._tables:dict[str, tuple[tuple[int, ...], tuple[int, ...]]] = {}
+        self._tables:dict[
+            str, tuple[tuple[int, ...], tuple[int, ...], str]
+        ] = {}
+        self._shapes:dict[str, tuple[int, tuple[int, ...]]] = {}
         self._exact:dict[str, Fraction] = {}
         self._working_out:bool = False
         self._places:Mapping[str, Mapping[str, tuple[int, ...]]] = places
@@ -441,6 +445,16 @@ class _Known:
                 made:dict[str, int] = structs.offsets(layout)
                 made[f"{layout.name}.{SIZE_NAME}"] = layout.size
 
+                for slot in layout.fields:
+                    if (len(slot.dims) > 0):
+                        key:str = _full_name(
+                            module, f"{layout.name}.{slot.name}",
+                        )
+                        self._shapes[key] = (
+                            slot.size // math.prod(slot.dims),
+                            slot.dims,
+                        )
+
                 for name, value in made.items():
                     full:str = _full_name(module, name)
 
@@ -594,7 +608,7 @@ class _Known:
     def _work_out_table(
         self,
         name:str,
-    ) -> tuple[tuple[int, ...], tuple[int, ...]]:
+    ) -> tuple[tuple[int, ...], tuple[int, ...], str]:
         """
         Work out an array constant, whose names are all worked out.
 
@@ -602,8 +616,9 @@ class _Known:
             name: its full name
 
         Returns:
-            how many elements in each dimension, outermost first, and every
-            element's number, the last dimension running fastest
+            how many elements in each dimension, outermost first, every
+            element's number, the last dimension running fastest, and the
+            element's type
 
         Raises:
             ValueError: when it has no type, a length is wrong, a list is at
@@ -645,7 +660,7 @@ class _Known:
 
         shape:tuple[int, ...] = tuple(count or 0 for count in counts)
 
-        return (shape, tuple(values))
+        return (shape, tuple(values), element)
 
     def _flatten(
         self,
@@ -872,6 +887,10 @@ class _Known:
         ret:ASTNode = node
 
         match node:
+            case ASTSubscript() if (node.name in self._tables):
+                ret = _as_number(self._subscripted(node))
+            case ASTSubscript():
+                node.index = self._portable(node.index)
             case ASTReference() if (self._instance_field(node.name)):
                 raise ValueError(
                     f"{node.name} is a field of a struct's instance, which " +
@@ -938,6 +957,137 @@ class _Known:
 
         return ret
 
+    def _subscripted(self, node:ASTSubscript) -> ASTNode:
+        """
+        Work out an element of an array that is known when building: of an
+        array constant, a number; of an array field of a struct, a name and
+        how far past it.
+
+        Args:
+            node: the subscript, of a name and indexes worked out when
+                  building
+
+        Returns:
+            a number, or a name with its addend
+
+        Raises:
+            ArrayIndexError: when an index is past the end, or below zero
+            ValueError: when an index is not worked out when building, the
+                        name is no array known when building, or there are
+                        more indexes than lengths
+        """
+        indexes:list[ASTNode] = []
+        base:ASTNode = node
+
+        while (isinstance(base, ASTSubscript)):
+            indexes.insert(0, base.index)
+            base = base.base
+
+        name:str = base.name
+        numbers:list[int] = []
+
+        for index in indexes:
+            worked:ASTNode = self._arithmetic(index)
+
+            if (not isinstance(worked, ASTNumber)):
+                raise ValueError(
+                    f"An index of {name} is not worked out when building: " +
+                    "write a number, or a constant"
+                )
+
+            numbers.append(worked.value)
+
+        if (name in self._tables):
+            self._used.add(name)
+            ret:ASTNode = self._element_of(name, numbers)
+        else:
+            found:tuple[ASTNode, int, tuple[int, ...]]|None = (
+                self._array_field(name)
+            )
+
+            if (found is None):
+                raise ValueError(
+                    f"{name} is no array known when building: only an array " +
+                    "constant and an array field of a struct are"
+                )
+
+            place, size, dims = found
+            ret = _past(name, place, size, dims, numbers)
+
+        return ret
+
+    def _element_of(self, name:str, numbers:list[int]) -> ASTNumber:
+        """
+        Say which number an array constant has at an index.
+
+        Args:
+            name: the constant's full name
+            numbers: an index for each dimension
+
+        Returns:
+            the element, with its type
+
+        Raises:
+            ArrayIndexError: when an index is past the end
+            ValueError: when there are not as many indexes as lengths
+        """
+        shape, values, element = self._tables[name]
+
+        if (len(numbers) != len(shape)):
+            raise ValueError(
+                f"{name} has {len(shape)} dimensions and is given " +
+                f"{len(numbers)} indexes: an element is one number"
+            )
+
+        place:int = 0
+
+        for index, length in zip(numbers, shape):
+            _check_index(name, index, length)
+            place = (place * length) + index
+
+        held:str = element
+        parts:tuple[str, int]|None = fixed_parts(element)
+
+        if (parts is not None):
+            held = parts[0]
+        elif (element == BOOL_TYPE):
+            held = BYTE_TYPE
+
+        ret:ASTNumber = _typed(values[place], held)
+
+        return ret
+
+    def _array_field(
+        self,
+        name:str,
+    ) -> tuple[ASTNode, int, tuple[int, ...]]|None:
+        """
+        Say whether a name is an array field of a struct: of an instance,
+        `game.voice.table`, or of the struct, `Voice.table`.
+
+        Args:
+            name: the full name
+
+        Returns:
+            where its first element is (a name and how far past it, or a
+            number), how many bytes an element is, and its lengths; or None
+        """
+        ret:tuple[ASTNode, int, tuple[int, ...]]|None = None
+        instance, _, field = name.rpartition(".")
+
+        if (instance in self._instances):
+            key:str = _full_name(self._instances[instance], field)
+
+            if (key in self._shapes):
+                size, dims = self._shapes[key]
+                at:int = self._values[key].value
+                ret = (ASTReference(instance, at), size, dims)
+        elif (name in self._shapes):
+            size, dims = self._shapes[name]
+            ret = (_typed(self._values[name].value, None), size, dims)
+
+        return ret
+
     def _arithmetic(self, node:ASTNode) -> ASTNode:
         """
         Work out arithmetic: into a number, or a name and how far past it.
@@ -955,6 +1105,8 @@ class _Known:
         ret:ASTNode = node
 
         match node:
+            case ASTSubscript():
+                ret = self._subscripted(node)
             case ASTReference() if (self._instance_field(node.name)):
                 instance, offset = self._instance_field(node.name)
                 node.name = instance
@@ -992,6 +1144,80 @@ class _Known:
                 pass
 
         return ret
+
+
+class ArrayIndexError(ValueError, IndexError):
+    """
+    An index past the end of an array, found when building.
+    """
+
+
+def _check_index(name:str, index:int, length:int) -> None:
+    """
+    Refuse an index outside an array.
+
+    Args:
+        name: the array, for the message
+        index: the index
+        length: how many elements the array has
+
+    Raises:
+        ArrayIndexError: when it is below zero or at or past the length
+    """
+    if ((index < 0) or (index >= length)):
+        raise ArrayIndexError(
+            f"index {index} of {name} is out of range: it has {length} " +
+            f"elements, from 0 to {length - 1}"
+        )
+
+
+def _past(
+    name:str,
+    place:ASTNode,
+    size:int,
+    dims:tuple[int, ...],
+    numbers:list[int],
+) -> ASTNode:
+    """
+    Make the place of an element of an array field: the place of the first
+    element, and how far past it.
+
+    Args:
+        name: the array, for an error
+        place: where the first element is: a name with an addend, or a number
+        size: how many bytes an element is
+        dims: the lengths, outermost first
+        numbers: an index for each dimension, or fewer, for a row
+
+    Returns:
+        the same kind as `place`, moved
+
+    Raises:
+        ArrayIndexError: when an index is past the end
+        ValueError: when there are more indexes than lengths
+    """
+    if (len(numbers) > len(dims)):
+        raise ValueError(
+            f"{name} has {len(dims)} dimensions and is given {len(numbers)} " +
+            "indexes"
+        )
+
+    stride:int = size * math.prod(dims)
+    delta:int = 0
+
+    for index, length in zip(numbers, dims):
+        _check_index(name, index, length)
+        stride //= length
+        delta += index * stride
+
+    ret:ASTNode = place
+
+    if (isinstance(place, ASTReference)):
+        ret = ASTReference(place.name, place.addend + delta)
+    else:
+        ret = _typed(place.value + delta, _type_of(place))
+
+    return ret
 
 
 def _unary(operator_:Operator, value:int) -> int:
@@ -1374,6 +1600,9 @@ def _names_in(node:ASTNode) -> list[str]:
         case ASTList():
             for element in node.elements:
                 ret.extend(_names_in(element))
+        case ASTSubscript():
+            ret.extend(_names_in(node.base))
+            ret.extend(_names_in(node.index))
         case ASTReference():
             ret.append(node.name)
         case ASTUnaryOperation():

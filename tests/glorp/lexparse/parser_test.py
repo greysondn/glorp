@@ -760,3 +760,42 @@ def test_a_bad_array_type_or_list_is_refused(
     """
     with pytest.raises((ValueError, SyntaxError), match=message):
         parse(source)
+
+def test_subscripts_are_read_and_printed_in_every_place() -> None:
+    """
+    Checks that an element is read in an expression, as a target, and in an
+    operand, nested for arrays of arrays, and prints as it was written.
+    """
+    text:str = (
+        "def f(a:U8[4], n:U16) -> U8:\n"
+        "    a[n + 1] = a[0] + 2\n"
+        "    g[2][n] = 5\n"
+        "    asm.mov(reg.a, game.physics.max_left[n + 1])\n"
+        "    return a[a[1]]\n"
+    )
+    tree:ast.AST = Parser().parse(
+        Lexer().tokenize(text), namespace="main", main_isa="w65816",
+    )
+
+    assert (lexparse.Printer().print_tree(tree) == text)
+
+    target:ast.ASTNode = tree.body[0].body[1].target
+
+    assert (isinstance(target, ast.ASTSubscript))
+    assert (target.name == "g")
+    assert (isinstance(target.base, ast.ASTSubscript))
+
+@pytest.mark.parametrize("source, message", [
+    ("def f():\n    x:U8[2][0] = 1\n", "at least one element"),
+    ("def f(a:U8):\n    a[1]:U8 = 1\n", "Expected symbol"),
+    ("def f(a:U8):\n    return a[]\n", "Expected a value"),
+    ("def f(a:U8):\n    return a[1\n", "still open"),
+    ("def f(a:U8):\n    return (a)[1]\n", "Expected"),
+])
+def test_a_bad_subscript_is_refused(source:str, message:str) -> None:
+    """
+    Checks that an empty or unclosed index, an element declared and an
+    element of what is no name are refused.
+    """
+    with pytest.raises((ValueError, SyntaxError), match=message):
+        parse(source)

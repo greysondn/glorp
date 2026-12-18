@@ -624,6 +624,27 @@ with its index error), `copy`, passing by reference (arrays and, as ruled,
 scalar variables), lowering in both compilers, inference, the map's `type:`,
 and elements that are text.
 
+**Built so far (2026-12-18, step 1, part three): subscripts.** `name[i]`
+is read in an expression, as a target (`a[i] = v`) and in a machine operand,
+and nests for arrays of arrays (`g[row][column]`); the tree has `ASTSubscript`
+(`base`, `index`, and `name` of the array under all its indexes), and the
+printer writes it back as written. When building, an element is worked out
+where the array is known then: an element of an array constant is its number
+(in an operand, in another constant, and in portable code), and an element of
+an array field of a struct is a place: of an instance, `game.physics.force[2]`
+is the variable with the field's offset plus the index times the element's
+size as its addend; of the struct, `Physics.force[2]` is that offset as a
+number. Fewer indexes than lengths give where a row starts (for a field; an
+array constant's element must be one number). **An index outside the array is
+an `ArrayIndexError`**, which is both a `ValueError` and an `IndexError`, so
+nothing that catches either misses it. An index that is not worked out when
+building, or a name that is no array known then, is refused with that said.
+Portable code refuses any subscript still left (an index known only at run
+time, or an array that is a local) with "not lowered by either compiler yet".
+Not built: those lowerings, `copy`, passing by reference, inference, and the
+map's `type:` for arrays (so a map variable cannot be subscripted until it
+can say it is an array).
+
 **Order of building.** 1: the type, the literal and the subscript in the
 language (lexer, tree, parser, printer), array fields in structs (layout,
 offsets, `Name.field`), and a subscript with a constant index in a machine

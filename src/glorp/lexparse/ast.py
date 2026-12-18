@@ -560,6 +560,67 @@ class ASTList(ASTNode):
         self.elements:list[ASTNode] = list(elements)
 
 
+class ASTSubscript(ASTNode):
+    """
+    One element of an array: a name or another subscript, and an index in
+    brackets, as `table[3]` or `grid[row][column]`.
+    """
+
+    MEANING:tuple[str, ...] = ("base", "index")
+    """
+    A subscript is what it is of and which element.
+    """
+
+    def __init__(self, base:ASTNode, index:ASTNode) -> None:
+        """
+        Make a subscript.
+
+        Args:
+            base: the array: a name, or a subscript of an array of arrays
+            index: which element, from 0
+
+        Raises:
+            TypeError: when the base is neither, or the index is no
+                       expression
+            ValueError: when it would nest too deep
+        """
+        super().__init__()
+
+        if (not isinstance(base, (ASTReference, ASTSubscript))):
+            raise TypeError(
+                f"{type(base).__name__} is no array: only a name is " +
+                "subscripted"
+            )
+
+        if (isinstance(base, ASTReference)):
+            _check_name_only(base)
+
+        # What is worked out when building may name a place and add to it.
+        if (not _is_worked_out(index)):
+            _check_expression(index)
+
+        self.base:ASTNode = base
+        self.index:ASTNode = index
+        self.depth:int = _depth_over([index]) + 1
+
+    @property
+    def name(self) -> str:
+        """
+        The name of the array, under all its subscripts.
+
+        Returns:
+            the name
+        """
+        root:ASTNode = self.base
+
+        while (isinstance(root, ASTSubscript)):
+            root = root.base
+
+        ret:str = root.name
+
+        return ret
+
+
 class ASTLabelReference(ASTReference):
     """
     A use of one of the function's own labels, written as its name.
@@ -874,7 +935,7 @@ class ASTAssignment(ASTNode):
 
     def __init__(
         self,
-        target:ASTReference,
+        target:ASTReference|ASTSubscript,
         value:ASTNode,
         type_:Optional[str]=None,
     ) -> None:
@@ -893,7 +954,14 @@ class ASTAssignment(ASTNode):
         """
         super().__init__()
 
-        _check_plain(target)
+        if (isinstance(target, ASTSubscript)):
+            if (type_ is not None):
+                raise ValueError("An element is not declared: it has no type")
+
+            _check_expression(target)
+        else:
+            _check_plain(target)
+
         _check_expression(value)
 
         if (type_ is not None):
@@ -908,7 +976,7 @@ class ASTAssignment(ASTNode):
 
             _check_local(target.name)
 
-        self.target:ASTReference = target
+        self.target:ASTReference|ASTSubscript = target
         self.type:str|None = type_
         self.value:ASTNode = value
 
@@ -1965,6 +2033,8 @@ def operands_of(node:ASTNode) -> list[ASTNode]:
             ret = [node.left, node.right]
         case ASTFunctionCall():
             ret = node.arguments
+        case ASTSubscript():
+            ret = [node.base, node.index]
         case _:
             ret = []
 
@@ -2014,6 +2084,23 @@ def _check_statement(node:ASTNode) -> None:
     )):
         raise TypeError(f"{type(node).__name__} is not a statement")
 
+def _check_name_only(reference:ASTReference) -> None:
+    """
+    Refuse a label, or a name with a part, as an array.
+
+    Args:
+        reference: the name
+
+    Raises:
+        ValueError: when it is a label, has a part or an addend
+    """
+    if (
+        (isinstance(reference, ASTLabelReference)) or
+        (reference.addend != 0) or
+        (reference.part != Part.ALL)
+    ):
+        raise ValueError(f"{reference.name!r} is no array's name")
+
 def _check_plain(reference:ASTNode) -> None:
     """
     Refuse a name with anything on it, as the portable level has none.
@@ -2053,6 +2140,8 @@ def _check_expression(node:ASTNode) -> None:
         case ASTList():
             for element in node.elements:
                 _check_expression(element)
+        case ASTSubscript():
+            _check_expression(node.index)
         case ASTReference():
             _check_plain(node)
         case ASTUnaryOperation():
@@ -2091,6 +2180,7 @@ def _check_term(node:ASTNode) -> None:
             ASTList,
             ASTNumber,
             ASTReference,
+            ASTSubscript,
             ASTUnaryOperation,
         ),
     )):
@@ -2117,7 +2207,12 @@ def _depth_over(children:list[ASTNode]) -> int:
 
         if (isinstance(
             child,
-            (ASTBinaryOperation, ASTFunctionCall, ASTUnaryOperation),
+            (
+                ASTBinaryOperation,
+                ASTFunctionCall,
+                ASTSubscript,
+                ASTUnaryOperation,
+            ),
         )):
             deepest = max(deepest, child.depth)
 
@@ -2444,6 +2539,7 @@ def _is_value(node:ASTNode) -> bool:
             ASTRegister,
             ASTReference,
             ASTOperand,
+            ASTSubscript,
             ASTText,
         ),
     )
@@ -2507,6 +2603,8 @@ def _is_worked_out(node:ASTNode) -> bool:
     ret:bool = isinstance(node, (ASTNumber, ASTDecimal, ASTReference))
 
     match node:
+        case ASTSubscript():
+            ret = _is_worked_out(node.index)
         case ASTList():
             ret = all(_is_worked_out(element) for element in node.elements)
         case ASTUnaryOperation() if (node.operator in WORKED_OUT_UNARY):
@@ -2601,6 +2699,8 @@ def _check_constant_terms(name:str, node:ASTNode) -> None:
         ValueError: when there is one
     """
     match node:
+        case ASTSubscript():
+            _check_constant_terms(name, node.index)
         case ASTList():
             for element in node.elements:
                 _check_constant_terms(name, element)
