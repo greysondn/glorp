@@ -201,8 +201,12 @@ belongs to each instance.
   are constants and functions only.
 - An instance may reach a static (`my_channel.DEFAULT_DUTY`), as in Python;
   it is the same number, worked out when building.
-- **Not built:** parsing `@static` in a struct body, and the constants and
-  functions it declares. `Channel.SIZE` and the field offsets are built.
+- **Built:** `@static` constants in a struct body (`@static` on its own line,
+  then `NAME = value` or `NAME:type = value`), reached as `Channel.NAME`
+  and worked out like any constant, of numbers and other constants (not of
+  field offsets, which wait on constants). A bare upper-case assignment in
+  a struct is an error that says to use `@static`. Printed after the fields.
+- **Not built:** `@static` functions, which wait on classes.
 - **Open:** whether a static constant may name the struct's own field
   offsets; whether a plain struct (not a class) may have static functions.
 

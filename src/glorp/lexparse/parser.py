@@ -39,6 +39,7 @@ from .ast import (
     PAD_TYPE,
     RESERVED_WORD,
     SIZE_WORD,
+    STATIC_WORD,
     ASTUnaryOperation,
     ASTWhile,
     BINARY_BINDING,
@@ -596,6 +597,7 @@ class Parser:
         pack_into:str|None = None
         offset:ASTNode|None = None
         reserved:bool = False
+        static:bool = False
         line:int = self.current_token.line
 
         while (self.current_token.type == TokenType.AT):
@@ -613,12 +615,14 @@ class Parser:
                 self._expect(TokenType.RPAREN)
             elif ((word == RESERVED_WORD) and (not reserved)):
                 reserved = True
+            elif ((word == STATIC_WORD) and (not static)):
+                static = True
             else:
                 raise ValueError(
                     f"@{word} at line {line} is no decorator of a field, " +
                     f"or is there twice: they are @{PACK_INTO_WORD}(pad) " +
                     f"or @{PACK_INTO_WORD}(pad, offset), and " +
-                    f"@{RESERVED_WORD}"
+                    f"@{RESERVED_WORD}, and @{STATIC_WORD} of a constant"
                 )
 
             self._expect(TokenType.NEWLINE)
@@ -628,6 +632,23 @@ class Parser:
             raise ValueError(
                 "A doc comment is the first thing in a struct, or right " +
                 f"after a field (line {line})"
+            )
+
+        if (static):
+            if ((pack_into is not None) or (reserved)):
+                raise ValueError(
+                    f"@{STATIC_WORD} is of a constant, which is not packed " +
+                    f"or reserved (line {line})"
+                )
+
+            self._read_static(struct, line)
+
+            return
+
+        if (self._is_static_by_case()):
+            raise ValueError(
+                f"{self.current_token.value} at line {line} is a constant: " +
+                f"what belongs to the struct itself is marked @{STATIC_WORD}"
             )
 
         name:str = self._take(TokenType.IDENTIFIER).value
@@ -675,6 +696,65 @@ class Parser:
                 ) from error
 
             self._expect(TokenType.NEWLINE)
+
+    def _is_static_by_case(self) -> bool:
+        """
+        Say whether the next name is a constant's, where a field is wanted.
+
+        Returns:
+            True when the name is in upper case and an = follows it
+        """
+        ret:bool = False
+
+        if (
+            (self.current_token.type == TokenType.IDENTIFIER) and
+            (self.current_token.value.isupper()) and
+            (self.position + 1 < len(self.source))
+        ):
+            ret = (
+                self.source[self.position + 1].type == TokenType.ASSIGN
+            )
+
+        return ret
+
+    def _read_static(self, struct:ASTStruct, line:int) -> None:
+        """
+        Read a static constant of a struct: NAME = value, or NAME:type = value.
+
+        Args:
+            struct: the struct it belongs to
+            line: the line of its decorators
+
+        Raises:
+            ValueError: when it is not shaped as expected, saying which line
+        """
+        type_:str|None = None
+
+        try:
+            name:str = self._take(TokenType.IDENTIFIER).value
+
+            if (self.current_token.type == TokenType.COLON):
+                self._advance()
+                type_ = self._take(TokenType.IDENTIFIER).value
+
+            self._expect(TokenType.ASSIGN)
+            self._strings_are_text = True
+            constant:ASTConstant = ASTConstant(
+                name,
+                self._read_worked_out(),
+                type_,
+            )
+            self._strings_are_text = False
+            struct.add_static(constant)
+        except (TypeError, ValueError) as error:
+            self._strings_are_text = False
+
+            raise ValueError(
+                f"{error} (in the static at line {line})"
+            ) from error
+
+        constant.annotations[LINE] = line
+        self._expect(TokenType.NEWLINE)
 
     def _handle_def(
         self,

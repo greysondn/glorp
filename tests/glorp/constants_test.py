@@ -537,3 +537,46 @@ def test_an_instance_must_be_as_long_as_its_struct() -> None:
     with pytest.raises(ValueError, match="is no struct"):
         folded_with(sources, {"game.v": ("apu::chan::Nope", 4, "v")})
 
+def test_a_static_constant_belongs_to_the_struct() -> None:
+    """
+    Checks that a `@static` constant in a struct is `Channel.NAME` where it
+    is used, may be worked out of constants, is a number and may be read
+    from a child as its own name.
+    """
+    trees:dict[str, Any] = folded({
+        "apu.driver": (
+            "BASE = 3\n"
+            "struct Channel:\n"
+            "    duty:u8 = 0\n"
+            "    @static\n"
+            "    DEFAULT_DUTY = BASE + 1\n"
+            "    @static\n"
+            "    LIMIT:u16 = Channel.DEFAULT_DUTY << 2\n"
+            "def f():\n"
+            "    asm.mov(direct(Channel.DEFAULT_DUTY), reg.a)\n"
+            "    asm.mov(direct(Channel.LIMIT), reg.a)\n"
+            "    asm.mov(direct(Channel.SIZE), reg.a)\n"
+        ),
+    })
+
+    assert [item.value for item in operands(trees["apu.driver"])] == [
+        4, 16, 1,
+    ]
+
+def test_a_constant_in_a_struct_needs_static() -> None:
+    """
+    Checks that an upper-case name in a struct with no `@static` is refused
+    with the reason, and so is `@static` on a field or the same name twice.
+    """
+    with pytest.raises(ValueError, match="marked @static"):
+        read({"m": "struct Box:\n    LIMIT = 1\n"})
+
+    with pytest.raises(ValueError, match="twice"):
+        read({"m": (
+            "struct Box:\n    @static\n    LIMIT = 1\n"
+            "    @static\n    LIMIT = 2\n"
+        )})
+
+    with pytest.raises(ValueError):
+        read({"m": "struct Box:\n    @static\n    duty = 1\n"})
+

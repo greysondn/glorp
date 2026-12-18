@@ -285,6 +285,18 @@ class _Known:
 
                 self._defined[name] = constant
 
+            for struct in tree.structs:
+                for static in struct.statics:
+                    name = _full_name(
+                        module,
+                        f"{struct.name}.{static.name}",
+                    )
+
+                    if (name in self._defined):
+                        raise ValueError(f"{name} is defined twice")
+
+                    self._defined[name] = static
+
         self._struct_names:set[str] = {
             _full_name(module, struct.name)
             for module, tree in trees.items()

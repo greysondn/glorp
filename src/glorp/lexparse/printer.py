@@ -49,6 +49,7 @@ from .ast import (
     INLINE_WORD,
     PACK_INTO_WORD,
     RESERVED_WORD,
+    STATIC_WORD,
     SIZE_WORD,
     SPELLING,
     TRUTHS,
@@ -226,6 +227,10 @@ class Printer:
 
         for field in struct.fields:
             lines.extend(self._field(field))
+
+        for static in struct.statics:
+            lines.append(f"{INDENT}@{STATIC_WORD}")
+            lines.append(f"{INDENT}{self._constant(static)}")
 
         # A struct with nothing in it has only its doc comment.
         ret:str = "\n".join(lines) + "\n"

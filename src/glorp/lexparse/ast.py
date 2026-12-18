@@ -88,6 +88,12 @@ The decorator of a field that puts it in a pad of the struct it is a child
 of, as pack_into(spare) or pack_into(spare, 1).
 """
 
+STATIC_WORD:str = "static"
+"""
+The decorator of whatever belongs to a type itself, not to each instance of
+it: `@static` before a constant in a struct.
+"""
+
 RESERVED_WORD:str = "reserved"
 """
 The decorator of a pad that nothing may be packed into.
@@ -1536,9 +1542,10 @@ class ASTStruct(ASTNode):
     may be a child of another, which comes first.
     """
 
-    MEANING:tuple[str, ...] = ("name", "parent", "size", "fields")
+    MEANING:tuple[str, ...] = ("name", "parent", "size", "fields", "statics")
     """
-    A struct is its name, its parent, the size it says it is and its fields.
+    A struct is its name, its parent, the size it says it is, its fields and
+    its statics.
     Its doc comment is not part of what it means.
     """
 
@@ -1585,7 +1592,24 @@ class ASTStruct(ASTNode):
         self.parent:str|None = parent
         self.size:ASTNode|None = size
         self.fields:list[ASTField] = []
+        self.statics:list[ASTConstant] = []
         self.doc:str|None = None
+
+    def add_static(self, constant:ASTConstant) -> None:
+        """
+        Add a static constant: one that belongs to the struct itself.
+
+        Args:
+            constant: the constant, in upper case
+
+        Raises:
+            ValueError: when the struct has a static of that name
+        """
+        for have in self.statics:
+            if (have.name == constant.name):
+                raise ValueError(f"{self.name} has {constant.name} twice")
+
+        self.statics.append(constant)
 
     def add_field(self, field:ASTField) -> None:
         """
