@@ -46,6 +46,8 @@ from glorp.lexparse.ast import (
     ASTDecimal,
     ASTFunctionCall,
     ASTIf,
+    ASTCompareBranch,
+    ASTLoop,
     ASTField,
     ASTStruct,
     ASTInstruction,
@@ -1056,6 +1058,13 @@ class _Known:
                         statement.target = self._portable(statement.target)
 
                     statement.value = self._portable(statement.value)
+                case ASTCompareBranch():
+                    # It has no instruction set of its own: that only says
+                    # which values are places, for a warning.
+                    statement.operand = self._machine(statement.operand, "")
+                case ASTLoop():
+                    self.put_in([statement.test])
+                    self.put_in(statement.body)
                 case ASTReturn() if (statement.value is not None):
                     statement.value = self._portable(statement.value)
                 case ASTFunctionCall():

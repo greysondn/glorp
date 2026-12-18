@@ -199,6 +199,29 @@ def built(text:str) -> bytes:
 
     return ret
 
+def test_a_constant_is_put_in_a_compare_and_branch_and_a_loop() -> None:
+    """
+    Checks that a constant in the operand of a compare and branch, or of the
+    test of a loop, is a number as it is in an instruction.
+    """
+    assert (built(
+        "TICK:U8 = 5\n"
+        "def f():\n"
+        "    label top\n"
+        "    if reg.a == imm8(TICK):\n"
+        "        goto top\n"
+    ) == bytes.fromhex("6805f0fc"))
+    assert (built(
+        "TICK:U8 = 5\n"
+        "def f():\n"
+        "    while reg.a != imm8(TICK):\n"
+        "        asm.nop()\n"
+    ) == built(
+        "def f():\n"
+        "    while reg.a != imm8(5):\n"
+        "        asm.nop()\n"
+    ))
+
 def test_a_typed_constant_fits_its_field() -> None:
     """
     Checks that a typed constant is built where its type fits the field,
