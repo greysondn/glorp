@@ -650,6 +650,22 @@ class InstructionSet:
 
         return ret
 
+    def leaves(self, node:ASTInstruction) -> bool:
+        """
+        Say whether an instruction may leave its function other than by
+        going on or to a label of it, which what is read after it has to
+        count: this processor has no such conditional exit.
+
+        Args:
+            node: the instruction
+
+        Returns:
+            False
+        """
+        ret:bool = False
+
+        return ret
+
     def settled(
         self,
         source:Address,

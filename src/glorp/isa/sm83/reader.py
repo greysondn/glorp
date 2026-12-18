@@ -662,6 +662,35 @@ class Reader:
 
         return ret
 
+    def leaves(self, node:ASTInstruction) -> bool:
+        """
+        Say whether an instruction may leave its function other than by
+        going on or to a label of it: a return or a jump or call on a
+        condition that goes to a place that is not one.
+
+        Args:
+            node: the instruction
+
+        Returns:
+            True when it may
+        """
+        ret:bool = False
+
+        if (
+            (node.mnemonic != ASSUME) and
+            (node.mnemonic in ("jr", "jp", "ret", "reti")) and
+            (_has_condition(node))
+        ):
+            ret = (node.mnemonic in ("ret", "reti"))
+
+            for written in node.operands:
+                if (isinstance(written, ASTOperand)):
+                    for value in written.values:
+                        if (not isinstance(value, ASTLabelReference)):
+                            ret = True
+
+        return ret
+
     def settled(
         self,
         source:Address,

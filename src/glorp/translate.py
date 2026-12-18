@@ -695,6 +695,9 @@ def _live_out(
         else:
             found |= whole
 
+    if ((isinstance(node, ASTInstruction)) and (reader.leaves(node))):
+        found |= whole
+
     # Going nowhere in the function is going somewhere else.
     if ((not goes_on) and (len(labels) == 0)):
         found |= whole

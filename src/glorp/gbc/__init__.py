@@ -10,6 +10,7 @@ from . import (
     mappers,
     memory,
     platform,
+    to_snes,
 )
 
 __all__ = [
@@ -17,4 +18,5 @@ __all__ = [
     "mappers",
     "memory",
     "platform",
+    "to_snes",
 ]

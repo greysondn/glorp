@@ -93,6 +93,22 @@ ON_A:dict[int, tuple[str, str]] = {
     0x4D: ("eor", "absolute"),
     0xCD: ("cmp", "absolute"),
     0xC3: ("cmp", "stack"),
+    0xA5: ("lda", "direct"),
+    0x85: ("sta", "direct"),
+    0x65: ("adc", "direct"),
+    0xE5: ("sbc", "direct"),
+    0x25: ("and", "direct"),
+    0x05: ("ora", "direct"),
+    0x45: ("eor", "direct"),
+    0xC5: ("cmp", "direct"),
+    0xB2: ("lda", "direct_indirect"),
+    0x92: ("sta", "direct_indirect"),
+    0x72: ("adc", "direct_indirect"),
+    0xF2: ("sbc", "direct_indirect"),
+    0x32: ("and", "direct_indirect"),
+    0x12: ("ora", "direct_indirect"),
+    0x52: ("eor", "direct_indirect"),
+    0xD2: ("cmp", "direct_indirect"),
 }
 """
 What works on A and an operand, and where the operand is.
@@ -123,6 +139,13 @@ MEMORY:dict[int, tuple[str, str]] = {
     0x8E: ("stx", "absolute"),
     0x8C: ("sty", "absolute"),
     0x3E: ("rol", "absolute_x"),
+    0xA6: ("ldx", "direct"),
+    0xA4: ("ldy", "direct"),
+    0x64: ("stz", "direct"),
+    0xE6: ("inc", "direct"),
+    0xC6: ("dec", "direct"),
+    0x86: ("stx", "direct"),
+    0x84: ("sty", "direct"),
 }
 """
 What works on memory and not A, and where.
@@ -521,6 +544,11 @@ class Trace:
                 address = (self.s + self._fetch(1)) & 0xFFFF
             case "long":
                 address = self._fetch(3)
+            case "direct":
+                address = (self.d + self._fetch(1)) & 0xFFFF
+            case "direct_indirect":
+                pointer = (self.d + self._fetch(1)) & 0xFFFF
+                address = ((self.db << 16) + self.peek(pointer, 2)) & 0xFFFFFF
             case "long_x":
                 address = (self._fetch(3) + self.x) & 0xFFFFFF
             case "direct_indirect_long_y":
@@ -565,10 +593,15 @@ class Trace:
 
         Args:
             name: what it does
-            mode: absolute or absolute_x
+            mode: direct, absolute or absolute_x
         """
         size:int = self._width(M)
-        address:int = (self.db << 16) + self._fetch(2)
+        address:int
+
+        if (mode == "direct"):
+            address = (self.d + self._fetch(1)) & 0xFFFF
+        else:
+            address = (self.db << 16) + self._fetch(2)
 
         if (mode == "absolute_x"):
             address += self.x

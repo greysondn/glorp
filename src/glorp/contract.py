@@ -151,6 +151,21 @@ class Reader(Protocol):
         """
         ...
 
+    def leaves(self, node:ASTInstruction) -> bool:
+        """
+        Say whether an instruction may leave its function other than by
+        going on or to a label of it, such as a return or a jump on a
+        condition to a place that is not one, which what is read after it
+        has to count.
+
+        Args:
+            node: the instruction
+
+        Returns:
+            True when it may
+        """
+        ...
+
     def assumed(self, facts:Mapping[str, Any]) -> ASTInstruction:
         """
         Write down a person's word for the state at a place, as text.

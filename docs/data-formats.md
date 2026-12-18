@@ -241,6 +241,18 @@ functions:
   register, which is not followed. `Reader.settled` is
   how the flow engine turns a target found by bytes alone into one the state
   settles; every processor has it, and only the SM83's changes anything.
+- SM83 to 65816 rules are `glorp.gbc.to_snes.rules()` (built M7c, step 10a).
+  Registers: a is A (8 bits, X and Y are scratch), b, c, d, e, h and l are
+  direct page bytes (`OFFSETS`, each pair a word, low byte first), Z and C
+  are native, n and h are not kept. A rule that spoils Z wraps itself in
+  php and plp where Z is read afterwards. sub, sbc and cp leave the carry
+  inverted on the 65816: it is flipped on the spot where read, and a sub or
+  cp whose only reader is the next jr or jp on c or nc is one run that
+  flips the jump instead. Jumps reach any distance (the opposite branch
+  over a `jmp`, `jsr` or `rts`) and only to a name. Tested from many
+  states against `tests/glorp/sm83_model.py` on the 65816 trace.
+  `Reader.leaves` tells liveness that a conditional return or a jump to a
+  place that is no label of the function may leave it.
 - A translated NES program runs on the SNES with what
   `glorp:nes_snes/map.yaml` holds (built M7b, step 6). The project makes a
   HiROM image named `rom` of 128 KB, and lays a 16 KB program out at
