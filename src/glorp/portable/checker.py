@@ -381,6 +381,7 @@ class Checker:
             (len(self._ref_scalars) > 0) or
             any(
                 (_is_local_array(node)) or
+                (_is_array_literal(node)) or
                 any(
                     (ARRAY_PLACE in part.annotations) or
                     (ARRAY_WHOLE in part.annotations) or
@@ -396,10 +397,152 @@ class Checker:
 
         if (found):
             ret = copy.deepcopy(function)
+            self._infer_arrays(ret.body)
             self._find_local_arrays(ret.body)
             self._box_taken(ret)
             self._refuse_whole_arrays(ret.body)
             self._load_in_block(ret.body)
+
+        return ret
+
+    def _infer_arrays(self, body:list[ASTNode]) -> None:
+        """
+        Give a type to each local array that is written as a bare list, from
+        the first use that says what its elements are: given to a function
+        that takes an array, or read into a variable that is declared.
+
+        Args:
+            body: the body, changed where it stands
+
+        Raises:
+            ValueError: when no use says
+        """
+        nodes:list[ASTNode] = list(statements_in(body))
+        known:set[str] = set(self._parameter_types)
+
+        for place, node in enumerate(nodes):
+            if (not isinstance(node, ASTAssignment)):
+                continue
+
+            if (
+                (_is_array_literal(node)) and
+                (node.target.name not in known)
+            ):
+                element:str|None = self._element_by_use(
+                    node.target.name,
+                    nodes[place + 1:],
+                )
+
+                if (element is None):
+                    raise ValueError(
+                        f"the type of {node.target.name} could not be " +
+                        "inferred, please declare it"
+                    )
+
+                lengths:str = "".join(
+                    f"[{count}]" for count in _list_shape(node.value)
+                )
+                node.type = f"{element}{lengths}"
+
+            if (isinstance(node.target, ASTReference)):
+                known.add(node.target.name)
+
+    def _element_by_use(
+        self,
+        name:str,
+        later:list[ASTNode],
+    ) -> str|None:
+        """
+        Find what an array's elements are from the first thing done with it.
+
+        Args:
+            name: the array
+            later: the statements after where it is first written
+
+        Returns:
+            the element's type, or None when nothing says
+        """
+        ret:str|None = None
+
+        for node in later:
+            if (ret is not None):
+                break
+
+            if (
+                (isinstance(node, ASTAssignment)) and
+                (node.type is not None) and
+                (array_parts(node.type) is None) and
+                (isinstance(node.value, ASTSubscript)) and
+                (self._root_of_any(node.value) == name)
+            ):
+                ret = node.type
+
+            for part in _parts_of(node):
+                if (
+                    (ret is None) and
+                    (isinstance(part, ASTFunctionCall)) and
+                    (part.name not in OWN_WORDS)
+                ):
+                    ret = self._element_taken(part, name)
+
+        return ret
+
+    def _element_taken(
+        self,
+        call:ASTFunctionCall,
+        name:str,
+    ) -> str|None:
+        """
+        Find what elements a call takes an array as, if it is given one.
+
+        Args:
+            call: the call
+            name: the array
+
+        Returns:
+            the element's type, or None when it is not given the array or
+            the callee is not known to take one
+        """
+        ret:str|None = None
+
+        for number, argument in enumerate(call.arguments):
+            inner:ASTNode = argument
+
+            if (
+                (isinstance(argument, ASTFunctionCall)) and
+                (argument.name == REFERENCE_WORD)
+            ):
+                inner = argument.arguments[0]
+
+            if (self._root_of_any(inner) == name):
+                found:str|None = self._scope.resolve(
+                    self._function.namespace,
+                    call.name,
+                )
+
+                if (found is None):
+                    continue
+
+                signature:Signature|None = None
+
+                if (found in self._scope.functions):
+                    signature = self._scope.signature_of_callee(
+                        self._scope.functions.get(found),
+                    )
+                types:list[str]|None = (
+                    None if (signature is None) else signature["parameters"]
+                )
+
+                if ((types is None) or (number >= len(types))):
+                    continue
+
+                try:
+                    taken:Passing|None = _passing_of(types[number], call.name)
+                except (ValueError, NotImplementedError):
+                    continue
+
+                if ((taken is not None) and (taken[1][0] == "array")):
+                    ret = taken[1][1]
 
         return ret
 
@@ -2784,7 +2927,9 @@ def _check_count(node:ASTFunctionCall, count:int) -> None:
             f"{node.name} takes {count} and is given {len(node.arguments)}"
         )
 
-NO_ARRAY_WORDS:frozenset[str] = (OWN_WORDS - {REFERENCE_WORD}) | {LOCAL_ADDRESS}
+NO_ARRAY_WORDS:frozenset[str] = (
+    (OWN_WORDS - {REFERENCE_WORD}) | {LOCAL_ADDRESS}
+)
 """
 The words that are the level's own calls, none of which is given an array.
 """
@@ -2897,6 +3042,45 @@ def _is_local_array(node:ASTNode) -> bool:
         (array_parts(node.type) is not None) and
         (isinstance(node.target, ASTReference))
     )
+
+    return ret
+
+def _is_array_literal(node:ASTNode) -> bool:
+    """
+    Say whether a statement writes a bare list to a name, with no type.
+
+    Args:
+        node: the statement
+
+    Returns:
+        whether it does
+    """
+    ret:bool = (
+        (isinstance(node, ASTAssignment)) and
+        (node.type is None) and
+        (isinstance(node.target, ASTReference)) and
+        (isinstance(node.value, ASTList))
+    )
+
+    return ret
+
+def _list_shape(value:ASTList) -> list[int]:
+    """
+    Say how long a list is and each list in it, by depth.
+
+    Args:
+        value: the list
+
+    Returns:
+        each length, outermost first
+    """
+    ret:list[int] = [len(value.elements)]
+
+    if (
+        (len(value.elements) > 0) and
+        (isinstance(value.elements[0], ASTList))
+    ):
+        ret.extend(_list_shape(value.elements[0]))
 
     return ret
 

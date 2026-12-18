@@ -1014,3 +1014,63 @@ def test_a_struct_field_array_is_given_to_a_function(
         assert trace.peek(0x80100320 + 4, 2) == bytes([44, 45])
     else:
         assert trace.peek(0x80100320, 4) == expected
+
+@pytest.mark.parametrize("source, expected", [
+    # From being given to a function that takes an array.
+    ("def put(a:U8[3]) -> U32:\n    return U32(a[2])\n\n" +
+     "def it() -> U32:\n    a = [4, 5, 6]\n    return put(a)\n",
+     6),
+    # From being given by reference.
+    ("def put(a:&U16[2]):\n    a[1] = 700\n\n" +
+     "def it() -> U32:\n    a = [1, 2]\n    put(&a)\n    return U32(a[1])\n",
+     700),
+    # From an element read into a variable that is declared.
+    ("def put():\n    pass\n\n" +
+     "def it() -> U32:\n    a = [300, 2]\n    x:U16 = a[0]\n" +
+     "    return U32(x)\n",
+     300),
+    # Of rows.
+    ("def put(r:U8[2]) -> U32:\n    return U32(r[1])\n\n" +
+     "def it() -> U32:\n    g = [[1, 2], [3, 4]]\n    return put(g[1])\n",
+     4),
+])
+def test_a_bare_list_is_typed_from_its_first_use(
+    tmp_path:pathlib.Path,
+    source:str,
+    expected:int,
+) -> None:
+    """
+    Checks that a list written with no type has its element type from what
+    it is first used for.
+    """
+    trace = ran_helped(source, tmp_path, {})
+
+    assert trace.registers[2] == expected
+
+def test_a_bare_list_with_no_use_to_say_is_refused(
+    tmp_path:pathlib.Path,
+) -> None:
+    """
+    Checks the error when nothing says what a list's elements are.
+    """
+    tmp_path.mkdir(exist_ok=True)
+    written(
+        tmp_path,
+        bodies=(
+            "def put():\n    pass\n\n" +
+            "def it() -> U32:\n    a = [1, 2]\n    return 1\n"
+        ),
+    )
+    with_tables(tmp_path)
+    made_up.patch_file(
+        tmp_path,
+        "patch.yaml",
+        "    - {name: put, what: 'main::first', to: 'better::put'}\n" +
+        "    - {name: it, what: 'main::second', to: 'better::it'}\n",
+    )
+
+    with pytest.raises(
+        (ValueError, LookupError),
+        match="could not be inferred, please declare it",
+    ):
+        project_test.opened(tmp_path, "patch.yaml")
