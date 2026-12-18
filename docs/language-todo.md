@@ -19,8 +19,8 @@ Each has no section of its own yet unless it says so. The author's ranking:
 |---|---|---|
 | classes | section 4; their own keyword, methods with a written `self`, multiple inheritance in Python's order; not built | |
 | arrays | `name:u8[7]` in a struct and in the map; wanted by snesai's physics block (nine tables read as `engine_physics + 31`), see section 3 | |
-| `label` | **Built 2026-12-18**: a keyword; `label wait`, no quotes, an identifier in its function, hiding another name is a warning (see intermediate-language.md) | lowest hanging fruit |
-| `goto` | **Built 2026-12-18**: an unconditional jump to a label, and nothing else; lowered to each processor's short or long jump, lifted by the decoder (see "goto and conditionals" below and intermediate-language.md) | |
+| `label` | **Built 2026-12-18**: a keyword; `label wait`, no quotes, an identifier in its function, hiding another name is a warning (see intermediate-language.md); also allowed among portable statements, 2026-12-18, at the top of a body only | lowest hanging fruit |
+| `goto` | **Built 2026-12-18**: an unconditional jump to a label, and nothing else; lowered to each processor's short or long jump, lifted by the decoder (see "goto and conditionals" below and intermediate-language.md); also allowed among portable statements, 2026-12-18 | |
 | proper conditionals | lifted from and lowered to the machine's branches (lift / lower); needs an analysis, first of the two (see "goto and conditionals" below) | |
 | literals | a class owns the charset; see "Arrays, declarations, literals" | highest value |
 
@@ -524,6 +524,29 @@ to run at build time, and a charset is a table, so it rests on arrays.
   `design.md` may host it; not looked at.)
 - **Loop structures follow it:** inferring them and defining the basic ones.
   A loop is a branch back to an earlier label, so it needs conditionals first.
+
+**Built since (2026-12-18): `label` and `goto` among portable statements.**
+The author asked why they were refused and said to allow them. Both lower to
+each compiler's own jump (`brl` on the 65816, `beq zero,zero` and a filled
+slot on MIPS I); a label the body names itself is kept from the names the
+lowering makes (`else_1`). **A label is at the top of the body, not inside an
+`if` or `while`**, because what is surely assigned on a jump into a block is
+not worked out (refused, with that said). A `goto` may be anywhere, so it can
+leave a block. What is surely assigned at a label is what holds on every way
+in, the fall into it and each goto to it, found by going round until a goto
+back changes nothing more. Not done: a label inside a block (needs the
+assigned-state to be worked out for a jump into it); the short `bra` for a
+portable goto (it uses the long form).
+
+**Proposed, not agreed: the smallest first step of conditionals.** A
+conditional goto written `if <comparison>: goto label` already lowers today,
+as it is an `if` holding a `goto`. What is not built is lifting a decoded
+branch into that form. The thought was to start with MIPS I, whose `beq` and
+`bne` compare two registers and read no flags, and then take the 65816's
+`cmp` followed directly by its branch. The author said (2026-12-18) that
+building out the whole conditional graph is not wanted yet, so nothing here
+is begun; it is written only so it is not lost. Open: how decoded code gets
+locals, so a lifted condition for now would name registers and addresses.
 
 ## 5. One name for what is the same on every machine
 
