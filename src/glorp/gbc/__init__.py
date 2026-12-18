@@ -11,6 +11,7 @@ from . import (
     header,
     mappers,
     memory,
+    pad,
     platform,
     to_snes,
 )
@@ -21,6 +22,7 @@ __all__ = [
     "header",
     "mappers",
     "memory",
+    "pad",
     "platform",
     "to_snes",
 ]

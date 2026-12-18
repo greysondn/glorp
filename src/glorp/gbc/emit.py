@@ -130,6 +130,22 @@ def absolute_x(number:int) -> ASTOperand:
     return ret
 
 
+def long(number:int) -> ASTOperand:
+    """
+    Name a place on the whole bus by its address and bank, which is how a
+    register of the SNES is reached while the data bank is work RAM.
+
+    Args:
+        number: the address, with its bank
+
+    Returns:
+        the operand
+    """
+    ret:ASTOperand = ASTOperand("long", [ASTNumber(number)])
+
+    return ret
+
+
 def eight_bit() -> ASTInstruction:
     """
     Say that A, X and Y are bytes from here, which is what the routines of

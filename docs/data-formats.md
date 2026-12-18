@@ -276,6 +276,9 @@ functions:
   name to routine name) is called or jumped to by the routine's name; the
   routine takes a in A and the other registers at `OFFSETS` in the direct
   page, with Z and C native. A jump into the middle of one is an error.
+  The pad is `glorp.gbc.pad` (step 12a): `gb_write_p1` keeps bits 4 and 5
+  at 0x7E:0820, and `gb_read_p1` waits for HVBJOY's read to end and makes
+  P1's byte from JOY1L and JOY1H, a clear bit for a button down.
   `Reader.leaves` tells liveness that a conditional return or a jump to a
   place that is no label of the function may leave it.
 - A translated NES program runs on the SNES with what
