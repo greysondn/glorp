@@ -106,19 +106,22 @@ Read, in this order: this page, [plan-review.md](plan-review.md),
 
 ### Running the tests
 
-`pipenv install --dev` first (it works, as of 2026-12-16). Then, from the
-repo root:
+`pipenv install --dev` first (a new worktree makes a new environment, so
+this is needed again in each). Then, from the repo root:
 
 ```
-pipenv run python -B -m pytest -o addopts= -p no:cacheprovider
+pipenv run invoke test
 ```
 
-`-o addopts=` is needed because `pyproject.toml` turns `--isort` on, which
-the standard forbids. The config is the author's and was left alone. 1,848
-tests passed at `a483b67` on Python 3.12, 3.13 and 3.14, and 1,973 after
-M5a on the pipenv's 3.13 (about 50 seconds). 3.11 and 3.15 are claimed in
-`pyproject.toml` and have never been tested. `GLORP_FUZZ_CASES` sets how
-many cases the graph's fuzz makes (100 by default).
+It runs pytest with `-o addopts=`, because `pyproject.toml` turns `--isort`
+on, which the standard forbids, and `--cov`, whose tracer is slow enough to
+trip a short timeout (the old command, with a 10 second timeout, died on
+`snesai_test.py`). Coverage is `invoke test --cov`; the timeout is
+`--timeout`, 60 seconds by default (the slowest test takes about 4). 3,405
+tests passed on 2026-12-17, at `5b20a96` on the pipenv's 3.13, in about two
+minutes. 3.11 and 3.15 are claimed in `pyproject.toml` and have never been
+tested. `GLORP_FUZZ_CASES` sets how many cases the graph's fuzz makes (100
+by default).
 
 ## Safety bugs (fixed in M5a)
 

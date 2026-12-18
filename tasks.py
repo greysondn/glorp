@@ -105,20 +105,27 @@ def dump(ctx:Context, output:str="code.txt") -> None:
 
 
 @task
-def test(ctx:Context) -> None:
+def test(ctx:Context, cov:bool=False, timeout:int=60) -> None:
     """
-    Run the tests. Only Windows is set up so far.
+    Run the tests, with pyproject.toml's --isort and --cov switched off.
+
+    The coding standard forbids isort, and coverage's tracer makes the
+    slowest tests run several times over, past a short timeout. Coverage
+    is off unless asked for.
 
     Args:
         ctx: invoke's context
+        cov: whether to measure coverage of src, into an html report
+        timeout: the most seconds one test may take
     """
-    match platform.system():
-        case "Windows":
-            ctx.run(
-                "pytest --showlocals -s --timeout=10 --timeout-method=thread"
-            )
-        case _:
-            print(f"Running on unimplemented platform: {platform.system()}")
+    command = (
+        "python -B -m pytest -o addopts= -p no:cacheprovider --showlocals -s "
+        f"--timeout={timeout} --timeout-method=thread"
+    )
+    if (cov):
+        command += " --cov=src --cov-report html"
+    
+    ctx.run(command)
 
 
 @task
