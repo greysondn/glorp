@@ -534,8 +534,9 @@ to run at build time, and a charset is a table, so it rests on arrays.
   wherever a type is: a declaration, a struct field, a map variable's `type:`,
   a constant, a parameter, a result. An array can be declared and assigned
   anywhere anything else can. Anything may be an element, arrays included
-  (the order of a nested length is **Proposed**: `U8[3][4]` is 3 elements
-  each a `U8[4]`, so the first index is below 3, as in C; the author to rule).
+  (`U8[3][4]` is 3 elements each a `U8[4]`, so the first index is below 3,
+  as in C: **ruled by the author, 2026-12-18**, as the order these platforms
+  most likely show).
 - **Size:** an array takes length times its element's size, packed densely,
   no padding. The length is a number known when building. `Type[]` has no
   length until a value gives it one; an array with none at the end is an error.
@@ -560,10 +561,14 @@ to run at build time, and a charset is a table, so it rests on arrays.
   `copy(x)` makes a value: a fresh array (or struct) with the same contents,
   passed in place of the original. `copy` is a **reserved builtin**, one of the
   language's own words that a module may not take.
-- **Not decided here, and so not built:** what a *scalar* argument does when
-  everything is a reference (a literal or an expression has no place to point
-  at, and today a callee's write to its parameter changes nothing outside).
-  Nothing in the language changes for scalars until the author rules.
+- **Scalar variables pass by reference too (the author, 2026-12-18).** A
+  variable passed to a function is the variable itself, so a callee that
+  writes to its parameter changes the caller's. A literal is a value and has
+  nothing to point at: it is passed as a value (an immediate), as is any
+  expression, which makes a value in a place of the compiler's choosing. **Not
+  built:** today a parameter is a local of the callee and a write to it changes
+  nothing outside, in both compilers; this is a change of meaning for every
+  portable function that writes to a parameter, and wants its own step.
 - **Held:** an array in a module level declaration with a start value and no
   `@constant()` waits on the variable design ("Variables, maps and platforms").
 
