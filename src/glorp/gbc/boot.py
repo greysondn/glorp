@@ -26,6 +26,7 @@ which are not translated yet.
 
 from glorp.gbc import (
     border,
+    cartridge,
     emit,
     flush,
     pad,
@@ -225,8 +226,8 @@ def boot_function(entry:str) -> ASTFunctionDef:
 
 def _state() -> list[emit.Step]:
     """
-    Say how the registers are given what the boot ROM leaves, the pad its
-    halves unselected, and every page of video RAM marked to be sent.
+    Say how the registers are given what the boot ROM leaves, the board's
+    registers what power on gives them, the pad its halves unselected, and every page of video RAM marked to be sent.
 
     Returns:
         the lines
@@ -240,6 +241,7 @@ def _state() -> list[emit.Step]:
         ]
 
     ret += [
+        *cartridge.initial(),
         ("lda", "imm", pad.SELECT_MASK),
         ("sta", "abs", pad.SELECT),
         ("lda", "imm", 1),

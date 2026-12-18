@@ -18,6 +18,7 @@ glorp = context.glorp
 Address = glorp.address.Address
 boot = glorp.gbc.boot
 border = glorp.gbc.border
+cartridge = glorp.gbc.cartridge
 flush = glorp.gbc.flush
 pad = glorp.gbc.pad
 picture = glorp.gbc.picture
@@ -154,6 +155,8 @@ def test_the_boot_leaves_the_machine_as_the_routines_expect() -> None:
         assert (running.peek(WORK + picture.where(name), 1) == held)
 
     assert (running.peek(WORK + pad.SELECT, 1) == 0x30)
+    assert (running.peek(WORK + cartridge.ROM_BANK, 1) == 1)
+    assert (running.peek(WORK + cartridge.LOW, 1) == 1)
     assert (running.peek(WORK + flush.TILE_MODE, 1) == 0)
 
     for number in range(vram.PAGES):
@@ -207,7 +210,7 @@ def test_the_boot_clears_the_picture_state_and_the_direct_page() -> None:
 
     kept:set[int] = {
         picture.where(name) for name in boot.AFTER_BOOT_ROM
-    } | {pad.SELECT} | {
+    } | {pad.SELECT, cartridge.ROM_BANK, cartridge.LOW} | {
         vram.DIRTY + number for number in range(vram.PAGES)
     }
 

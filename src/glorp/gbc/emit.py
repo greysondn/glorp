@@ -166,6 +166,22 @@ def indirect_y(offset:int) -> ASTOperand:
     return ret
 
 
+def indirect_long(offset:int) -> ASTOperand:
+    """
+    Name the byte a direct page pointer of three bytes points to, which
+    is how a place in any bank is reached by a number that is worked out.
+
+    Args:
+        offset: where the pointer is
+
+    Returns:
+        the operand
+    """
+    ret:ASTOperand = ASTOperand("direct_indirect_long", [ASTNumber(offset)])
+
+    return ret
+
+
 def immediate_word(number:int) -> ASTOperand:
     """
     Write a word as an immediate, for a register that is sixteen bits.
@@ -294,6 +310,7 @@ def _line(line:Step) -> ASTNode:
         "abs_x": absolute_x,
         "abs_y": absolute_y,
         "ind_y": indirect_y,
+        "indl": indirect_long,
         "long": long,
         "dir": direct,
         "ind": indirect,

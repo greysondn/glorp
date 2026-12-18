@@ -314,6 +314,10 @@ functions:
   vertical blank, which runs the picture's routines in the order of
   `FRAME_ORDER` and keeps every register, and `gb_read_ly` reads LY from
   the SNES's line. No interrupt of the Game Boy's own is delivered yet.
+  `glorp.gbc.cartridge` (step 12k): the ROM is in the SNES image as the
+  file, so bank n is at file offset n times 0x4000, which is 0xC00000 plus
+  it with the image at bank 0xC0; the board's registers are at 7E:08D0 and
+  up; the cartridge's RAM is SNES bank 0x20 plus the RAM bank, from 0x6000.
   `Reader.leaves` tells liveness that a conditional return or a jump to a
   place that is no label of the function may leave it.
 - A translated NES program runs on the SNES with what
