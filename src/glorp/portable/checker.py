@@ -185,6 +185,21 @@ class Checked:
 
         return ret
 
+    def labels(self) -> set[str]:
+        """
+        List the labels the body names itself.
+
+        Returns:
+            their names
+        """
+        ret:set[str] = set()
+
+        for node in statements_in(self.function.body):
+            if (isinstance(node, ASTLabel)):
+                ret.add(node.name)
+
+        return ret
+
     def has_call(self, node:ASTNode) -> bool:
         """
         Say whether working an expression out calls a function.
@@ -239,6 +254,7 @@ class Checker:
         if (declared is not None):
             convention = declared["convention"]
 
+        self._label_state:dict[str, set[str]] = {}
         self._checked:Checked = Checked(
             function,
             scope.signature_of_body(function, declared),
@@ -258,11 +274,14 @@ class Checker:
             ValueError: when it breaks one of the portable level's rules
         """
         self._declare_locals()
+        self._check_labels()
 
         assigned:set[str] = set()
 
         for name, _ in self._checked.parameters:
             assigned.add(name)
+
+        self._flow(assigned)
 
         after:set[str]|None = self._block(self._function.body, assigned)
         self._checked.falls_through = (after is not None)
@@ -311,6 +330,145 @@ class Checker:
                 f"cannot be {node.type} as well"
             )
 
+    def _check_labels(self) -> None:
+        """
+        Check the labels and the gotos that go to them.
+
+        A label is at the top of the body, not in an if or while: what is
+        surely assigned on a jump into a block is not worked out.
+
+        Raises:
+            NotImplementedError: for a label inside a block
+            ValueError: for a label twice, or a goto to none
+        """
+        top:set[str] = set()
+
+        for node in self._function.body:
+            if (isinstance(node, ASTLabel)):
+                if (node.name in top):
+                    raise ValueError(
+                        f"{self._place(node)}the label {node.name} is " +
+                        "there twice"
+                    )
+
+                top.add(node.name)
+
+        for node in statements_in(self._function.body):
+            if ((isinstance(node, ASTLabel)) and (node.name not in top)):
+                raise NotImplementedError(
+                    f"{self._place(node)}the label {node.name} is inside " +
+                    "an if or while, and a jump into a block is not built: " +
+                    "put it at the top of the body"
+                )
+
+            if ((isinstance(node, ASTGoto)) and (node.target.name not in top)):
+                raise ValueError(
+                    f"{self._place(node)}goes to {node.target.name}, which " +
+                    "the body has not"
+                )
+
+    def _flow(self, assigned:set[str]) -> None:
+        """
+        Work out what is surely assigned at each label.
+
+        A label is reached by falling into it and by each goto to it, so what
+        is sure there is what is sure on every one of those ways. A goto back
+        changes what is sure at its label, which changes what follows it, so
+        this goes round until nothing changes. What is sure only ever
+        shrinks, so it ends.
+
+        Args:
+            assigned: the locals that surely have values at the start
+        """
+        jumped:dict[str, set[str]] = {}
+        changed:bool = True
+
+        self._label_state = {}
+
+        while (changed):
+            before:dict[str, set[str]] = {}
+
+            for name, held in jumped.items():
+                before[name] = set(held)
+
+            self._flow_block(self._function.body, assigned, jumped)
+            changed = (jumped != before)
+
+    def _flow_block(
+        self,
+        body:list[ASTNode],
+        assigned:set[str]|None,
+        jumped:dict[str, set[str]],
+    ) -> set[str]|None:
+        """
+        Follow what is surely assigned down a block, noting each goto.
+
+        Args:
+            body: its statements
+            assigned: the locals that surely have values on the way in, or
+                      None when nothing reaches it
+            jumped: what is sure at each goto to a label, which is added to
+
+        Returns:
+            what is sure on the way out, or None when there is no way out
+        """
+        ret:set[str]|None = None
+
+        if (assigned is not None):
+            ret = set(assigned)
+
+        for node in body:
+            match node:
+                case ASTLabel():
+                    state:set[str]|None = _joined(
+                        ret,
+                        jumped.get(node.name),
+                    )
+
+                    # What nothing reaches is checked for all but order.
+                    if (state is None):
+                        state = set(self._checked.locals)
+
+                    self._label_state[node.name] = state
+                    ret = set(state)
+                case ASTAssignment():
+                    if (
+                        (ret is not None) and
+                        (node.target.name in self._checked.locals)
+                    ):
+                        ret.add(node.target.name)
+                case ASTReturn():
+                    ret = None
+                case ASTGoto():
+                    if (ret is not None):
+                        name:str = node.target.name
+
+                        if (name in jumped):
+                            jumped[name] = jumped[name] & ret
+                        else:
+                            jumped[name] = set(ret)
+
+                    ret = None
+                case ASTIf():
+                    held:set[str]|None = self._flow_block(
+                        node.body,
+                        ret,
+                        jumped,
+                    )
+                    not_held:set[str]|None = self._flow_block(
+                        node.otherwise,
+                        ret,
+                        jumped,
+                    )
+                    ret = _joined(held, not_held)
+                case ASTWhile():
+                    # It may run no times, so what it assigns is not sure.
+                    self._flow_block(node.body, ret, jumped)
+                case _:
+                    pass
+
+        return ret
+
     def _place(self, node:ASTNode) -> str:
         """
         Say where a statement is, for an error.
@@ -347,6 +505,10 @@ class Checker:
 
         for node in body:
             reaching:set[str] = set(self._checked.locals)
+
+            # A label is reached by falling in and by every goto to it.
+            if (isinstance(node, ASTLabel)):
+                ret = set(self._label_state[node.name])
 
             # What cannot be reached is still checked, for all but order.
             if (ret is not None):
@@ -394,7 +556,7 @@ class Checker:
             case ASTAssignment():
                 if (node.target.name in self._checked.locals):
                     ret.add(node.target.name)
-            case ASTReturn():
+            case ASTReturn() | ASTGoto():
                 ret = None
             case ASTIf():
                 held:set[str]|None = self._block(node.body, assigned)
@@ -455,10 +617,13 @@ class Checker:
                 self._call_statement(node)
             case ASTInstruction():
                 self._instruction(node)
-            case ASTLabel() | ASTGoto() | ASTData():
+            case ASTLabel() | ASTGoto():
+                # They are checked as a whole, before any statement is.
+                pass
+            case ASTData():
                 raise NotImplementedError(
-                    "A label, goto or data among portable statements is not " +
-                    "built: put it in a body that is all asm, and call that"
+                    "Data among portable statements is not built: put it " +
+                    "in a body that is all asm, and call that"
                 )
             case _:
                 raise ValueError(f"{type(node).__name__} is not a statement")

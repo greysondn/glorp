@@ -130,6 +130,16 @@ class Expressions:
         self._frame:Frame = frame
         self._out:emitter.Emitter = out
         self._labels:int = 0
+        self._reserved:set[str] = set()
+
+    def reserve(self, names:set[str]) -> None:
+        """
+        Keep some names for labels the body names itself.
+
+        Args:
+            names: the names
+        """
+        self._reserved.update(names)
 
     def new_label(self, word:str) -> str:
         """
@@ -143,6 +153,10 @@ class Expressions:
         """
         self._labels += 1
         ret:str = f"{word}_{self._labels}"
+
+        while (ret in self._reserved):
+            self._labels += 1
+            ret = f"{word}_{self._labels}"
 
         return ret
 

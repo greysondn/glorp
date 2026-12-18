@@ -20,8 +20,10 @@ from glorp.lexparse.ast import (
     ASTAssignment,
     ASTFunctionCall,
     ASTFunctionDef,
+    ASTGoto,
     ASTIf,
     ASTInstruction,
+    ASTLabel,
     ASTNode,
     ASTReturn,
     ASTWhile,
@@ -135,6 +137,7 @@ class Compiler:
             entries,
             conventions,
         )
+        self._expressions.operations.reserve(checked.labels())
         self._exit:str = self._expressions.operations.new_label("return")
         self._exit_used:bool = False
 
@@ -341,8 +344,9 @@ class Compiler:
         ret:bool = False
 
         for number, node in enumerate(body):
-            # What cannot be reached has no state to check widths by.
-            if (not ret):
+            # What cannot be reached has no state to check widths by, but a
+            # label can be gone to.
+            if ((not ret) or (isinstance(node, ASTLabel))):
                 ret = self._statement(
                     node,
                     ((is_last) and (number == len(body) - 1)),
@@ -380,6 +384,11 @@ class Compiler:
                 ret = self._if(node, is_last)
             case ASTWhile():
                 self._while(node)
+            case ASTLabel():
+                self._out.label(node.name)
+            case ASTGoto():
+                self._out.jump(node.target.name)
+                ret = True
             case _:
                 raise TypeError(f"{type(node).__name__} is not a statement")
 

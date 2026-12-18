@@ -18,8 +18,10 @@ from glorp.lexparse.ast import (
     ASTAssignment,
     ASTFunctionCall,
     ASTFunctionDef,
+    ASTGoto,
     ASTIf,
     ASTInstruction,
+    ASTLabel,
     ASTNode,
     ASTReturn,
     ASTWhile,
@@ -111,6 +113,7 @@ class Compiler:
             self._frame,
             self._out,
         )
+        self._expressions.reserve(checked.labels())
         self._exit:str = self._expressions.new_label("return")
         self._exit_used:bool = False
 
@@ -335,6 +338,10 @@ class Compiler:
                     self._if(node, is_last)
                 case ASTWhile():
                     self._while(node)
+                case ASTLabel():
+                    self._out.label(node.name)
+                case ASTGoto():
+                    self._out.jump(node.target.name)
                 case _:
                     raise TypeError(
                         f"{type(node).__name__} is not a statement"
@@ -374,7 +381,7 @@ class Compiler:
         self._block(node.body, ((is_last) and (not has_else)))
 
         if (len(node.body) > 0):
-            goes_on = (not isinstance(node.body[-1], ASTReturn))
+            goes_on = (not isinstance(node.body[-1], (ASTReturn, ASTGoto)))
 
         if ((has_else) and (goes_on)):
             self._out.begin(node, "past the else")

@@ -244,8 +244,18 @@ leads to, branches included, knows its facts. (Built.)
   goes back. The 65816 gives `bra` or `brl`, the SPC700 `bra` or `jmp`, the
   SM83 `jr` or `jp`, the 6502 `jmp` (it has no relative jump) and MIPS I `j`,
   whose delay slot is the statement after it. The 6502 and SM83 are only read,
-  so for them it is lifted but cannot be laid out. A goto is machine level
-  only: among portable statements it is refused, as a label is.
+  so for them it is lifted but cannot be laid out.
+- **Label and goto among portable statements** (built 2026-12-18). Both
+  lower to each compiler's own jump, which reaches anywhere and is the same
+  wherever the body is (`brl` on the 65816, a `beq` of zero with its slot
+  filled on MIPS I), and a label the body names itself is kept from the
+  names the lowering makes (`else_1`). A label is at the top of the body, not
+  inside an `if` or `while`, because what is surely assigned on a jump into
+  a block is not worked out: that is refused with a message saying so. A goto
+  may be anywhere, so it can leave a block or a loop. What is surely
+  assigned at a label is what is sure on every way in: falling into it and
+  each goto to it. A goto back changes that, so the checker goes round until
+  nothing changes. Data among portable statements is still refused.
 - **Lifting a jump.** A step on a decoded function (`decoder.lift_jumps`, which
   the `decode` command runs), not part of decoding, as what translates a
   function wants its instructions as they are. It writes a `goto` in place of
