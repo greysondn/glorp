@@ -26,6 +26,13 @@ itself, to the video RAM's low bytes, and the high bytes are made in a
 buffer and sent to the high bytes. The first map is at word 0x1000 and the
 second at 0x1400.
 
+`gb_flush_sprite_tiles` sends the same pages again, as sprite tiles. A
+SNES sprite tile is 4 bits a pixel: the first 16 bytes are the two planes a
+Game Boy tile has, in the same order, and the next 16 are two more planes,
+which are sent as zeros. So a page of 16 tiles is 16 sends of 16 bytes to
+every other 8 words, and as many sends of zeros. It leaves the marks, which
+`gb_flush_tiles` clears, so it is run before it.
+
 The routines are called with the data bank at work RAM and bytes for
 registers, and spoils A, X and the flags.
 """
@@ -128,6 +135,35 @@ Where, in bank 0x7E, is the byte that says how tile numbers go: 0 from
 BUFFER:int = 0x0900
 """
 Where, in bank 0x7E, the 256 high bytes of a page of a map are made.
+"""
+
+SPRITE_PAGES:int = 0x10
+"""
+How many pages of tile data sprites can use: 0x80 to 0x8F, the 256 tiles
+numbered from 0x8000, which is the only numbering sprites have.
+"""
+
+SPRITE_WORD:int = 0x40
+"""
+The high byte of where the sprites' tiles are in the SNES's video RAM, in
+words. A SNES sprite tile is 4 bits a pixel, 32 bytes, so 256 of them are
+8 K words.
+"""
+
+ZERO:int = 0x0870
+"""
+Where, in bank 0x7E, a byte is that the routine sets to 0 and DMA reads
+over and over to fill the two planes a Game Boy tile has not got.
+"""
+
+SPRITES_NAME:str = "gb_flush_sprite_tiles"
+"""
+The routine that sends the sprites' tiles.
+"""
+
+FIXED_WORDS:int = 0x09
+"""
+Channel 0's mode for writing two registers from one byte that stays.
 """
 
 POINTER:int = 0x20
@@ -285,5 +321,101 @@ def maps_function() -> ASTFunctionDef:
         *_dma(0x80, VRAM_DATA + 1, [("lda", "imm", BUFFER >> 8)]),
         ("brl", "br", "next"),
     ])
+
+    return ret
+
+
+def sprite_tiles_function() -> ASTFunctionDef:
+    """
+    Make the routine that sends the marked pages of tiles that sprites can
+    use, widened.
+
+    Returns:
+        the function
+    """
+    ret:ASTFunctionDef = emit.routine(SPRITES_NAME, [
+        ("lda", "imm", 0),
+        ("sta", "abs", ZERO),
+        ("lda", "imm", 0x80),
+        ("sta", "long", VMAIN),
+        ("lda", "imm", VRAM_DATA),
+        ("sta", "long", BBAD0),
+        ("lda", "imm", WORK_BANK),
+        ("sta", "long", A1B0),
+        ("ldx", "imm", 0),
+        ("label", "page"),
+        ("lda", "abs_x", vram.DIRTY),
+        ("bne", "br", "work"),
+        ("label", "next"),
+        ("inx",),
+        ("cpx", "imm", SPRITE_PAGES),
+        ("bne", "br", "page"),
+        ("rts",),
+        ("label", "work"),
+        ("ldy", "imm", 0),
+        ("label", "tile"),
+        *_sprite_send(0, 1, [("tya",)]),
+        *_sprite_send(8, FIXED_WORDS, [("lda", "imm", ZERO & 0xFF)]),
+        ("tya",),
+        ("clc",),
+        ("adc", "imm", 16),
+        ("tay",),
+        ("bne", "br", "tile"),
+        ("brl", "br", "next"),
+    ])
+
+    return ret
+
+
+def _sprite_send(
+    gap:int,
+    mode:int,
+    source:list[emit.Step],
+) -> list[emit.Step]:
+    """
+    Say how 16 bytes are sent to a tile's words, for the tile that X is
+    the page of and Y is the byte in.
+
+    Args:
+        gap: how many words on from the tile's start
+        mode: channel 0's
+        source: lines that leave the source's low byte in A
+
+    Returns:
+        the lines
+    """
+    ret:list[emit.Step] = [
+        ("txa",),
+        ("clc",),
+        ("adc", "imm", SPRITE_WORD),
+        ("sta", "long", VMADDH),
+        ("tya",),
+        ("clc",),
+        ("adc", "imm", gap),
+        ("sta", "long", VMADDL),
+        ("lda", "imm", mode),
+        ("sta", "long", DMAP0),
+        *source,
+        ("sta", "long", A1T0L),
+    ]
+
+    if (mode == 1):
+        ret += [
+            ("txa",),
+            ("clc",),
+            ("adc", "imm", vram.FIRST_PAGE),
+        ]
+    else:
+        ret += [("lda", "imm", ZERO >> 8)]
+
+    ret += [
+        ("sta", "long", A1T0L + 1),
+        ("lda", "imm", 16),
+        ("sta", "long", DAS0L),
+        ("lda", "imm", 0),
+        ("sta", "long", DAS0L + 1),
+        ("lda", "imm", 1),
+        ("sta", "long", MDMAEN),
+    ]
 
     return ret

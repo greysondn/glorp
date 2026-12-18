@@ -197,13 +197,22 @@ class VideoRam:
         count:int = (
             registers[flush.DAS0L] | (registers[flush.DAS0L + 1] << 8)
         )
-        assert (registers[flush.DMAP0] == 0)
-        into:int = registers[flush.BBAD0]
-        assert (into in (0x18, 0x19))
+        mode:int = registers[flush.DMAP0]
+        assert (mode in (0, 1, flush.FIXED_WORDS))
+        first:int = registers[flush.BBAD0]
+        fixed:bool = bool(mode & 0x08)
+        spread:int = 1 + (mode & 1)
 
         for number in range(count):
+            into:int = first + (number % spread)
+            assert (into in (0x18, 0x19))
             held:int = self.words.get(address, 0)
-            byte:int = running.peek(source + number, 1)
+            where:int = source
+
+            if (not fixed):
+                where += number
+
+            byte:int = running.peek(where, 1)
 
             if (into == 0x18):
                 self.words[address] = (held & 0xFF00) | byte
@@ -212,6 +221,40 @@ class VideoRam:
 
             if ((into == 0x18) == ((step & 0x80) == 0)):
                 address = (address + 1) & 0xFFFF
+
+
+def drive(running:Any, length:int) -> Any:
+    """
+    Run a routine to its end, running each DMA as it is started.
+
+    Args:
+        running: the trace, at the routine's start
+        length: how long the routine is
+
+    Returns:
+        the video RAM
+    """
+    ret:Any = VideoRam()
+    done:int = 0
+
+    for _ in range(300000):
+        if (running.pc == START + length):
+            break
+
+        running.step()
+
+        for kind, place, _, value in running.seen[done:]:
+            if (kind == "write"):
+                ret.write(place, value)
+
+                if ((place == flush.MDMAEN) and (value == 1)):
+                    ret.dma(running)
+
+        done = len(running.seen)
+
+    assert (running.pc == START + length)
+
+    return ret
 
 
 def run_maps(
@@ -256,25 +299,7 @@ def run_maps(
     running.db = 0x7E
     running.set_status(trace.M | trace.X)
     running.push(START + len(code) - 1, 2)
-    video:Any = VideoRam()
-    done:int = 0
-
-    for _ in range(300000):
-        if (running.pc == START + len(code)):
-            break
-
-        running.step()
-
-        for kind, place, _, value in running.seen[done:]:
-            if (kind == "write"):
-                video.write(place, value)
-
-                if ((place == flush.MDMAEN) and (value == 1)):
-                    video.dma(running)
-
-        done = len(running.seen)
-
-    assert (running.pc == START + len(code))
+    video:Any = drive(running, len(code))
 
     return (running, video)
 
@@ -321,3 +346,74 @@ def test_the_tile_pages_are_left_by_the_maps_routine() -> None:
     ]
 
     assert (code_marks == [0] * flush.TILE_PAGES)
+
+
+def run_sprite_tiles(tiles:bytes, marked:set[int]) -> tuple[Any, Any]:
+    """
+    Run the routine that sends the sprites' tiles.
+
+    Args:
+        tiles: the 4096 bytes of the first 256 tiles
+        marked: the numbers of the pages marked, from 0
+
+    Returns:
+        the trace, and the video RAM
+    """
+    target:Any = glorp.snes.platform.Platform().instruction_set
+    layout:Any = glorp.layout.Layout([target])
+    layout.add(
+        flush.sprite_tiles_function(),
+        Address("snes", None, START),
+        entry={"m": 1, "x": 1},
+    )
+    code:bytes = layout.build()[0]["code"]
+    running:Any = trace.Trace(START, 0x1FFF, trace.hirom_spot)
+    running.poke(START, code)
+    running.poke(WORK + 0x8000, tiles)
+    running.poke(WORK + flush.ZERO, bytes((0xEE,)))
+    running.poke(
+        WORK + vram.DIRTY,
+        bytes(int(number in marked) for number in range(vram.PAGES)),
+    )
+    running.db = 0x7E
+    running.set_status(trace.M | trace.X)
+    running.push(START + len(code) - 1, 2)
+    video:Any = drive(running, len(code))
+
+    return (running, video)
+
+
+@pytest.mark.parametrize("seed", range(8))
+def test_a_marked_page_of_tiles_is_widened_to_sprite_tiles(seed:int) -> None:
+    """
+    Each tile of a marked page is 8 words of its own bytes then 8 words of
+    zero, at 16 words a tile from word 0x4000; other pages are not sent,
+    and no mark is cleared.
+    """
+    random_:random.Random = random.Random(seed)
+    tiles:bytes = bytes(random_.randrange(1, 256) for _ in range(4096))
+    marked:set[int] = {
+        number for number in range(flush.SPRITE_PAGES)
+        if (random_.random() < 0.4)
+    }
+    running, video = run_sprite_tiles(tiles, marked)
+
+    for tile in range(256):
+        for row in range(16):
+            word:int = 0x4000 + (tile * 16) + row
+
+            if ((tile // 16) not in marked):
+                assert (word not in video.words)
+            elif (row < 8):
+                base:int = (tile * 16) + (row * 2)
+                assert (
+                    video.words[word] == tiles[base] | (tiles[base + 1] << 8)
+                )
+            else:
+                assert (video.words[word] == 0)
+
+    for number in range(vram.PAGES):
+        assert (
+            running.peek(WORK + vram.DIRTY + number, 1) ==
+            int(number in marked)
+        )

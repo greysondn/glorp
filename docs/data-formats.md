@@ -293,6 +293,10 @@ functions:
   7E:0860 and up, and `gb_apply_picture` sets the SNES's from them in the
   vertical blank. The 160 by 144 picture is in the middle of the 256 by
   224, unscaled: BG1's scroll is SCX less 48 and SCY less 40.
+  `gb_flush_sprite_tiles` sends the marked pages of the first 256 tiles
+  again as sprite tiles at word 0x4000: a SNES sprite tile is 4 bits a
+  pixel, so each is the Game Boy's 16 bytes and 16 of zero. It leaves the
+  marks for `gb_flush_tiles`, so it runs first.
   `Reader.leaves` tells liveness that a conditional return or a jump to a
   place that is no label of the function may leave it.
 - A translated NES program runs on the SNES with what
