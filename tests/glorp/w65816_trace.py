@@ -781,6 +781,9 @@ class Trace:
                 self._note(self.d, 2)
             case 0xF4:
                 self.push(self._fetch(2), 2)
+            case 0xD4:
+                pointer:int = (self.d + self._fetch(1)) & 0xFFFF
+                self.push(self.peek(pointer, 2), 2)
             case 0x3B:
                 self._set_a(self.s, 2)
             case 0x1B:

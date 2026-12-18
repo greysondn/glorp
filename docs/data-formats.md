@@ -251,6 +251,11 @@ functions:
   flips the jump instead. Jumps reach any distance (the opposite branch
   over a `jmp`, `jsr` or `rts`) and only to a name. Tested from many
   states against `tests/glorp/sm83_model.py` on the 65816 trace.
+  Built the same way in 10b: push and pop (`pei` and two pulls on the
+  65816's own stack, so a pushed byte is read only by its pop), every shift,
+  rotate and swap, bit, res and set, cpl, scf, ccf and add hl. Where a rule
+  has to spoil Z and Z is read, it puts it back from a scratch byte or the
+  stack. Not yet: loads from an address, ldh, `jp hl`, rst, sp as a value.
   `Reader.leaves` tells liveness that a conditional return or a jump to a
   place that is no label of the function may leave it.
 - A translated NES program runs on the SNES with what

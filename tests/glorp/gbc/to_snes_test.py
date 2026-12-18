@@ -51,6 +51,11 @@ The high byte of every pointer the states hold, so that they point at
 memory the trace has.
 """
 
+POPS:tuple[int, ...] = (0xC1, 0xD1, 0xE1)
+"""
+The opcodes of pop bc, de and hl.
+"""
+
 LIVE_TAIL:bytes = bytes.fromhex("2800" "3800" "c9")
 """
 A jump on z, a jump on c and a return, which read Z and C and, by the
@@ -194,7 +199,7 @@ def run_translated(code:bytes, built:bytes, state:Any) -> Any:
         trace.hirom_spot,
     )
     ret.poke(TARGET_START.offset, built)
-    ret.poke(0, bytes(8))
+    ret.poke(0, bytes(16))
     ret.poke(POINTER_PAGE * 0x100, bytes(0x100))
 
     for address in range(POINTER_PAGE * 0x100, (POINTER_PAGE + 1) * 0x100):
@@ -205,11 +210,54 @@ def run_translated(code:bytes, built:bytes, state:Any) -> Any:
 
     # The function's return lands just past it, as a caller's would.
     ret.push(TARGET_START.offset + len(built) - 1, 2)
+
+    # What a pop takes is what the model's memory holds at the stack.
+    if (code[0] in POPS):
+        pointer:int = state.registers["sp"]
+        ret.push(
+            state.read_byte(pointer) | (state.read_byte(pointer + 1) << 8),
+            2,
+        )
+
     ret.a = state.registers["a"]
     ret.set_status(trace.M | trace.X)
     ret.set_flag(trace.Z, state.flags["z"] == 1)
     ret.set_flag(trace.C, state.flags["c"] == 1)
     ret.run(TARGET_START.offset + len(built))
+
+    return ret
+
+
+def ran_on_model(state:Any, code:bytes) -> Any:
+    """
+    Run each instruction of some bytes on the model, one after another.
+
+    Args:
+        state: the state before
+        code: the instructions' bytes
+
+    Returns:
+        the last one's result, with what all of them wrote
+    """
+    reader:Any = glorp.isa.sm83.Reader()
+    ret:Any = None
+    here:Any = state
+    written:set[int] = set()
+    done:int = 0
+
+    while (done < len(code)):
+        _, length = reader.decode(
+            code[done:] + bytes(3),
+            SOURCE_START,
+            glorp.isa.sm83.reader.UNKNOWN,
+            lambda _address: None,
+        )
+        ret = model.run(here, code[done:done + length])
+        here = ret.state
+        written |= ret.written_any
+        done += length
+
+    ret.written_any = written
 
     return ret
 
@@ -233,7 +281,7 @@ def compare(
         label: what to call the case
     """
     result, built = translated(code + tail)
-    after:Any = model.run(state, code)
+    after:Any = ran_on_model(state, code)
     got:Any = run_translated(code, built, state)
     expected:Any = after.state
     where:str = f"{label} {code.hex()} from {state.registers} {state.flags}"
@@ -304,6 +352,37 @@ def families() -> list[tuple[bytes, str]]:
             ret.append((bytes((opcode, value)), ""))
 
     ret.append((bytes((0x00,)), ""))
+    ret += more_families()
+
+    return ret
+
+
+def more_families() -> list[tuple[bytes, str]]:
+    """
+    List the instructions of the second slice: the shifts and bit
+    instructions, the rotates of a, the flag instructions, add hl, and the
+    stack.
+
+    Returns:
+        each case: the bytes and the pairs
+    """
+    ret:list[tuple[bytes, str]] = []
+
+    for opcode in range(0x100):
+        ret.append((bytes((0xCB, opcode)), "hl"))
+
+    for opcode in (0x07, 0x0F, 0x17, 0x1F, 0x2F, 0x37, 0x3F):
+        ret.append((bytes((opcode,)), ""))
+
+    for opcode in (0x09, 0x19, 0x29):
+        ret.append((bytes((opcode,)), ""))
+
+    for opcode in (0xC1, 0xD1, 0xE1):
+        ret.append((bytes((opcode,)), ""))
+
+    for pushed in (0xC5, 0xD5, 0xE5):
+        for popped in (0xC1, 0xD1, 0xE1):
+            ret.append((bytes((pushed, popped)), ""))
 
     return ret
 
@@ -545,3 +624,13 @@ def test_a_condition_that_leaves_the_function_is_known(
     reader:Any = glorp.isa.sm83.Reader()
 
     assert (reader.leaves(first) == leaves)
+
+
+@pytest.mark.parametrize("code", ["f5", "f1"])
+def test_push_and_pop_of_af_are_refused(code:str) -> None:
+    """
+    The flags n and h are not kept, so the pair that holds them is not
+    pushed or popped, and it says so.
+    """
+    with pytest.raises(ValueError, match="not kept"):
+        translated(bytes.fromhex(code) + LIVE_TAIL)

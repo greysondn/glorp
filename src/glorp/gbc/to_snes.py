@@ -90,6 +90,34 @@ SCRATCH:int = 6
 A direct page byte the rules may spoil, where A has to be an operand.
 """
 
+SCRATCH_TWO:int = 7
+"""
+A second, for a rule that needs two.
+"""
+
+SCRATCH_THREE:int = 8
+"""
+A third.
+"""
+
+ROTATES:dict[str, str] = {
+    "rlca": "rlc",
+    "rrca": "rrc",
+    "rla": "rl",
+    "rra": "rr",
+}
+"""
+The instructions that rotate a, by the rotate they are and which also
+clear Z.
+"""
+
+SHIFTS:frozenset[str] = frozenset((
+    "rlc", "rrc", "rl", "rr", "sla", "sra", "srl", "swap",
+))
+"""
+The shifts, rotates and swap of one register or (hl).
+"""
+
 POINTERS:dict[str, str] = {
     "at_hl": "hl",
     "at_hl_increment": "hl",
@@ -968,8 +996,20 @@ def _translated(
             ret = _load_word(run, live)
     elif (mnemonic in ("inc", "dec")):
         ret = _step(run, live)
+    elif ((mnemonic == "add") and (_name_of(run[0].operands[0]) == "hl")):
+        ret = _add_hl(run, live)
     elif (mnemonic in ARITHMETIC):
         ret = _arithmetic(run, live)
+    elif (mnemonic in SHIFTS):
+        ret = _shift(run, live)
+    elif (mnemonic in ROTATES):
+        ret = _rotate_a(run, live)
+    elif (mnemonic in ("bit", "res", "set")):
+        ret = _bits(run, live)
+    elif (mnemonic in ("push", "pop")):
+        ret = _stacked(run, live)
+    elif (mnemonic in ("cpl", "scf", "ccf")):
+        ret = _flags(run, live)
     elif (mnemonic in ("jr", "jp", "call", "ret", "reti")):
         ret = _jump(run)
 
@@ -984,5 +1024,486 @@ def rules() -> list[Rule]:
         the compare and its jump first, then each instruction alone
     """
     ret:list[Rule] = [fused_compare, each_instruction]
+
+    return ret
+
+
+def _shift_ops(mnemonic:str) -> list[ASTNode]:
+    """
+    Say how a shift or rotate is done on A, leaving Z as the result's and C
+    as the bit that went out.
+
+    Args:
+        mnemonic: rlc, rrc, rl, rr, sla, sra, srl or swap
+
+    Returns:
+        the sequence, which may use the scratch bytes
+    """
+    a:ASTRegister = ASTRegister("a")
+    held:ASTOperand = _direct(SCRATCH)
+    ret:list[ASTNode] = []
+
+    if (mnemonic == "sla"):
+        ret = [_instruction("asl", a)]
+    elif (mnemonic == "srl"):
+        ret = [_instruction("lsr", a)]
+    elif (mnemonic == "rl"):
+        ret = [_instruction("rol", a)]
+    elif (mnemonic == "rr"):
+        ret = [_instruction("ror", a)]
+    elif (mnemonic == "rlc"):
+        # The shift puts the top bit in C; the rotate takes it back in.
+        ret = [
+            _instruction("sta", held),
+            _instruction("asl", a),
+            _instruction("lda", held),
+            _instruction("rol", a),
+        ]
+    elif (mnemonic == "rrc"):
+        ret = [
+            _instruction("sta", held),
+            _instruction("lsr", a),
+            _instruction("lda", held),
+            _instruction("ror", a),
+        ]
+    elif (mnemonic == "sra"):
+        # Comparing with 0x80 puts the top bit in C, which the rotate
+        # takes in at the top.
+        ret = [_instruction("cmp", _immediate(0x80)), _instruction("ror", a)]
+    else:
+        ret = _swap_ops()
+
+    return ret
+
+
+def _swap_ops() -> list[ASTNode]:
+    """
+    Say how the halves of A are swapped, which clears C.
+
+    Returns:
+        the sequence
+    """
+    a:ASTRegister = ASTRegister("a")
+    ret:list[ASTNode] = [_instruction("sta", _direct(SCRATCH))]
+    ret += [_instruction("lsr", a)] * 4
+    ret += [
+        _instruction("sta", _direct(SCRATCH_TWO)),
+        _instruction("lda", _direct(SCRATCH)),
+    ]
+    ret += [_instruction("asl", a)] * 4
+    ret += [
+        _instruction("ora", _direct(SCRATCH_TWO)),
+        _instruction("clc"),
+    ]
+
+    return ret
+
+
+def _on_byte(
+    target:ASTNode,
+    operations:list[ASTNode],
+    live:frozenset[str],
+    keeps_flags:bool,
+) -> list[ASTNode]|None:
+    """
+    Do something to A, or to a register or the byte hl points to by way of
+    A, which is parked in X meanwhile.
+
+    Args:
+        target: the SM83's operand: a, a register or (hl)
+        operations: what is done to A, which sets the flags it sets
+        live: what may be read after it
+        keeps_flags: whether Z and C as the operations leave them are what
+                     is wanted, rather than what they were
+
+    Returns:
+        what it becomes, or None where no rule takes it
+    """
+    ret:list[ASTNode]|None = None
+    name:str|None = _name_of(target)
+    place:ASTOperand|None = None
+
+    if (name == "a"):
+        ret = list(operations)
+    elif ((name is not None) and (name in OFFSETS)):
+        place = _direct(OFFSETS[name])
+    elif (_kind_of(target) == "at_hl"):
+        place = _indirect(PAIR_OFFSETS["hl"])
+
+    if (place is not None):
+        ret = [
+            _instruction("tax"),
+            _instruction("lda", place),
+            *operations,
+            _instruction("sta", place),
+        ]
+
+        # txa sets Z, so what the operations set is put back after it.
+        if ((keeps_flags) and ("f.z" in live)):
+            ret += [_instruction("php"), _instruction("txa")]
+            ret.append(_instruction("plp"))
+        else:
+            ret.append(_instruction("txa"))
+
+    return ret
+
+
+def _shift(
+    run:Sequence[ASTInstruction],
+    live:frozenset[str],
+) -> list[ASTNode]|None:
+    """
+    Translate a shift, rotate or swap of a register or (hl).
+
+    Args:
+        run: the instructions, of which the first is it
+        live: what may be read after it
+
+    Returns:
+        what it becomes, or None where no rule takes it
+    """
+    node:ASTInstruction = run[0]
+    ret:list[ASTNode]|None = _on_byte(
+        node.operands[0],
+        _shift_ops(node.mnemonic),
+        live,
+        True,
+    )
+
+    return ret
+
+
+def _rotate_a(
+    run:Sequence[ASTInstruction],
+    live:frozenset[str],
+) -> list[ASTNode]:
+    """
+    Translate rlca, rrca, rla and rra, which are rotates of a that leave Z
+    clear.
+
+    Args:
+        run: the instructions, of which the first is it
+        live: what may be read after it
+
+    Returns:
+        what it becomes
+    """
+    ret:list[ASTNode] = _shift_ops(ROTATES[run[0].mnemonic])
+
+    if ("f.z" in live):
+        # Loading a one into X is what clears Z without touching C or A.
+        ret.append(_instruction("ldx", _immediate(1)))
+
+    return ret
+
+
+def _bit_mask(run:Sequence[ASTInstruction]) -> int|None:
+    """
+    Read the mask of the bit that bit, res or set names.
+
+    Args:
+        run: the instructions, of which the first is it
+
+    Returns:
+        the mask, or None where the bit is not a number
+    """
+    ret:int|None = None
+    number:ASTNode = run[0].operands[0]
+
+    if (isinstance(number, ASTNumber)):
+        ret = 1 << number.value
+
+    return ret
+
+
+def _bits(
+    run:Sequence[ASTInstruction],
+    live:frozenset[str],
+) -> list[ASTNode]|None:
+    """
+    Translate bit, res and set.
+
+    Args:
+        run: the instructions, of which the first is it
+        live: what may be read after it
+
+    Returns:
+        what it becomes, or None where no rule takes it
+    """
+    node:ASTInstruction = run[0]
+    mask:int|None = _bit_mask(run)
+    target:ASTNode = node.operands[1]
+    ret:list[ASTNode]|None = None
+
+    if (mask is not None):
+        if (node.mnemonic == "bit"):
+            ret = _tested(target, mask, live)
+        elif (node.mnemonic == "res"):
+            ret = _changed(target, "and", 0xFF ^ mask, live)
+        else:
+            ret = _changed(target, "ora", mask, live)
+
+    return ret
+
+
+def _tested(
+    target:ASTNode,
+    mask:int,
+    live:frozenset[str],
+) -> list[ASTNode]|None:
+    """
+    Translate bit: Z is set where the bit is clear, and nothing else
+    changes.
+
+    Args:
+        target: the SM83's operand
+        mask: the bit
+        live: what may be read after it
+
+    Returns:
+        what it becomes, nothing where Z is not read, or None where no
+        rule takes it
+    """
+    ret:list[ASTNode]|None = []
+    name:str|None = _name_of(target)
+    place:ASTOperand|None = None
+
+    if ("f.z" in live):
+        if (name == "a"):
+            ret = [
+                _instruction("tax"),
+                _instruction("and", _immediate(mask)),
+            ]
+        elif ((name is not None) and (name in OFFSETS)):
+            place = _direct(OFFSETS[name])
+        elif (_kind_of(target) == "at_hl"):
+            place = _indirect(PAIR_OFFSETS["hl"])
+        else:
+            ret = None
+
+        if (place is not None):
+            ret = [
+                _instruction("tax"),
+                _instruction("lda", place),
+                _instruction("and", _immediate(mask)),
+            ]
+
+        if (ret is not None):
+            ret += [
+                _instruction("php"),
+                _instruction("txa"),
+                _instruction("plp"),
+            ]
+
+    return ret
+
+
+def _changed(
+    target:ASTNode,
+    mnemonic:str,
+    mask:int,
+    live:frozenset[str],
+) -> list[ASTNode]|None:
+    """
+    Translate res and set, which change a bit and no flag.
+
+    Args:
+        target: the SM83's operand
+        mnemonic: and to clear the bit, ora to set it
+        mask: what is anded or ored
+        live: what may be read after it
+
+    Returns:
+        what it becomes, or None where no rule takes it
+    """
+    ret:list[ASTNode]|None = None
+    name:str|None = _name_of(target)
+    place:ASTOperand|None = None
+
+    if (name == "a"):
+        ret = _preserving(
+            [_instruction(mnemonic, _immediate(mask))],
+            live,
+            True,
+        )
+    elif ((name is not None) and (name in OFFSETS)):
+        place = _direct(OFFSETS[name])
+    elif (_kind_of(target) == "at_hl"):
+        place = _indirect(PAIR_OFFSETS["hl"])
+
+    if (place is not None):
+        # A is parked in Y while it holds the byte.
+        ret = _preserving([
+            _instruction("tay"),
+            _instruction("lda", place),
+            _instruction(mnemonic, _immediate(mask)),
+            _instruction("sta", place),
+            _instruction("tya"),
+        ], live, True)
+
+    return ret
+
+
+def _stacked(
+    run:Sequence[ASTInstruction],
+    live:frozenset[str],
+) -> list[ASTNode]|None:
+    """
+    Translate push and pop of bc, de and hl on the 65816's own stack: what
+    is pushed is read only by the pop that matches it.
+
+    Args:
+        run: the instructions, of which the first is it
+        live: what may be read after it
+
+    Returns:
+        what it becomes, or None where no rule takes it
+
+    Raises:
+        ValueError: for af, whose n and h are not kept
+    """
+    node:ASTInstruction = run[0]
+    name:str|None = _name_of(node.operands[0])
+    ret:list[ASTNode]|None = None
+
+    if (name == "af"):
+        raise ValueError(
+            f"{node.mnemonic} af has the flags n and h, which are not kept"
+        )
+
+    if ((name is not None) and (name in PAIR_OFFSETS)):
+        low:int = PAIR_OFFSETS[name]
+
+        if (node.mnemonic == "push"):
+            ret = [_instruction("pei", _indirect(low))]
+        else:
+            ret = [
+                _instruction("plx"),
+                _instruction("stx", _direct(low)),
+                _instruction("plx"),
+                _instruction("stx", _direct(low + 1)),
+            ]
+
+            if ("f.z" in live):
+                ret = _around_pulls(ret)
+
+    return ret
+
+
+def _add_hl(
+    run:Sequence[ASTInstruction],
+    live:frozenset[str],
+) -> list[ASTNode]|None:
+    """
+    Translate add hl with bc, de or hl: C is the carry out of the top, Z is
+    what it was.
+
+    Args:
+        run: the instructions, of which the first is it
+        live: what may be read after it
+
+    Returns:
+        what it becomes, or None where no rule takes it
+    """
+    node:ASTInstruction = run[0]
+    source:str|None = _name_of(node.operands[1])
+    ret:list[ASTNode]|None = None
+
+    if ((source is not None) and (source in PAIR_OFFSETS)):
+        low:int = PAIR_OFFSETS[source]
+        high:int = PAIR_OFFSETS["hl"]
+        ret = [
+            _instruction("sta", _direct(SCRATCH_THREE)),
+            _instruction("clc"),
+            _instruction("lda", _direct(high)),
+            _instruction("adc", _direct(low)),
+            _instruction("sta", _direct(high)),
+            _instruction("lda", _direct(high + 1)),
+            _instruction("adc", _direct(low + 1)),
+            _instruction("sta", _direct(high + 1)),
+        ]
+
+        if ("f.z" in live):
+            ret = [_instruction("php"), *ret, *_with_old_z()]
+        else:
+            ret.append(_instruction("lda", _direct(SCRATCH_THREE)))
+
+    return ret
+
+
+def _with_old_z() -> list[ASTNode]:
+    """
+    Make the flags the carry just set and the Z that was pushed before.
+    A comes back last, since loading it would spoil Z.
+
+    Returns:
+        the sequence, which pulls what add hl pushed
+    """
+    ret:list[ASTNode] = [
+        _instruction("php"),
+        _instruction("pla"),
+        _instruction("and", _immediate(0x01)),
+        _instruction("sta", _direct(SCRATCH)),
+        _instruction("pla"),
+        _instruction("and", _immediate(0xFE)),
+        _instruction("ora", _direct(SCRATCH)),
+        _instruction("pha"),
+        _instruction("lda", _direct(SCRATCH_THREE)),
+        _instruction("plp"),
+    ]
+
+    return ret
+
+
+def _flags(
+    run:Sequence[ASTInstruction],
+    live:frozenset[str],
+) -> list[ASTNode]|None:
+    """
+    Translate cpl, scf and ccf.
+
+    Args:
+        run: the instructions, of which the first is it
+        live: what may be read after it
+
+    Returns:
+        what it becomes
+    """
+    mnemonic:str = run[0].mnemonic
+    ret:list[ASTNode]
+
+    if (mnemonic == "cpl"):
+        ret = _preserving([_instruction("eor", _immediate(0xFF))], live, True)
+    elif (mnemonic == "scf"):
+        ret = [_instruction("sec")]
+    else:
+        ret = _flip(_label_of(run[0]))
+
+    return ret
+
+
+def _around_pulls(pulls:list[ASTNode]) -> list[ASTNode]:
+    """
+    Keep the flags across pulls from the stack, which spoil Z. They cannot
+    be pushed first, as they would be what the pulls take, so they are
+    held in a scratch byte, and A in another, and put back at the end.
+
+    Args:
+        pulls: the pulls
+
+    Returns:
+        the sequence
+    """
+    ret:list[ASTNode] = [
+        _instruction("sta", _direct(SCRATCH_THREE)),
+        _instruction("php"),
+        _instruction("pla"),
+        _instruction("sta", _direct(SCRATCH_TWO)),
+        *pulls,
+        _instruction("lda", _direct(SCRATCH_TWO)),
+        _instruction("pha"),
+        _instruction("lda", _direct(SCRATCH_THREE)),
+        _instruction("plp"),
+    ]
 
     return ret
