@@ -32,8 +32,11 @@ from glorp.lexparse.ast import (
     ArrayIndexError,
     is_struct_type,
     PLACE_STRUCT,
+    pointer_to,
     REFERENCE_MARK,
     REFERENCE_WORD,
+    STAR_WORD,
+    statements_in,
     CONSTANT_TYPE,
     AST,
     ASTAssignment,
@@ -160,7 +163,23 @@ def fold(
                     (is_struct_type(parameter.type[len(REFERENCE_MARK):]))
                 )
             }
-            known.take(taken)
+            pointed:dict[str, str] = {}
+
+            # A pointer to a struct is reached the same way.
+            for parameter in function.parameters:
+                inner:str|None = pointer_to(parameter.type or "")
+
+                if ((inner is not None) and (is_struct_type(inner))):
+                    pointed[parameter.name] = inner
+
+            for each in statements_in(function.body):
+                if ((isinstance(each, ASTAssignment)) and (each.type)):
+                    inner = pointer_to(each.type)
+
+                    if ((inner is not None) and (is_struct_type(inner))):
+                        pointed[each.target.name] = inner
+
+            known.take(taken, pointed)
             known.put_in(function.body)
             known.take({})
 
@@ -348,6 +367,7 @@ class _Known:
         """
         self._instances:dict[str, str] = {}
         self._taken:list[str] = []
+        self._pointer_names:set[str] = set()
         self._defined:dict[str, ASTConstant] = {}
         self._derived:set[str] = set()
         self._values:dict[str, ASTNumber|ASTText] = {}
@@ -1007,7 +1027,8 @@ class _Known:
                             (isinstance(statement.target, ASTReference)) and
                             (self._portable_array(statement.target.name)
                              is not None)
-                        )
+                        ) or
+                        (isinstance(statement.target, ASTFunctionCall))
                     ):
                         statement.target = self._portable(statement.target)
 
@@ -1185,7 +1206,7 @@ class _Known:
                 node.left = self._portable(node.left)
                 node.right = self._portable(node.right)
             case ASTFunctionCall() if (
-                (node.name == REFERENCE_WORD) and
+                (node.name in (REFERENCE_WORD, STAR_WORD)) and
                 (self._is_given_place(node.arguments[0]))
             ):
                 self._place_path(node.arguments[0], True)
@@ -1199,19 +1220,27 @@ class _Known:
 
         return ret
 
-    def take(self, taken:Mapping[str, str]) -> None:
+    def take(
+        self,
+        taken:Mapping[str, str],
+        pointed:Mapping[str, str]|None=None,
+    ) -> None:
         """
         Set which parameters of the function being worked on are structs
-        taken by reference.
+        taken by reference, and which names are pointers to a struct.
 
         Args:
             taken: each one's name and its struct's full name
+            pointed: each pointer's name and the struct's full name; its
+                     fields are places, and the pointer is no struct
         """
         for name in self._taken:
             del self._instances[name]
 
-        self._taken = list(taken)
+        self._taken = [*taken, *(pointed or {})]
+        self._pointer_names = set(pointed or {})
         self._instances.update(taken)
+        self._instances.update(pointed or {})
 
     def _is_given_place(self, node:ASTNode) -> bool:
         """
@@ -1311,7 +1340,7 @@ class _Known:
         ret:tuple[ASTReference, tuple]|None = None
         array:tuple|None = self._portable_array(name)
 
-        if (name in self._instances):
+        if ((name in self._instances) and (name not in self._pointer_names)):
             ret = (ASTReference(name, 0), ("struct", self._instances[name]))
         elif (array is not None):
             origin, element, dims, type_ = array

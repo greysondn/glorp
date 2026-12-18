@@ -63,6 +63,8 @@ from .ast import (
     TRUTHS,
     REFERENCE_MARK,
     REFERENCE_WORD,
+    STAR_MARK,
+    STAR_WORD,
     UNARY_BINDING,
 )
 
@@ -562,6 +564,11 @@ class Printer:
 
         if (node.name == REFERENCE_WORD):
             return f"{REFERENCE_MARK}{self._expression(node.arguments[0])}"
+
+        if (node.name == STAR_WORD):
+            inner:str = self._expression(node.arguments[0], ATOM_BINDING)
+
+            return f"{STAR_MARK}{inner}"
 
         # A load or a store says its type first, as it is, not as a value.
         if (node.type is not None):

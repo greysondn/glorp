@@ -20,6 +20,8 @@ from glorp.address import Address
 from glorp.lexparse.ast import (
     ARRAY_PLACE,
     PLACE_STRUCT,
+    POINTER_WORD,
+    STAR_WORD,
     UNTRACEABLE,
     is_struct_type,
     ARRAY_ROW,
@@ -66,6 +68,10 @@ from glorp.lexparse.ast import (
     statements_in,
 )
 from glorp.portable import integers
+from glorp.portable.pointers import (
+    POINTER_MADE,
+    PointerMixin,
+)
 from glorp.portable.scope import (
     Declared,
     Scope,
@@ -89,7 +95,8 @@ The named call that gives where something is.
 """
 
 OWN_WORDS:frozenset[str] = frozenset(
-    (ADDRESS_OF, LOAD_WORD, STORE_WORD, REFERENCE_WORD) + INTEGER_TYPES
+    (ADDRESS_OF, LOAD_WORD, STORE_WORD, REFERENCE_WORD, POINTER_WORD) +
+    INTEGER_TYPES
 )
 """
 The level's own words, which a module may not take as a name of its own.
@@ -244,7 +251,7 @@ class Checked:
         return ret
 
 
-class Checker:
+class Checker(PointerMixin):
     """
     Checks one body for one place it is to go, once.
     """
@@ -274,12 +281,17 @@ class Checker:
         self._references:dict[str, tuple[str, tuple[int|None, ...]]] = {}
         self._ref_scalars:dict[str, str] = {}
         self._struct_refs:dict[str, str] = {}
+        self._pointees:dict[str, str] = {}
+        self._declared_types:dict[str, str] = {}
+        self._result_pointee:str|None = None
         self._boxed:dict[str, str] = {}
         self._wanted:dict[ASTNode, list[Passing|None]] = {}
         self._hoisted:list[ASTNode] = []
         self._copies:int = 0
         self._owned:set[str] = set()
         self._current:ASTNode = function
+        self._function:ASTFunctionDef = function
+        function = self._typed_pointers(function)
         signature:Signature = scope.signature_of_body(function, declared)
         self._parameter_types:dict[str, str] = {}
 
@@ -390,6 +402,8 @@ class Checker:
         """
         ret:ASTFunctionDef = function
         found:bool = (
+            (len(self._pointees) > 0) or
+            (self._touches_pointers(function)) or
             (len(self._references) > 0) or
             (len(self._ref_scalars) > 0) or
             any(
@@ -400,7 +414,11 @@ class Checker:
                     (ARRAY_WHOLE in part.annotations) or
                     (
                         (isinstance(part, ASTFunctionCall)) and
-                        (part.name == REFERENCE_WORD)
+                        (part.name in (
+                            REFERENCE_WORD,
+                            STAR_WORD,
+                            POINTER_WORD,
+                        ))
                     )
                     for part in _parts_of(node)
                 )
@@ -412,7 +430,10 @@ class Checker:
             ret = copy.deepcopy(function)
             self._infer_arrays(ret.body)
             self._find_local_arrays(ret.body)
+            self._function = ret
+            self._stars_made(ret.body)
             self._box_taken(ret)
+            self._check_pointers(ret.body)
             self._refuse_whole_arrays(ret.body)
             self._load_in_block(ret.body)
 
@@ -742,6 +763,11 @@ class Checker:
             self._current = node
 
             match node:
+                case ASTAssignment() if (
+                    (isinstance(node.target, ASTFunctionCall)) and
+                    (node.target.name == STAR_WORD)
+                ):
+                    made = [self._pointer_stored(node)]
                 case ASTAssignment() if (self._is_stored_through(node.target)):
                     made = [self._stored_through(node)]
                 case ASTAssignment() if (self._is_whole_array(node.target)):
@@ -1178,8 +1204,13 @@ class Checker:
             case ASTUnaryOperation():
                 node.operand = self._elements_loaded(node.operand)
             case ASTBinaryOperation():
-                node.left = self._elements_loaded(node.left)
-                node.right = self._elements_loaded(node.right)
+                moved:ASTNode|None = self._pointer_moved(node)
+
+                if (moved is not None):
+                    ret = moved
+                else:
+                    node.left = self._elements_loaded(node.left)
+                    node.right = self._elements_loaded(node.right)
             case ASTReference() if (node.name in self._boxed):
                 ret = ASTFunctionCall(
                     ASTReference(LOAD_WORD),
@@ -1192,6 +1223,11 @@ class Checker:
                     [self._scalar_address(node.name)],
                     self._ref_scalars[node.name],
                 )
+            case ASTFunctionCall() if (node.name in (STAR_WORD, POINTER_WORD)):
+                ret = self._pointer_loaded(node)
+            case ASTFunctionCall() if (POINTER_MADE in node.annotations):
+                ret = self._referenced(node)
+                ret.annotations.pop(PASSED_AS, None)
             case ASTFunctionCall() if (node.name == REFERENCE_WORD):
                 raise ValueError(
                     f"{REFERENCE_MARK} is written before a name, in the " +
@@ -1232,7 +1268,8 @@ class Checker:
             ret = self._elements_loaded(node)
         elif (
             (isinstance(node, ASTFunctionCall)) and
-            (node.name == REFERENCE_WORD)
+            (node.name == REFERENCE_WORD) and
+            (POINTER_MADE not in node.annotations)
         ):
             ret = self._referenced(node)
         elif (
@@ -1358,6 +1395,22 @@ class Checker:
         target:ASTNode = node.arguments[0]
         ret:ASTNode|None = None
         info:tuple|None = None
+
+        if (
+            (isinstance(target, ASTFunctionCall)) and
+            (target.name == STAR_WORD) and
+            (self._pointee_of(target.arguments[0]) is not None)
+        ):
+            # What a pointer points at, given on by reference.
+            pointee:str = self._pointee_of(target.arguments[0])
+            ret = self._elements_loaded(target.arguments[0])
+            info = (
+                ("struct", pointee) if (pointee in self._struct_refs.values())
+                else ("scalar", pointee)
+            )
+            ret.annotations[PASSED_AS] = ("reference", info)
+
+            return ret
 
         if (not isinstance(target, (ASTReference, ASTSubscript, ASTMember))):
             raise ValueError(

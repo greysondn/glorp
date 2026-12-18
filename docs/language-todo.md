@@ -18,7 +18,7 @@ Each has no section of its own yet unless it says so. The author's ranking:
 | Item | Notes | Ranking |
 |---|---|---|
 | classes | section 4; their own keyword, methods with a written `self`, multiple inheritance in Python's order; built (2026-12-18) as inlining, see "Built" in section 4 | |
-| arrays | **Built 2026-12-18 (see "Arrays: the meaning" and the lowering notes under it)**: in a struct, in the map, as locals, passed by value and by `&`, rows, elements, struct fields. Left: array results, arrays that are not integers, a struct from another module as a field, pointers | |
+| arrays | **Built 2026-12-18 (see "Arrays: the meaning" and the lowering notes under it)**: in a struct, in the map, as locals, passed by value and by `&`, rows, elements, struct fields. Left: array results, arrays that are not integers, a struct from another module as a field | |
 | `label` | **Built 2026-12-18**: a keyword; `label wait`, no quotes, an identifier in its function, hiding another name is a warning (see intermediate-language.md); also allowed among portable statements, 2026-12-18, at the top of a body only | lowest hanging fruit |
 | `goto` | **Built 2026-12-18**: an unconditional jump to a label, and nothing else; lowered to each processor's short or long jump, lifted by the decoder (see "goto and conditionals" below and intermediate-language.md); also allowed among portable statements, 2026-12-18 | |
 | proper conditionals | lifted from and lowered to the machine's branches (lift / lower); needs an analysis, first of the two (see "goto and conditionals" below) | |
@@ -632,8 +632,8 @@ to run at build time, and a charset is a table, so it rests on arrays.
   one on (so a reference can be forwarded: `g(&r)`). **Left for when it is
   needed:** a pointer to a pointer, where `*` on a pointer variable could not
   also give its address. **Not decided:** how a pointer steps (by the
-  element's size, as in C, is the likely answer). **Not built:** all of this
-  but the address; `load` and `store` stay for a bare address until it is.
+  element's size, as in C, is the likely answer). **Built 2026-12-18**, see
+  "Pointers: what is built" below; `load` and `store` stay for a bare address.
 - **`copy` is deleted (the author, 2026-12-18),** and its name is released:
   the default is a copy, so nothing is needed to ask for one. The compiler
   keeps a copy only where it cannot show that nobody could tell (a callee that
@@ -858,7 +858,23 @@ a result; where one can be, an address is what is handed back (the natural way
 on these machines), and the likelier use is a reference passed in. To be
 revisited when real use shows what is wanted.
 
-**Not built.** *Pointers* (the author will take them up); *a parent from
+**Pointers: what is built.** Decided while building, for the author to
+review: the type is written `Pointer[T]` (T an integer, Bool, Char or a
+struct); an address becomes a pointer by `to_pointer(T, address)` (like
+`load(T, a)`; the word `pointer` was taken by existing code) and a pointer
+becomes an address by an integer conversion, `U32(p)`; `*x` on a value makes a
+pointer to it (the local is boxed, as for `&`), on a pointer it is a place
+(`*p = v`); `p + n` and `p - n` step by the size of the integer pointee;
+`==` and `!=` compare pointers; a struct pointer is reached by `p.field`, and
+`&*p` passes the pointee by reference. Checked: a number is no pointer, a
+pointer is no number, pointees must match at assignments, returns and calls.
+Written as the address type underneath (no run time cost). **Limits:** no
+pointer in a struct field or map variable, no pointer to a pointer, no `p[i]`,
+no `p - q`, no stepping a struct pointer, no pointer to an array; the
+pointee type is not checked past an entry that declares only integer
+arguments; tried on MIPS only.
+
+**Not built.** *a parent from
 another module;* *a skip for what is given by reference or lives in the map*
 (it needs what runs alongside, which glorp does not know).
 

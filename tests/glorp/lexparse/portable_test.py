@@ -321,6 +321,21 @@ def test_made_up_expressions_print_as_python_reads_them() -> None:
             flattened(with_minus_folded(shape_by_python(by_python.value)))
         ), text
 
+POINTERS:str = """\
+def step(p:Pointer[U8], q:&U8) -> Pointer[U16]:
+    r:Pointer[U8] = to_pointer(U8, 5)
+    *r = *p + 1
+    *(p + 1) = *q
+    return to_pointer(U16, U32(p))
+"""
+
+def test_pointer_syntax_round_trips() -> None:
+    """
+    Checks that pointer types, `*` and the conversion print as written, and
+    are Python.
+    """
+    assert (printed(parsed(POINTERS)) == POINTERS)
+
 def test_every_portable_statement_round_trips() -> None:
     """
     Checks that a body with each kind of statement prints as it was
@@ -343,7 +358,9 @@ def test_operators_lex_as_python_lexes_them() -> None:
         "a+=1":  [],
         "a:=1":  [],
         "a!b":   [],
-        "a*b":   [],
+        "a*b":   ["a", "*", "b"],
+        "a**b":  [],
+        "a*=b":  [],
     }
 
     for text, expected in cases.items():

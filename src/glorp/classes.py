@@ -43,6 +43,8 @@ from glorp.lexparse.ast import (
     RECEIVER,
     UNTRACEABLE,
     array_parts,
+    pointer_to,
+    statements_in,
 )
 
 SEPARATOR:str = "."
@@ -473,6 +475,7 @@ class _Expander:
         self._taken:set[str] = set()
         self._module:str = ""
         self._current_parameters:list = []
+        self._pointers:set[str] = set()
         self._statics:dict[str, str] = {}
 
         for module, tree in trees.items():
@@ -790,7 +793,7 @@ class _Expander:
             whether it is
         """
         head:str = node.name.partition(SEPARATOR)[0]
-        ret:bool = False
+        ret:bool = ((head in self._pointers) and (SEPARATOR in node.name))
 
         for parameter in self._current_parameters:
             if (
@@ -1020,9 +1023,42 @@ class _Expander:
             ctx: what it is
         """
         before:list = self._current_parameters
+        before_pointers:set[str] = self._pointers
         self._current_parameters = function.parameters
+        self._pointers = set()
+
+        for parameter in function.parameters:
+            if (self._pointed_class(parameter.type) is not None):
+                self._pointers.add(parameter.name)
+
+        for node in statements_in(function.body):
+            if (
+                (isinstance(node, ASTAssignment)) and
+                (self._pointed_class(node.type) is not None)
+            ):
+                self._pointers.add(node.target.name)
+
         self._work(module, function, ctx)
         self._current_parameters = before
+        self._pointers = before_pointers
+
+    def _pointed_class(self, type_:str|None) -> str|None:
+        """
+        Say which class a pointer's type points at.
+
+        Args:
+            type_: a type as written, or None
+
+        Returns:
+            the class's full name, or None when it is no pointer to one
+        """
+        ret:str|None = None
+        inner:str|None = pointer_to(type_ or "")
+
+        if ((inner is not None) and (inner in self.h.classes)):
+            ret = inner
+
+        return ret
 
     def _unique(self, module:str, name:str) -> str:
         """

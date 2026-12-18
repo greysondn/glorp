@@ -469,3 +469,19 @@ def test_methods_call_methods_and_pass_themselves_on(
     )
 
     assert trace.registers[2] == expected
+
+def test_a_method_of_what_a_pointer_points_at_is_refused(
+    tmp_path:pathlib.Path,
+) -> None:
+    """
+    Checks that a method called on a pointer to a class is refused, as the
+    pointer may point at any of the class's children.
+    """
+    message:str = refused(
+        tmp_path,
+        "class Counter:\n    n:U8\n\n    def bump(self):\n" +
+        "        self.n = 1\n\n",
+        "def it():\n    p:Pointer[Counter] = *rig\n    p.bump()\n",
+    )
+
+    assert "not known here" in message

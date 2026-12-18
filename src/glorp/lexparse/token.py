@@ -121,6 +121,7 @@ class TokenType(Enum):
     GREATER = ">"
     GREATER_EQUAL = ">="
     AMPERSAND = "&"
+    STAR = "*"
     BAR = "|"
     CARET = "^"
     TILDE = "~"

@@ -67,8 +67,10 @@ from .ast import (
     SOURCE_WORD,
     spelled_before,
     SPELLING,
+    POINTER_TYPE,
     REFERENCE_MARK,
     REFERENCE_WORD,
+    STAR_WORD,
     UNARY_BINDING,
 )
 from .token import (
@@ -443,6 +445,17 @@ class Parser:
         while (self.current_token.type == TokenType.DOT):
             self._advance()
             ret += "." + self._take(TokenType.IDENTIFIER).value
+
+        # A pointer says what it points at, in square brackets, as a name.
+        if (
+            (ret == POINTER_TYPE) and
+            (self.current_token.type == TokenType.LBRACKET) and
+            (self.source[self.position + 1].type == TokenType.IDENTIFIER)
+        ):
+            self._advance()
+            inner:str = self._take_type(False)
+            self._expect(TokenType.RBRACKET)
+            ret = f"{POINTER_TYPE}[{inner}]"
 
         ret = prefix + ret
 
@@ -1290,6 +1303,7 @@ class Parser:
                 ret = self._read_compound(definition)
             case (
                 TokenType.IDENTIFIER |
+                TokenType.STAR |
                 TokenType.RETURN |
                 TokenType.PASS |
                 TokenType.LABEL |
@@ -1412,11 +1426,34 @@ class Parser:
                 ret = ASTGoto(ASTLabelReference(
                     self._take(TokenType.IDENTIFIER).value,
                 ))
+            case TokenType.STAR:
+                ret = self._read_starred_statement()
             case _:
                 ret = self._read_worded_statement(definition)
 
         # A statement ends its line.
         self._expect(TokenType.NEWLINE)
+
+        return ret
+
+    def _read_starred_statement(self) -> ASTAssignment:
+        """
+        Read an assignment to what a pointer points at, `*p = value`.
+
+        Returns:
+            the assignment
+
+        Raises:
+            ValueError: when it is no assignment
+        """
+        self._expect(TokenType.STAR)
+        target:ASTFunctionCall = ASTFunctionCall(
+            ASTReference(STAR_WORD),
+            [self._read_primary()],
+        )
+        self._expect(TokenType.ASSIGN)
+
+        ret:ASTAssignment = ASTAssignment(target, self._read_expression())
 
         return ret
 
@@ -1760,13 +1797,31 @@ class Parser:
         token:Token = self.current_token
         operator:Operator|None = UNARY_OPERATOR.get(token.value)
 
-        if (token.type == TokenType.AMPERSAND):
-            # Before a value it is no operator: it gives the variable itself.
+        if (token.type == TokenType.STAR):
+            # Before a value it is no operator: it points at it, or follows
+            # a pointer, as the type of what comes after says.
             self._advance()
             ret = ASTFunctionCall(
-                ASTReference(REFERENCE_WORD),
+                ASTReference(STAR_WORD),
                 [self._read_primary()],
             )
+        elif (token.type == TokenType.AMPERSAND):
+            # Before a value it is no operator: it gives the variable itself.
+            self._advance()
+            operand:ASTNode
+
+            # What a pointer points at is a place, and is given by
+            # reference as any is.
+            if (self.current_token.type == TokenType.STAR):
+                self._advance()
+                operand = ASTFunctionCall(
+                    ASTReference(STAR_WORD),
+                    [self._read_primary()],
+                )
+            else:
+                operand = self._read_primary()
+
+            ret = ASTFunctionCall(ASTReference(REFERENCE_WORD), [operand])
         elif (operator is None):
             ret = self._read_primary()
         elif (

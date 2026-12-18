@@ -17,7 +17,10 @@ from glorp import (
     values,
 )
 from glorp.address import Address
-from glorp.lexparse.ast import ASTFunctionDef
+from glorp.lexparse.ast import (
+    ASTFunctionDef,
+    pointer_to,
+)
 from glorp.portable import integers
 
 VALUE_KEYS:tuple[str, ...] = (
@@ -78,6 +81,7 @@ class Scope:
         variables:Mapping[str, values.Variable],
         functions:Mapping[str, Declared],
         byte_order:str,
+        pointer_type:str|None=None,
     ) -> None:
         """
         Make one.
@@ -87,11 +91,14 @@ class Scope:
             variables: the map's variables, by name in source
             functions: what is said of each function, by name in source
             byte_order: the processor's, which values have to be in
+            pointer_type: the type of an address, which a pointer is, or
+                          None where the processor has none
         """
         self.symbols:Mapping[str, Address] = symbols
         self.variables:Mapping[str, values.Variable] = variables
         self.functions:Mapping[str, Declared] = functions
         self.byte_order:str = byte_order
+        self.pointer_type:str|None = pointer_type
 
     def resolve(self, namespace:str, name:str) -> str|None:
         """
@@ -142,6 +149,23 @@ class Scope:
 
         return ret
 
+    def held(self, type_:str) -> str:
+        """
+        Say what holds a type: a pointer is held by an address.
+
+        Args:
+            type_: a type as written
+
+        Returns:
+            the address's type for a pointer's, else the type
+        """
+        ret:str = type_
+
+        if ((pointer_to(type_) is not None) and (self.pointer_type)):
+            ret = self.pointer_type
+
+        return ret
+
     def signature_of_callee(self, declared:Declared|None) -> Signature:
         """
         Find what a caller has to know of what it calls.
@@ -164,8 +188,14 @@ class Scope:
                 if (parameters is None):
                     parameters = _of_text(body)
 
+                    if (parameters is not None):
+                        parameters = [self.held(each) for each in parameters]
+
                 if (result is None):
                     result = body.result
+
+                    if (result is not None):
+                        result = self.held(result)
 
         ret:Signature = Signature(parameters=parameters, result=result)
 

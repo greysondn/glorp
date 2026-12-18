@@ -102,6 +102,25 @@ itself, given to a parameter whose type is a reference. A name that cannot be
 called by hand.
 """
 
+STAR_WORD:str = "star_of"
+"""
+The name of the call that `*x` is in the tree: on a value, a pointer to it;
+on a pointer, the value it points at, a place that may be written to. Which
+it is depends on the type of what follows, which checking finds. A name that
+cannot be called by hand.
+"""
+
+STAR_MARK:str = "*"
+"""
+What is written before a value to point at it, or before a pointer to reach
+what it points at.
+"""
+
+POINTER_TYPE:str = "Pointer"
+"""
+The type of a pointer, written Pointer[U8] with the type it points at.
+"""
+
 ASM_ROOT:str = "asm"
 """
 The word instructions are written under.
@@ -262,7 +281,13 @@ STORE_WORD:str = "store"
 The call that writes at a computed address, as store(U16, address, value).
 """
 
-ACCESS_WORDS:tuple[str, ...] = (LOAD_WORD, STORE_WORD)
+POINTER_WORD:str = "to_pointer"
+"""
+The call that makes a pointer of an address, as to_pointer(U8, address): the
+type pointed at is said, as the address does not say it.
+"""
+
+ACCESS_WORDS:tuple[str, ...] = (LOAD_WORD, STORE_WORD, POINTER_WORD)
 """
 The calls that take a type as their first argument.
 """
@@ -896,7 +921,11 @@ class ASTFunctionCall(ASTNode):
                 f"{', '.join(ACCESS_WORDS)} are"
             )
 
-        if ((type_ is not None) and (type_ not in INTEGER_TYPES)):
+        if (
+            (type_ is not None) and
+            (type_ not in INTEGER_TYPES) and
+            (not _is_pointee(type_, reference.name == POINTER_WORD))
+        ):
             raise ValueError(
                 f"{type_!r} is no type to {reference.name}. They are " +
                 ", ".join(INTEGER_TYPES)
@@ -1086,9 +1115,15 @@ class ASTAssignment(ASTNode):
         """
         super().__init__()
 
-        if (isinstance(target, (ASTSubscript, ASTMember))):
+        if (isinstance(target, (ASTSubscript, ASTMember, ASTFunctionCall))):
             if (type_ is not None):
                 raise ValueError("An element is not declared: it has no type")
+
+            if (
+                (isinstance(target, ASTFunctionCall)) and
+                (target.name != STAR_WORD)
+            ):
+                raise TypeError("A call is not a place to put a value")
 
             _check_expression(target)
         else:
@@ -1172,7 +1207,7 @@ class ASTParameter(ASTNode):
             # one of its own, which the portable level takes by reference.
             held:str = type_.removeprefix(REFERENCE_MARK)
 
-            if (not is_struct_type(held)):
+            if ((not is_struct_type(held)) or (pointer_to(held) is not None)):
                 _check_type(held)
 
         self.name:str = name
@@ -2635,6 +2670,46 @@ def _check_array_lengths(type_:str, counts:tuple[int|None, ...]) -> None:
     if (any((count is not None) and (count < 1) for count in counts)):
         raise ValueError(f"{type_!r}: an array has at least one element")
 
+def pointer_to(type_:str) -> str|None:
+    """
+    Take the type that a pointer type points at.
+
+    Args:
+        type_: a type's name, as written
+
+    Returns:
+        what it points at (`U8` of `Pointer[U8]`), or None when it is no
+        pointer's type
+    """
+    ret:str|None = None
+    head:str = f"{POINTER_TYPE}["
+
+    if ((type_.startswith(head)) and (type_.endswith("]"))):
+        ret = type_[len(head):-1]
+
+    return ret
+
+def _is_pointee(name:str, may_be_struct:bool=True) -> bool:
+    """
+    Say whether a type can be pointed at: an integer, a bool, a char, a
+    fixed point number or a struct, and no pointer or array.
+
+    Args:
+        name: the type
+        may_be_struct: whether a struct will do
+
+    Returns:
+        whether it can be
+    """
+    ret:bool = (
+        (name in INTEGER_TYPES) or
+        (name in (BOOL_TYPE, CHAR_TYPE)) or
+        (fixed_parts(name) is not None) or
+        ((may_be_struct) and (is_struct_type(name)))
+    )
+
+    return ret
+
 def _check_type(name:str) -> None:
     """
     Refuse what is not one of the portable types, or an array of one.
@@ -2645,6 +2720,23 @@ def _check_type(name:str) -> None:
     Raises:
         ValueError: when it is not one
     """
+    pointee:str|None = pointer_to(name)
+
+    if (pointee is not None):
+        if (pointer_to(pointee) is not None):
+            raise ValueError(
+                f"{name!r}: a pointer to a pointer is not in the language " +
+                "yet"
+            )
+
+        if (not _is_pointee(pointee)):
+            raise ValueError(
+                f"{name!r}: a pointer points at an integer, a bool, a char, " +
+                "a fixed point number or a struct"
+            )
+
+        return
+
     parts:tuple[str, tuple[int|None, ...]]|None = array_parts(name)
     held:bool = False
 
