@@ -30,7 +30,7 @@ says which levels it takes and gives.
 | Level | A node means | Tied to a processor | Comes from |
 |---|---|---|---|
 | Portable | an intent: call, assign, add, branch if | no | a person |
-| Machine | exactly one instruction, label or run of data | yes | decoding, lowering, translating, or a person |
+| Machine | exactly one instruction, label, goto or run of data | yes | decoding, lowering, translating, or a person |
 
 Both levels use the same node base, the same printer and the same Pythonic
 text. One function may mix them, and is then machine-specific.
@@ -79,6 +79,7 @@ Machine level:
 | instruction | isa, mnemonic, operands |
 | operand | a bare number, register or reference; or a kind (addressing mode or field role), a width if stated, and the values it is made of |
 | label | a name local to its function |
+| goto | a label of its function: an unconditional jump to it |
 | data | format and length of the whole run, plus user-written values or a source range |
 
 Both levels:
@@ -234,7 +235,29 @@ leads to, branches included, knows its facts. (Built.)
   write the name. An inlined function may use a label of the function it
   is inlined into, by its bare name, as long as nothing global is named
   the same.
-- **A statement** that is not an instruction, `label` or `data` is a call.
+- **`goto`** is a keyword and a statement, `goto wait`: an unconditional jump
+  to a label of its own function, and to nothing else. (Decided and built
+  2026-12-18.) Layout turns it into the processor's jump: the short relative
+  one where the label is within reach, else the one that reaches anywhere in
+  the function. Each goto starts short, one that cannot reach is made long,
+  and the rest are looked at again, as that moved things; a long one never
+  goes back. The 65816 gives `bra` or `brl`, the SPC700 `bra` or `jmp`, the
+  SM83 `jr` or `jp`, the 6502 `jmp` (it has no relative jump) and MIPS I `j`,
+  whose delay slot is the statement after it. The 6502 and SM83 are only read,
+  so for them it is lifted but cannot be laid out. A goto is machine level
+  only: among portable statements it is refused, as a label is.
+- **Lifting a jump.** A step on a decoded function (`decoder.lift_jumps`, which
+  the `decode` command runs), not part of decoding, as what translates a
+  function wants its instructions as they are. It writes a `goto` in place of
+  an instruction only where layout would give back exactly that instruction: so `bra` that
+  reaches, and `brl` that must be long, are gotos; a `jmp` the 65816 could
+  have done with `bra`, a `brl` that did not need to be long, and any
+  conditional branch stay as they are. A function whose long jumps are long
+  only because other long jumps push them out can build shorter than its
+  original; that is the one case where a lifted function does not rebuild
+  the same bytes.
+- **A statement** that is not an instruction, `label`, `goto` or `data` is a
+  call.
   A body with nothing in it is a lone `pass`.
 - **Data** is `data("uint", 4, game.table + 8)` for what the user wrote and
   `data("bytes", 0x10, source(0x100, 0x110))` for a range of their copy,

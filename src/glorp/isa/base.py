@@ -19,6 +19,29 @@ that governs them is clear. Only the 65816 has any.
 """
 
 
+SHORT_REACH:range = range(-128, 128)
+"""
+How far a short relative jump reaches, in bytes from where it ends: one
+signed byte.
+"""
+
+
+def reaches_short(distance:int|None) -> bool:
+    """
+    Say whether a short relative jump can reach.
+
+    Args:
+        distance: bytes from the end of the short jump to its label, or None
+                  where that is not known
+
+    Returns:
+        True when it can
+    """
+    ret:bool = (distance is not None) and (distance in SHORT_REACH)
+
+    return ret
+
+
 class Operation(TypedDict):
     """
     One opcode of an instruction set.

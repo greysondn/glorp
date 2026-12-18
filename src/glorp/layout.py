@@ -40,6 +40,7 @@ from glorp.contract import (
 from glorp.lexparse.ast import (
     ASTData,
     ASTFunctionDef,
+    ASTGoto,
     ASTInstruction,
     ASTLabel,
     ASTLabelReference,
@@ -136,15 +137,20 @@ class Placement:
         self.statements:list[Placed] = []
         self.labels:dict[str, Address] = {}
 
-        reaching:list[Any] = reaching_states(
+        entered:Any = instruction_set.initial_state(entry)
+
+        # A goto is whichever jump reaches, which is known once it is laid.
+        body:list[ASTNode] = expand_gotos(
             function.body,
             instruction_set,
-            instruction_set.initial_state(entry),
+            entered,
+            self.name,
         )
+        reaching:list[Any] = reaching_states(body, instruction_set, entered)
         here:Address = start
 
         # Each length is asked in the state that reaches it.
-        for node, state in zip(function.body, reaching):
+        for node, state in zip(body, reaching):
             length:int = self._length(node, state)
 
             if (isinstance(node, ASTLabel)):
@@ -299,20 +305,7 @@ class Placement:
         Raises:
             NotImplementedError: when it is still to be lowered
         """
-        ret:int = 0
-
-        match node:
-            case ASTInstruction():
-                ret = self.instruction_set.length(node, state)
-            case ASTData():
-                ret = node.length
-            case ASTLabel():
-                ret = 0
-            case _:
-                raise NotImplementedError(
-                    f"{self.name} has a {type(node).__name__}, which " +
-                    "has to be lowered before layout"
-                )
+        ret:int = length_of(node, state, self.instruction_set, self.name)
 
         return ret
 
@@ -779,6 +772,159 @@ class Layout:
         )
 
         return ret
+
+def length_of(
+    node:ASTNode,
+    state:Any,
+    instruction_set:Reader,
+    name:str,
+) -> int:
+    """
+    Say how long a statement is.
+
+    Args:
+        node: the statement
+        state: the processor's state there
+        instruction_set: the processor
+        name: the function's name, for a message
+
+    Returns:
+        its length in bytes
+
+    Raises:
+        NotImplementedError: when it is still to be lowered
+    """
+    ret:int = 0
+
+    match node:
+        case ASTInstruction():
+            ret = instruction_set.length(node, state)
+        case ASTData():
+            ret = node.length
+        case ASTLabel():
+            ret = 0
+        case _:
+            raise NotImplementedError(
+                f"{name} has a {type(node).__name__}, which " +
+                "has to be lowered before layout"
+            )
+
+    return ret
+
+
+def expand_gotos(
+    body:list[ASTNode],
+    instruction_set:Reader,
+    entered:Any,
+    name:str,
+) -> list[ASTNode]:
+    """
+    Turn each goto into the processor's jump: the short one where its label
+    is near enough, and else the one that reaches anywhere.
+
+    Every goto starts short. One that cannot reach is made long, and then
+    the others are looked at again, as that moved things. A long one never
+    goes back, so it ends.
+
+    Args:
+        body: the statements
+        instruction_set: their processor
+        entered: the state the first is entered in
+        name: the function's name, for a message
+
+    Returns:
+        the statements with no goto in them, or the same list if there was
+        none
+
+    Raises:
+        ValueError: when a goto goes to a label the function has not
+    """
+    gotos:list[int] = []
+
+    for number, node in enumerate(body):
+        if (isinstance(node, ASTGoto)):
+            gotos.append(number)
+
+    ret:list[ASTNode] = body
+    long:set[int] = set()
+    changed:bool = (len(gotos) > 0)
+
+    while (changed):
+        changed = False
+        ret = _jumps_for(body, instruction_set, long)
+        states:list[Any] = reaching_states(ret, instruction_set, entered)
+        starts:list[int] = []
+        labels:dict[str, int] = {}
+        here:int = 0
+
+        for node, state in zip(ret, states):
+            starts.append(here)
+
+            if (isinstance(node, ASTLabel)):
+                labels.setdefault(node.name, here)
+
+            here += length_of(node, state, instruction_set, name)
+
+        for number in gotos:
+            label:str = body[number].target.name
+
+            if (label not in labels):
+                raise ValueError(f"{name} goes to {label}, which it has not")
+
+            if (number not in long):
+                short:ASTInstruction = instruction_set.goto(label, 0)
+                ends:int = starts[number] + instruction_set.length(
+                    short,
+                    states[number],
+                )
+                wanted:ASTInstruction = instruction_set.goto(
+                    label,
+                    labels[label] - ends,
+                )
+
+                if (wanted.mnemonic != short.mnemonic):
+                    long.add(number)
+                    changed = True
+
+    return ret
+
+
+def _jumps_for(
+    body:list[ASTNode],
+    instruction_set:Reader,
+    long:set[int],
+) -> list[ASTNode]:
+    """
+    Put a jump in place of each goto.
+
+    Args:
+        body: the statements
+        instruction_set: their processor
+        long: which gotos, by place in the body, are the long jump
+
+    Returns:
+        the statements, a new list
+    """
+    ret:list[ASTNode] = []
+
+    for number, node in enumerate(body):
+        if (isinstance(node, ASTGoto)):
+            distance:int|None = 0
+
+            if (number in long):
+                distance = None
+
+            jump:ASTInstruction = instruction_set.goto(
+                node.target.name,
+                distance,
+            )
+            jump.annotations.update(node.annotations)
+            ret.append(jump)
+        else:
+            ret.append(node)
+
+    return ret
+
 
 def reaching_states(
     body:list[ASTNode],

@@ -22,6 +22,7 @@ from glorp.contract import (
     Read,
     Refer,
 )
+from glorp.isa.base import reaches_short
 from glorp.isa.w65816 import (
     compiler,
     cycles,
@@ -332,6 +333,32 @@ class InstructionSet:
             # The bank that a block move writes to is the second.
             if ((len(values) > 0) and (isinstance(values[-1], ASTNumber))):
                 ret = values[-1].value
+
+        return ret
+
+    def goto(self, label:str, distance:int|None) -> ASTInstruction:
+        """
+        Give the instruction a goto is: the short relative jump where it
+        reaches, and else brl, which reaches anywhere in the bank.
+
+        Args:
+            label: the label
+            distance: bytes from the end of the short jump to the label, or
+                      None where that is not known
+
+        Returns:
+            the instruction
+        """
+        mnemonic:str = "brl"
+
+        if (reaches_short(distance)):
+            mnemonic = "bra"
+
+        ret:ASTInstruction = ASTInstruction(
+            self.name,
+            mnemonic,
+            [ASTOperand("relative", [ASTLabelReference(label)])],
+        )
 
         return ret
 

@@ -23,6 +23,7 @@ from .ast import (
     ASTFunctionDef,
     ASTIf,
     ASTInstruction,
+    ASTGoto,
     ASTLabel,
     ASTLabelReference,
     ASTNode,
@@ -38,6 +39,7 @@ from .ast import (
     BINARY_BINDING,
     COMPARISONS,
     DATA_WORD,
+    GOTO_WORD,
     LABEL_WORD,
     MIRROR_WORD,
     ORIGIN,
@@ -476,6 +478,8 @@ class Printer:
                 ret = f"{ASM_ROOT}.{node.spelled}({operands})"
             case ASTLabel():
                 ret = f"{LABEL_WORD} {node.name}"
+            case ASTGoto():
+                ret = f"{GOTO_WORD} {node.target.name}"
             case ASTData():
                 ret = self._data(node)
             case ASTFunctionCall():

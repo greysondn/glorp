@@ -42,6 +42,7 @@ from glorp.isa.mips_i.context.context import Context
 from glorp.lexparse.ast import (
     ASTFunctionDef,
     ASTInstruction,
+    ASTLabelReference,
     Part,
 )
 from glorp.portable.checker import Checked
@@ -148,6 +149,27 @@ class InstructionSet:
             None
         """
         ret:Any = first
+
+        return ret
+
+    def goto(self, label:str, distance:int|None) -> ASTInstruction:
+        """
+        Give the instruction a goto is. MIPS I has the one jump that reaches
+        anywhere near, j, so that is it however near the label is. Like any
+        jump it has a delay slot, which is the statement after it.
+
+        Args:
+            label: the label
+            distance: not used, as there is only the one form
+
+        Returns:
+            the instruction
+        """
+        ret:ASTInstruction = ASTInstruction(
+            self.name,
+            "j",
+            [ASTLabelReference(label)],
+        )
 
         return ret
 

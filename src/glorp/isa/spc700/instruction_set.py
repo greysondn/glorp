@@ -54,6 +54,7 @@ from glorp.isa.spc700.table import (
     Definition,
     Flow,
 )
+from glorp.isa.base import reaches_short
 from glorp.lexparse.ast import (
     ASTFunctionDef,
     ASTInstruction,
@@ -326,6 +327,34 @@ class InstructionSet:
             the one state
         """
         ret:State = UNKNOWN
+
+        return ret
+
+    def goto(self, label:str, distance:int|None) -> ASTInstruction:
+        """
+        Give the instruction a goto is: the short relative jump where it
+        reaches, and else jmp, which reaches anywhere.
+
+        Args:
+            label: the label
+            distance: bytes from the end of the short jump to the label, or
+                      None where that is not known
+
+        Returns:
+            the instruction
+        """
+        mnemonic:str = "jmp"
+        kind:str = "absolute"
+
+        if (reaches_short(distance)):
+            mnemonic = "bra"
+            kind = "relative"
+
+        ret:ASTInstruction = ASTInstruction(
+            self.name,
+            mnemonic,
+            [ASTOperand(kind, [ASTLabelReference(label)])],
+        )
 
         return ret
 

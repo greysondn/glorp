@@ -121,6 +121,11 @@ LABEL_WORD:str = "label"
 The word a label is written with.
 """
 
+GOTO_WORD:str = "goto"
+"""
+The word an unconditional jump to a label is written with.
+"""
+
 DATA_WORD:str = "data"
 """
 The word data is written with.
@@ -928,6 +933,41 @@ class ASTLabel(ASTNode):
         # It is written as a name after the word label.
         _check_name(name, "a label")
         self.name:str = name
+
+
+class ASTGoto(ASTNode):
+    """
+    An unconditional jump to a label of the function, whichever instruction
+    the processor does it with.
+
+    It is at the machine level: layout turns it into the processor's jump,
+    the short one where the label is near enough, and the decoder writes one
+    where a jump is exactly what layout would give back.
+    """
+
+    MEANING:tuple[str, ...] = ("target",)
+    """
+    A goto is the label it goes to.
+    """
+
+    def __init__(self, target:ASTNode) -> None:
+        """
+        Make a goto.
+
+        Args:
+            target: the label, as a reference to it
+
+        Raises:
+            TypeError: when it is not a reference to a label
+        """
+        super().__init__()
+
+        if (not isinstance(target, ASTLabelReference)):
+            raise TypeError(
+                f"A goto goes to a label, not a {type(target).__name__}"
+            )
+
+        self.target:ASTLabelReference = target
 
 
 class ASTData(ASTNode):
@@ -1849,6 +1889,7 @@ def _check_statement(node:ASTNode) -> None:
             ASTAssignment,
             ASTData,
             ASTFunctionCall,
+            ASTGoto,
             ASTIf,
             ASTInstruction,
             ASTLabel,
@@ -2068,9 +2109,12 @@ def _is_machine_level(node:ASTNode) -> bool:
         node: the statement
 
     Returns:
-        True for an instruction, label or data
+        True for an instruction, label, goto or data
     """
-    ret:bool = isinstance(node, (ASTInstruction, ASTLabel, ASTData))
+    ret:bool = isinstance(
+        node,
+        (ASTInstruction, ASTLabel, ASTGoto, ASTData),
+    )
 
     return ret
 

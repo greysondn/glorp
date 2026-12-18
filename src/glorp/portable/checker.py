@@ -23,6 +23,7 @@ from glorp.lexparse.ast import (
     ASTFunctionDef,
     ASTIf,
     ASTInstruction,
+    ASTGoto,
     ASTLabel,
     ASTLabelReference,
     ASTNode,
@@ -454,9 +455,9 @@ class Checker:
                 self._call_statement(node)
             case ASTInstruction():
                 self._instruction(node)
-            case ASTLabel() | ASTData():
+            case ASTLabel() | ASTGoto() | ASTData():
                 raise NotImplementedError(
-                    "A label or data among portable statements is not " +
+                    "A label, goto or data among portable statements is not " +
                     "built: put it in a body that is all asm, and call that"
                 )
             case _:

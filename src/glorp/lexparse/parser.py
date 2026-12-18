@@ -22,6 +22,7 @@ from .ast import (
     ASTFunctionDef,
     ASTIf,
     ASTInstruction,
+    ASTGoto,
     ASTLabel,
     ASTLabelReference,
     ASTNode,
@@ -964,7 +965,8 @@ class Parser:
                 TokenType.IDENTIFIER |
                 TokenType.RETURN |
                 TokenType.PASS |
-                TokenType.LABEL
+                TokenType.LABEL |
+                TokenType.GOTO
             ):
                 # The nodes do their own checking and cannot know of lines,
                 # so the line is put on their errors here.
@@ -1078,6 +1080,11 @@ class Parser:
             case TokenType.LABEL:
                 self._advance()
                 ret = ASTLabel(self._take(TokenType.IDENTIFIER).value)
+            case TokenType.GOTO:
+                self._advance()
+                ret = ASTGoto(ASTLabelReference(
+                    self._take(TokenType.IDENTIFIER).value,
+                ))
             case _:
                 ret = self._read_worded_statement(definition)
 

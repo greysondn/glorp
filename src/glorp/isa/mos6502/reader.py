@@ -41,7 +41,11 @@ from glorp.isa.w65816 import (
 from glorp.isa.w65816.instruction_set import (
     InstructionSet as W65816,
 )
-from glorp.lexparse.ast import ASTInstruction
+from glorp.lexparse.ast import (
+    ASTInstruction,
+    ASTLabelReference,
+    ASTOperand,
+)
 
 NAME:str = "mos6502"
 """
@@ -134,6 +138,26 @@ class Reader:
             the one state
         """
         ret:Any = self._state
+
+        return ret
+
+    def goto(self, label:str, distance:int|None) -> ASTInstruction:
+        """
+        Give the instruction a goto is. The 6502 has no relative jump that
+        is always there, so it is jmp however near the label is.
+
+        Args:
+            label: the label
+            distance: not used, as there is only the one form
+
+        Returns:
+            the instruction
+        """
+        ret:ASTInstruction = ASTInstruction(
+            self.name,
+            "jmp",
+            [ASTOperand("absolute", [ASTLabelReference(label)])],
+        )
 
         return ret
 

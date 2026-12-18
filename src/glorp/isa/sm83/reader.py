@@ -57,7 +57,10 @@ from glorp.contract import (
     Read,
     Refer,
 )
-from glorp.isa.base import Operation
+from glorp.isa.base import (
+    Operation,
+    reaches_short,
+)
 from glorp.isa.sm83 import (
     effects,
     table,
@@ -489,6 +492,34 @@ class Reader:
                 self.is_call(node),
                 self.effects(node, state).writes,
             )
+
+        return ret
+
+    def goto(self, label:str, distance:int|None) -> ASTInstruction:
+        """
+        Give the instruction a goto is: the short relative jump where it
+        reaches, and else jp, which reaches anywhere.
+
+        Args:
+            label: the label
+            distance: bytes from the end of the short jump to the label, or
+                      None where that is not known
+
+        Returns:
+            the instruction
+        """
+        mnemonic:str = "jp"
+        kind:str = "absolute"
+
+        if (reaches_short(distance)):
+            mnemonic = "jr"
+            kind = "relative"
+
+        ret:ASTInstruction = ASTInstruction(
+            self.name,
+            mnemonic,
+            [ASTOperand(kind, [ASTLabelReference(label)])],
+        )
 
         return ret
 

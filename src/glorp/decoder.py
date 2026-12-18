@@ -26,10 +26,12 @@ from glorp.contract import (
 from glorp.lexparse.ast import (
     ASTData,
     ASTFunctionDef,
+    ASTGoto,
     ASTInstruction,
     ASTLabel,
     ASTLabelReference,
     ASTNode,
+    ASTOperand,
     ASTReference,
     ORIGIN,
     SOURCE_ADDRESS,
@@ -490,6 +492,142 @@ class Decoder:
                 ret.append(AddressRange(first, end))
 
         return ret
+
+def lift_jumps(function:ASTFunctionDef, instruction_set:Reader) -> None:
+    """
+    Write each unconditional jump to a label of the function as a goto,
+    where layout would give back exactly that instruction. It is a step on a
+    decoded function and not part of decoding, as what translates a function
+    wants its instructions as they are.
+
+    Args:
+        function: a decoded function, changed where it stands
+        instruction_set: its processor
+    """
+    labels:dict[str, Address] = {}
+
+    for node in function.body:
+        if (
+            (isinstance(node, ASTLabel)) and
+            (SOURCE_ADDRESS in node.annotations)
+        ):
+            labels[node.name] = node.annotations[SOURCE_ADDRESS]
+
+    for number, node in enumerate(function.body):
+        if (SOURCE_ADDRESS in node.annotations):
+            function.body[number] = _lifted(
+                node,
+                node.annotations[SOURCE_ADDRESS],
+                labels,
+                instruction_set,
+            )
+
+
+def _lifted(
+    node:ASTNode,
+    address:Address,
+    labels:Mapping[str, Address],
+    instruction_set:Reader,
+) -> ASTNode:
+    """
+    Give a goto for a statement that is the jump layout would make of one.
+
+    Args:
+        node: the statement
+        address: where it was
+        labels: where each label of the function was
+        instruction_set: the processor
+
+    Returns:
+        a goto, or the statement as it was
+    """
+    ret:ASTNode = node
+    label:str|None = _label_of(node)
+
+    if ((label is not None) and (label in labels)):
+        # A goto is measured from the end of its short form.
+        short:ASTInstruction = instruction_set.goto(label, 0)
+        ends:int = address.offset + instruction_set.length(
+            short,
+            instruction_set.initial_state(),
+        )
+        wanted:ASTInstruction = instruction_set.goto(
+            label,
+            labels[label].offset - ends,
+        )
+
+        if (_same(node, wanted)):
+            ret = ASTGoto(ASTLabelReference(label))
+            ret.annotations.update(node.annotations)
+
+    return ret
+
+
+def _label_of(node:ASTNode) -> str|None:
+    """
+    Find the label an instruction names, where that is all it has.
+
+    Args:
+        node: the statement
+
+    Returns:
+        the label, or None
+    """
+    ret:str|None = None
+
+    if ((isinstance(node, ASTInstruction)) and (len(node.operands) == 1)):
+        written:ASTNode = node.operands[0]
+
+        if (
+            (isinstance(written, ASTOperand)) and
+            (len(written.values) == 1)
+        ):
+            written = written.values[0]
+
+        if (isinstance(written, ASTLabelReference)):
+            ret = written.name
+
+    return ret
+
+
+def _same(first:Any, second:Any) -> bool:
+    """
+    Say whether two nodes mean the same, all the way down.
+
+    Args:
+        first: a node, a list of them, or a plain value
+        second: another
+
+    Returns:
+        True when they do
+    """
+    ret:bool = False
+
+    if (isinstance(first, ASTNode)):
+        ret = (type(first) is type(second))
+
+        if (ret):
+            for attribute in type(first).MEANING:
+                if (not _same(
+                    getattr(first, attribute),
+                    getattr(second, attribute),
+                )):
+                    ret = False
+    elif (isinstance(first, (list, tuple))):
+        ret = (
+            (isinstance(second, (list, tuple))) and
+            (len(first) == len(second))
+        )
+
+        if (ret):
+            for left, right in zip(first, second):
+                if (not _same(left, right)):
+                    ret = False
+    else:
+        ret = (first == second)
+
+    return ret
+
 
 def _label_at(address:Address) -> str:
     """

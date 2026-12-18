@@ -166,6 +166,23 @@ class Reader(Protocol):
         """
         ...
 
+    def goto(self, label:str, distance:int|None) -> ASTInstruction:
+        """
+        Give the one instruction that jumps, unconditionally, to a label of
+        the same function. It is the short relative jump where the processor
+        has one and it reaches, and else the one that reaches anywhere in
+        the function.
+
+        Args:
+            label: the label
+            distance: bytes from the end of the short jump to the label, or
+                      None where that is not known
+
+        Returns:
+            the instruction
+        """
+        ...
+
     def assumed(self, facts:Mapping[str, Any]) -> ASTInstruction:
         """
         Write down a person's word for the state at a place, as text.

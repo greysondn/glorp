@@ -20,7 +20,7 @@ Each has no section of its own yet unless it says so. The author's ranking:
 | classes | section 4; their own keyword, methods with a written `self`, multiple inheritance in Python's order; not built | |
 | arrays | `name:u8[7]` in a struct and in the map; wanted by snesai's physics block (nine tables read as `engine_physics + 31`), see section 3 | |
 | `label` | **Built 2026-12-18**: a keyword; `label wait`, no quotes, an identifier in its function, hiding another name is a warning (see intermediate-language.md) | lowest hanging fruit |
-| `goto` | **Decided 2026-12-18**, not built: an unconditional jump to a label, and nothing else (see "goto and conditionals" below). Could be built today | |
+| `goto` | **Built 2026-12-18**: an unconditional jump to a label, and nothing else; lowered to each processor's short or long jump, lifted by the decoder (see "goto and conditionals" below and intermediate-language.md) | |
 | proper conditionals | lifted from and lowered to the machine's branches (lift / lower); needs an analysis, first of the two (see "goto and conditionals" below) | |
 | literals | a class owns the charset; see "Arrays, declarations, literals" | highest value |
 
@@ -511,8 +511,8 @@ to run at build time, and a charset is a table, so it rests on arrays.
 
 - **`goto` is an unconditional jump, and it jumps to a label.** No other
   target, no alternative. The condition of a conditional jump sits above it,
-  not in it. So `goto` is not blocked by the analysis below and could be built
-  now; it is only useful where the jump is unconditional. The platforms'
+  not in it. So `goto` is not blocked by the analysis below, and is built
+  (2026-12-18); it is only useful where the jump is unconditional. The platforms'
   own words for the same thing (`jmp`, `bra`, `jp`, `jr`) are what it lowers
   to, short or long form as the distance allows.
 - **Proper conditionals come next, by themselves.** They are lifted from and

@@ -281,6 +281,8 @@ def decode_command(options:argparse.Namespace) -> None:
         found.original.read,
         found.names_by_address(),
     ).decode(name, extent, namespace, data, found.entry_states)
+
+    decoder.lift_jumps(body, found.platform.instruction_set)
     tree:lexparse.ast.AST = lexparse.ast.AST()
     tree.add_node(body)
     tree.imports.extend(modules.imports_for(body, found.namespaces()))

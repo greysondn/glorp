@@ -94,6 +94,7 @@ class TokenType(Enum):
     # used
     STRUCT = "struct"
     LABEL = "label"
+    GOTO = "goto"
 
     # Types proper. These are still Python's.
     IDENTIFIER = "identifier"
