@@ -1740,11 +1740,17 @@ class ASTField(ASTNode):
                 f"{name!r} is no field name: they are lower case"
             )
 
-        if (field_bytes(type_) is None):
+        if ((field_bytes(type_) is None) and (not is_struct_type(type_))):
             raise ValueError(
                 f"{type_!r} is no type of field. They are " +
                 ", ".join((*INTEGER_TYPES, BOOL_TYPE, CHAR_TYPE)) +
-                f", fixed point as U16F8, and {PAD_TYPE}(bytes)"
+                f", fixed point as U16F8, {PAD_TYPE}(bytes), and a struct"
+            )
+
+        if ((is_struct_type(type_)) and (default is not None)):
+            raise ValueError(
+                f"{name} is a {type_}, which takes no value of its own: " +
+                "its fields have theirs"
             )
 
         is_pad:bool = (type_ == PAD_TYPE)
@@ -2726,6 +2732,26 @@ def field_bytes(type_:str) -> int|None:
         ret = 1
     elif (held == PAD_TYPE):
         ret = 1
+
+    return ret
+
+def is_struct_type(type_:str) -> bool:
+    """
+    Say whether a type's name could be a struct's: written as one, and none
+    of the language's own types.
+
+    Args:
+        type_: the type's name
+
+    Returns:
+        True when it could be, which says nothing of whether there is one
+    """
+    ret:bool = (
+        (STRUCT_NAME.fullmatch(type_) is not None) and
+        (type_ not in CONSTANT_TYPES) and
+        (type_ != PAD_TYPE) and
+        (fixed_parts(type_) is None)
+    )
 
     return ret
 

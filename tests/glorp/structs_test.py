@@ -614,3 +614,124 @@ def test_an_array_may_be_packed_into_a_pad() -> None:
     assert (layout.size == 6)
     assert (where(layout)["table"] == 1)
     assert (free(layout) == [("spare", 5, 1)])
+
+
+NESTED:list[str] = [
+    "struct Voice:",
+    "    pitch:U16 = 0x0102",
+    "    volume:U8 = 5",
+    "struct Channel:",
+    "    mode:U8 = 1",
+    "    main:Voice",
+    "    backing:Voice[2]",
+    "    grid:Voice[2][2]",
+    "    last:U8 = 9",
+]
+"""
+A struct that holds one struct, an array of them and an array of arrays.
+"""
+
+def test_a_struct_holds_another_by_its_whole_size() -> None:
+    """
+    Checks that a struct field takes the other struct's size, and an array of
+    them its size times the length, and the field after follows.
+    """
+    layout:structs.StructLayout = laid_out(*NESTED)["Channel"]
+
+    assert (where(layout) == {
+        "mode": 0, "main": 1, "backing": 4, "grid": 10, "last": 22,
+    })
+    assert (layout.size == 23)
+    assert (layout.fields[1].size == 3)
+    assert (layout.fields[2].dims == (2,))
+    assert (layout.fields[3].dims == (2, 2))
+    assert (layout.fields[3].size == 12)
+
+def test_a_held_struct_starts_as_its_own_values() -> None:
+    """
+    Checks that the bytes of a held struct, and of each element of an array
+    of them, are what that struct starts as.
+    """
+    layout:structs.StructLayout = laid_out(*NESTED)["Channel"]
+    voice:str = "0201" + "05"
+
+    assert (structs.initial(layout).hex() == (
+        "01" + voice + voice * 2 + voice * 4 + "09"
+    ))
+
+def test_a_held_structs_fields_are_named_down() -> None:
+    """
+    Checks that a struct held once has its fields named after it, in the
+    outer struct's offsets, and one held in an array has only the array's.
+    """
+    found:dict[str, int] = structs.offsets(laid_out(*NESTED)["Channel"])
+
+    assert (found["Channel.main"] == 1)
+    assert (found["Channel.main.pitch"] == 1)
+    assert (found["Channel.main.volume"] == 3)
+    assert (found["Channel.backing"] == 4)
+    assert ("Channel.backing.pitch" not in found)
+
+def test_a_child_holds_its_parents_held_structs() -> None:
+    """
+    Checks that a held struct comes down to a child, and a child may be what
+    is held.
+    """
+    layouts:dict[str, structs.StructLayout] = laid_out(
+        "struct Voice:",
+        "    pitch:U16",
+        "struct Loud(Voice):",
+        "    gain:U8",
+        "struct Base:",
+        "    first:Loud",
+        "struct Child(Base):",
+        "    second:Voice",
+    )
+
+    assert (layouts["Loud"].size == 3)
+    assert (where(layouts["Child"]) == {"first": 0, "second": 3})
+    assert (layouts["Child"].size == 5)
+
+@pytest.mark.parametrize("rows, message", [
+    (["struct Box:", "    a:Nope"], "no struct of this module"),
+    (["struct Box:", "    a:Box"], "holds a Box, which holds it"),
+    (
+        ["struct Ant:", "    b:Bee", "struct Bee:", "    a:Ant"],
+        "which holds it: Ant > Bee > Ant",
+    ),
+    (["struct Voice:", "    p:U8", "struct Box:", "    a:Voice = 1"],
+     "takes no value of its own"),
+    (["struct Voice:", "    p:U8", "struct Box:", "    a:Voice[] = [1]"],
+     "takes no value|no array|different depth"),
+    (["struct Voice:", "    p:U8", "struct Box:", "    a:Voice[]"],
+     "no length, and no list"),
+])
+def test_a_struct_that_cannot_be_held_says_why(
+    rows:list[str],
+    message:str,
+) -> None:
+    """
+    Checks a field of no struct, one that holds itself directly or through
+    another, a value given to a struct, and an array with no length.
+    """
+    with pytest.raises(ValueError, match=message):
+        laid_out(*rows)
+
+def test_a_held_struct_may_be_packed_into_a_pad() -> None:
+    """
+    Checks that a struct goes in a pad by its whole size.
+    """
+    layout:structs.StructLayout = laid_out(
+        "struct Voice:",
+        "    pitch:U16",
+        "struct Base:",
+        "    head:U8",
+        "    spare:Pad(4)",
+        "struct Child(Base):",
+        "    @pack_into(spare)",
+        "    held:Voice",
+    )["Child"]
+
+    assert (layout.size == 5)
+    assert (where(layout)["held"] == 1)
+    assert (free(layout) == [("spare", 3, 2)])

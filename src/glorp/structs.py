@@ -62,6 +62,10 @@ class Slot(NamedTuple):
               and `type` is the element's
         values: for an array that starts with values, each element's, in
                 order with the last dimension running fastest, else None
+        inner: for a field that is a struct, or an array of them, that
+               struct's fields (with its parents'), by their offsets from
+               the start of one of it; else None. `type` is its name and
+               `size` all of it
     """
 
     name:str
@@ -74,6 +78,7 @@ class Slot(NamedTuple):
     reserved:bool
     dims:tuple[int, ...] = ()
     values:tuple[int, ...]|None = None
+    inner:"tuple[Slot, ...]|None" = None
 
 
 class StructLayout(NamedTuple):
@@ -358,10 +363,37 @@ def offsets(layout:StructLayout) -> dict[str, int]:
     """
     ret:dict[str, int] = {}
 
-    for field in layout.fields:
-        ret[f"{layout.name}.{field.name}"] = field.offset
+    _name_fields(ret, layout.name, 0, layout.fields)
 
     return ret
+
+
+def _name_fields(
+    into:dict[str, int],
+    prefix:str,
+    base:int,
+    fields:Sequence[Slot],
+) -> None:
+    """
+    Name where each field is, and each field of a field that is a struct.
+
+    Args:
+        into: the names so far, which this adds to
+        prefix: what each name starts with
+        base: where the struct these are of starts
+        fields: the fields
+    """
+    for field in fields:
+        into[f"{prefix}.{field.name}"] = base + field.offset
+
+        # A struct held once is named all the way down; in an array, by index.
+        if ((field.inner is not None) and (len(field.dims) == 0)):
+            _name_fields(
+                into,
+                f"{prefix}.{field.name}",
+                base + field.offset,
+                field.inner,
+            )
 
 
 def initial(
@@ -381,22 +413,52 @@ def initial(
     """
     ret:bytearray = bytearray(layout.size)
 
-    for field in layout.fields:
-        if (field.values is not None):
+    _write_fields(ret, 0, layout.fields, byteorder)
+
+    return bytes(ret)
+
+
+def _write_fields(
+    ret:bytearray,
+    base:int,
+    fields:Sequence[Slot],
+    byteorder:Literal["little", "big"],
+) -> None:
+    """
+    Write the bytes a struct's fields start as.
+
+    Args:
+        ret: the bytes, which this writes into
+        base: where the struct starts
+        fields: its fields
+        byteorder: "little" or "big", for fields of more than a byte
+    """
+    for field in fields:
+        if (field.inner is not None):
+            count:int = math.prod(field.dims)
+            each_struct:int = field.size // count
+
+            for number in range(count):
+                _write_fields(
+                    ret,
+                    base + field.offset + (number * each_struct),
+                    field.inner,
+                    byteorder,
+                )
+        elif (field.values is not None):
             each:int = field.size // len(field.values)
 
             for number, value in enumerate(field.values):
-                at:int = field.offset + (number * each)
-                held = value % (1 << (8 * each))
+                at:int = base + field.offset + (number * each)
+                held:int = value % (1 << (8 * each))
                 ret[at:at + each] = held.to_bytes(each, byteorder)
         elif (field.default is not None):
-            held:int = field.default % (1 << (8 * field.size))
-            ret[field.offset:field.offset + field.size] = held.to_bytes(
+            start:int = base + field.offset
+            held = field.default % (1 << (8 * field.size))
+            ret[start:start + field.size] = held.to_bytes(
                 field.size,
                 byteorder,
             )
-
-    return bytes(ret)
 
 
 def _build(
@@ -450,7 +512,7 @@ def _build(
             ).copy()
 
         for field in struct.fields:
-            _add(ret, struct, field, constants)
+            _add(ret, struct, field, constants, by_name, built, chain)
 
         built[name] = (ret, struct)
         _check_size(ret, struct, constants)
@@ -463,6 +525,9 @@ def _add(
     struct:ASTStruct,
     field:ASTField,
     constants:Mapping[str, int],
+    by_name:Mapping[str, ASTStruct],
+    built:dict[str, tuple[_State, ASTStruct]],
+    chain:list[str],
 ) -> None:
     """
     Add a field to a struct as it is built.
@@ -472,6 +537,9 @@ def _add(
         struct: the struct the field is of
         field: the field
         constants: the constants a value is worked out of
+        by_name: every struct
+        built: the structs built so far
+        chain: the structs being built, for one that holds itself
 
     Raises:
         ValueError: as `layouts` says
@@ -490,6 +558,14 @@ def _add(
         default:int|None = None
         dims:tuple[int, ...] = ()
         values:tuple[int, ...]|None = None
+        inner:tuple[Slot, ...]|None = None
+
+        if (field_bytes(field.type) is None):
+            inside:_State = _inner(
+                struct, field, constants, by_name, built, chain, who,
+            )
+            size = inside.size
+            inner = tuple(inside.fields)
 
         if (len(field.dims) > 0):
             dims, values = _array(field, constants, who)
@@ -515,7 +591,54 @@ def _add(
             False,
             dims,
             values,
+            inner,
         ))
+
+
+def _inner(
+    struct:ASTStruct,
+    field:ASTField,
+    constants:Mapping[str, int],
+    by_name:Mapping[str, ASTStruct],
+    built:dict[str, tuple[_State, ASTStruct]],
+    chain:list[str],
+    who:str,
+) -> _State:
+    """
+    Build the struct that a field is of.
+
+    Args:
+        struct: the struct the field is of
+        field: the field
+        constants: the constants a value is worked out of
+        by_name: every struct
+        built: the structs built so far
+        chain: the structs being built
+        who: the field's name, for an error
+
+    Returns:
+        the struct as it is built
+
+    Raises:
+        ValueError: when there is no such struct, or it holds the struct it
+                    is a field of, however far down
+    """
+    if (field.type not in by_name):
+        raise ValueError(
+            f"{who} is a {field.type}, which is no struct of this module"
+        )
+
+    if ((field.type == struct.name) or (field.type in chain)):
+        raise ValueError(
+            f"{who} holds a {field.type}, which holds it: " +
+            " > ".join([*chain, struct.name, field.type])
+        )
+
+    ret:_State = _build(
+        field.type, by_name, built, constants, [*chain, struct.name],
+    )
+
+    return ret
 
 
 def _add_pad(

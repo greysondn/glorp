@@ -428,3 +428,36 @@ def test_a_list_may_trail_a_comma_and_run_over_lines() -> None:
     ))
 
     assert (len(tree.structs[0].fields[0].default.elements) == 3)
+
+def test_a_field_of_another_struct_prints_as_written() -> None:
+    """
+    Checks that a field typed as a struct, singly or in arrays, round trips.
+    """
+    text:str = (
+        "struct Voice:\n"
+        "    pitch:U16\n"
+        "\n"
+        "struct Channel:\n"
+        "    main:Voice\n"
+        "    backing:Voice[2]\n"
+        "    grid:Voice[2][3]\n"
+    )
+    tree:ast.AST = lexparse.Parser().parse(Lexer().tokenize(text))
+
+    assert (lexparse.Printer().print_tree(tree) == text)
+    assert (tree.structs[1].fields[0].type == "Voice")
+    assert (len(tree.structs[1].fields[2].dims) == 2)
+
+def test_a_type_of_a_field_is_a_struct_name_or_one_of_the_languages() -> None:
+    """
+    Checks that a name that could be a struct's is taken, and the language's
+    own text types and a name no struct could have are not.
+    """
+    assert (ast.is_struct_type("Voice"))
+    assert (ast.is_struct_type("NoiseChannel"))
+    assert (not ast.is_struct_type("Str"))
+    assert (not ast.is_struct_type("Char"))
+    assert (not ast.is_struct_type("Bool"))
+    assert (not ast.is_struct_type("Pad"))
+    assert (not ast.is_struct_type("U16F8"))
+    assert (not ast.is_struct_type("voice"))

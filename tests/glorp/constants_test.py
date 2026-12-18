@@ -879,3 +879,93 @@ def test_a_bad_field_or_index_of_an_array_of_structs_is_refused(
                 "game.t": ("U8[4]", 4, "t"),
             },
         )
+
+HELD:str = (
+    "struct Voice:\n"
+    "    pitch:U16\n"
+    "    volume:U8\n"
+    "    table:U8[2]\n"
+    "struct Channel:\n"
+    "    mode:U8\n"
+    "    main:Voice\n"
+    "    backing:Voice[2]\n"
+    "    last:U8\n"
+)
+"""
+A struct that holds a struct once and in an array.
+"""
+
+def test_a_held_structs_fields_are_constants() -> None:
+    """
+    Checks that where a field of a held struct is, `Channel.main.volume`, is
+    a number where it is used, and an element of an array of them is reached
+    through the index and field.
+    """
+    trees:dict[str, Any] = folded({"apu.driver": (
+        HELD +
+        "def f():\n"
+        "    asm.mov(direct(Channel.main.volume), reg.a)\n"
+        "    asm.mov(direct(Channel.main.table[1]), reg.a)\n"
+        "    asm.mov(direct(Channel.SIZE), reg.a)\n"
+    )})
+
+    # mode 0; main 1 to 5 (pitch 1, volume 3, table 4 and 5);
+    # backing 6 to 15; last 16.
+    assert [item.value for item in operands(trees["apu.driver"])] == [
+        3, 5, 17,
+    ]
+
+def test_the_fields_of_a_held_struct_of_an_instance_are_places() -> None:
+    """
+    Checks that, in a map variable that is an instance, a held struct's
+    fields, its arrays and the elements of an array of structs are places.
+    """
+    trees:dict[str, Any] = folded_with(
+        {
+            "apu.chan": HELD,
+            "apu.driver": (
+                "import game\n"
+                "def f():\n"
+                "    asm.mov(absolute(game.c.main.pitch), reg.a)\n"
+                "    asm.mov(absolute(game.c.main.table[1]), reg.a)\n"
+                "    asm.mov(absolute(game.c.backing[1].volume), reg.a)\n"
+                "    asm.mov(absolute(game.c.backing[0].table[1]), reg.a)\n"
+                "    asm.mov(absolute(game.c.backing[1]), reg.a)\n"
+                "    asm.mov(absolute(game.c.last), reg.a)\n"
+            ),
+        },
+        {"game.c": ("apu::chan::Channel", 17, "c")},
+    )
+    found:list[Any] = operands(trees["apu.driver"])
+
+    # backing is at 6, each voice 5 bytes.
+    assert [(item.name, item.addend) for item in found] == [
+        ("game.c", 1), ("game.c", 5), ("game.c", 13), ("game.c", 10),
+        ("game.c", 11), ("game.c", 16),
+    ]
+
+@pytest.mark.parametrize("text, error, message", [
+    ("game.c.backing[2].volume", IndexError, "index 2 of game.c.backing"),
+    ("game.c.backing[0].table[2]", IndexError, "index 2 of game.c.backing"),
+    ("game.c.backing[0].nope", ValueError, "has no field nope"),
+    ("game.c.main[0]", ValueError, "no array known when building"),
+])
+def test_a_bad_element_of_a_held_struct_is_refused(
+    text:str,
+    error:type,
+    message:str,
+) -> None:
+    """
+    Checks the index error and the missing field for a held struct.
+    """
+    with pytest.raises(error, match=message):
+        folded_with(
+            {
+                "apu.chan": HELD,
+                "apu.driver": (
+                    "import game\n"
+                    f"def f():\n    asm.mov(absolute({text}), reg.a)\n"
+                ),
+            },
+            {"game.c": ("apu::chan::Channel", 17, "c")},
+        )

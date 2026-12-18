@@ -16,7 +16,9 @@ from fractions import Fraction
 from collections.abc import (
     Callable,
     Mapping,
+    Sequence,
 )
+from typing import Any
 
 from glorp.diagnostic import (
     Diagnostic,
@@ -279,7 +281,7 @@ class _Known:
         self._tables:dict[
             str, tuple[tuple[int, ...], tuple[int, ...], str]
         ] = {}
-        self._shapes:dict[str, tuple[int, tuple[int, ...]]] = {}
+        self._shapes:dict[str, tuple[int|str, tuple[int, ...]]] = {}
         self._map_arrays:dict[str, tuple[int|str, tuple[int, ...]]] = {}
         self._exact:dict[str, Fraction] = {}
         self._working_out:bool = False
@@ -472,14 +474,36 @@ class _Known:
             the instance's own name and where the field is in it, or None
         """
         ret:tuple[str, int]|None = None
-        instance, _, field = name.rpartition(".")
 
-        if (instance in self._instances):
+        for instance, field in self._splits(name):
             key:str = _full_name(self._instances[instance], field)
 
             if (key in self._derived):
                 found:ASTNumber|ASTText = self._values[key]
                 ret = (instance, found.value)
+
+        return ret
+
+    def _splits(self, name:str) -> list[tuple[str, str]]:
+        """
+        Split a name where its front is a map variable that is an instance
+        of a struct, so the rest is a field of it, or a field of a field.
+
+        Args:
+            name: the full name
+
+        Returns:
+            each instance and the field's path after it, shortest instance
+            last; none when no front of it is an instance
+        """
+        ret:list[tuple[str, str]] = []
+        parts:list[str] = name.split(".")
+
+        for count in range(len(parts) - 1, 0, -1):
+            front:str = ".".join(parts[:count])
+
+            if (front in self._instances):
+                ret.append((front, ".".join(parts[count:])))
 
         return ret
 
@@ -505,6 +529,34 @@ class _Known:
                 )
 
         return ret
+
+    def _note_shapes(
+        self,
+        module:str,
+        prefix:str,
+        fields:Sequence[Any],
+    ) -> None:
+        """
+        Note each array among a struct's fields, and among the fields of
+        each struct it holds once.
+
+        Args:
+            module: the module the struct is in
+            prefix: the struct's name, and the fields down to these
+            fields: the fields (see `structs.Slot`)
+        """
+        for slot in fields:
+            name:str = f"{prefix}.{slot.name}"
+
+            if (len(slot.dims) > 0):
+                element:int|str = slot.size // math.prod(slot.dims)
+
+                if (slot.inner is not None):
+                    element = _full_name(module, slot.type)
+
+                self._shapes[_full_name(module, name)] = (element, slot.dims)
+            elif (slot.inner is not None):
+                self._note_shapes(module, name, slot.inner)
 
     def _add_structs(self, trees:Mapping[str, AST]) -> None:
         """
@@ -540,15 +592,9 @@ class _Known:
                 made:dict[str, int] = structs.offsets(layout)
                 made[f"{layout.name}.{SIZE_NAME}"] = layout.size
 
-                for slot in layout.fields:
-                    if (len(slot.dims) > 0):
-                        key:str = _full_name(
-                            module, f"{layout.name}.{slot.name}",
-                        )
-                        self._shapes[key] = (
-                            slot.size // math.prod(slot.dims),
-                            slot.dims,
-                        )
+                self._note_shapes(
+                    module, f"{layout.name}", layout.fields,
+                )
 
                 for name, value in made.items():
                     full:str = _full_name(module, name)
@@ -1302,31 +1348,33 @@ class _Known:
     def _array_field(
         self,
         name:str,
-    ) -> tuple[ASTNode, int, tuple[int, ...]]|None:
+    ) -> tuple[ASTNode, int|str, tuple[int, ...]]|None:
         """
         Say whether a name is an array field of a struct: of an instance,
-        `game.voice.table`, or of the struct, `Voice.table`.
+        `game.voice.table` (or of a struct it holds, `game.voice.main.table`),
+        or of the struct, `Voice.table`.
 
         Args:
             name: the full name
 
         Returns:
             where its first element is (a name and how far past it, or a
-            number), how many bytes an element is, and its lengths; or None
+            number), what an element is (its bytes, or the full name of its
+            struct), and its lengths; or None
         """
-        ret:tuple[ASTNode, int, tuple[int, ...]]|None = None
-        instance, _, field = name.rpartition(".")
+        ret:tuple[ASTNode, int|str, tuple[int, ...]]|None = None
 
-        if (instance in self._instances):
+        for instance, field in self._splits(name):
             key:str = _full_name(self._instances[instance], field)
 
             if (key in self._shapes):
-                size, dims = self._shapes[key]
+                element, dims = self._shapes[key]
                 at:int = self._values[key].value
-                ret = (ASTReference(instance, at), size, dims)
-        elif (name in self._shapes):
-            size, dims = self._shapes[name]
-            ret = (_typed(self._values[name].value, None), size, dims)
+                ret = (ASTReference(instance, at), element, dims)
+
+        if ((ret is None) and (name in self._shapes)):
+            element, dims = self._shapes[name]
+            ret = (_typed(self._values[name].value, None), element, dims)
 
         return ret
 
