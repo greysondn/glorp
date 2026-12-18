@@ -383,10 +383,11 @@ where they differ.
   address, at build time. A method is never rewritten for an offset: the
   call passes the parent part's address.
 
-**Proposed, not yet ruled.**
-
-- A diamond whose shared ancestor has fields is refused at first. A diamond
-  of methods only is allowed.
+- **Diamonds with fields (decided, 2026-12-18):** nothing special. The
+  parents are packed in order, so a shared ancestor's fields appear once per
+  path (two copies), and a conflict is settled by the order, A before B.
+  Consequence, accepted: code of the shared ancestor that runs once (through
+  `Super`) works on one of the two copies, so the other is not touched by it.
 
 ### Variables, maps and platforms (the author, 2026-12-18)
 
@@ -451,6 +452,47 @@ yet and will probably come.
 
 **To do (not started):** look at what glorp already knows about each platform
 before designing the platform map.
+
+### Arrays, declarations, literals (the author, 2026-12-18)
+
+**Decided.**
+
+- **Arrays:** `Type[]` is the general form and assumes dense packing (each
+  element is the size of `Type`). `Type[length]` is the same with the length
+  stated; when it is omitted the length is inferred. The length is known at
+  build time.
+- **Declaring a variable:** `identifier:Type = value`, where `:Type` and
+  `= value` are each optional. This is the same shape as a struct field. It
+  is how our own variables are declared in source (see "Variables, maps and
+  platforms").
+- **A character not in the charset is an error:** it cannot be resolved.
+- `goto` and proper conditionals (lift/lower): deferred.
+- Repointing everything, variables included: not designed up front; it is
+  being worked out as the rest is resolved.
+
+**Likely, not yet ruled.** `data(...)` may go, since a declaration with a type
+and a value says the same. Two things have to be settled first: how a
+declaration is placed in the middle of code (data in a routine's body), and
+whether `x:u8 = 5` is a constant in ROM or a RAM variable with a start value.
+
+**Open.** A single character as an operand (`lda "A"`): it would be an
+immediate number, the character's code in the charset of its type. It is not a
+register. Which charset applies there is not decided.
+
+**Open, with an example.** May a static constant name a field's offset of its
+own struct?
+
+```
+struct Channel:
+    duty:U8
+    volume:U8
+
+    @static
+    VOLUME_AT = Channel.volume
+```
+
+Today this is refused: a static is worked out of numbers and other constants,
+and field offsets are not among them yet.
 
 ## 5. One name for what is the same on every machine
 
