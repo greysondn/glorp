@@ -45,10 +45,15 @@ TARGET_FACTS:dict[str, int] = {"m": 1, "x": 1}
 The 65816 runs with 8 bit registers.
 """
 
-POINTER_PAGE:int = 0x04
+POINTER_PAGE:int = 0xC4
 """
-The high byte of every pointer the states hold, so that they point at
-memory the trace has.
+The high byte of every pointer the states hold: work RAM, where a pointer
+is plain memory and is not sent to a routine.
+"""
+
+DATA_BANK:int = 0x7E
+"""
+What the data bank register holds while translated code runs.
 """
 
 POPS:tuple[int, ...] = (0xC1, 0xD1, 0xE1)
@@ -117,6 +122,153 @@ def decoded(code:bytes) -> Any:
     return ret
 
 
+ROUTINES:dict[str, int] = {}
+"""
+Where each routine the translations call is, as the tests make them up:
+one place for each name, in the order they are first used.
+"""
+
+ROUTINE_START:int = 0xC0F000
+"""
+Where the made-up routines are.
+"""
+
+
+def routine_address(name:str) -> int:
+    """
+    Give a routine a place, once.
+
+    Args:
+        name: the routine's name
+
+    Returns:
+        where it is
+    """
+    if (name not in ROUTINES):
+        ROUTINES[name] = ROUTINE_START + (len(ROUTINES) * 4)
+
+    ret:int = ROUTINES[name]
+
+    return ret
+
+
+def routines_used(function:Any) -> list[str]:
+    """
+    Find the routines a translation calls: the names it refers to that are
+    not its own labels.
+
+    Args:
+        function: the translation
+
+    Returns:
+        their names
+    """
+    ret:list[str] = []
+
+    for node in function.body:
+        for operand in getattr(node, "operands", []):
+            for value in getattr(operand, "values", []):
+                if (
+                    (type(value) is ast.ASTReference) and
+                    (value.name not in ret)
+                ):
+                    ret.append(value.name)
+
+    return ret
+
+
+class Routines:
+    """
+    The routines a translation calls, as the program would supply them,
+    made up from the model's memory. Each spoils X and the flags, as the
+    contract allows, and leaves Y and the rest alone.
+    """
+
+    def __init__(self, state:Any) -> None:
+        """
+        Make them.
+
+        Args:
+            state: the SM83's state, whose memory they read
+        """
+        self.state:Any = state
+        self.written:dict[int, int] = {}
+        self.calls:list[str] = []
+
+    def install(self, running:Any) -> None:
+        """
+        Put each routine where the translation calls it.
+
+        Args:
+            running: the trace
+        """
+        for name, address in ROUTINES.items():
+            running.natives[running.bus(address)] = self._native(name)
+
+    def _native(self, name:str) -> Any:
+        """
+        Make the routine of a name.
+
+        Args:
+            name: gb_read_hl, gb_write_lcdc and so on
+
+        Returns:
+            what the trace calls
+        """
+        _, way, which = name.split("_", 2)
+
+        def routine(running:Any) -> None:
+            """
+            Be called.
+
+            Args:
+                running: the trace
+            """
+            address:int = self._address(running, which)
+            self.calls.append(name)
+
+            if (way == "read"):
+                running.a = self.state.read_byte(address)
+            else:
+                self.written[address] = running.a & 0xFF
+
+            # What the contract lets it spoil.
+            running.x = (address ^ self.state.salt) & 0xFF
+            running.set_flag(trace.Z, bool((address >> 1) & 1))
+            running.set_flag(trace.C, bool((address >> 2) & 1))
+            running.back(False)
+
+        return routine
+
+    def _address(self, running:Any, which:str) -> int:
+        """
+        Work out the address a routine is for.
+
+        Args:
+            running: the trace
+            which: what follows read or write in its name
+
+        Returns:
+            the Game Boy address
+        """
+        ret:int
+
+        if (which in to_snes.PAIR_OFFSETS):
+            ret = running.peek(to_snes.PAIR_OFFSETS[which], 2)
+        elif (which == "c"):
+            ret = 0xFF00 + running.peek(to_snes.OFFSETS["c"], 1)
+        elif (which in ("rom", "vram", "sram")):
+            ret = running.peek(glorp.gbc.access.ADDRESS, 2)
+        else:
+            by_name:dict[str, int] = {
+                name: address
+                for address, name in glorp.gbc.access.NAMES.items()
+            }
+            ret = by_name.get(which) or int(which, 16)
+
+        return ret
+
+
 def translated(code:bytes) -> tuple[Any, bytes]:
     """
     Translate a made-up function and build it where the trace runs it.
@@ -138,20 +290,30 @@ def translated(code:bytes) -> tuple[Any, bytes]:
         None,
         TARGET_FACTS,
     )
-    layout:Any = glorp.layout.Layout([target])
+    symbols:dict[str, Any] = {}
+
+    for name in routines_used(result.function):
+        symbols[name] = Address("snes", None, routine_address(name))
+
+    layout:Any = glorp.layout.Layout([target], symbols=symbols)
     layout.add(result.function, TARGET_START, entry=TARGET_FACTS)
     ret:tuple[Any, bytes] = (result, layout.build()[0]["code"])
 
     return ret
 
 
-def state_of(random_:random.Random, pairs:str) -> Any:
+def state_of(
+    random_:random.Random,
+    pairs:str,
+    page:int=POINTER_PAGE,
+) -> Any:
     """
     Make a state at random whose pointers point at the page the trace has.
 
     Args:
         random_: where chance comes from
         pairs: the pairs that are pointers, as their names run together
+        page: the high byte they all have
 
     Returns:
         the state
@@ -173,10 +335,29 @@ def state_of(random_:random.Random, pairs:str) -> Any:
             "de": ("d", "e"),
             "hl": ("h", "l"),
         }[pairs[start:start + 2]]
-        registers[high] = POINTER_PAGE
+        registers[high] = page
         registers[low] = random_.randrange(2, 0xFD)
 
     ret:Any = model.State(registers, flags, random_.randrange(256))
+
+    return ret
+
+
+def pages_of(code:bytes) -> list[int]:
+    """
+    Say which pages of memory an instruction can reach in plain memory: the
+    one the pointers are in, and that of an address it names.
+
+    Args:
+        code: the SM83's bytes
+
+    Returns:
+        the pages' numbers
+    """
+    ret:list[int] = [POINTER_PAGE, 0xFF]
+
+    if (code[0] in (0xEA, 0xFA)):
+        ret.append(code[2])
 
     return ret
 
@@ -200,10 +381,16 @@ def run_translated(code:bytes, built:bytes, state:Any) -> Any:
     )
     ret.poke(TARGET_START.offset, built)
     ret.poke(0, bytes(16))
-    ret.poke(POINTER_PAGE * 0x100, bytes(0x100))
+    ret.db = DATA_BANK
+    ret.routines = Routines(state)
+    ret.routines.install(ret)
 
-    for address in range(POINTER_PAGE * 0x100, (POINTER_PAGE + 1) * 0x100):
-        ret.poke(address, bytes((state.read_byte(address),)))
+    for page in pages_of(code):
+        for address in range(page * 0x100, (page + 1) * 0x100):
+            ret.poke(
+                (DATA_BANK << 16) | address,
+                bytes((state.read_byte(address),)),
+            )
 
     for name, offset in to_snes.OFFSETS.items():
         ret.poke(offset, bytes((state.registers[name],)))
@@ -298,9 +485,16 @@ def compare(
         assert (got.has(trace.C) == (expected.flags["c"] == 1)), f"c: {where}"
 
     for address in after.written_any:
-        assert (
-            got.peek(address, 1) == expected.read_byte(address)
-        ), f"memory {address:#x}: {where}"
+        found:int
+
+        if (address in got.routines.written):
+            found = got.routines.written[address]
+        else:
+            found = got.peek((DATA_BANK << 16) | address, 1)
+
+        assert (found == expected.read_byte(address)), (
+            f"memory {address:#x}: {where}"
+        )
 
     assert (len(result.function.body) > 0)
 
@@ -357,6 +551,42 @@ def families() -> list[tuple[bytes, str]]:
     return ret
 
 
+EXACT:tuple[int, ...] = (
+    0xC123, 0xFE10, 0xFEC0, 0xFF90, 0xFFFF,
+    0x1234, 0x7FFF, 0x9876, 0xA123, 0xBFFF,
+    0xFF00, 0xFF40, 0xFF7F,
+)
+"""
+Addresses of each class that is exact: work RAM, OAM, the unusable part,
+high RAM, the interrupt enable, ROM, video RAM, cartridge RAM and three
+registers, one of which has no name.
+"""
+
+
+def exact_families() -> list[tuple[bytes, str]]:
+    """
+    List the loads and stores that name an address or go through c.
+
+    Returns:
+        each case: the bytes and the pairs
+    """
+    ret:list[tuple[bytes, str]] = []
+
+    for address in EXACT:
+        held:bytes = address.to_bytes(2, "little")
+        ret.append((bytes((0xFA,)) + held, ""))
+        ret.append((bytes((0xEA,)) + held, ""))
+
+        if (address >= 0xFF00):
+            ret.append((bytes((0xF0, address & 0xFF)), ""))
+            ret.append((bytes((0xE0, address & 0xFF)), ""))
+
+    ret.append((bytes((0xF2,)), ""))
+    ret.append((bytes((0xE2,)), ""))
+
+    return ret
+
+
 def more_families() -> list[tuple[bytes, str]]:
     """
     List the instructions of the second slice: the shifts and bit
@@ -379,6 +609,8 @@ def more_families() -> list[tuple[bytes, str]]:
 
     for opcode in (0xC1, 0xD1, 0xE1):
         ret.append((bytes((opcode,)), ""))
+
+    ret += exact_families()
 
     for pushed in (0xC5, 0xD5, 0xE5):
         for popped in (0xC1, 0xD1, 0xE1):
@@ -634,3 +866,78 @@ def test_push_and_pop_of_af_are_refused(code:str) -> None:
     """
     with pytest.raises(ValueError, match="not kept"):
         translated(bytes.fromhex(code) + LIVE_TAIL)
+
+
+SLOW_PAGES:tuple[int, ...] = (0x04, 0x7F, 0x90, 0xA4, 0xBF, 0xFF)
+"""
+The high bytes of pointers that are not plain memory: ROM, video RAM,
+cartridge RAM, and the page of the registers.
+"""
+
+
+@pytest.mark.parametrize(
+    ("code", "pairs"),
+    [case for case in CASES if (case[1] != "")],
+)
+def test_a_pointer_that_is_not_plain_memory_goes_to_a_routine(
+    code:bytes,
+    pairs:str,
+) -> None:
+    """
+    Through a pair that points into ROM, video RAM, cartridge RAM or the
+    registers, an access is done by the program's routine for the pair, and
+    leaves Y, the registers and the flags as the model does.
+    """
+    random_:random.Random = random.Random(f"slow{code.hex()}")
+
+    for page in SLOW_PAGES:
+        state:Any = state_of(random_, pairs, page)
+        compare(code, LIVE_TAIL, state, True, f"page {page:#x}")
+        compare(code, DEAD_TAIL, state, False, f"page {page:#x}")
+
+
+def test_an_access_to_a_class_calls_its_routine_by_name() -> None:
+    """
+    An exact access to ROM, video RAM or cartridge RAM puts the address
+    where the routine looks and calls that class's routine, and one to a
+    register calls the register's, by its name or its address.
+    """
+    wanted:dict[str, list[str]] = {
+        "fa3412": ["gb_read_rom"],
+        "ea7698": ["gb_write_vram"],
+        "fa23a1": ["gb_read_sram"],
+        "f040": ["gb_read_lcdc"],
+        "e07f": ["gb_write_ff7f"],
+        "fa23c1": [],
+        "f090": [],
+    }
+
+    for code, names in wanted.items():
+        result, _ = translated(bytes.fromhex(code) + LIVE_TAIL)
+        called:list[str] = routines_used(result.function)
+
+        assert (called == names), code
+
+
+def test_echo_ram_is_work_ram() -> None:
+    """
+    An access to the echo of work RAM is one to the work RAM it shows.
+    """
+    echoed:Any = glorp.gbc.access.read_exact(0xE123, False)
+    plain:Any = glorp.gbc.access.read_exact(0xC123, False)
+
+    assert (len(echoed) == len(plain) == 1)
+    assert (echoed[0].operands[0].values[0].value == 0xC123)
+    assert (glorp.gbc.access.class_of(0xE123) == "echo")
+
+
+def test_a_load_from_an_address_that_is_a_name_has_no_rule() -> None:
+    """
+    An address that is a name, not a number, may be of any class, so it is
+    not translated until it is said which.
+    """
+    names:Any = ast.ASTReference("some_label")
+    operand:Any = ast.ASTOperand("absolute", [names])
+
+    assert (to_snes._read(operand, "x", False) is None)
+    assert (to_snes._write(operand, "x", False) is None)

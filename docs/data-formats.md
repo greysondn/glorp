@@ -256,6 +256,16 @@ functions:
   rotate and swap, bit, res and set, cpl, scf, ccf and add hl. Where a rule
   has to spoil Z and Z is read, it puts it back from a scratch byte or the
   stack. Not yet: loads from an address, ldh, `jp hl`, rst, sp as a value.
+  Memory (10a's rules reworked in 11a): `glorp.gbc.access` classes each
+  address (wram, oam, unusable, hram and ie are bank 0x7E at the same
+  offset, echo is the work RAM it shows, rom, vram and sram have a routine
+  each, and each register has one of its own, named by the register). An
+  exact access is classed when translated; through a pair it tests the high
+  byte at run time and does a plain indirect access for 0xC0 to 0xFE, else
+  calls `gb_read_hl` (or `bc`, `de`; `c` for 0xFF00 plus c). The routines
+  are the program's, by name, and a name with none is an error at build.
+  They take and give the byte in A and may spoil X and the flags, nothing
+  else. After a call or a plp the registers are bytes (`emit.eight_bit`).
   `Reader.leaves` tells liveness that a conditional return or a jump to a
   place that is no label of the function may leave it.
 - A translated NES program runs on the SNES with what

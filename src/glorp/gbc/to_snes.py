@@ -13,6 +13,11 @@ The register mapping:
 | f.z, f.c | the 65816's Z and C |
 | f.n, f.h | not kept |
 
+Memory is reached by way of `glorp.gbc.access`, which says what each class
+of address becomes and the routines a program supplies for the ones that
+are not plain memory; the data bank register is 0x7E and a byte of memory
+that A has to park is parked in Y, which those routines leave alone.
+
 The direct page register is the program's to set, so that the registers
 are where `OFFSETS` says; the 65816 runs with 8 bit A, X and Y. Z is native
 for every instruction that sets it, and a sequence that would spoil Z or C
@@ -41,6 +46,10 @@ not kept are never read without saying so.
 from collections.abc import Sequence
 
 from glorp.address import Address
+from glorp.gbc import (
+    access,
+    emit,
+)
 from glorp.lexparse.ast import (
     SOURCE_ADDRESS,
     ASTInstruction,
@@ -153,6 +162,16 @@ LOGIC:frozenset[str] = frozenset(("and", "or", "xor"))
 The ones that leave the carry clear.
 """
 
+MEMORY_KINDS:frozenset[str] = frozenset((
+    *POINTERS,
+    "absolute",
+    "high_page",
+    "at_c",
+))
+"""
+The operands that are memory, reached by way of `glorp.gbc.access`.
+"""
+
 REFUSED:frozenset[str] = frozenset(("daa",))
 """
 What reads the flags that are not kept.
@@ -182,86 +201,6 @@ JUMPS:dict[str, str] = {"jr": "jmp", "jp": "jmp", "call": "jsr"}
 """
 The 65816's instruction for each of the SM83's that goes to a place.
 """
-
-def _instruction(mnemonic:str, *operands:ASTNode) -> ASTInstruction:
-    """
-    Make a 65816 instruction.
-
-    Args:
-        mnemonic: its name
-        operands: what it works on
-
-    Returns:
-        it
-    """
-    ret:ASTInstruction = ASTInstruction(TARGET, mnemonic, list(operands))
-
-    return ret
-
-
-def _direct(offset:int) -> ASTOperand:
-    """
-    Name a byte of the direct page.
-
-    Args:
-        offset: where
-
-    Returns:
-        the operand
-    """
-    ret:ASTOperand = ASTOperand("direct", [ASTNumber(offset)])
-
-    return ret
-
-
-def _indirect(offset:int) -> ASTOperand:
-    """
-    Name the byte a direct page word points to.
-
-    Args:
-        offset: where the word is
-
-    Returns:
-        the operand
-    """
-    ret:ASTOperand = ASTOperand("direct_indirect", [ASTNumber(offset)])
-
-    return ret
-
-
-def _immediate(number:int) -> ASTOperand:
-    """
-    Write a byte as an immediate.
-
-    Args:
-        number: its value
-
-    Returns:
-        the operand
-    """
-    ret:ASTOperand = ASTOperand("imm", [ASTNumber(number)], 8)
-
-    return ret
-
-
-def _branch(mnemonic:str, label:str) -> ASTInstruction:
-    """
-    Write a branch to one of the function's own labels.
-
-    Args:
-        mnemonic: the branch
-        label: where it goes
-
-    Returns:
-        it
-    """
-    ret:ASTInstruction = _instruction(
-        mnemonic,
-        ASTOperand("relative", [ASTLabelReference(label)]),
-    )
-
-    return ret
-
 
 def _label_of(first:ASTInstruction) -> str:
     """
@@ -308,7 +247,7 @@ def _preserving(
     ret:list[ASTNode] = nodes
 
     if ((spoils) and ("f.z" in live)):
-        ret = [_instruction("php"), *nodes, _instruction("plp")]
+        ret = [emit.instruction("php"), *nodes, *emit.pull_flags()]
 
     return ret
 
@@ -324,11 +263,11 @@ def _flip(base:str) -> list[ASTNode]:
         the sequence
     """
     ret:list[ASTNode] = [
-        _branch("bcc", f"{base}_set"),
-        _instruction("clc"),
-        _branch("bra", f"{base}_end"),
+        emit.branch("bcc", f"{base}_set"),
+        emit.instruction("clc"),
+        emit.branch("bra", f"{base}_end"),
         ASTLabel(f"{base}_set"),
-        _instruction("sec"),
+        emit.instruction("sec"),
         ASTLabel(f"{base}_end"),
     ]
 
@@ -433,18 +372,18 @@ def _stepped(pair:str, step:int, base:str) -> list[ASTNode]:
 
     if (step > 0):
         ret = [
-            _instruction("inc", _direct(low)),
-            _branch("bne", skip),
-            _instruction("inc", _direct(low + 1)),
+            emit.instruction("inc", emit.direct(low)),
+            emit.branch("bne", skip),
+            emit.instruction("inc", emit.direct(low + 1)),
             ASTLabel(skip),
         ]
     else:
         ret = [
-            _instruction("ldx", _direct(low)),
-            _branch("bne", skip),
-            _instruction("dec", _direct(low + 1)),
+            emit.instruction("ldx", emit.direct(low)),
+            emit.branch("bne", skip),
+            emit.instruction("dec", emit.direct(low + 1)),
             ASTLabel(skip),
-            _instruction("dec", _direct(low)),
+            emit.instruction("dec", emit.direct(low)),
         ]
 
     return ret
@@ -453,8 +392,7 @@ def _stepped(pair:str, step:int, base:str) -> list[ASTNode]:
 def _source_of(operand:ASTNode) -> ASTOperand|None:
     """
     Say how a byte that is read is reached on the 65816 by an instruction
-    that takes a memory operand: a register's byte, an immediate, or what
-    a pair points to.
+    that takes a memory operand: a register's byte or an immediate.
 
     Args:
         operand: the SM83's operand
@@ -468,11 +406,9 @@ def _source_of(operand:ASTNode) -> ASTOperand|None:
     kind:str|None = _kind_of(operand)
 
     if ((name is not None) and (name in OFFSETS)):
-        ret = _direct(OFFSETS[name])
+        ret = emit.direct(OFFSETS[name])
     elif ((kind == "imm") and (_number_in(operand) is not None)):
-        ret = _immediate(_number_in(operand) or 0)
-    elif ((kind is not None) and (kind in POINTERS)):
-        ret = _indirect(PAIR_OFFSETS[POINTERS[kind]])
+        ret = emit.immediate(_number_in(operand) or 0)
 
     return ret
 
@@ -499,12 +435,84 @@ def _after_pointer(operand:ASTNode, base:str) -> list[ASTNode]:
     return ret
 
 
+def _flags_live(live:frozenset[str]) -> bool:
+    """
+    Say whether the flags a translation could spoil are read later.
+
+    Args:
+        live: what may be read after an instruction
+
+    Returns:
+        True when Z or C is
+    """
+    ret:bool = (("f.z" in live) or ("f.c" in live))
+
+    return ret
+
+
+def _read(operand:ASTNode, tag:str, keep:bool) -> list[ASTNode]|None:
+    """
+    Read a memory operand's byte into A.
+
+    Args:
+        operand: the SM83's operand, which is memory
+        tag: the start of the names for the labels it needs
+        keep: whether to keep the flags
+
+    Returns:
+        the sequence, which spoils X, or None where the address is not a
+        number
+    """
+    kind:str|None = _kind_of(operand)
+    number:int|None = _number_in(operand)
+    ret:list[ASTNode]|None = None
+
+    if ((kind is not None) and (kind in POINTERS)):
+        pair:str = POINTERS[kind]
+        ret = access.read_pointer(pair, PAIR_OFFSETS[pair], tag, keep)
+    elif (kind == "at_c"):
+        ret = access.read_c(tag, keep)
+    elif ((kind in ("absolute", "high_page")) and (number is not None)):
+        ret = access.read_exact(number, keep)
+
+    return ret
+
+
+def _write(operand:ASTNode, tag:str, keep:bool) -> list[ASTNode]|None:
+    """
+    Write A to a memory operand.
+
+    Args:
+        operand: the SM83's operand, which is memory
+        tag: the start of the names for the labels it needs
+        keep: whether to keep the flags
+
+    Returns:
+        the sequence, which spoils X, or None where the address is not a
+        number
+    """
+    kind:str|None = _kind_of(operand)
+    number:int|None = _number_in(operand)
+    ret:list[ASTNode]|None = None
+
+    if ((kind is not None) and (kind in POINTERS)):
+        pair:str = POINTERS[kind]
+        ret = access.write_pointer(pair, PAIR_OFFSETS[pair], tag, keep)
+    elif (kind == "at_c"):
+        ret = access.write_c(tag, keep)
+    elif ((kind in ("absolute", "high_page")) and (number is not None)):
+        ret = access.write_exact(number, keep)
+
+    return ret
+
+
 def _load(
     run:Sequence[ASTInstruction],
     live:frozenset[str],
 ) -> list[ASTNode]|None:
     """
-    Translate a load of a byte.
+    Translate a load of a byte, from or to a register, an immediate or
+    memory.
 
     Args:
         run: the instructions, of which the first is the load
@@ -515,17 +523,21 @@ def _load(
     """
     target, source = run[0].operands
     ret:list[ASTNode]|None = None
-    name:str|None = _name_of(target)
-    kind:str|None = _kind_of(target)
-    held:ASTOperand|None = _source_of(source)
     base:str = _label_of(run[0])
 
-    if (name == "a"):
-        ret = _load_a(source, held, live, base)
-    elif ((name is not None) and (name in OFFSETS)):
-        ret = _load_register(OFFSETS[name], source, held, live, base)
-    elif ((kind is not None) and (kind in POINTERS)):
+    if (_kind_of(target) in MEMORY_KINDS):
         ret = _store_byte(target, source, live, base)
+    elif (_kind_of(source) in MEMORY_KINDS):
+        ret = _fetch_byte(target, source, live, base)
+    elif (_name_of(target) == "a"):
+        ret = _load_a(source, _source_of(source), live)
+    elif (_name_of(target) in OFFSETS):
+        ret = _load_register(
+            OFFSETS[_name_of(target) or ""],
+            source,
+            _source_of(source),
+            live,
+        )
 
     return ret
 
@@ -534,16 +546,14 @@ def _load_a(
     source:ASTNode,
     held:ASTOperand|None,
     live:frozenset[str],
-    base:str,
 ) -> list[ASTNode]|None:
     """
-    Translate a load into a.
+    Translate a load into a from a register or an immediate.
 
     Args:
         source: the SM83's source operand
         held: how the 65816 reaches it, or None
         live: what may be read after it
-        base: the start of the names of labels it needs
 
     Returns:
         what it becomes, or None where no rule takes it
@@ -553,9 +563,7 @@ def _load_a(
     if (_name_of(source) == "a"):
         ret = []
     elif (held is not None):
-        nodes:list[ASTNode] = [_instruction("lda", held)]
-        nodes += _after_pointer(source, base)
-        ret = _preserving(nodes, live, True)
+        ret = _preserving([emit.instruction("lda", held)], live, True)
 
     return ret
 
@@ -565,43 +573,76 @@ def _load_register(
     source:ASTNode,
     held:ASTOperand|None,
     live:frozenset[str],
-    base:str,
 ) -> list[ASTNode]|None:
     """
-    Translate a load into one of b, c, d, e, h or l.
+    Translate a load into one of b, c, d, e, h or l from a register or an
+    immediate.
 
     Args:
         offset: where the register is in the direct page
         source: the SM83's source operand
         held: how the 65816 reaches it, or None
         live: what may be read after it
-        base: the start of the names of labels it needs
 
     Returns:
         what it becomes, or None where no rule takes it
     """
     ret:list[ASTNode]|None = None
-    kind:str|None = _kind_of(source)
 
     if (_name_of(source) == "a"):
-        ret = [_instruction("sta", _direct(offset))]
-    elif ((kind == "imm") and (_number_in(source) == 0)):
-        ret = [_instruction("stz", _direct(offset))]
-    elif ((held is not None) and (held.kind in ("imm", "direct"))):
-        ret = _preserving([
-            _instruction("ldx", held),
-            _instruction("stx", _direct(offset)),
-        ], live, True)
+        ret = [emit.instruction("sta", emit.direct(offset))]
+    elif ((_kind_of(source) == "imm") and (_number_in(source) == 0)):
+        ret = [emit.instruction("stz", emit.direct(offset))]
     elif (held is not None):
-        # A is parked in Y while it loads.
-        nodes:list[ASTNode] = [
-            _instruction("tay"),
-            _instruction("lda", held),
-            _instruction("sta", _direct(offset)),
-            _instruction("tya"),
-        ]
-        nodes += _after_pointer(source, base)
-        ret = _preserving(nodes, live, True)
+        ret = _preserving([
+            emit.instruction("ldx", held),
+            emit.instruction("stx", emit.direct(offset)),
+        ], live, True)
+
+    return ret
+
+
+def _fetch_byte(
+    target:ASTNode,
+    source:ASTNode,
+    live:frozenset[str],
+    base:str,
+) -> list[ASTNode]|None:
+    """
+    Translate a load of a byte from memory into a or another register.
+
+    Args:
+        target: the SM83's target, which is a register
+        source: its memory operand
+        live: what may be read after it
+        base: the start of the names for the labels it needs
+
+    Returns:
+        what it becomes, or None where no rule takes it
+    """
+    name:str|None = _name_of(target)
+    read:list[ASTNode]|None = _read(source, base, False)
+    ret:list[ASTNode]|None = None
+
+    if (read is not None):
+        nodes:list[ASTNode] = []
+
+        if (name == "a"):
+            nodes = [*read]
+        elif ((name is not None) and (name in OFFSETS)):
+            # A is parked in Y, which the routines leave alone.
+            nodes = [
+                emit.instruction("tay"),
+                *read,
+                emit.instruction("sta", emit.direct(OFFSETS[name])),
+                emit.instruction("tya"),
+            ]
+
+        if (len(nodes) > 0):
+            ret = access.kept(
+                [*nodes, *_after_pointer(source, base)],
+                _flags_live(live),
+            )
 
     return ret
 
@@ -613,37 +654,40 @@ def _store_byte(
     base:str,
 ) -> list[ASTNode]|None:
     """
-    Translate a store of a byte through a pair.
+    Translate a store of a byte to memory.
 
     Args:
         target: the SM83's memory operand
         source: what it stores: a, a register or an immediate
         live: what may be read after it
-        base: the start of the names of labels it needs
+        base: the start of the names for the labels it needs
 
     Returns:
         what it becomes, or None where no rule takes it
     """
     ret:list[ASTNode]|None = None
-    pair:str = POINTERS[_kind_of(target) or ""]
-    place:ASTOperand = _indirect(PAIR_OFFSETS[pair])
     held:ASTOperand|None = _source_of(source)
+    write:list[ASTNode]|None = _write(target, base, False)
     nodes:list[ASTNode]|None = None
 
-    if (_name_of(source) == "a"):
-        nodes = [_instruction("sta", place)]
-    elif (held is not None):
-        # A is parked in X while it takes the byte.
-        nodes = [
-            _instruction("tax"),
-            _instruction("lda", held),
-            _instruction("sta", place),
-            _instruction("txa"),
-        ]
+    if (write is not None):
+        if (_name_of(source) == "a"):
+            nodes = write
+        elif (held is not None):
+            # A is parked in Y, which the routines leave alone.
+            nodes = [
+                emit.instruction("tay"),
+                emit.instruction("lda", held),
+                *write,
+                emit.instruction("tya"),
+            ]
 
     if (nodes is not None):
         nodes += _after_pointer(target, base)
-        ret = _preserving(nodes, live, len(nodes) > 1)
+        ret = nodes
+
+        if (len(nodes) > 1):
+            ret = access.kept(nodes, _flags_live(live))
 
     return ret
 
@@ -678,10 +722,10 @@ def _load_word(
 
         for offset, value in ((low, number % 0x100), (low + 1, number >> 8)):
             if (value == 0):
-                nodes.append(_instruction("stz", _direct(offset)))
+                nodes.append(emit.instruction("stz", emit.direct(offset)))
             else:
-                nodes.append(_instruction("ldx", _immediate(value)))
-                nodes.append(_instruction("stx", _direct(offset)))
+                nodes.append(emit.instruction("ldx", emit.immediate(value)))
+                nodes.append(emit.instruction("stx", emit.direct(offset)))
                 spoils = True
 
         ret = _preserving(nodes, live, spoils)
@@ -714,26 +758,19 @@ def _step(
         step = -1
 
     if (name == "a"):
-        ret = [_instruction(mnemonic, ASTRegister("a"))]
+        ret = [emit.instruction(mnemonic, ASTRegister("a"))]
     elif ((name is not None) and (name in OFFSETS)):
-        ret = [_instruction(mnemonic, _direct(OFFSETS[name]))]
+        ret = [emit.instruction(mnemonic, emit.direct(OFFSETS[name]))]
     elif ((name is not None) and (name in PAIR_OFFSETS)):
         ret = _preserving(_stepped(name, step, _label_of(run[0])), live, True)
     elif (kind == "at_hl"):
-        # A is parked in X; plp puts Z back after the txa spoils it.
-        place:ASTOperand = _indirect(PAIR_OFFSETS["hl"])
-        ret = [
-            _instruction("tax"),
-            _instruction("lda", place),
-            _instruction(mnemonic, ASTRegister("a")),
-            _instruction("sta", place),
-        ]
-
-        if ("f.z" in live):
-            ret += [_instruction("php"), _instruction("txa")]
-            ret.append(_instruction("plp"))
-        else:
-            ret.append(_instruction("txa"))
+        ret = _on_byte(
+            operand,
+            [emit.instruction(mnemonic, ASTRegister("a"))],
+            live,
+            _label_of(run[0]),
+            False,
+        )
 
     return ret
 
@@ -763,24 +800,41 @@ def _arithmetic(
     base:str = _label_of(node)
 
     if (_name_of(source) == "a"):
-        nodes.append(_instruction("sta", _direct(SCRATCH)))
-        held = _direct(SCRATCH)
+        nodes.append(emit.instruction("sta", emit.direct(SCRATCH)))
+        held = emit.direct(SCRATCH)
+    elif (_kind_of(source) in MEMORY_KINDS):
+        # The byte is fetched while A waits in a scratch byte, keeping the
+        # carry that adc and sbc take in.
+        fetched:list[ASTNode]|None = _read(
+            source,
+            f"{base}_src",
+            node.mnemonic in ("adc", "sbc"),
+        )
+
+        if (fetched is not None):
+            nodes += [
+                emit.instruction("sta", emit.direct(SCRATCH)),
+                *fetched,
+                emit.instruction("sta", emit.direct(SCRATCH_TWO)),
+                emit.instruction("lda", emit.direct(SCRATCH)),
+            ]
+            held = emit.direct(SCRATCH_TWO)
 
     if (held is not None):
         mnemonic:str = node.mnemonic
         is_borrow:bool = (mnemonic in BORROWS)
 
         if (mnemonic == "add"):
-            nodes.append(_instruction("clc"))
+            nodes.append(emit.instruction("clc"))
         elif (mnemonic == "sub"):
-            nodes.append(_instruction("sec"))
+            nodes.append(emit.instruction("sec"))
         elif (mnemonic == "sbc"):
             nodes += _flip(f"{base}_in")
 
-        nodes.append(_instruction(ARITHMETIC[mnemonic], held))
+        nodes.append(emit.instruction(ARITHMETIC[mnemonic], held))
 
         if (mnemonic in LOGIC):
-            nodes.append(_instruction("clc"))
+            nodes.append(emit.instruction("clc"))
         elif ((is_borrow) and (not keeps_borrow) and ("f.c" in live)):
             nodes += _flip(f"{base}_out")
 
@@ -830,8 +884,14 @@ def _jump(
         if (place is not None):
             operands = [ASTOperand("absolute", [place])]
 
+        made:list[ASTNode] = [emit.instruction(goes, *operands)]
+
+        if (goes == "jsr"):
+            # What is called returns with bytes for registers.
+            made.append(emit.eight_bit())
+
         ret = _conditionally(
-            _instruction(goes, *operands),
+            made,
             condition,
             borrow,
             _label_of(node),
@@ -841,7 +901,7 @@ def _jump(
 
 
 def _conditionally(
-    taken:ASTInstruction,
+    taken:list[ASTNode],
     condition:str|None,
     borrow:bool,
     base:str,
@@ -850,7 +910,7 @@ def _conditionally(
     Make an instruction happen only where a condition holds.
 
     Args:
-        taken: the instruction
+        taken: the instructions
         condition: nz, z, nc or c, or None for always
         borrow: whether the carry is the other way up
         base: the start of the name for the label it needs
@@ -858,7 +918,7 @@ def _conditionally(
     Returns:
         the opposite branch over it, or it alone
     """
-    ret:list[ASTNode] = [taken]
+    ret:list[ASTNode] = [*taken]
 
     if (condition is not None):
         over:str = BRANCH_OVER[condition]
@@ -866,7 +926,11 @@ def _conditionally(
         if ((borrow) and (condition in BRANCH_OVER_BORROW)):
             over = BRANCH_OVER_BORROW[condition]
 
-        ret = [_branch(over, f"{base}_over"), taken, ASTLabel(f"{base}_over")]
+        ret = [
+            emit.branch(over, f"{base}_over"),
+            *taken,
+            ASTLabel(f"{base}_over"),
+        ]
 
     return ret
 
@@ -988,8 +1052,8 @@ def _translated(
         )
 
     if (mnemonic == "nop"):
-        ret = [_instruction("nop")]
-    elif (mnemonic == "ld"):
+        ret = [emit.instruction("nop")]
+    elif (mnemonic in ("ld", "ldh")):
         ret = _load(run, live)
 
         if (ret is None):
@@ -1040,36 +1104,39 @@ def _shift_ops(mnemonic:str) -> list[ASTNode]:
         the sequence, which may use the scratch bytes
     """
     a:ASTRegister = ASTRegister("a")
-    held:ASTOperand = _direct(SCRATCH)
+    held:ASTOperand = emit.direct(SCRATCH)
     ret:list[ASTNode] = []
 
     if (mnemonic == "sla"):
-        ret = [_instruction("asl", a)]
+        ret = [emit.instruction("asl", a)]
     elif (mnemonic == "srl"):
-        ret = [_instruction("lsr", a)]
+        ret = [emit.instruction("lsr", a)]
     elif (mnemonic == "rl"):
-        ret = [_instruction("rol", a)]
+        ret = [emit.instruction("rol", a)]
     elif (mnemonic == "rr"):
-        ret = [_instruction("ror", a)]
+        ret = [emit.instruction("ror", a)]
     elif (mnemonic == "rlc"):
         # The shift puts the top bit in C; the rotate takes it back in.
         ret = [
-            _instruction("sta", held),
-            _instruction("asl", a),
-            _instruction("lda", held),
-            _instruction("rol", a),
+            emit.instruction("sta", held),
+            emit.instruction("asl", a),
+            emit.instruction("lda", held),
+            emit.instruction("rol", a),
         ]
     elif (mnemonic == "rrc"):
         ret = [
-            _instruction("sta", held),
-            _instruction("lsr", a),
-            _instruction("lda", held),
-            _instruction("ror", a),
+            emit.instruction("sta", held),
+            emit.instruction("lsr", a),
+            emit.instruction("lda", held),
+            emit.instruction("ror", a),
         ]
     elif (mnemonic == "sra"):
         # Comparing with 0x80 puts the top bit in C, which the rotate
         # takes in at the top.
-        ret = [_instruction("cmp", _immediate(0x80)), _instruction("ror", a)]
+        ret = [
+            emit.instruction("cmp", emit.immediate(0x80)),
+            emit.instruction("ror", a),
+        ]
     else:
         ret = _swap_ops()
 
@@ -1084,16 +1151,16 @@ def _swap_ops() -> list[ASTNode]:
         the sequence
     """
     a:ASTRegister = ASTRegister("a")
-    ret:list[ASTNode] = [_instruction("sta", _direct(SCRATCH))]
-    ret += [_instruction("lsr", a)] * 4
+    ret:list[ASTNode] = [emit.instruction("sta", emit.direct(SCRATCH))]
+    ret += [emit.instruction("lsr", a)] * 4
     ret += [
-        _instruction("sta", _direct(SCRATCH_TWO)),
-        _instruction("lda", _direct(SCRATCH)),
+        emit.instruction("sta", emit.direct(SCRATCH_TWO)),
+        emit.instruction("lda", emit.direct(SCRATCH)),
     ]
-    ret += [_instruction("asl", a)] * 4
+    ret += [emit.instruction("asl", a)] * 4
     ret += [
-        _instruction("ora", _direct(SCRATCH_TWO)),
-        _instruction("clc"),
+        emit.instruction("ora", emit.direct(SCRATCH_TWO)),
+        emit.instruction("clc"),
     ]
 
     return ret
@@ -1103,18 +1170,21 @@ def _on_byte(
     target:ASTNode,
     operations:list[ASTNode],
     live:frozenset[str],
-    keeps_flags:bool,
+    base:str,
+    carry_in:bool,
 ) -> list[ASTNode]|None:
     """
     Do something to A, or to a register or the byte hl points to by way of
-    A, which is parked in X meanwhile.
+    A, which waits in X for a register and in Y for memory.
 
     Args:
         target: the SM83's operand: a, a register or (hl)
         operations: what is done to A, which sets the flags it sets
         live: what may be read after it
-        keeps_flags: whether Z and C as the operations leave them are what
-                     is wanted, rather than what they were
+        base: the start of the names for the labels it needs
+        carry_in: whether the operations take in the carry; where the
+                  carry is read later it is kept as well, since an
+                  operation may leave it as it was
 
     Returns:
         what it becomes, or None where no rule takes it
@@ -1122,28 +1192,51 @@ def _on_byte(
     ret:list[ASTNode]|None = None
     name:str|None = _name_of(target)
     place:ASTOperand|None = None
+    flags:bool = _flags_live(live)
 
     if (name == "a"):
         ret = list(operations)
     elif ((name is not None) and (name in OFFSETS)):
-        place = _direct(OFFSETS[name])
+        place = emit.direct(OFFSETS[name])
     elif (_kind_of(target) == "at_hl"):
-        place = _indirect(PAIR_OFFSETS["hl"])
+        # The routines leave Y alone, and the flags the operations set are
+        # kept across the write.
+        ret = [
+            emit.instruction("tay"),
+            *(_read(target, f"{base}_rd", carry_in or ("f.c" in live)) or []),
+            *operations,
+            *(_write(target, f"{base}_wr", flags) or []),
+        ]
+        ret += _restored_a("tya", live)
 
     if (place is not None):
         ret = [
-            _instruction("tax"),
-            _instruction("lda", place),
+            emit.instruction("tax"),
+            emit.instruction("lda", place),
             *operations,
-            _instruction("sta", place),
+            emit.instruction("sta", place),
+            *_restored_a("txa", live),
         ]
 
-        # txa sets Z, so what the operations set is put back after it.
-        if ((keeps_flags) and ("f.z" in live)):
-            ret += [_instruction("php"), _instruction("txa")]
-            ret.append(_instruction("plp"))
-        else:
-            ret.append(_instruction("txa"))
+    return ret
+
+
+def _restored_a(transfer:str, live:frozenset[str]) -> list[ASTNode]:
+    """
+    Put A back from where it waited, which spoils Z, so that Z is kept
+    where it is read.
+
+    Args:
+        transfer: txa or tya
+        live: what may be read after it
+
+    Returns:
+        the sequence
+    """
+    ret:list[ASTNode] = [emit.instruction(transfer)]
+
+    if ("f.z" in live):
+        ret = [emit.instruction("php"), *ret, *emit.pull_flags()]
 
     return ret
 
@@ -1167,7 +1260,8 @@ def _shift(
         node.operands[0],
         _shift_ops(node.mnemonic),
         live,
-        True,
+        _label_of(node),
+        node.mnemonic in ("rl", "rr"),
     )
 
     return ret
@@ -1192,7 +1286,7 @@ def _rotate_a(
 
     if ("f.z" in live):
         # Loading a one into X is what clears Z without touching C or A.
-        ret.append(_instruction("ldx", _immediate(1)))
+        ret.append(emit.instruction("ldx", emit.immediate(1)))
 
     return ret
 
@@ -1237,11 +1331,11 @@ def _bits(
 
     if (mask is not None):
         if (node.mnemonic == "bit"):
-            ret = _tested(target, mask, live)
+            ret = _tested(target, mask, live, _label_of(node))
         elif (node.mnemonic == "res"):
-            ret = _changed(target, "and", 0xFF ^ mask, live)
+            ret = _changed(target, "and", 0xFF ^ mask, live, _label_of(node))
         else:
-            ret = _changed(target, "ora", mask, live)
+            ret = _changed(target, "ora", mask, live, _label_of(node))
 
     return ret
 
@@ -1250,6 +1344,7 @@ def _tested(
     target:ASTNode,
     mask:int,
     live:frozenset[str],
+    base:str,
 ) -> list[ASTNode]|None:
     """
     Translate bit: Z is set where the bit is clear, and nothing else
@@ -1259,6 +1354,7 @@ def _tested(
         target: the SM83's operand
         mask: the bit
         live: what may be read after it
+        base: the start of the names for the labels it needs
 
     Returns:
         what it becomes, nothing where Z is not read, or None where no
@@ -1266,33 +1362,31 @@ def _tested(
     """
     ret:list[ASTNode]|None = []
     name:str|None = _name_of(target)
-    place:ASTOperand|None = None
+    held:list[ASTNode]|None = None
+    parked:str = "tax"
+    back:str = "txa"
 
     if ("f.z" in live):
         if (name == "a"):
-            ret = [
-                _instruction("tax"),
-                _instruction("and", _immediate(mask)),
-            ]
+            held = []
         elif ((name is not None) and (name in OFFSETS)):
-            place = _direct(OFFSETS[name])
+            held = [emit.instruction("lda", emit.direct(OFFSETS[name]))]
         elif (_kind_of(target) == "at_hl"):
-            place = _indirect(PAIR_OFFSETS["hl"])
-        else:
-            ret = None
+            # The routines leave Y alone.
+            parked = "tay"
+            back = "tya"
+            held = _read(target, f"{base}_rd", "f.c" in live)
 
-        if (place is not None):
+        ret = None
+
+        if (held is not None):
             ret = [
-                _instruction("tax"),
-                _instruction("lda", place),
-                _instruction("and", _immediate(mask)),
-            ]
-
-        if (ret is not None):
-            ret += [
-                _instruction("php"),
-                _instruction("txa"),
-                _instruction("plp"),
+                emit.instruction(parked),
+                *held,
+                emit.instruction("and", emit.immediate(mask)),
+                emit.instruction("php"),
+                emit.instruction(back),
+                *emit.pull_flags(),
             ]
 
     return ret
@@ -1303,6 +1397,7 @@ def _changed(
     mnemonic:str,
     mask:int,
     live:frozenset[str],
+    base:str,
 ) -> list[ASTNode]|None:
     """
     Translate res and set, which change a bit and no flag.
@@ -1312,34 +1407,43 @@ def _changed(
         mnemonic: and to clear the bit, ora to set it
         mask: what is anded or ored
         live: what may be read after it
+        base: the start of the names for the labels it needs
 
     Returns:
         what it becomes, or None where no rule takes it
     """
     ret:list[ASTNode]|None = None
     name:str|None = _name_of(target)
-    place:ASTOperand|None = None
+    change:ASTInstruction = emit.instruction(mnemonic, emit.immediate(mask))
+    nodes:list[ASTNode]|None = None
 
     if (name == "a"):
-        ret = _preserving(
-            [_instruction(mnemonic, _immediate(mask))],
-            live,
-            True,
-        )
+        nodes = [change]
     elif ((name is not None) and (name in OFFSETS)):
-        place = _direct(OFFSETS[name])
+        place:ASTOperand = emit.direct(OFFSETS[name])
+        nodes = [
+            emit.instruction("tay"),
+            emit.instruction("lda", place),
+            change,
+            emit.instruction("sta", place),
+            emit.instruction("tya"),
+        ]
     elif (_kind_of(target) == "at_hl"):
-        place = _indirect(PAIR_OFFSETS["hl"])
+        # A is parked in Y, which the routines leave alone.
+        read:list[ASTNode]|None = _read(target, f"{base}_rd", False)
+        write:list[ASTNode]|None = _write(target, f"{base}_wr", False)
 
-    if (place is not None):
-        # A is parked in Y while it holds the byte.
-        ret = _preserving([
-            _instruction("tay"),
-            _instruction("lda", place),
-            _instruction(mnemonic, _immediate(mask)),
-            _instruction("sta", place),
-            _instruction("tya"),
-        ], live, True)
+        if ((read is not None) and (write is not None)):
+            nodes = [
+                emit.instruction("tay"),
+                *read,
+                change,
+                *write,
+                emit.instruction("tya"),
+            ]
+
+    if (nodes is not None):
+        ret = access.kept(nodes, _flags_live(live))
 
     return ret
 
@@ -1375,13 +1479,13 @@ def _stacked(
         low:int = PAIR_OFFSETS[name]
 
         if (node.mnemonic == "push"):
-            ret = [_instruction("pei", _indirect(low))]
+            ret = [emit.instruction("pei", emit.indirect(low))]
         else:
             ret = [
-                _instruction("plx"),
-                _instruction("stx", _direct(low)),
-                _instruction("plx"),
-                _instruction("stx", _direct(low + 1)),
+                emit.instruction("plx"),
+                emit.instruction("stx", emit.direct(low)),
+                emit.instruction("plx"),
+                emit.instruction("stx", emit.direct(low + 1)),
             ]
 
             if ("f.z" in live):
@@ -1413,20 +1517,20 @@ def _add_hl(
         low:int = PAIR_OFFSETS[source]
         high:int = PAIR_OFFSETS["hl"]
         ret = [
-            _instruction("sta", _direct(SCRATCH_THREE)),
-            _instruction("clc"),
-            _instruction("lda", _direct(high)),
-            _instruction("adc", _direct(low)),
-            _instruction("sta", _direct(high)),
-            _instruction("lda", _direct(high + 1)),
-            _instruction("adc", _direct(low + 1)),
-            _instruction("sta", _direct(high + 1)),
+            emit.instruction("sta", emit.direct(SCRATCH_THREE)),
+            emit.instruction("clc"),
+            emit.instruction("lda", emit.direct(high)),
+            emit.instruction("adc", emit.direct(low)),
+            emit.instruction("sta", emit.direct(high)),
+            emit.instruction("lda", emit.direct(high + 1)),
+            emit.instruction("adc", emit.direct(low + 1)),
+            emit.instruction("sta", emit.direct(high + 1)),
         ]
 
         if ("f.z" in live):
-            ret = [_instruction("php"), *ret, *_with_old_z()]
+            ret = [emit.instruction("php"), *ret, *_with_old_z()]
         else:
-            ret.append(_instruction("lda", _direct(SCRATCH_THREE)))
+            ret.append(emit.instruction("lda", emit.direct(SCRATCH_THREE)))
 
     return ret
 
@@ -1440,16 +1544,16 @@ def _with_old_z() -> list[ASTNode]:
         the sequence, which pulls what add hl pushed
     """
     ret:list[ASTNode] = [
-        _instruction("php"),
-        _instruction("pla"),
-        _instruction("and", _immediate(0x01)),
-        _instruction("sta", _direct(SCRATCH)),
-        _instruction("pla"),
-        _instruction("and", _immediate(0xFE)),
-        _instruction("ora", _direct(SCRATCH)),
-        _instruction("pha"),
-        _instruction("lda", _direct(SCRATCH_THREE)),
-        _instruction("plp"),
+        emit.instruction("php"),
+        emit.instruction("pla"),
+        emit.instruction("and", emit.immediate(0x01)),
+        emit.instruction("sta", emit.direct(SCRATCH)),
+        emit.instruction("pla"),
+        emit.instruction("and", emit.immediate(0xFE)),
+        emit.instruction("ora", emit.direct(SCRATCH)),
+        emit.instruction("pha"),
+        emit.instruction("lda", emit.direct(SCRATCH_THREE)),
+        *emit.pull_flags(),
     ]
 
     return ret
@@ -1473,9 +1577,13 @@ def _flags(
     ret:list[ASTNode]
 
     if (mnemonic == "cpl"):
-        ret = _preserving([_instruction("eor", _immediate(0xFF))], live, True)
+        ret = _preserving(
+            [emit.instruction("eor", emit.immediate(0xFF))],
+            live,
+            True,
+        )
     elif (mnemonic == "scf"):
-        ret = [_instruction("sec")]
+        ret = [emit.instruction("sec")]
     else:
         ret = _flip(_label_of(run[0]))
 
@@ -1495,15 +1603,15 @@ def _around_pulls(pulls:list[ASTNode]) -> list[ASTNode]:
         the sequence
     """
     ret:list[ASTNode] = [
-        _instruction("sta", _direct(SCRATCH_THREE)),
-        _instruction("php"),
-        _instruction("pla"),
-        _instruction("sta", _direct(SCRATCH_TWO)),
+        emit.instruction("sta", emit.direct(SCRATCH_THREE)),
+        emit.instruction("php"),
+        emit.instruction("pla"),
+        emit.instruction("sta", emit.direct(SCRATCH_TWO)),
         *pulls,
-        _instruction("lda", _direct(SCRATCH_TWO)),
-        _instruction("pha"),
-        _instruction("lda", _direct(SCRATCH_THREE)),
-        _instruction("plp"),
+        emit.instruction("lda", emit.direct(SCRATCH_TWO)),
+        emit.instruction("pha"),
+        emit.instruction("lda", emit.direct(SCRATCH_THREE)),
+        *emit.pull_flags(),
     ]
 
     return ret
