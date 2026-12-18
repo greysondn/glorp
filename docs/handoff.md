@@ -25,8 +25,8 @@ How sure each statement is:
 1. **S1 to S7 are fixed** (M5a, 2026-12-16), each with a test of its
    recipe that failed before. That was not a full audit: the fuzz of the
    graph is the guard against more, and more may still be found.
-2. **Next work: M7b, the 6502 and NES sound** (M7 is split in three:
-   M7a, done; M7b for the 6502, M7c for the SM83). M6c is done: glorp builds
+2. **Next work: M7c, the SM83 and Game Boy sound** (M7 is split in three:
+   M7a and M7b, done; M7c for the SM83). M6c is done: glorp builds
    snesai's loader stub and sound drivers from the intermediate form, to
    asar's bytes (`examples/snesai`, `tests/glorp/examples/snesai_test.py`).
 3. **The decisions that blocked M6 and M7 are made.** What is left for the
@@ -47,7 +47,7 @@ How sure each statement is:
 | M6b transplant | done on made-up data: banks copied into a made HiROM target, one renumbered, sites of all ten kinds in the copy, a sound program named as another processor's, a stage given to the build and written into a new bank, the engine pointed at it, and the gate refusing a planted access |
 | M6c SPC700, `snesai`'s code in the intermediate form | done: the SPC700 back end (all 256 opcodes, as asar builds them), modules and imports, constants with arithmetic in operands, `bool`/`str`/`char` and ascii data, `@inline`, `@env_if`, warning levels, fixed-point constants, part of an address in data, and an `snes_apu` platform. snesai's NES and Game Boy sound drivers and its bootstrap (both builds) are in `examples/snesai`, each built to asar's bytes exactly |
 | M7a translation's shared ground | done: the contract is split into `Reader` and `InstructionSet`, with effects and cycles for the 65816 and the SPC700; an image may be another machine's (`platform:` on the image), its data named and copied, its code refused until translated; the command writes made images and carries them on from the receipt; translation is a pass (`glorp.translate`: rules over runs, liveness, origins, the source-to-target map, cycles per run), run on made-up 65816 and SPC700 code; and `mirror(name, bank)` names a long address through a mirror |
-| M7b 6502 and NES sound | in progress: step 4 is done (the 6502 read through the 65816's back end, an NES platform for NROM, a source image's code followed from its vectors, functions and jump tables with its own processor, apart from the build's). Step 5 is done (identity to another processor, site rules to shims, lengths kept so nothing moves). Step 6a is done (the boot, the interrupt stubs, and the shims for PPUCTRL, PPUMASK, PPUSTATUS, PPUSCROLL, PPUADDR and the pads, shipped as `glorp:nes_snes/map.yaml` and run on the trace in emulation mode). Next: step 6b, PPUDATA, the sprites and the pattern tables. The NES driver is rewritten (M6c), the transport is not |
+| M7b 6502 and NES sound | done (2026-12-18) on made-up programs and the trace: the 6502 read through the 65816's back end, an NES platform for NROM, identity and site rules to shims that keep every length, and the runtime in `glorp:nes_snes/map.yaml` (boot, interrupts, PPUCTRL, PPUMASK, PPUSTATUS, PPUSCROLL, PPUADDR, PPUDATA, the palettes, the sprites by DMA, the pattern tables, the pads, the sprite 0 hit, and the sound transport). snesai's NES driver, built by glorp as made sound RAM, is uploaded to the chip by the boot and started at its entry (`test_boot_uploads_snesais_real_driver`). Left open, in data-formats.md: 8 by 16 sprites, reads of PPUDATA, writes to OAMDATA, DMC playback, the header's checksum, a 32 KB program, and a map that names registers rather than numbers. The transport to a running game is not built |
 | M7c SM83 and Game Boy sound | not started; the Game Boy driver is rewritten (M6c) |
 | M8 structs and docstrings | not started (decided, 2026-12-16) |
 

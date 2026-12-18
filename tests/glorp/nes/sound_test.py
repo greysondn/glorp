@@ -5,6 +5,10 @@ sound chip, and the boot's upload of the chip's driver over its boot ROM's
 protocol, which a model of that protocol answers.
 """
 
+import pathlib
+import shutil
+from typing import Any
+
 import pytest
 
 from ... import context
@@ -311,3 +315,114 @@ def test_boot_uploads_nothing_when_there_is_no_driver() -> None:
     trace.run(0x1234, most=1000)
 
     assert (trace.sent == {})
+
+DRIVER:pathlib.Path = (
+    pathlib.Path(__file__).resolve().parents[3] / "examples" / "snesai" /
+    "nes_sound"
+)
+"""
+snesai's NES sound driver, written in glorp (M6c), as a project of made
+sound RAM.
+"""
+
+DRIVER_STARTS:tuple[int, ...] = (0x0200, 0x0E00, 0x1000)
+"""
+Where the driver's three blocks start in the chip's RAM: the code, the small
+tables, and the big tables with the samples.
+"""
+
+DRIVER_ENTRY:int = 0x0200 + 24
+"""
+Where the chip is started: past the 24 bytes of sample directory.
+"""
+
+def driver_blocks() -> list[tuple[int, bytes]]:
+    """
+    Build the driver in made sound RAM and cut it into the blocks that a
+    boot uploads, each from its start to the end of what was written before
+    the next.
+
+    Returns:
+        each block as (address in the chip's RAM, bytes)
+    """
+    analysis:Any = glorp.analysis.Analysis(DRIVER / "project.yaml", [])
+
+    assert (analysis.project.warnings == [])
+
+    ram:bytearray = bytearray(0x10000)
+    ends:list[int] = list(DRIVER_STARTS)
+
+    for run in analysis.build()["ram"]:
+        ram[run.offset:run.offset + len(run.data)] = run.data
+
+        for number, start in enumerate(DRIVER_STARTS):
+            last:int = (
+                DRIVER_STARTS[number + 1]
+                if (number + 1 < len(DRIVER_STARTS)) else 0x10000
+            )
+
+            if (start <= run.offset < last):
+                ends[number] = max(ends[number], run.offset + len(run.data))
+
+    ret:list[tuple[int, bytes]] = [
+        (start, bytes(ram[start:ends[number]]))
+        for number, start in enumerate(DRIVER_STARTS)
+    ]
+
+    return ret
+
+def test_boot_uploads_snesais_real_driver() -> None:
+    """
+    The NES driver of snesai, built by glorp as made sound RAM and cut into
+    its three blocks, is put in a translated program's image, and the boot
+    uploads every byte of it to the chip's RAM where it was built, and
+    starts the chip at the driver's entry. This is M7b's whole path for the
+    sound, from the driver's source to the chip, on the trace.
+    """
+    image, addresses = built()
+    blocks:list[tuple[int, bytes]] = driver_blocks()
+    held:bytearray = bytearray()
+    table:bytearray = bytearray()
+
+    for chip, data in blocks:
+        source:int = 0xC03000 + len(held)
+
+        table += bytes((
+            source & 0xFF, (source >> 8) & 0xFF, source >> 16,
+            chip & 0xFF, chip >> 8,
+            len(data) & 0xFF, len(data) >> 8,
+        ))
+        held += data
+
+    table += bytes(7)
+
+    assert (len(table) <= 0x40)
+    assert (0xC03000 + len(held) < 0xC08000)
+
+    trace:Ipl = Ipl(
+        0x01C000,
+        0x1FF,
+        bus=w65816_trace.hirom_spot,
+        emulation=True,
+    )
+    trace.poke(0xC00000, image)
+    trace.poke(0x7E0000, bytes(0x2000))
+    trace.poke(0x2100, bytes(0x100))
+    trace.poke(0x4200, bytes(0x20))
+    trace.poke(0xC03000, bytes(held))
+    trace.poke(0xC02000, bytes(table))
+    trace.poke(0xC02040, DRIVER_ENTRY.to_bytes(2, "little"))
+    trace.memory[trace.bus(PORTS)] = 0xAA
+    trace.memory[trace.bus(PORTS + 1)] = 0xBB
+    trace.armed = True
+    trace.db = 0
+    trace.pc = addresses["nes_spc_upload"] & 0xFFFF
+    trace.push(0x1233, 2)
+    trace.run(0x1234, most=2000000)
+
+    for chip, data in blocks:
+        for number, byte in enumerate(data):
+            assert (trace.ram[chip + number] == byte), hex(chip + number)
+
+    assert (sum(len(data) for _, data in blocks) == len(trace.ram))
+    assert (trace.entry == DRIVER_ENTRY)
