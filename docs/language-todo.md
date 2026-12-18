@@ -302,8 +302,10 @@ where they differ.
   call `x.foo(a, b)` is still `foo(x, a, b)`; what changed is that the
   method's own text names its first parameter. (This replaces "the rename
   of `self` is invisible".)
-- **Types are not dynamic.** No virtual calls. A method is chosen at build
-  time from the static type.
+- **The actual type decides, and the build works it out** (the author,
+  2026-12-18; see "Which method runs" below). There are no virtual calls
+  in the language. Every instance is a map variable with a declared type, so
+  the real type is known wherever the build can trace it.
 - **Not wanted:** closures, garbage collection, reflection.
 - **Allocation:** nothing at run time for now. The author expects a `new`
   may come later, on the stack or elsewhere; it is not designed.
@@ -313,20 +315,42 @@ where they differ.
 
 **Open, to be worked out.**
 
-- Where `self` and the arguments live on each machine. That is a calling
-  convention, per platform, and ties to 6.
-- Whether an override may change a field's type (pure compatibility says
-  not) or a method's signature (the same).
-- What calling the parent's version of an overridden method looks like.
-- Whether there is dispatch at run time. **Proposed:** no. A method is a
-  plain function, chosen when building from the static type, so it costs
-  nothing at run time. If a case ever needs a choice at run time, it is
-  decided then and costs what it costs, visibly.
+- The exact spelling of the calling-convention decorator (see below).
 - `docs/intermediate-language.md` says the lexer forbids `class`; that line
   changes when this is built.
 - `docs/design.md` ("Wanted: an object-oriented face on the new code") says
   where classes sit relative to translated routines: they wrap them, and
   never replace a translated routine by re-deriving a quirk. That rule stays.
+
+### Which method runs, `Super`, conventions (the author, 2026-12-18)
+
+**Decided.**
+
+- **Calling convention.** Where `self` and the arguments live is per platform,
+  and in fringe cases per application. The platform's backend gives the
+  default; the project's map or a decorator on the class or method can
+  override it. A child inherits its parent's. A method bound to an existing
+  translated routine takes that routine's own convention.
+- **An override cannot change the convention, the parameters or their types.**
+  Only the code differs.
+- **`Super` is a reserved class name.** `Super.foo(self, ...)` calls the
+  nearest ancestor's `foo` of the class the method is written in; `self` is
+  passed explicitly. It means nothing at run time. If the parent is a struct,
+  which has no methods, it is an error. (Not `super()`.)
+- **The actual type decides which method runs**, not the static type of the
+  expression. The meaning is one meaning whether the method is inlined or
+  not. The compiler gets there by the cheapest route that works:
+  1. inlined: the caller's type is known, so the right body goes in;
+  2. not inlined, one concrete type ever passed: the call goes straight to it;
+  3. not inlined, several concrete types passed: the routine is cloned once
+     per type, each clone calling that type's overrides. This costs code
+     size, so the compiler decides whether it is worth it;
+  4. the type cannot be traced (a loop over a mixed array indexed by Y, an
+     address computed at run time or handed in by translated code): **a build
+     error** that says the type of the value is unknown there, so the user
+     declares it or asks for a tag. Never a silent jump table.
+- A run-time choice, when a case truly needs one, is a separate and visible
+  feature that costs what it costs. It is not designed.
 
 ## 5. One name for what is the same on every machine
 
