@@ -327,6 +327,10 @@ functions:
   DMA, which copies 160 bytes into OAM; `provided()` says which registers
   have routines. Sound, wave RAM and the Color's registers are not made yet,
   so an access to one fails where the program is built.
+- `glorp.gbc.sound` makes the routines for the Game Boy's sound registers
+  (0xFF10 to 0xFF3F): `gb_write_<name>` queues (low byte, value) in a ring
+  (`REGISTERS`, `VALUES`, indices in `STATE`) and keeps the value for
+  `gb_read_<name>`, which sets the bits the hardware reads as 1.
   `Reader.leaves` tells liveness that a conditional return or a jump to a
   place that is no label of the function may leave it.
 - A translated NES program runs on the SNES with what
