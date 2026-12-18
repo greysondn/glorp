@@ -486,8 +486,16 @@ before designing the platform map.
   already built, such as `Channel.duty` in an operand, were not discussed
   today.)
 
-**Likely, not yet ruled.** `data(...)` may go, since a declaration with a type
-and a value says the same.
+- **`data(...)` goes (the author, 2026-12-18)**, since a declaration with a
+  type and a value says the same.
+- **A stated length must match the value.** `Type[8]` with seven elements is
+  an error: there is no padding and no zero-fill (this is not C). Today's
+  `data("ascii", 8, "CREDITS", 0)` already works as a check, not padding.
+- **The offset forms already built** (`Channel.duty` in an operand) will be
+  converted to the `Offset` class when that is reached, like the other fixes
+  that come as they are reached.
+- Both `goto` and repointing variables stay as said above: deferred, and
+  nearly all worked out.
 
 **To be resolved by a class.** A single character as an operand (`lda "A"`) is
 an immediate number, the character's code in a charset, and not a register.
