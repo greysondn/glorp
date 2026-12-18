@@ -318,6 +318,10 @@ functions:
   file, so bank n is at file offset n times 0x4000, which is 0xC00000 plus
   it with the image at bank 0xC0; the board's registers are at 7E:08D0 and
   up; the cartridge's RAM is SNES bank 0x20 plus the RAM bank, from 0x6000.
+  `glorp.gbc.pointer` (step 12l) makes the routines an access through hl,
+  bc, de or c calls where the address is not work RAM: by the high byte it
+  jumps to the ROM, video RAM or cartridge RAM routine, or by the low byte
+  to the register's own, and an address nobody listed is a `stp`.
   `Reader.leaves` tells liveness that a conditional return or a jump to a
   place that is no label of the function may leave it.
 - A translated NES program runs on the SNES with what
