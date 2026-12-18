@@ -33,6 +33,7 @@ from glorp.lexparse.ast import (
     ASTStruct,
     SUPER_NAME,
     is_struct_type,
+    REFERENCE_MARK,
 )
 
 SEPARATOR:str = "."
@@ -282,6 +283,18 @@ class _Bindings:
 
         for parameter in function.parameters:
             own.add(parameter.name)
+
+            # A struct that is taken is written in full, as a field of
+            # another module's is.
+            if (parameter.type is not None):
+                mark:str = parameter.type[:len(REFERENCE_MARK)]
+                held:str = parameter.type.removeprefix(REFERENCE_MARK)
+
+                if (is_struct_type(held)):
+                    parameter.type = (
+                        (mark if (mark == REFERENCE_MARK) else "") +
+                        self._full(held)
+                    )
 
         _walk(function, own, self._full)
 

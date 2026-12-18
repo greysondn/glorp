@@ -58,6 +58,18 @@ index known when building), the element's type, and the (index, bytes) of each
 index that is only known at run time.
 """
 
+UNTRACEABLE:str = "untraceable"
+"""
+The annotation that says a call of a method cannot be told which method it
+runs, as it is of a class passed in: what to say if it is then called.
+"""
+
+PLACE_STRUCT:str = "place_struct"
+"""
+The annotation that says a place (marked with ARRAY_PLACE) is a whole struct,
+given by reference: the struct's full name.
+"""
+
 ARRAY_ROW:str = "array_row"
 """
 The annotation that says an element of one of the map's arrays (marked with
@@ -1156,8 +1168,12 @@ class ASTParameter(ASTNode):
         _check_local(name)
 
         if (type_ is not None):
-            # A reference is a parameter's type and no other's.
-            _check_type(type_.removeprefix(REFERENCE_MARK))
+            # A reference is a parameter's type and no other's. A struct is
+            # one of its own, which the portable level takes by reference.
+            held:str = type_.removeprefix(REFERENCE_MARK)
+
+            if (not is_struct_type(held)):
+                _check_type(held)
 
         self.name:str = name
         self.type:str|None = type_

@@ -30,6 +30,10 @@ from glorp.lexparse.ast import (
     ARRAY_ROW,
     ARRAY_WHOLE,
     ArrayIndexError,
+    is_struct_type,
+    PLACE_STRUCT,
+    REFERENCE_MARK,
+    REFERENCE_WORD,
     CONSTANT_TYPE,
     AST,
     ASTAssignment,
@@ -144,7 +148,21 @@ def fold(
     for tree in trees.values():
         for function in tree.body:
             known.function = function.name
+
+            # A struct that is taken by reference is reached like an
+            # instance in the map, through the address that is passed.
+            taken:dict[str, str] = {
+                parameter.name: parameter.type.removeprefix(REFERENCE_MARK)
+                for parameter in function.parameters
+                if (
+                    (parameter.type is not None) and
+                    (parameter.type.startswith(REFERENCE_MARK)) and
+                    (is_struct_type(parameter.type[len(REFERENCE_MARK):]))
+                )
+            }
+            known.take(taken)
             known.put_in(function.body)
+            known.take({})
 
     ret:list[Diagnostic] = known.warnings
 
@@ -329,6 +347,7 @@ class _Known:
                         long as its struct
         """
         self._instances:dict[str, str] = {}
+        self._taken:list[str] = []
         self._defined:dict[str, ASTConstant] = {}
         self._derived:set[str] = set()
         self._values:dict[str, ASTNumber|ASTText] = {}
@@ -1165,6 +1184,11 @@ class _Known:
             case ASTBinaryOperation():
                 node.left = self._portable(node.left)
                 node.right = self._portable(node.right)
+            case ASTFunctionCall() if (
+                (node.name == REFERENCE_WORD) and
+                (self._is_given_place(node.arguments[0]))
+            ):
+                self._place_path(node.arguments[0], True)
             case ASTFunctionCall():
                 self._refuse_target(node.reference)
                 node.arguments = [
@@ -1172,6 +1196,39 @@ class _Known:
                 ]
             case _:
                 pass
+
+        return ret
+
+    def take(self, taken:Mapping[str, str]) -> None:
+        """
+        Set which parameters of the function being worked on are structs
+        taken by reference.
+
+        Args:
+            taken: each one's name and its struct's full name
+        """
+        for name in self._taken:
+            del self._instances[name]
+
+        self._taken = list(taken)
+        self._instances.update(taken)
+
+    def _is_given_place(self, node:ASTNode) -> bool:
+        """
+        Say whether what `&` is written before is a place in the map, or a
+        struct that is passed in: an element or field, or a struct itself.
+
+        Args:
+            node: what follows `&`
+
+        Returns:
+            whether it is
+        """
+        ret:bool = self._is_place(node)
+
+        if ((not ret) and (isinstance(node, ASTReference))):
+            start:tuple|None = self._path_start(node.name)
+            ret = ((start is not None) and (start[1][0] == "struct"))
 
         return ret
 
@@ -1254,7 +1311,9 @@ class _Known:
         ret:tuple[ASTReference, tuple]|None = None
         array:tuple|None = self._portable_array(name)
 
-        if (array is not None):
+        if (name in self._instances):
+            ret = (ASTReference(name, 0), ("struct", self._instances[name]))
+        elif (array is not None):
             origin, element, dims, type_ = array
             ret = (origin, ("array", element, dims, type_))
         else:
@@ -1302,7 +1361,7 @@ class _Known:
 
         return ret
 
-    def _place_path(self, node:ASTNode) -> None:
+    def _place_path(self, node:ASTNode, struct_ok:bool=False) -> None:
         """
         Note where a place in the map is, for the portable level to load or
         store it: the variable it is in, moved on by each index and field
@@ -1313,6 +1372,8 @@ class _Known:
 
         Args:
             node: the place, changed where it stands
+            struct_ok: whether the place may be a struct, which is then
+                       marked, as it is when it is given by reference
 
         Raises:
             ArrayIndexError: when an index known now is past the end
@@ -1377,10 +1438,15 @@ class _Known:
                 else:
                     shape = ("leaf", self._field_types.get(key, ""))
 
+        if ((shape[0] == "struct") and (struct_ok)):
+            node.annotations[PLACE_STRUCT] = shape[1]
+            shape = ("leaf", "U8")
+
         if (shape[0] == "struct"):
             raise ValueError(
                 f"{name} here is a struct, which portable code cannot " +
-                "read as a whole: name a field of it"
+                "read as a whole: name a field of it, or give it by " +
+                f"reference with {REFERENCE_MARK}"
             )
 
         if ((shape[0] == "array") and (isinstance(shape[1], str))):

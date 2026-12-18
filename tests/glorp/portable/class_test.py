@@ -40,7 +40,7 @@ CLASSES:str = (
 Classes held by variables in the map.
 """
 
-SIZES:dict[str, int] = {"Voice":5, "Loud":6, "Counter":1, "Both":7}
+SIZES:dict[str, int] = {"Voice":5, "Loud":6, "Counter":1, "Both":7, "Ticker":1, "Tally":1, "Clock":1}
 """
 How big each class is.
 """
@@ -49,6 +49,10 @@ def built_with_classes(
     folder:pathlib.Path,
     bodies:str,
     rig:str="Loud",
+    extra:str="",
+    modules:dict[str, str]|None=None,
+    classes:str|None=None,
+    types:tuple[str, str, int]=("better::Loud", "better::Voice[2]", 6),
 ) -> bytes:
     """
     Apply `it` over the second function, with a variable `rig` of a class
@@ -58,13 +62,25 @@ def built_with_classes(
         folder: a folder
         bodies: the bodies, after the classes
         rig: the class of `rig`
+        extra: more classes
+        modules: other files of bodies, by their names
+        classes: what stands in place of the classes of `CLASSES`, which
+                 are more than one module's
+        types: the map's type of `rig` and of `voices`, and `rig`'s length,
+               where `classes` is given
 
     Returns:
         the game's bytes after its header
     """
     folder.mkdir(exist_ok=True)
 
-    game:pathlib.Path = array_test.written(folder, bodies=CLASSES + bodies)
+    game:pathlib.Path = array_test.written(
+        folder,
+        bodies=(CLASSES + extra if (classes is None) else classes) + bodies,
+    )
+
+    for name, text in (modules or {}).items():
+        (folder / f"{name}.glorp").write_text(text, encoding="utf-8")
 
     array_test.with_tables(folder)
 
@@ -74,9 +90,11 @@ def built_with_classes(
         path.read_text(encoding="utf-8").replace(
             "variables:\n",
             "variables:\n    -   {name: rig, address: 0x100320, " +
-            f"length: {SIZES[rig]}, type: 'better::{rig}'}}\n" +
-            "    -   {name: voices, address: 0x100340, length: 10, " +
-            "type: 'better::Voice[2]'}\n",
+            f"length: {types[2] if (classes) else SIZES[rig]}, " +
+            f"type: '{types[0] if (classes) else 'better::' + rig}'}}\n" +
+            "    -   {name: voices, address: 0x100340, " +
+            f"length: {6 if (classes) else 10}, " +
+            f"type: '{types[1]}'}}\n",
             1,
         ),
         encoding="utf-8",
@@ -228,14 +246,6 @@ A body that calls a method of `rig`.
      "class Ee(Cc, Dd):\n    e:U8\n\n" +
      "class Counter:\n    n:U8\n\n    def bump(self):\n        pass\n",
      "order"),
-    # A body with a label.
-    ("class Counter:\n    n:U8\n\n    def bump(self):\n" +
-     "        label top\n        self.n = 1\n        goto top\n",
-     "label"),
-    # An early return.
-    ("class Counter:\n    n:U8\n\n    def bump(self):\n" +
-     "        if (self.n == 1):\n            return\n        self.n = 1\n",
-     "return"),
 ])
 def test_a_method_is_refused_where_it_cannot_be_laid_out(
     tmp_path:pathlib.Path,
@@ -247,6 +257,39 @@ def test_a_method_is_refused_where_it_cannot_be_laid_out(
     the call are refused, saying why.
     """
     assert message in refused(tmp_path, classes, IT)
+
+@pytest.mark.parametrize("method, expected", [
+    # An early return.
+    ("        if (self.n == 40):\n            return\n        self.n = 99\n",
+     40),
+    # A label and a goto.
+    ("        label top\n        self.n = self.n + 1\n" +
+     "        if (self.n < 43):\n            goto top\n",
+     43),
+])
+def test_a_method_is_a_function_of_its_own(
+    tmp_path:pathlib.Path,
+    method:str,
+    expected:int,
+) -> None:
+    """
+    Checks that a method may return early or have a label, as it is a
+    function and not laid out in what calls it.
+    """
+    classes:str = (
+        "class Ticker:\n    n:U8\n\n    def bump(self):\n" + method + "\n"
+    )
+    trace:mips_trace.Trace = array_test.ran(
+        built_with_classes(
+            tmp_path,
+            "def it() -> U32:\n    rig.bump()\n    return U32(rig.n)\n",
+            "Ticker",
+            classes,
+        ),
+        {},
+    )
+
+    assert trace.registers[2] == expected
 
 def test_a_static_function_is_reached_by_the_type_or_an_instance(
     tmp_path:pathlib.Path,
@@ -264,3 +307,165 @@ def test_a_static_function_is_reached_by_the_type_or_an_instance(
     )
 
     assert trace.registers[2] == 42
+
+SHOW:str = "def show(v:&Voice) -> U32:\n    return U32(v.level())\n\n"
+"""
+A function that takes a class, and calls a method of what it is given.
+"""
+
+@pytest.mark.parametrize("source, expected", [
+    # What it is given is a Loud, so Loud's level runs.
+    (SHOW + "def it() -> U32:\n    return show(&rig)\n", 43),
+    # One function, made for each class it is given.
+    (SHOW + "def it() -> U32:\n    return show(&rig) + show(&voices[1])\n",
+     43 + 67),
+])
+def test_a_function_that_takes_a_class_is_made_for_the_class_given(
+    tmp_path:pathlib.Path,
+    source:str,
+    expected:int,
+) -> None:
+    """
+    Checks that a function taking a class runs the methods of the class it
+    is given, one made for each.
+    """
+    trace:mips_trace.Trace = array_test.ran(
+        built_with_classes(tmp_path, source),
+        {},
+    )
+
+    assert trace.registers[2] == expected
+
+def test_a_method_of_a_class_passed_in_is_refused_where_it_is_bound(
+    tmp_path:pathlib.Path,
+) -> None:
+    """
+    Checks that a function bound to an address, with a class passed in and
+    a method called on it, is refused, as what runs cannot be told.
+    """
+    message:str = refused(
+        tmp_path,
+        "class Counter:\n    n:U8\n\n    def bump(self):\n" +
+        "        self.n = 1\n\n",
+        "def it(v:&Counter):\n    v.bump()\n",
+    )
+
+    assert "not known here" in message
+
+OTHER:str = (
+    "class Voice:\n" +
+    "    pitch:U16\n" +
+    "    volume:U8\n\n" +
+    "    def louder(self, by:U8):\n" +
+    "        self.volume = self.volume + by\n\n" +
+    "    def level(self) -> U8:\n" +
+    "        return self.volume\n\n" +
+    "    @static\n" +
+    "    def twice(x:U32) -> U32:\n" +
+    "        return x + x\n"
+)
+"""
+A class in a module of its own.
+"""
+
+HERE:str = (
+    "from voices import Voice\n" +
+    "import voices\n\n" +
+    "class Loud(Voice):\n" +
+    "    gain:U8\n\n" +
+    "    def level(self) -> U8:\n" +
+    "        return Super.level(self) + 1\n\n"
+)
+"""
+A class that has the other module's as its base.
+"""
+
+@pytest.mark.parametrize("source, expected", [
+    # A method found in the base, in another module.
+    ("def it() -> U32:\n    rig.louder(3)\n    return U32(rig.volume)\n", 45),
+    # An override that reaches the other module's with Super.
+    ("def it() -> U32:\n    return U32(rig.level())\n", 43),
+    # A method called on an array of the other module's class.
+    ("def it() -> U32:\n    voices[1].louder(2)\n" +
+     "    return U32(voices[1].level())\n", 67),
+    # A static function of the other module's class, by its type.
+    ("def it() -> U32:\n    return voices.Voice.twice(21)\n", 42),
+    # A function of this module that takes the other module's class.
+    ("def show(v:&Voice) -> U32:\n    return U32(v.level())\n\n" +
+     "def it() -> U32:\n    return show(&rig) + show(&voices[0])\n",
+     43 + 62),
+])
+def test_a_class_of_another_module_is_used_as_in_python(
+    tmp_path:pathlib.Path,
+    source:str,
+    expected:int,
+) -> None:
+    """
+    Checks that a class of another module is the base of one, is called on
+    in the map, has its static functions reached through its module, and is
+    taken by a function.
+    """
+    trace:mips_trace.Trace = array_test.ran(
+        built_with_classes(
+            tmp_path,
+            source,
+            modules={"voices":OTHER},
+            classes=HERE,
+            types=("better::Loud", "voices::Voice[2]", 4),
+        ),
+        {},
+    )
+
+    assert trace.registers[2] == expected
+
+MORE:str = (
+    "class Clock:\n" +
+    "    n:U8\n\n" +
+    "    def bump(self):\n" +
+    "        self.n = self.n + 1\n\n" +
+    "    def twice(self):\n" +
+    "        self.bump()\n" +
+    "        self.bump()\n\n" +
+    "    def seen(self) -> U32:\n" +
+    "        return peek(&self)\n\n" +
+    "    @static\n" +
+    "    def triple(x:U32) -> U32:\n" +
+    "        return x + x + x\n\n"
+)
+"""
+A class whose methods call one another, and a static function.
+"""
+
+PEEK:str = "def peek(t:&Clock) -> U32:\n    return U32(t.n)\n\n"
+"""
+A function that takes the class, called from one of its methods.
+"""
+
+@pytest.mark.parametrize("source, expected", [
+    # A method calls another on self.
+    ("def it() -> U32:\n    rig.twice()\n    return U32(rig.n)\n", 42),
+    # A method gives its own address to a function that takes the class.
+    ("def it() -> U32:\n    rig.bump()\n    return rig.seen()\n", 41),
+    # A static function is reached from an instance too.
+    ("def it() -> U32:\n    return rig.triple(5)\n", 15),
+])
+def test_methods_call_methods_and_pass_themselves_on(
+    tmp_path:pathlib.Path,
+    source:str,
+    expected:int,
+) -> None:
+    """
+    Checks that a method calls another on self, passes self on by
+    reference, and that an instance reaches a static function.
+    """
+    trace:mips_trace.Trace = array_test.ran(
+        built_with_classes(
+            tmp_path,
+            PEEK + source,
+            "Clock",
+            MORE,
+        ),
+        {},
+    )
+
+    assert trace.registers[2] == expected

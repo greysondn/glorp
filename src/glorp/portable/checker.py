@@ -19,6 +19,9 @@ from glorp import (
 from glorp.address import Address
 from glorp.lexparse.ast import (
     ARRAY_PLACE,
+    PLACE_STRUCT,
+    UNTRACEABLE,
+    is_struct_type,
     ARRAY_ROW,
     ARRAY_WHOLE,
     PASSED_AS,
@@ -270,6 +273,7 @@ class Checker:
         self._arrays:dict[str, tuple[str, tuple[int|None, ...]]] = {}
         self._references:dict[str, tuple[str, tuple[int|None, ...]]] = {}
         self._ref_scalars:dict[str, str] = {}
+        self._struct_refs:dict[str, str] = {}
         self._boxed:dict[str, str] = {}
         self._wanted:dict[ASTNode, list[Passing|None]] = {}
         self._hoisted:list[ASTNode] = []
@@ -290,6 +294,8 @@ class Checker:
 
                     if (passing[0] == "value"):
                         self._owned.add(parameter.name)
+                elif (passing[1][0] == "struct"):
+                    self._struct_refs[parameter.name] = passing[1][1]
                 else:
                     self._ref_scalars[parameter.name] = passing[1][1]
 
@@ -313,7 +319,11 @@ class Checker:
 
         # What is passed in as an address is the body's to reach through.
         for place, (name, _) in enumerate(self._checked.parameters):
-            if ((name in self._references) or (name in self._ref_scalars)):
+            if (
+                (name in self._references) or
+                (name in self._ref_scalars) or
+                (name in self._struct_refs)
+            ):
                 self._checked.parameters[place] = (name, self._pointer)
                 self._checked.locals[name] = self._pointer
 
@@ -1359,7 +1369,10 @@ class Checker:
             self._whole_array_of(target)
         )
 
-        if (whole is not None):
+        if (PLACE_STRUCT in target.annotations):
+            ret = self._address_of_element(target)
+            info = ("struct", target.annotations[PLACE_STRUCT])
+        elif (whole is not None):
             ret = whole[0]
             info = ("array", *whole[1])
         elif (
@@ -1750,10 +1763,16 @@ class Checker:
 
         if (ARRAY_PLACE in node.annotations):
             start, _, terms = node.annotations[ARRAY_PLACE]
-            ret = ASTFunctionCall(
-                ASTReference(ADDRESS_OF),
-                [ASTReference(start.name)],
-            )
+
+            if (start.name in self._struct_refs):
+                # What is passed in is the address.
+                ret = ASTReference(start.name)
+            else:
+                ret = ASTFunctionCall(
+                    ASTReference(ADDRESS_OF),
+                    [ASTReference(start.name)],
+                )
+
             ret = self._offset(ret, start.addend)
         else:
             ret, terms = self._place_in_local(node, partial)
@@ -2853,6 +2872,9 @@ class Checker:
         )
 
         if (found is None):
+            if (UNTRACEABLE in node.annotations):
+                raise ValueError(node.annotations[UNTRACEABLE])
+
             raise LookupError(f"{node.name!r} is not bound to an address")
 
         if (found in self._scope.variables):
@@ -2994,11 +3016,36 @@ def _passing_of(type_:str|None, name:str) -> Passing|None:
                 )
 
             ret = (mode, ("array", _underlying(parts[0]), parts[1]))
+        elif ((inner is not None) and (_is_struct(inner))):
+            ret = (mode, ("struct", inner))
+        elif (_is_struct(written)):
+            raise NotImplementedError(
+                f"{name} is {type_}: a struct is taken by reference for " +
+                f"now, written {REFERENCE_MARK}{written}"
+            )
         elif (inner is not None):
             if (inner not in INTEGER_TYPES):
                 raise ValueError(f"{name} is {type_}: no reference to that")
 
             ret = (mode, ("scalar", inner))
+
+    return ret
+
+def _is_struct(name:str) -> bool:
+    """
+    Say whether a type's name is a struct's: written as one, and no type of
+    the portable level.
+
+    Args:
+        name: the type's name
+
+    Returns:
+        whether it is
+    """
+    ret:bool = (
+        (is_struct_type(name)) and
+        (_underlying(name) not in INTEGER_TYPES)
+    )
 
     return ret
 

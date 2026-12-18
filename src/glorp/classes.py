@@ -1,11 +1,14 @@
 """
-Classes: which method runs, and its body laid out where it is called.
+Classes: which method runs, and a function made of it for the actual type.
 
-Once every name is written in full, each call of a method is replaced by a
-copy of the method's body. Which method runs is decided here, by the actual
-type of what it is called on, which is known because an instance is a map
-variable with a declared type: the language has no virtual calls, and a type
-that cannot be told is a build error, never a jump table. A class is the
+Once every name is written in full, each call of a method is a call of a
+function that takes the instance by reference as `self`. Which method runs
+is decided here, by the actual type of what it is called on, which is known
+because an instance is a map variable with a declared type: the language has
+no virtual calls, and a type that cannot be told is a build error, never a
+jump table. A function is made for each type a method runs for, and for each
+type a function that takes a class is given; they are placed in free space
+as any function no patch binds is. A class is the
 class it is declared as; a method is found in the order Python's C3
 linearization makes of its bases, and `Super.foo(self)` is the next class
 after the one it is written in, in the order of the actual type's. See
@@ -15,6 +18,7 @@ docs/language-todo.md, section 4.
 import copy
 from collections.abc import Mapping
 
+from glorp import names
 from glorp.lexparse.ast import (
     AST,
     SELF_NAME,
@@ -24,23 +28,21 @@ from glorp.lexparse.ast import (
     ASTClass,
     ASTFunctionCall,
     ASTFunctionDef,
-    ASTGoto,
     ASTIf,
-    ASTLabel,
     ASTList,
     ASTMember,
     ASTNode,
-    ASTNumber,
     ASTReference,
     ASTReturn,
     ASTStruct,
     ASTSubscript,
     ASTUnaryOperation,
     ASTWhile,
+    REFERENCE_MARK,
     REFERENCE_WORD,
     RECEIVER,
+    UNTRACEABLE,
     array_parts,
-    statements_in,
 )
 
 SEPARATOR:str = "."
@@ -73,8 +75,8 @@ def expand(
     instances:Mapping[str, tuple[str, int, str]],
 ) -> None:
     """
-    Lay out each call of a method where it is, and make each static
-    function of a class a function of its own.
+    Make each call of a method a call of a function made for the actual
+    type, and each static function of a class a function of its own.
 
     Args:
         trees: each module's text, read, by its full name, with every name
@@ -95,20 +97,15 @@ def expand(
 
     hierarchy.check()
 
-    # A static function is a function with the class's name in front.
-    for module, tree in trees.items():
-        for struct in tree.structs:
-            if (isinstance(struct, ASTClass)):
-                for function in struct.static_functions:
-                    made:ASTFunctionDef = copy.copy(function)
-                    made.name = f"{struct.name}{SEPARATOR}{function.name}"
-                    tree.body.append(made)
-
-    expander:_Expander = _Expander(hierarchy, instances)
+    expander:_Expander = _Expander(hierarchy, trees, instances)
+    expander.statics(trees)
 
     for module, tree in trees.items():
-        for function in tree.body:
+        for function in list(tree.body):
             expander.function(module, function)
+
+    for module, function in expander.made:
+        trees[module].body.append(function)
 
 
 class _Hierarchy:
@@ -126,6 +123,7 @@ class _Hierarchy:
         self.by_name:dict[str, ASTStruct] = {}
         self.bases:dict[str, list[str]] = {}
         self.classes:set[str] = set()
+        self.module_of:dict[str, str] = {}
         self._orders:dict[str, list[str]] = {}
         self._parts:dict[str, dict[tuple[str, ...], dict[str, str]]] = {}
 
@@ -135,6 +133,7 @@ class _Hierarchy:
             for struct in tree.structs:
                 full:str = _joined(module, struct.name)
                 self.by_name[full] = struct
+                self.module_of[full] = module
                 self.bases[full] = [
                     _joined(module, base) if (base in own) else base
                     for base in struct.bases
@@ -418,43 +417,43 @@ class _Hierarchy:
 
 class _Context:
     """
-    Where a method's body is being laid out: what `self` is.
+    What the body being worked on is: which type `self` is, and which type
+    each of its parameters that is a class has.
     """
 
     def __init__(
         self,
-        place:ASTNode|None,
-        concrete:str,
-        definer:str,
-        renames:Mapping[str, ASTNode],
-        method:str,
+        concrete:str|None,
+        definer:str|None,
+        types:Mapping[str, str],
+        name:str,
     ) -> None:
         """
         Make a context.
 
         Args:
-            place: what `self` stands for: the instance, or an element
-            concrete: the actual type
-            definer: the class the method is written in
-            renames: each parameter and local of the method, and what it is
-                     called, or is, in the body that it is laid out in
-            method: its full name, for an error
+            concrete: the actual type of `self`, or None outside a method
+            definer: the class the method is written in, or None
+            types: the actual type of each parameter that is a class, by
+                   the parameter's name
+            name: the function's name, for an error
         """
-        self.place:ASTNode = place
-        self.concrete:str = concrete
-        self.definer:str = definer
-        self.renames:Mapping[str, ASTNode] = renames
-        self.method:str = method
+        self.concrete:str|None = concrete
+        self.definer:str|None = definer
+        self.types:Mapping[str, str] = types
+        self.name:str = name
 
 
 class _Expander:
     """
-    Lays out each method call in each function.
+    Turns each call of a method into a call of a function made for the
+    actual type, and makes those functions.
     """
 
     def __init__(
         self,
         hierarchy:_Hierarchy,
+        trees:Mapping[str, AST],
         instances:Mapping[str, tuple[str, int, str]],
     ) -> None:
         """
@@ -462,15 +461,25 @@ class _Expander:
 
         Args:
             hierarchy: every struct and class
+            trees: each module's text
             instances: the map's typed variables
         """
         self.h:_Hierarchy = hierarchy
         self.instances:dict[str, str] = {}
         self.arrays:dict[str, str] = {}
-        self._count:int = 0
-        self._within:list[str] = []
+        self.made:list[tuple[str, ASTFunctionDef]] = []
+        self._functions:dict[str, tuple[str, ASTFunctionDef]] = {}
+        self._clones:dict[tuple, str] = {}
+        self._taken:set[str] = set()
         self._module:str = ""
-        self._function:ASTFunctionDef|None = None
+        self._current_parameters:list = []
+        self._statics:dict[str, str] = {}
+
+        for module, tree in trees.items():
+            for function in tree.body:
+                full:str = names.qualified(module, function.name)
+                self._functions[full] = (module, function)
+                self._taken.add(full)
 
         for symbol, (written, _, _) in instances.items():
             counted:tuple[str, tuple[int|None, ...]]|None = array_parts(
@@ -488,9 +497,38 @@ class _Expander:
                 if (found in hierarchy.by_name):
                     self.instances[symbol] = found
 
+    def statics(self, trees:Mapping[str, AST]) -> None:
+        """
+        Make each static function of a class a function of its own, named
+        with the class's name in front.
+
+        Args:
+            trees: each module's text
+        """
+        for module, tree in trees.items():
+            for struct in tree.structs:
+                if (isinstance(struct, ASTClass)):
+                    for function in struct.static_functions:
+                        made:ASTFunctionDef = copy.deepcopy(function)
+                        made.name = self._unique(
+                            module,
+                            f"{struct.name}_{function.name}",
+                        )
+                        made.namespace = module
+                        self._statics[
+                            f"{module}{SEPARATOR}{struct.name}{SEPARATOR}" +
+                            function.name
+                        ] = names.qualified(module, made.name)
+                        self.made.append((module, made))
+                        self._with_parameters(
+                            module,
+                            made,
+                            _Context(None, None, {}, made.name),
+                        )
+
     def function(self, module:str, function:ASTFunctionDef) -> None:
         """
-        Lay out the method calls in a function.
+        Work on the method calls in a function as it is written.
 
         Args:
             module: the function's module
@@ -499,109 +537,82 @@ class _Expander:
         Raises:
             ValueError: as `expand` says
         """
+        self._with_parameters(
+            module,
+            function,
+            _Context(None, None, {}, function.name),
+        )
+
+    def _work(
+        self,
+        module:str,
+        function:ASTFunctionDef,
+        ctx:_Context,
+    ) -> None:
+        """
+        Work on the method calls in one function.
+
+        Args:
+            module: its module
+            function: the function, changed where it stands
+            ctx: what it is
+        """
+        before:str = self._module
         self._module = module
-        self._function = function
-        function.body = self._block(function.body, None)
+        function.body = self._block(function.body, ctx)
+        self._module = before
 
     def _block(
         self,
         block:list[ASTNode],
-        ctx:_Context|None,
+        ctx:_Context,
     ) -> list[ASTNode]:
         """
-        Lay out the method calls in a block.
+        Work on the method calls in a block.
 
         Args:
             block: the statements
-            ctx: what `self` is, in a method's body, else None
+            ctx: what the function is
 
         Returns:
-            the statements, with each method call's body in its place
-
-        Raises:
-            ValueError: as `expand` says
+            the statements
         """
         ret:list[ASTNode] = []
 
         for node in block:
-            pre:list[ASTNode] = []
-
             match node:
-                case ASTFunctionCall():
-                    found:ASTNode|None = self._call(node, ctx, pre, False)
-
-                    if (found is not None):
-                        pre.append(found)
                 case ASTAssignment():
-                    node.target = self._expr(node.target, ctx, pre)
+                    node.target = self._expr(node.target, ctx)
 
                     if (node.value is not None):
-                        node.value = self._expr(node.value, ctx, pre)
-
-                    pre.append(node)
+                        node.value = self._expr(node.value, ctx)
                 case ASTReturn():
                     if (node.value is not None):
-                        node.value = self._expr(node.value, ctx, pre)
-
-                    pre.append(node)
-                case ASTIf() | ASTWhile():
-                    node.condition = self._expr(node.condition, ctx, pre)
-
-                    if (len(pre) > 0):
-                        raise ValueError(
-                            f"{self._where(ctx)}: a method called in a " +
-                            "condition has to be only a value: its body is " +
-                            "laid out before the statement, which would be " +
-                            "once, and not as often as the condition is " +
-                            "worked out"
-                        )
-
-                    if (isinstance(node, ASTIf)):
-                        node.body = self._block(node.body, ctx)
-                        node.otherwise = self._block(node.otherwise, ctx)
-                    else:
-                        node.body = self._block(node.body, ctx)
-
-                    pre.append(node)
+                        node.value = self._expr(node.value, ctx)
+                case ASTIf():
+                    node.condition = self._expr(node.condition, ctx)
+                    node.body = self._block(node.body, ctx)
+                    node.otherwise = self._block(node.otherwise, ctx)
+                case ASTWhile():
+                    node.condition = self._expr(node.condition, ctx)
+                    node.body = self._block(node.body, ctx)
+                case ASTFunctionCall():
+                    node = self._expr(node, ctx)
                 case _:
-                    pre.append(node)
+                    pass
 
-            ret.extend(pre)
+            ret.append(node)
 
         return ret
 
-    def _where(self, ctx:_Context|None) -> str:
+    def _expr(self, node:ASTNode, ctx:_Context) -> ASTNode:
         """
-        Say where a body is, for an error.
-
-        Args:
-            ctx: what `self` is, or None
-
-        Returns:
-            the function, or the method laid out in it
-        """
-        name:str = "" if (self._function is None) else self._function.name
-
-        if (ctx is not None):
-            name = f"{ctx.method}, in {name}"
-
-        return name
-
-    def _expr(
-        self,
-        node:ASTNode,
-        ctx:_Context|None,
-        pre:list[ASTNode],
-    ) -> ASTNode:
-        """
-        Lay out the method calls in an expression, and write the names of a
-        method's own as what they stand for.
+        Work on the method calls in an expression, and write the fields of
+        `self` as the fields of the instance that is passed in.
 
         Args:
             node: the expression
-            ctx: what `self` is, in a method's body, else None
-            pre: the statements an expression's calls need first, which
-                 this adds to
+            ctx: what the function is
 
         Returns:
             the expression
@@ -615,43 +626,45 @@ class _Expander:
             case ASTReference():
                 ret = self._named(node, ctx)
             case ASTSubscript():
-                node.base = self._expr(node.base, ctx, pre)
-                node.index = self._expr(node.index, ctx, pre)
+                node.base = self._expr(node.base, ctx)
+                node.index = self._expr(node.index, ctx)
             case ASTMember():
-                node.base = self._expr(node.base, ctx, pre)
+                node.base = self._expr(node.base, ctx)
             case ASTUnaryOperation():
-                node.operand = self._expr(node.operand, ctx, pre)
+                node.operand = self._expr(node.operand, ctx)
             case ASTBinaryOperation():
-                node.left = self._expr(node.left, ctx, pre)
-                node.right = self._expr(node.right, ctx, pre)
+                node.left = self._expr(node.left, ctx)
+                node.right = self._expr(node.right, ctx)
             case ASTList():
                 node.elements = [
-                    self._expr(each, ctx, pre) for each in node.elements
+                    self._expr(each, ctx) for each in node.elements
                 ]
+            case ASTFunctionCall() if (node.name == REFERENCE_WORD):
+                # What is passed on by reference is the instance itself.
+                if (
+                    (isinstance(node.arguments[0], ASTReference)) and
+                    (node.arguments[0].name == SELF_NAME)
+                ):
+                    pass
+                else:
+                    node.arguments = [
+                        self._expr(each, ctx) for each in node.arguments
+                    ]
             case ASTFunctionCall():
-                found:ASTNode|None = self._call(node, ctx, pre, True)
-
-                if (found is None):
-                    raise ValueError(
-                        f"{self._where(ctx)}: {node.name} gives nothing " +
-                        "back, so it is no value"
-                    )
-
-                ret = found
+                ret = self._call(node, ctx)
             case _:
                 pass
 
         return ret
 
-    def _named(self, node:ASTReference, ctx:_Context|None) -> ASTNode:
+    def _named(self, node:ASTReference, ctx:_Context) -> ASTNode:
         """
-        Write a name in a method's body as what it stands for: a field of
-        `self` as the field of the instance, and a parameter or local as
-        its own name here.
+        Write a field of `self` as the field of the instance, by the name
+        it has in the actual type.
 
         Args:
             node: the name
-            ctx: what `self` is, or None
+            ctx: what the function is
 
         Returns:
             the name, or what it stands for
@@ -660,217 +673,440 @@ class _Expander:
             ValueError: when `self` is used by itself
         """
         ret:ASTNode = node
+        head, _, rest = node.name.partition(SEPARATOR)
 
-        if (ctx is not None):
-            head, _, rest = node.name.partition(SEPARATOR)
-
-            if ((head == SELF_NAME) and (ctx.place is None)):
+        if ((head == SELF_NAME) and (ctx.concrete is not None)):
+            if (rest == ""):
                 raise ValueError(
-                    f"{self._where(ctx)}: a static function has no " +
-                    f"{SELF_NAME}"
+                    f"{ctx.name}: {SELF_NAME} is the instance's address, " +
+                    f"which is passed on as {REFERENCE_MARK}{SELF_NAME}, " +
+                    "and is no value of its own"
                 )
 
-            if (head == SELF_NAME):
-                if (rest == ""):
-                    raise ValueError(
-                        f"{self._where(ctx)}: {SELF_NAME} is only used as " +
-                        f"{SELF_NAME}.field or {SELF_NAME}.method(...), as " +
-                        "a method is laid out where it is called and the " +
-                        "instance is not a value"
-                    )
+            first, _, tail = rest.partition(SEPARATOR)
+            written:str = self.h.field_name(
+                ctx.concrete,
+                ctx.definer,
+                first,
+            )
 
-                first, _, tail = rest.partition(SEPARATOR)
-                written:str = self.h.field_name(
-                    ctx.concrete,
-                    ctx.definer,
-                    first,
-                )
+            if (tail != ""):
+                written = f"{written}{SEPARATOR}{tail}"
 
-                if (tail != ""):
-                    written = f"{written}{SEPARATOR}{tail}"
-
-                ret = _field_of(copy.deepcopy(ctx.place), written)
-            elif (head in ctx.renames):
-                ret = copy.deepcopy(ctx.renames[head])
-
-                if (rest != ""):
-                    raise ValueError(
-                        f"{self._where(ctx)}: {head} has no fields written " +
-                        "like that"
-                    )
+            ret = ASTReference(f"{SELF_NAME}{SEPARATOR}{written}")
 
         return ret
 
-    def _call(
-        self,
-        node:ASTFunctionCall,
-        ctx:_Context|None,
-        pre:list[ASTNode],
-        wanted:bool,
-    ) -> ASTNode|None:
+    def _call(self, node:ASTFunctionCall, ctx:_Context) -> ASTNode:
         """
-        Lay out a call if it is of a method, or lay out the calls in its
-        arguments.
+        Make a call of a method a call of the function for the actual
+        type, and a call of a function that takes a class one for the
+        actual type given.
 
         Args:
             node: the call
-            ctx: what `self` is, or None
-            pre: the statements it needs first, which this adds to
-            wanted: whether its value is used
+            ctx: what the function is
 
         Returns:
-            what stands for the call: for a method, its value, or None when
-            it gives none (nothing is then left to run); else the call
+            the call, as it is to be
 
         Raises:
             ValueError: as `expand` says
         """
-        target:tuple[ASTNode, str, str, str|None, str]|None = self._target(
+        ret:ASTNode = node
+        target:tuple[ASTNode, str, str, str|None]|None = self._target(
             node,
             ctx,
-            pre,
         )
 
-        if (target is None):
-            lone:tuple[str, ASTFunctionDef]|None = self._lone_static(node)
+        if (target is not None):
+            place, concrete, name, after = target
+            found:tuple[str, ASTFunctionDef, bool]|None = self.h.find(
+                concrete,
+                name,
+                after,
+            )
 
-            if (lone is not None):
-                given:list[ASTNode] = [
-                    self._expr(argument, ctx, pre)
-                    for argument in node.arguments
-                ]
-                made_static:ASTNode|None = self._laid_out(
-                    None,
-                    lone[0],
-                    lone[0],
-                    lone[1],
-                    given,
-                    pre,
-                    True,
-                )
+            if (found is None):
+                self._refuse_missing(concrete, name, after, node.name)
 
-                return made_static if (wanted) else None
-
-            if (node.name != REFERENCE_WORD):
-                self._refuse_unknown(node, ctx)
-
-            node.arguments = [
-                self._expr(argument, ctx, pre) for argument in node.arguments
+            definer, function, static = found
+            arguments:list[ASTNode] = [
+                self._expr(argument, ctx) for argument in node.arguments
             ]
 
-            return node
+            if (static):
+                ret = ASTFunctionCall(
+                    ASTReference(self._statics[
+                        f"{definer}{SEPARATOR}{name}"
+                    ]),
+                    arguments,
+                )
+            else:
+                ret = ASTFunctionCall(
+                    ASTReference(self._clone(concrete, definer, function)),
+                    [
+                        ASTFunctionCall(
+                            ASTReference(REFERENCE_WORD),
+                            [place],
+                        ),
+                        *arguments,
+                    ],
+                )
+        else:
+            node.arguments = [
+                self._expr(argument, ctx) for argument in node.arguments
+            ]
 
-        place, concrete, name, after, call_name = target
-        found:tuple[str, ASTFunctionDef, bool]|None = self.h.find(
-            concrete,
-            name,
-            after,
+            if (node.name in self._statics):
+                ret = ASTFunctionCall(
+                    ASTReference(self._statics[node.name]),
+                    node.arguments,
+                )
+            elif (node.name in self._functions):
+                ret = self._specialised(node, ctx)
+            elif (self._is_unknown(node, ctx)):
+                node.annotations[UNTRACEABLE] = (
+                    f"{ctx.name}: the type of {node.name.partition('.')[0]} " +
+                    "is not known here, so which " +
+                    f"{node.name.partition('.')[2]} runs cannot be told: " +
+                    "it is passed in as a class, which may be any of its " +
+                    "children. Call the function with an instance in the " +
+                    f"map, and it is made for that type {PYTHON_NOTE}"
+                )
+
+        return ret
+
+    def _is_unknown(self, node:ASTFunctionCall, ctx:_Context) -> bool:
+        """
+        Say whether a call is of a method of a parameter whose class is not
+        known here.
+
+        Args:
+            node: the call
+            ctx: what the function is
+
+        Returns:
+            whether it is
+        """
+        head:str = node.name.partition(SEPARATOR)[0]
+        ret:bool = False
+
+        for parameter in self._current_parameters:
+            if (
+                (parameter.name == head) and
+                (SEPARATOR in node.name) and
+                (self._class_of(parameter.type) is not None)
+            ):
+                ret = True
+
+        return ret
+
+    def _class_of(self, type_:str|None) -> str|None:
+        """
+        Say which class a parameter's type is.
+
+        Args:
+            type_: the parameter's type as written, or None
+
+        Returns:
+            the class's full name, or None when it is of none
+        """
+        ret:str|None = None
+
+        if (type_ is not None):
+            held:str = type_.removeprefix(REFERENCE_MARK)
+
+            if (held in self.h.classes):
+                ret = held
+
+        return ret
+
+    def _specialised(
+        self,
+        node:ASTFunctionCall,
+        ctx:_Context,
+    ) -> ASTNode:
+        """
+        Call a function that takes a class as the function made for the
+        actual class each argument is.
+
+        Args:
+            node: the call
+            ctx: what the function it is in is
+
+        Returns:
+            the call, of the made function, or as it was where an
+            argument's class is not known
+        """
+        module, function = self._functions[node.name]
+        ret:ASTNode = node
+        types:dict[str, str] = {}
+        is_known:bool = True
+
+        for parameter, argument in zip(function.parameters, node.arguments):
+            if (self._class_of(parameter.type) is not None):
+                actual:str|None = self._type_of_given(argument, ctx)
+
+                if (actual is None):
+                    is_known = False
+                else:
+                    types[parameter.name] = actual
+
+        if ((len(types) > 0) and (is_known)):
+            ret = ASTFunctionCall(
+                ASTReference(self._specialise(module, function, types)),
+                node.arguments,
+            )
+
+        return ret
+
+    def _type_of_given(
+        self,
+        argument:ASTNode,
+        ctx:_Context,
+    ) -> str|None:
+        """
+        Say which class an argument given by reference is.
+
+        Args:
+            argument: what is given, as `&place`
+            ctx: what the function it is in is
+
+        Returns:
+            the class's full name, or None when it is not known
+        """
+        ret:str|None = None
+
+        if (
+            (isinstance(argument, ASTFunctionCall)) and
+            (argument.name == REFERENCE_WORD)
+        ):
+            ret = self._type_of_place(argument.arguments[0], ctx)
+
+        return ret
+
+    def _type_of_place(self, place:ASTNode, ctx:_Context) -> str|None:
+        """
+        Say which class an instance is.
+
+        Args:
+            place: a name, or an element of an array of the map
+            ctx: what the function it is in is
+
+        Returns:
+            the class's full name, or None when it is not known
+        """
+        ret:str|None = None
+
+        if (isinstance(place, ASTReference)):
+            if ((place.name == SELF_NAME) and (ctx.concrete is not None)):
+                ret = ctx.concrete
+            elif (place.name in ctx.types):
+                ret = ctx.types[place.name]
+            else:
+                ret = self.instances.get(place.name)
+        else:
+            root:ASTNode = place
+
+            while (isinstance(root, (ASTSubscript, ASTMember))):
+                root = root.base
+
+            if (isinstance(root, ASTReference)):
+                ret = self.arrays.get(root.name)
+
+        return ret
+
+    def _specialise(
+        self,
+        module:str,
+        function:ASTFunctionDef,
+        types:Mapping[str, str],
+    ) -> str:
+        """
+        Make a function for the actual classes it is given, once.
+
+        Args:
+            module: its module
+            function: the function
+            types: the class each parameter that is a class is given
+
+        Returns:
+            the made function's full name
+        """
+        key:tuple = (
+            module,
+            function.name,
+            tuple(sorted(types.items())),
         )
 
-        if (found is None):
-            self._refuse_missing(concrete, name, after, call_name)
+        if (key not in self._clones):
+            made:ASTFunctionDef = copy.deepcopy(function)
+            shorts:str = "_".join(
+                _short(types[each]) for each in sorted(types)
+            )
+            made.name = self._unique(module, f"{function.name}_{shorts}")
 
-        definer, function, static = found
-        arguments:list[ASTNode] = [
-            self._expr(argument, ctx, pre) for argument in node.arguments
-        ]
+            for parameter in made.parameters:
+                if (parameter.name in types):
+                    parameter.type = f"{REFERENCE_MARK}{types[parameter.name]}"
 
-        ret:ASTNode|None = self._laid_out(
-            place,
-            concrete,
-            definer,
-            function,
-            arguments,
-            pre,
-            static,
-        )
+            self._clones[key] = names.qualified(module, made.name)
+            self.made.append((module, made))
+            self._with_parameters(
+                module,
+                made,
+                _Context(None, None, types, made.name),
+            )
 
-        # A call that is a statement throws away what a method gives.
-        if (not wanted):
-            ret = None
+        return self._clones[key]
+
+    def _clone(
+        self,
+        concrete:str,
+        definer:str,
+        method:ASTFunctionDef,
+    ) -> str:
+        """
+        Make a method into a function for the actual type, once: it takes
+        the instance by reference, as `self`, and its fields are the actual
+        type's.
+
+        Args:
+            concrete: the actual type
+            definer: the class the method is written in
+            method: the method
+
+        Returns:
+            the made function's full name
+        """
+        key:tuple = (concrete, definer, method.name)
+        module:str = self.h.module_of[definer]
+
+        if (key not in self._clones):
+            made:ASTFunctionDef = copy.deepcopy(method)
+            made.name = self._unique(
+                module,
+                "_".join((
+                    _short(concrete),
+                    _short(definer),
+                    method.name,
+                )),
+            )
+            made.namespace = module
+            made.parameters[0].type = f"{REFERENCE_MARK}{concrete}"
+            self._clones[key] = names.qualified(module, made.name)
+            self.made.append((module, made))
+            self._with_parameters(
+                module,
+                made,
+                _Context(concrete, definer, {}, made.name),
+            )
+
+        return self._clones[key]
+
+    def _with_parameters(
+        self,
+        module:str,
+        function:ASTFunctionDef,
+        ctx:_Context,
+    ) -> None:
+        """
+        Work on a made function's calls, knowing its parameters.
+
+        Args:
+            module: its module
+            function: the function
+            ctx: what it is
+        """
+        before:list = self._current_parameters
+        self._current_parameters = function.parameters
+        self._work(module, function, ctx)
+        self._current_parameters = before
+
+    def _unique(self, module:str, name:str) -> str:
+        """
+        Give a made function a name no other has.
+
+        Args:
+            module: its module
+            name: the name it would have
+
+        Returns:
+            the name, with a number after it if that is taken
+        """
+        ret:str = name
+        count:int = 1
+
+        while (names.qualified(module, ret) in self._taken):
+            count += 1
+            ret = f"{name}_{count}"
+
+        self._taken.add(names.qualified(module, ret))
 
         return ret
 
     def _target(
         self,
         node:ASTFunctionCall,
-        ctx:_Context|None,
-        pre:list[ASTNode],
-    ) -> tuple[ASTNode, str, str, str|None, str]|None:
+        ctx:_Context,
+    ) -> tuple[ASTNode, str, str, str|None]|None:
         """
         Say whether a call is of a method, and of which instance and type.
 
         Args:
             node: the call
-            ctx: what `self` is, or None
-            pre: the statements the instance's index needs first
+            ctx: what the function is
 
         Returns:
             what it is called on (a node), the actual type, the method's
-            name, the class to look after (for `Super`), and the call's
-            name as written; or None when it is no method's
+            name and the class to look after (for `Super`); or None when
+            it is no method's
 
         Raises:
             ValueError: when it is a method's but is not written right
         """
-        ret:tuple[ASTNode, str, str, str|None, str]|None = None
+        ret:tuple[ASTNode, str, str, str|None]|None = None
         receiver:ASTNode|None = node.annotations.get(RECEIVER)
 
         if (receiver is not None):
-            root:ASTNode = receiver
+            place:ASTNode = self._expr(copy.deepcopy(receiver), ctx)
+            concrete:str|None = self._type_of_place(place, ctx)
 
-            while (isinstance(root, (ASTSubscript, ASTMember))):
-                root = root.base
-
-            if (
-                (isinstance(root, ASTReference)) and
-                (root.name in self.arrays) and
-                (isinstance(receiver, ASTSubscript))
-            ):
-                place:ASTNode = self._expr(
-                    copy.deepcopy(receiver),
-                    ctx,
-                    pre,
-                )
-                _check_repeatable(place, self._where(ctx))
-                ret = (place, self.arrays[root.name], node.name, None, node.name)
-            else:
+            if (concrete is None):
                 raise ValueError(
-                    f"{self._where(ctx)}: the type of what {node.name} is " +
-                    "called on is not known here: only an element of an " +
-                    "array of classes in the map is " + PYTHON_NOTE
+                    f"{ctx.name}: the type of what {node.name} is called " +
+                    "on is not known here: only an element of an array of " +
+                    f"classes in the map is {PYTHON_NOTE}"
                 )
+
+            ret = (place, concrete, node.name, None)
         elif (SEPARATOR in node.name):
             owner, _, name = node.name.rpartition(SEPARATOR)
 
             if (owner == SUPER_NAME):
                 ret = self._super(node, ctx, name)
-            elif ((ctx is not None) and (owner == SELF_NAME)):
-                ret = (ctx.place, ctx.concrete, name, None, node.name)
-            elif (owner in self.instances):
-                ret = (
-                    ASTReference(owner),
-                    self.instances[owner],
-                    name,
-                    None,
-                    node.name,
-                )
+            else:
+                concrete = self._type_of_place(ASTReference(owner), ctx)
+
+                if (concrete is not None):
+                    ret = (ASTReference(owner), concrete, name, None)
 
         return ret
 
     def _super(
         self,
         node:ASTFunctionCall,
-        ctx:_Context|None,
+        ctx:_Context,
         name:str,
-    ) -> tuple[ASTNode, str, str, str|None, str]:
+    ) -> tuple[ASTNode, str, str, str|None]:
         """
         Read `Super.foo(self, ...)`: the next class's foo, in the order of
         the actual type.
 
         Args:
             node: the call
-            ctx: what `self` is
+            ctx: what the function is
             name: the method
 
         Returns:
@@ -879,9 +1115,9 @@ class _Expander:
         Raises:
             ValueError: when it is not in a method, or is not given self
         """
-        if (ctx is None):
+        if ((ctx.concrete is None) or (ctx.definer is None)):
             raise ValueError(
-                f"{self._where(ctx)}: {SUPER_NAME} is of a method, and is " +
+                f"{ctx.name}: {SUPER_NAME} is of a method, and is " +
                 "written in one"
             )
 
@@ -892,53 +1128,13 @@ class _Expander:
             (first.name != SELF_NAME)
         ):
             raise ValueError(
-                f"{self._where(ctx)}: {SUPER_NAME}.{name} is given {SELF_NAME} " +
+                f"{ctx.name}: {SUPER_NAME}.{name} is given {SELF_NAME} " +
                 f"first, as {SUPER_NAME}.{name}({SELF_NAME}, ...)"
             )
 
         node.arguments = node.arguments[1:]
 
-        return (ctx.place, ctx.concrete, name, ctx.definer, node.name)
-
-    def _refuse_unknown(
-        self,
-        node:ASTFunctionCall,
-        ctx:_Context|None,
-    ) -> None:
-        """
-        Refuse a call of a method of what is passed in, whose type is not
-        known here.
-
-        Args:
-            node: the call
-            ctx: what `self` is
-
-        Raises:
-            ValueError: when it is one
-        """
-        function:ASTFunctionDef|None = self._function
-
-        if ((ctx is not None) or (function is None)):
-            return
-
-        head:str = node.name.partition(SEPARATOR)[0]
-
-        for parameter in function.parameters:
-            if ((parameter.name == head) and (SEPARATOR in node.name)):
-                written:str = (parameter.type or "").lstrip("&")
-                full:str = written
-
-                if (SEPARATOR not in written):
-                    full = _joined(self._module, written)
-
-                if (full in self.h.by_name):
-                    raise ValueError(
-                        f"{function.name}: the type of {head} is not " +
-                        f"known here, so which {node.name.partition('.')[2]} " +
-                        f"runs cannot be told: {head} is passed in as a " +
-                        f"{written}, which may be any of its children. " +
-                        "Call it on an instance in the map " + PYTHON_NOTE
-                    )
+        return (ASTReference(SELF_NAME), ctx.concrete, name, ctx.definer)
 
     def _refuse_missing(
         self,
@@ -980,157 +1176,20 @@ class _Expander:
             f"its bases ({', '.join(self.h.order(concrete)[1:])})"
         )
 
-    def _laid_out(
-        self,
-        place:ASTNode|None,
-        concrete:str,
-        definer:str,
-        function:ASTFunctionDef,
-        arguments:list[ASTNode],
-        pre:list[ASTNode],
-        static:bool=False,
-    ) -> ASTNode|None:
-        """
-        Make a method's body for one call.
 
-        Args:
-            place: what it is called on
-            concrete: the actual type
-            definer: the class the method is written in
-            function: the method
-            arguments: what it is given, after the instance
-            pre: where its statements go, before the one it is called from
-            static: whether it is a static function, with no instance
+def _short(name:str) -> str:
+    """
+    Take the last part of a full name.
 
-        Returns:
-            its value, or None when it gives none
+    Args:
+        name: the name
 
-        Raises:
-            ValueError: when it cannot be laid out
-        """
-        full:str = f"{definer}{SEPARATOR}{function.name}"
-        parameters:list = function.parameters if (static) else (
-            function.parameters[1:]
-        )
+    Returns:
+        what follows its last dot
+    """
+    ret:str = name.rpartition(SEPARATOR)[2]
 
-        if (full in self._within):
-            raise ValueError(
-                f"{full} calls itself, through " +
-                " -> ".join([*self._within, full]) +
-                ": a method is laid out where it is called, so it cannot"
-            )
-
-        if (len(self._within) >= DEEPEST_METHOD):
-            raise ValueError(
-                f"{full}: methods are called more than {DEEPEST_METHOD} deep"
-            )
-
-        if (len(arguments) != len(parameters)):
-            raise ValueError(
-                f"{full} takes {len(parameters)} and is given " +
-                f"{len(arguments)}"
-            )
-
-        body:list[ASTNode] = copy.deepcopy(function.body)
-        _check_body(full, body)
-        renames:dict[str, ASTNode] = {}
-        written:set[str] = _assigned(body)
-
-        for parameter, argument in zip(parameters, arguments):
-            if (isinstance(argument, ASTNumber)):
-                renames[parameter.name] = argument
-            elif (parameter.type is not None):
-                kept:str = self._fresh(parameter.name)
-                pre.append(ASTAssignment(
-                    ASTReference(kept),
-                    argument,
-                    parameter.type,
-                ))
-                renames[parameter.name] = ASTReference(kept)
-            elif (
-                (isinstance(argument, ASTReference)) and
-                (parameter.name not in written)
-            ):
-                renames[parameter.name] = argument
-            else:
-                raise ValueError(
-                    f"{full}: {parameter.name} is given more than a name or " +
-                    "a number, or is written to: write its type, as " +
-                    f"{parameter.name}:U8, so that it is kept in a local"
-                )
-
-        for node in statements_in(body):
-            if (
-                (isinstance(node, ASTAssignment)) and
-                (node.type is not None) and
-                (isinstance(node.target, ASTReference)) and
-                (node.target.name not in renames)
-            ):
-                renames[node.target.name] = ASTReference(
-                    self._fresh(node.target.name)
-                )
-
-        final:ASTNode|None = None
-
-        if ((len(body) > 0) and (isinstance(body[-1], ASTReturn))):
-            final = body.pop().value
-
-        inner:_Context = _Context(place, concrete, definer, renames, full)
-        self._within.append(full)
-
-        try:
-            pre.extend(self._block(body, inner))
-            ret:ASTNode|None = None
-
-            if (final is not None):
-                ret = self._expr(final, inner, pre)
-        finally:
-            self._within.pop()
-
-        return ret
-
-    def _lone_static(
-        self,
-        node:ASTFunctionCall,
-    ) -> tuple[str, ASTFunctionDef]|None:
-        """
-        Find the static function a call names by its type, `Tally.twice`.
-
-        Args:
-            node: the call
-
-        Returns:
-            the class's full name and the function, or None when the call
-            is of no static function
-        """
-        ret:tuple[str, ASTFunctionDef]|None = None
-        prefix, _, name = node.name.rpartition(SEPARATOR)
-
-        if (prefix != ""):
-            for full in (prefix, _joined(self._module, prefix)):
-                struct:ASTStruct|None = self.h.by_name.get(full)
-
-                if ((ret is None) and (isinstance(struct, ASTClass))):
-                    found = self.h.find(full, name)
-
-                    if ((found is not None) and (found[2])):
-                        ret = (found[0], found[1])
-
-        return ret
-
-    def _fresh(self, name:str) -> str:
-        """
-        Make a name for a local of a method's body that no other has.
-
-        Args:
-            name: the parameter's or local's own name
-
-        Returns:
-            a name with the number of this expansion in it
-        """
-        self._count += 1
-
-        return f"{name}_{self._count}"
+    return ret
 
 
 def _joined(module:str, name:str) -> str:
@@ -1179,127 +1238,5 @@ def _describe(shape:tuple) -> str:
     """
     types:str = ", ".join(str(each) for each in shape[0])
     ret:str = f"({types}) and gives {shape[1]}"
-
-    return ret
-
-
-def _field_of(place:ASTNode, written:str) -> ASTNode:
-    """
-    Write a field, or a field of a field, of an instance.
-
-    Args:
-        place: the instance: a name, or an element of an array
-        written: the field's name, with dots between the fields
-
-    Returns:
-        the field, as one name or as members
-    """
-    ret:ASTNode = place
-
-    if (isinstance(place, ASTReference)):
-        ret = ASTReference(f"{place.name}{SEPARATOR}{written}")
-    else:
-        for part in written.split(SEPARATOR):
-            ret = ASTMember(ret, part)
-
-    return ret
-
-
-def _check_repeatable(node:ASTNode, where:str) -> None:
-    """
-    Refuse an element of an array whose index is not a plain expression, as
-    each use of the instance in a body works it out again.
-
-    Args:
-        node: the element
-        where: for an error
-
-    Raises:
-        ValueError: when its index has a call or an element in it
-    """
-    base:ASTNode = node
-
-    while (isinstance(base, (ASTSubscript, ASTMember))):
-        if (isinstance(base, ASTSubscript)):
-            for part in _nodes(base.index):
-                if (isinstance(part, (ASTFunctionCall, ASTSubscript))):
-                    raise ValueError(
-                        f"{where}: the index of what a method is called on " +
-                        "is worked out at each use of self in the method: " +
-                        "write it in a local first"
-                    )
-
-        base = base.base
-
-
-def _nodes(node:ASTNode) -> list[ASTNode]:
-    """
-    List every node in an expression, itself first.
-
-    Args:
-        node: the expression
-
-    Returns:
-        the nodes
-    """
-    ret:list[ASTNode] = [node]
-
-    for attribute in type(node).MEANING:
-        value:object = getattr(node, attribute)
-
-        if (isinstance(value, ASTNode)):
-            ret.extend(_nodes(value))
-        elif (isinstance(value, list)):
-            for item in value:
-                if (isinstance(item, ASTNode)):
-                    ret.extend(_nodes(item))
-
-    return ret
-
-
-def _check_body(name:str, body:list[ASTNode]) -> None:
-    """
-    Refuse a method's body that cannot be laid out: one that returns before
-    its last statement, or has a label or a jump.
-
-    Args:
-        name: the method, for an error
-        body: its statements
-
-    Raises:
-        ValueError: when it is one
-    """
-    for node in statements_in(body):
-        if (isinstance(node, (ASTLabel, ASTGoto))):
-            raise ValueError(
-                f"{name} has a label or a goto, which cannot be laid out " +
-                "twice in one function"
-            )
-
-    last:ASTNode|None = body[-1] if (body) else None
-
-    for node in statements_in(body):
-        if ((isinstance(node, ASTReturn)) and (node is not last)):
-            raise ValueError(
-                f"{name} returns before its last statement: a method is laid " +
-                "out where it is called, so it may return only at its end"
-            )
-
-
-def _assigned(body:list[ASTNode]) -> set[str]:
-    """
-    List the names a body assigns to.
-
-    Args:
-        body: its statements
-
-    Returns:
-        the names
-    """
-    ret:set[str] = set()
-
-    for node in statements_in(body):
-        if (isinstance(node, ASTAssignment)):
-            ret.add(node.target.name)
 
     return ret

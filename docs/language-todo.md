@@ -414,26 +414,48 @@ where they differ.
 
 Syntax (`class`, bases, `self`, `@static`), layout (a later base after the
 first, a clashing name written `Base.name`, a struct may not inherit a
-class) and C3 order with signature agreement are built. A method call is
-**laid out where it is called** (`src/glorp/classes.py`, before `@inline`):
-the actual type is the map variable's, so there is no run-time choice, and
-`Super.m(self, ...)` goes to the next class in that type's order. Receivers
-are a map instance (`game.c.m()`), an element of a map array of classes
-(`voices[i].m()`), `self.m()` and `Super`. Static functions are laid out
-the same way.
+class) and C3 order with signature agreement.
+
+**A method is a function.** `x.foo(a)` is `foo(&x, a)` (`src/glorp/classes.py`):
+the function is the method made for the actual type of `x`, which is the
+declared type of a map variable, of an element of a map array, of `self`, or
+of a parameter the function was made for. It takes the instance by reference
+as `self`; `self.f` is that type's field by its name there. `Super.m(self,
+...)` is the next class's `m` in that type's order. One function is made for
+each (type, class the method is written in, method), and one for each set of
+types a function taking a class is given; they are named for them
+(`Loud_Voice_level`, `show_Loud`). A static function is `Class_name`, called
+`Class.name(x)` or on an instance.
+
+**Placed in free space.** A function that no patch binds and that a bound
+one calls (by any route, so every made function) is placed in free space,
+callees before callers, at the far end of a stretch so that a function
+written over another can still grow after it (`patcher._place_new`). Its name
+is bound to where it went before what calls it is laid out. This is the
+allocation translated routines use (`_check_room_at`, the grade of space).
+
+**Structs in portable code.** A parameter may be `v:&Voice` for a struct or a
+class: `v.f`, `v.table[i]`, `v.sub.f` read and write through the address;
+`&phys`, `&voices[i]` and `&v` are given. A reference to a struct is checked
+for the struct (the same one, as written in full).
+
+Routes (design): 1 is `@inline` (not on methods yet); 2 and 3 are the made
+functions above; 4 is a build error, now only where a function **bound to an
+address** takes a class and calls a method on it ("the type of v is not
+known here"), as it is one function for every type.
 
 Not built, and each says so when met:
 
-- clones per type and direct calls (a new function has no address to be
-  placed at); a class-typed parameter is refused ("the type ... is not
-  known here");
-- a method bound to an existing translated routine, and conventions;
-- in a method body: labels and gotos, a `return` that is not last, `self`
-  as a value, recursion, and a value method in an `if`/`while` condition
-  that needs statements first;
-- a parent from another module for a plain struct is built; a class
-  parent from another module is laid out but its methods are only found
-  when it is in the same build.
+- a struct or class **by value** (parameter, local or result): write `&`;
+- a child struct given where a parent **struct** is taken (a class is made
+  for the type given, so a child class is fine);
+- a method bound to an existing translated routine, and conventions: the
+  made functions take the compiler's own;
+- receivers that are a field of a struct holding a class (a map variable
+  named `game.c` is fine);
+- placement was run on MIPS only: the 65816's `jsr` and `jsl` and banks of
+  free space are not tried;
+- `@inline` on a method.
 
 ### Variables, maps and platforms (the author, 2026-12-18)
 
