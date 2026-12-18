@@ -297,6 +297,11 @@ functions:
   again as sprite tiles at word 0x4000: a SNES sprite tile is 4 bits a
   pixel, so each is the Game Boy's 16 bytes and 16 of zero. It leaves the
   marks for `gb_flush_tiles`, so it runs first.
+  Sprites are `glorp.gbc.sprites` (step 12g): `gb_build_sprites` turns
+  OAM into the SNES's table at 7E:0A00 (an 8 by 16 sprite is two 8 by 8,
+  the second in slot 40 plus the first's), `gb_flush_sprites` sends it,
+  and the map entries are always priority 1 so that a sprite behind the
+  background is priority 2.
   `Reader.leaves` tells liveness that a conditional return or a jump to a
   place that is no label of the function may leave it.
 - A translated NES program runs on the SNES with what

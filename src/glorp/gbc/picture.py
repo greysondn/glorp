@@ -15,9 +15,11 @@ written).
 | LCDC bit 0, the background | BG1 on the main screen |
 | LCDC bit 1, the sprites | the objects on the main screen |
 | LCDC bit 3, the background's map | BG1's map, at word 0x1000 or 0x1400 |
-| LCDC bit 4, the tile numbering | `flush.TILE_MODE`, and the maps are sent again |
+| LCDC bit 4, tile numbering | `flush.TILE_MODE`; maps sent again |
 | SCX, SCY | BG1's scroll, less 48 and 40, which centres 160 by 144 |
 | BGP | the first four colours, a grey for each shade |
+| OBP0, OBP1 | the sprites' palettes 0 and 1, the same greys |
+| LCDC bit 2 | `sprites`, which makes the table of that size |
 
 The picture is 160 by 144 pixels in the middle of the SNES's 256 by 224,
 unscaled. The Game Boy's shades are four greys of the SNES's 15 bit colour,
@@ -151,6 +153,22 @@ INIDISP with the screen on and full.
 GREY_STEP:int = 10
 """
 How much of the 30 steps of a colour's channel each shade is down by.
+"""
+
+OBJECT_COLOURS:int = 128
+"""
+The first of the colours the sprites' palettes are, 16 to a palette.
+"""
+
+OBSEL:int = 0x002101
+"""
+The sprites' size and where their tiles are.
+"""
+
+SPRITE_BASE:int = 0x02
+"""
+OBSEL for sprites of 8 by 8 and 16 by 16 and tiles at word 0x4000, of which
+only the first are used.
 """
 
 
@@ -297,10 +315,14 @@ def _screen() -> list[emit.Step]:
     return ret
 
 
-def _palette() -> list[emit.Step]:
+def _palette(source:str, first:int) -> list[emit.Step]:
     """
     Say how BGP becomes four colours: for each shade a grey, as a channel
     of ten times how far the shade is from black, in all three channels.
+
+    Args:
+        source: the register, BGP, OBP0 or OBP1
+        first: the colour it is from
 
     Returns:
         the lines
@@ -309,11 +331,13 @@ def _palette() -> list[emit.Step]:
     grey:int = TEMPORARY + 1
     part:int = TEMPORARY + 2
     ret:list[emit.Step] = [
-        ("lda", "abs", where("bgp")),
+        ("lda", "abs", where(source)),
         ("sta", "abs", shade),
         ("ldx", "imm", 0),
-        ("label", "colour"),
+        ("label", f"colour_{source}"),
         ("txa",),
+        ("clc",),
+        ("adc", "imm", first),
         ("sta", "long", CGADD),
         ("lda", "abs", shade),
         ("and", "imm", 3),
@@ -347,7 +371,7 @@ def _palette() -> list[emit.Step]:
         ("lsr", "abs", shade),
         ("inx",),
         ("cpx", "imm", 4),
-        ("bne", "br", "colour"),
+        ("bne", "br", f"colour_{source}"),
     ]
 
     return ret
@@ -365,7 +389,11 @@ def apply_function() -> ASTFunctionDef:
         *_scroll(BG1HOFS, "scx", LEFT),
         *_scroll(BG1VOFS, "scy", TOP),
         *_screen(),
-        *_palette(),
+        *_palette("bgp", 0),
+        *_palette("obp0", OBJECT_COLOURS),
+        *_palette("obp1", OBJECT_COLOURS + 16),
+        ("lda", "imm", SPRITE_BASE),
+        ("sta", "long", OBSEL),
         ("rts",),
     ])
 

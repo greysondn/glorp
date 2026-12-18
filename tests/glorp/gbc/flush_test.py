@@ -327,7 +327,7 @@ def test_a_marked_map_page_becomes_words(seed:int, mode:int) -> None:
 
             if (number in marked):
                 high:int = int((mode == 1) and (held < 0x80))
-                assert (video.words[word] == (high << 8) | held)
+                assert (video.words[word] == (high << 8) | 0x2000 | held)
             else:
                 assert (word not in video.words)
 

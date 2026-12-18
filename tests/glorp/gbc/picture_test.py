@@ -191,13 +191,16 @@ def model(held:dict[str, int]) -> dict[int, list[int]]:
         picture.BG1SC: [0x14 if (lcdc & 8) else 0x10],
         picture.TM: [layers],
         picture.INIDISP: [0x0F if (lcdc & 0x80) else 0x80],
-        picture.CGADD: [0, 1, 2, 3],
+        picture.CGADD: [],
         picture.CGDATA: [],
+        picture.OBSEL: [2],
     }
 
-    for number in range(4):
-        word:int = grey((held["bgp"] >> (number * 2)) & 3)
-        ret[picture.CGDATA] += [word & 0xFF, word >> 8]
+    for first, name in ((0, "bgp"), (128, "obp0"), (144, "obp1")):
+        for number in range(4):
+            word:int = grey((held[name] >> (number * 2)) & 3)
+            ret[picture.CGADD].append(first + number)
+            ret[picture.CGDATA] += [word & 0xFF, word >> 8]
 
     return ret
 

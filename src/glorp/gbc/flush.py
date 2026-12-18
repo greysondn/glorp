@@ -17,8 +17,9 @@ word 0xC00.
 `gb_flush_maps` sends the two maps. A Game Boy map entry is one byte, the
 tile's number; a SNES entry is a word whose low byte is the number and whose
 high byte has the number's two top bits (tile numbers go to 0x3FF) with
-flip, palette and priority above. With tile data numbered from 0x8000 the
-Game Boy's number is the SNES's, and the high byte is 0. With it numbered
+flip, palette and priority above, and priority is always set. With tile
+data numbered from 0x8000 the Game Boy's number is the SNES's, and the high
+byte is 0 but for the priority. With it numbered
 from 0x8800 (a byte at `TILE_MODE`, 1 for that) numbers below 0x80 are tiles
 0x100 and up, at 0x9000, so their high byte is 1 and numbers from 0x80 are
 as they are. So the low bytes go by DMA as they are, the page of the copy
@@ -164,6 +165,13 @@ The routine that sends the sprites' tiles.
 FIXED_WORDS:int = 0x09
 """
 Channel 0's mode for writing two registers from one byte that stays.
+"""
+
+BACKGROUND_PRIORITY:int = 0x20
+"""
+The bit of a map entry's high byte that makes the tile high priority, so
+that a sprite that is behind the background is behind it and in front of
+nothing else.
 """
 
 POINTER:int = 0x20
@@ -314,6 +322,7 @@ def maps_function() -> ASTFunctionDef:
         ("lda", "imm", 0),
         ("rol", "a"),
         ("and", "abs", TILE_MODE),
+        ("ora", "imm", BACKGROUND_PRIORITY),
         ("sta", "abs_y", BUFFER),
         ("iny",),
         ("bne", "br", "high"),

@@ -15,6 +15,7 @@ from . import (
     pad,
     picture,
     platform,
+    sprites,
     to_snes,
     vram,
 )
@@ -29,6 +30,7 @@ __all__ = [
     "pad",
     "picture",
     "platform",
+    "sprites",
     "to_snes",
     "vram",
 ]
