@@ -194,6 +194,21 @@ functions:
   the same opcodes and bytes, its own cycles, and a `jmp` through a
   pointer on a page's last byte is a broken rule, as the 65816 reads it
   otherwise. Built M7b, step 4.
+- The SM83 (`glorp.isa.sm83`) is read, not written: `Reader` decodes,
+  follows, and tells effects and cycles for all 500 opcodes (built M7c,
+  step 9a; no Game Boy platform yet, so what is switched in at 0x4000 is
+  not yet said). It is a package now: `table` (the opcodes), `reader` and
+  `effects`. Operands are written as the top of `reader.py` lists. The
+  conditions of jr, jp, call and ret are `if_nz()`, `if_z()`, `if_nc()` and
+  `if_c()`, since `c` is also a register. A call and an rst come back; a
+  `jp hl` goes where a register says. Effects name `a` to `l`, `sp`, the
+  flags `f.z`, `f.n`, `f.h` and `f.c`, and `ime`; a pair is its halves, so a
+  write to `l` and a read of `hl` meet; a flag an instruction leaves alone is
+  neither read nor written; a conditional call or return has a stack of
+  None. They are tested against a model of the processor written for
+  the tests from the opcode's bits (`tests/glorp/sm83_model.py`), on random
+  states: whatever changes is in the writes, whatever changes what it does is
+  in the reads, and memory and the stack are as said.
 - A translated NES program runs on the SNES with what
   `glorp:nes_snes/map.yaml` holds (built M7b, step 6). The project makes a
   HiROM image named `rom` of 128 KB, and lays a 16 KB program out at

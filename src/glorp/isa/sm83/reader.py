@@ -1,0 +1,879 @@
+"""
+The SM83 as code is read: decoded, followed, and its effects and cycles
+told, for translation from it (M7c). It is not written to, so it is a
+Reader and not an InstructionSet.
+
+How each operand is written:
+
+| Manual | Written |
+|---|---|
+| a, b, c, d, e, h, l, bc, de, hl, sp, af | reg.a and so on |
+| d8, d16 | imm8(n), imm16(n) |
+| (hl), (bc), (de), (c) | at_hl(), at_bc(), at_de(), at_c() |
+| (hl+), (hl-) | at_hl_increment(), at_hl_decrement() |
+| a16, as the target of jp or call | absolute(a) |
+| (a16) | absolute(a), which a load makes memory |
+| (a8) | high_page(a), with a the whole address, 0xFF00 and up |
+| r8 | relative(a), with a the address it goes to |
+| e8, in add sp | signed8(n), with n from -128 to 127 |
+| sp+e8, in ld hl | sp_offset8(n) |
+| nz, z, nc, c, in jr, jp, call and ret | if_nz(), if_z(), if_nc(), if_c() |
+| rst's target | vector(n), with n from 0 to 7: the target is 8 times n |
+| a bit's number, in bit, res and set | the number |
+
+The condition is a word of its own because c is also a register. The
+SM83 has no state that changes how it decodes. What ROM bank the code at
+0x4000 is in is the platform's to say, in the address's bank.
+"""
+
+from collections.abc import (
+    Collection,
+    Mapping,
+)
+from typing import (
+    Any,
+    Optional,
+)
+
+from glorp.address import (
+    Address,
+    AddressRange,
+)
+from glorp.contract import (
+    Effects,
+    Problem,
+    Read,
+    Refer,
+)
+from glorp.isa.base import Operation
+from glorp.isa.sm83 import (
+    effects,
+    table,
+)
+from glorp.lexparse.ast import (
+    ASTInstruction,
+    ASTLabelReference,
+    ASTNode,
+    ASTNumber,
+    ASTOperand,
+    ASTReference,
+    ASTRegister,
+)
+
+NAME:str = "sm83"
+"""
+The isa of the SM83's instructions.
+"""
+
+LONGEST:int = 3
+"""
+The longest instruction, in bytes: a CB opcode is two.
+"""
+
+ASSUME:str = "assume"
+"""
+The mnemonic of a person's word for the state, which the SM83 has none of.
+"""
+
+BUS_END:int = 0x10000
+"""
+One past the last address: the SM83 sees 64 KB.
+"""
+
+HIGH_PAGE:int = 0xFF00
+"""
+Where the high page starts, which ldh and the C register reach.
+"""
+
+REGISTERS:frozenset[str] = frozenset((
+    "a", "b", "c", "d", "e", "h", "l", "bc", "de", "hl", "sp", "af",
+))
+"""
+What the manual writes as a register.
+"""
+
+CONDITIONS:frozenset[str] = frozenset(table.CONDITIONS)
+"""
+The four conditions.
+"""
+
+CONDITIONAL:frozenset[str] = frozenset(("jr", "jp", "call", "ret"))
+"""
+The mnemonics whose first operand may be a condition.
+"""
+
+MEMORY_KINDS:dict[str, str] = {
+    "(hl)": "at_hl",
+    "(bc)": "at_bc",
+    "(de)": "at_de",
+    "(c)": "at_c",
+    "(hl+)": "at_hl_increment",
+    "(hl-)": "at_hl_decrement",
+}
+"""
+Each operand that is memory at a register's address, by the kind written.
+"""
+
+KIND_TEXTS:dict[str, str] = {}
+"""
+The manual's text for each of those kinds.
+"""
+
+for _manual, _kind in MEMORY_KINDS.items():
+    KIND_TEXTS[_kind] = _manual
+
+JUMPS:frozenset[int] = frozenset(
+    (0x18, 0x20, 0x28, 0x30, 0x38, 0xC3, 0xC2, 0xCA, 0xD2, 0xDA)
+)
+"""
+The opcodes of jr and jp to an address, conditional or not.
+"""
+
+CALLS:frozenset[int] = frozenset((0xCD, 0xC4, 0xCC, 0xD4, 0xDC))
+"""
+The opcodes of call to an address, conditional or not.
+"""
+
+RELATIVE_OPCODES:frozenset[int] = frozenset((0x18, 0x20, 0x28, 0x30, 0x38))
+"""
+The opcodes of jr.
+"""
+
+RST_FIRST:int = 0xC7
+"""
+The opcode of rst 00h; the others are 8 apart.
+"""
+
+OPERATIONS:dict[int, Operation] = {
+    operation["opcode"]: operation for operation in table.ISA.operations
+}
+"""
+The SM83's opcodes, each by its number.
+"""
+
+
+def _split(operation:Operation) -> list[str]:
+    """
+    Take an operation's operands as the manual writes them, one by one.
+
+    Args:
+        operation: the operation
+
+    Returns:
+        the operands, none for an operation without
+    """
+    text:str = operation["operands"]
+    ret:list[str] = []
+
+    if (text != ""):
+        ret = text.split(",")
+
+    return ret
+
+
+def _is_condition(operation:Operation, place:int, manual:str) -> bool:
+    """
+    Say whether an operand is a condition, as against the C register.
+
+    Args:
+        operation: the operation
+        place: which operand it is
+        manual: how the manual writes it
+
+    Returns:
+        True when it is a condition
+    """
+    ret:bool = (
+        (place == 0) and
+        (operation["mnemonic"] in CONDITIONAL) and
+        (manual in CONDITIONS)
+    )
+
+    return ret
+
+
+def _shape_of(operation:Operation) -> tuple[str, tuple[str, ...]]:
+    """
+    Say how an operation is looked up: its mnemonic and its operands, each
+    told apart so that a condition is not a register.
+
+    Args:
+        operation: the operation
+
+    Returns:
+        the shape
+    """
+    parts:list[str] = []
+
+    for place, manual in enumerate(_split(operation)):
+        if (_is_condition(operation, place, manual)):
+            parts.append(f"if_{manual}")
+        else:
+            parts.append(manual)
+
+    ret:tuple[str, tuple[str, ...]] = (operation["mnemonic"], tuple(parts))
+
+    return ret
+
+
+BY_SHAPE:dict[tuple[str, tuple[str, ...]], Operation] = {
+    _shape_of(operation): operation for operation in table.ISA.operations
+}
+"""
+Each operation by its mnemonic and operands, as they are written here.
+"""
+
+
+class Reader:
+    """
+    Reads SM83 code.
+    """
+
+    def __init__(self) -> None:
+        """
+        Make one, with every opcode.
+        """
+        self.name:str = NAME
+        self.byte_order:str = "little"
+        self.alignment:int = 1
+        self.longest:int = LONGEST
+
+    def initial_state(
+        self,
+        facts:Optional[Mapping[str, Any]]=None,
+    ) -> Any:
+        """
+        Give the one state there is.
+
+        Args:
+            facts: what is said, which has to be nothing
+
+        Returns:
+            the state
+
+        Raises:
+            ValueError: when something is said
+        """
+        if ((facts is not None) and (len(facts) > 0)):
+            raise ValueError(
+                "The SM83 decodes the same whatever its flags are, so an " +
+                f"entry_state says nothing of it, not {dict(facts)}"
+            )
+
+        ret:tuple[()] = ()
+
+        return ret
+
+    def joined_state(self, first:Any, second:Any) -> Any:
+        """
+        Keep what two ways in agree on, which is everything.
+
+        Args:
+            first: one way's state
+            second: the other's
+
+        Returns:
+            the one state
+        """
+        ret:tuple[()] = ()
+
+        return ret
+
+    def assumed(self, facts:Mapping[str, Any]) -> ASTInstruction:
+        """
+        Write down a person's word for the state, of which there is none.
+
+        Args:
+            facts: what an entry_state says, which has to be nothing
+
+        Returns:
+            an assume of no facts and no length
+
+        Raises:
+            ValueError: when something is said
+        """
+        self.initial_state(facts)
+        ret:ASTInstruction = ASTInstruction(NAME, ASSUME, [])
+
+        return ret
+
+    def length(self, node:ASTInstruction, state:Any) -> int:
+        """
+        Say how long an instruction is.
+
+        Args:
+            node: the instruction
+            state: the state, which does not matter
+
+        Returns:
+            its length in bytes
+        """
+        ret:int = 0
+
+        if (node.mnemonic != ASSUME):
+            ret = self._defined(node)["length"]
+
+        return ret
+
+    def next_state(self, node:ASTInstruction, state:Any) -> Any:
+        """
+        Say what state an instruction leaves.
+
+        Args:
+            node: the instruction
+            state: the state it is in
+
+        Returns:
+            the one state
+        """
+        ret:tuple[()] = ()
+
+        return ret
+
+    def following(self, node:ASTInstruction) -> tuple[bool, list[str]]:
+        """
+        Say where in its function the state goes on to from an instruction.
+
+        Args:
+            node: the instruction
+
+        Returns:
+            whether to the one after it, and which labels besides
+        """
+        goes_on:bool = True
+        labels:list[str] = []
+
+        if (node.mnemonic != ASSUME):
+            mnemonic:str = node.mnemonic
+            conditional:bool = _has_condition(node)
+
+            if (mnemonic in ("jr", "jp")):
+                goes_on = conditional
+            elif (mnemonic in ("ret", "reti")):
+                goes_on = conditional
+
+            if (mnemonic in ("jr", "jp", "call")):
+                for written in node.operands:
+                    if (isinstance(written, ASTOperand)):
+                        for value in written.values:
+                            if (
+                                (isinstance(value, ASTLabelReference)) and
+                                (value.addend == 0)
+                            ):
+                                labels.append(value.name)
+
+        ret:tuple[bool, list[str]] = (goes_on, labels)
+
+        return ret
+
+    def decode(
+        self,
+        code:bytes,
+        address:Address,
+        state:Any,
+        refer:Refer,
+    ) -> tuple[ASTInstruction, int]:
+        """
+        Turn the bytes at an address into an instruction.
+
+        Args:
+            code: bytes that begin with it
+            address: where they are
+            state: the state, which does not matter
+            refer: answers what to write for an address it names
+
+        Returns:
+            the instruction and its length in bytes
+
+        Raises:
+            LookupError: when the byte is one the SM83 leaves undefined
+            ValueError: when it runs past what there is
+        """
+        if (len(code) == 0):
+            raise ValueError(f"There is nothing at {address}")
+
+        operation:Operation = _operation_at(code, address)
+        length:int = operation["length"]
+
+        if (len(code) < length):
+            raise ValueError(
+                f"{operation['mnemonic']} at {address} is cut off"
+            )
+
+        operands:list[ASTNode] = []
+
+        for place, manual in enumerate(_split(operation)):
+            operands.append(_decoded(
+                operation,
+                place,
+                manual,
+                code,
+                address,
+                refer,
+            ))
+
+        node:ASTInstruction = ASTInstruction(
+            NAME,
+            operation["mnemonic"],
+            operands,
+        )
+        ret:tuple[ASTInstruction, int] = (node, length)
+
+        return ret
+
+    def is_indirect_jump(self, node:ASTInstruction) -> bool:
+        """
+        Say whether an instruction jumps to what a register holds.
+
+        Args:
+            node: the instruction
+
+        Returns:
+            True for jp hl
+        """
+        ret:bool = False
+
+        if (node.mnemonic != ASSUME):
+            operation:Operation = self._defined(node)
+            ret = (
+                (operation["mnemonic"] == "jp") and
+                (operation["operands"] == "hl")
+            )
+
+        return ret
+
+    def is_call(self, node:ASTInstruction) -> bool:
+        """
+        Say whether an instruction hands over and is expected back.
+
+        Args:
+            node: the instruction
+
+        Returns:
+            True for call and rst, conditional or not
+        """
+        ret:bool = (node.mnemonic in ("call", "rst"))
+
+        return ret
+
+    def direct_targets(
+        self,
+        code:list[AddressRange],
+        read:Read,
+    ) -> list[tuple[Address, Address]]:
+        """
+        Find what could be a jump, call, branch or rst that says its target.
+
+        Every byte is tried, as where instructions start is not known.
+
+        Args:
+            code: the runs to look through
+            read: gives their bytes
+
+        Returns:
+            each one's address, and where it goes
+        """
+        ret:list[tuple[Address, Address]] = []
+
+        for run in code:
+            held:bytes|None = read(run)
+
+            if (held is not None):
+                for place, opcode in enumerate(held):
+                    target:int|None = _target_of(
+                        opcode,
+                        run.start.offset + place,
+                        held[place + 1:place + 3],
+                    )
+
+                    if (target is not None):
+                        here:Address = run.start.plus(place)
+                        ret.append((here, Address(
+                            here.space,
+                            here.bank,
+                            target,
+                        )))
+
+        return ret
+
+    def check(
+        self,
+        code:list[AddressRange],
+        entered:Collection[Address],
+        read:Read,
+    ) -> list[Problem]:
+        """
+        Find broken rules that only bytes show, of which there are none.
+
+        Args:
+            code: the runs of instructions
+            entered: places in them known to be jumped to
+            read: gives their bytes
+
+        Returns:
+            nothing
+        """
+        ret:list[Problem] = []
+
+        return ret
+
+    def effects(self, node:ASTInstruction, state:Any) -> Effects:
+        """
+        Say what an instruction reads and writes.
+
+        Args:
+            node: the instruction
+            state: what reaches it, which changes nothing on the SM83
+
+        Returns:
+            its effects; an assume has none
+        """
+        ret:Effects = Effects(frozenset(), frozenset(), False, False, 0)
+
+        if (node.mnemonic != ASSUME):
+            operation:Operation = self._defined(node)
+            ret = effects.effects_of(
+                operation["mnemonic"],
+                _split(operation),
+            )
+
+        return ret
+
+    def cycles(
+        self,
+        node:ASTInstruction,
+        state:Any,
+    ) -> tuple[int, int|None]:
+        """
+        Say how many cycles an instruction takes, in the clock ticks the
+        Game Boy's manuals count at single speed: the fewest where a
+        conditional instruction does not act and the most where it does.
+
+        Args:
+            node: the instruction
+            state: what reaches it, which changes nothing on the SM83
+
+        Returns:
+            the fewest and the most; an assume takes none
+        """
+        ret:tuple[int, int|None] = (0, 0)
+
+        if (node.mnemonic != ASSUME):
+            operation:Operation = self._defined(node)
+            fewest:int = operation.get("cycles", 0)
+            most:int = operation.get("cycles_taken", fewest)
+            ret = (fewest, most)
+
+        return ret
+
+    def _defined(self, node:ASTInstruction) -> Operation:
+        """
+        Find what an instruction as written is.
+
+        Args:
+            node: the instruction
+
+        Returns:
+            its operation
+
+        Raises:
+            ValueError: when no opcode is written so
+        """
+        parts:list[str] = []
+
+        for place, written in enumerate(node.operands):
+            parts.append(_text_of(node.mnemonic, place, written))
+
+        shape:tuple[str, tuple[str, ...]] = (node.mnemonic, tuple(parts))
+
+        if (shape not in BY_SHAPE):
+            raise ValueError(
+                f"The SM83 has no {node.mnemonic} of " +
+                f"{', '.join(parts) or 'no operands'}"
+            )
+
+        ret:Operation = BY_SHAPE[shape]
+
+        return ret
+
+
+def _operation_at(code:bytes, address:Address) -> Operation:
+    """
+    Find the operation whose opcode starts some bytes.
+
+    Args:
+        code: the bytes
+        address: where they are, for a message
+
+    Returns:
+        the operation
+
+    Raises:
+        LookupError: for an opcode the SM83 leaves undefined
+        ValueError: for a prefix with nothing after it
+    """
+    opcode:int = code[0]
+
+    if (opcode == table.CB_PREFIX):
+        if (len(code) < 2):
+            raise ValueError(f"The prefix at {address} is cut off")
+
+        opcode = (opcode << 8) | code[1]
+
+    if (opcode not in OPERATIONS):
+        raise LookupError(f"{opcode:#04x} at {address} is no SM83 opcode")
+
+    ret:Operation = OPERATIONS[opcode]
+
+    return ret
+
+
+def _has_condition(node:ASTInstruction) -> bool:
+    """
+    Say whether an instruction's first operand is a condition.
+
+    Args:
+        node:  the instruction
+
+    Returns:
+        True when it is
+    """
+    ret:bool = False
+
+    if (len(node.operands) > 0):
+        first:ASTNode = node.operands[0]
+        ret = (
+            (isinstance(first, ASTOperand)) and
+            (first.kind.startswith("if_"))
+        )
+
+    return ret
+
+
+def _text_of(mnemonic:str, place:int, written:ASTNode) -> str:
+    """
+    Say how an operand as written is looked up: the shape of its manual
+    text.
+
+    Args:
+        mnemonic: the instruction's name
+        place: which operand it is
+        written: the operand
+
+    Returns:
+        the text
+
+    Raises:
+        ValueError: when an operand does not say its kind
+    """
+    ret:str = ""
+
+    match written:
+        case ASTRegister():
+            ret = written.name
+        case ASTNumber():
+            ret = str(written.value)
+        case ASTOperand():
+            ret = _kind_text(mnemonic, written)
+        case _:
+            raise ValueError(
+                f"{mnemonic}'s operand has to say its mode, as in " +
+                "absolute(...) or imm8(...)"
+            )
+
+    return ret
+
+
+def _kind_text(mnemonic:str, written:ASTOperand) -> str:
+    """
+    Say how an operand that states its kind is looked up.
+
+    Args:
+        mnemonic: the instruction's name
+        written: the operand
+
+    Returns:
+        the text
+
+    Raises:
+        ValueError: when the kind is none the SM83 has
+    """
+    kind:str = written.kind
+    ret:str = ""
+
+    if (kind in KIND_TEXTS):
+        ret = KIND_TEXTS[kind]
+    elif (kind == "imm"):
+        ret = "d16"
+
+        if (written.width == 8):
+            ret = "d8"
+    elif (kind == "absolute"):
+        # A jump or a call goes to an address; a load reads or writes it.
+        ret = "(a16)"
+
+        if (mnemonic in ("jp", "call")):
+            ret = "a16"
+    elif (kind == "high_page"):
+        ret = "(a8)"
+    elif (kind == "relative"):
+        ret = "r8"
+    elif (kind == "signed"):
+        ret = "e8"
+    elif (kind == "sp_offset"):
+        ret = "sp+e8"
+    elif (kind == "vector"):
+        ret = f"{_number_in(written) * 8:02x}h"
+    elif (kind.startswith("if_")):
+        ret = kind
+    else:
+        raise ValueError(f"The SM83 has no operand kind {kind!r}")
+
+    return ret
+
+
+def _number_in(written:ASTOperand) -> int:
+    """
+    Read the number an operand holds.
+
+    Args:
+        written: vector(n)
+
+    Returns:
+        n
+
+    Raises:
+        ValueError: when it is not a number from 0 to 7
+    """
+    held:ASTNode|None = None
+
+    if (len(written.values) > 0):
+        held = written.values[0]
+
+    if (
+        (not isinstance(held, ASTNumber)) or
+        (held.value < 0) or
+        (held.value > 7)
+    ):
+        raise ValueError("vector takes its number, 0 to 7, written out")
+
+    ret:int = held.value
+
+    return ret
+
+
+def _decoded(
+    operation:Operation,
+    place:int,
+    manual:str,
+    code:bytes,
+    address:Address,
+    refer:Refer,
+) -> ASTNode:
+    """
+    Turn one operand's bytes into the operand as written.
+
+    Args:
+        operation: the operation
+        place: which operand it is
+        manual: how the manual writes it
+        code: the instruction's bytes
+        address: where it is
+        refer: answers what to write for an address
+
+    Returns:
+        the operand
+    """
+    length:int = operation["length"]
+    last:bytes = code[length - 1:length]
+    whole:int = int.from_bytes(code[1:3], "little")
+    ret:ASTNode
+
+    if (_is_condition(operation, place, manual)):
+        ret = ASTOperand(f"if_{manual}", [])
+    elif (manual in REGISTERS):
+        ret = ASTRegister(manual)
+    elif (manual in MEMORY_KINDS):
+        ret = ASTOperand(MEMORY_KINDS[manual], [])
+    elif (manual == "d8"):
+        ret = ASTOperand("imm", [ASTNumber(code[1])], 8)
+    elif (manual == "d16"):
+        ret = ASTOperand("imm", [ASTNumber(whole)], 16)
+    elif (manual in ("a16", "(a16)")):
+        ret = ASTOperand("absolute", [_named(whole, address, refer)])
+    elif (manual == "(a8)"):
+        ret = ASTOperand("high_page", [
+            _named(HIGH_PAGE | code[1], address, refer),
+        ])
+    elif (manual == "r8"):
+        after:int = address.offset + length
+        target:int = (after + int.from_bytes(last, "little", signed=True))
+        ret = ASTOperand("relative", [
+            _named(target % BUS_END, address, refer),
+        ])
+    elif (manual in ("e8", "sp+e8")):
+        kind:str = "sp_offset"
+
+        if (manual == "e8"):
+            kind = "signed"
+
+        signed:int = int.from_bytes(last, "little", signed=True)
+        ret = ASTOperand(kind, [ASTNumber(signed)], 8)
+    elif ((len(manual) == 3) and (manual.endswith("h"))):
+        ret = ASTOperand("vector", [
+            ASTNumber(int(manual[:-1], 16) // 8),
+        ])
+    else:
+        ret = ASTNumber(int(manual))
+
+    return ret
+
+
+def _named(number:int, address:Address, refer:Refer) -> ASTNode:
+    """
+    Write an address as a name where one is known for it.
+
+    Args:
+        number: the address
+        address: where the instruction is, whose space and bank it is in
+        refer: answers what to write for an address
+
+    Returns:
+        the name, or the number
+    """
+    ret:ASTNode = ASTNumber(number)
+    named:ASTReference|None = refer(Address(
+        address.space,
+        address.bank,
+        number,
+    ))
+
+    if (named is not None):
+        ret = named
+
+    return ret
+
+
+def _target_of(opcode:int, here:int, after:bytes) -> int|None:
+    """
+    Find where a jump, call, branch or rst says it goes.
+
+    Args:
+        opcode: the first byte
+        here: where it is
+        after: the bytes after it, as many as there are up to two
+
+    Returns:
+        the target, or None for one that does not say
+    """
+    ret:int|None = None
+
+    if ((opcode in RELATIVE_OPCODES) and (len(after) >= 1)):
+        ret = (here + 2 + int.from_bytes(after[:1], "little", signed=True))
+        ret %= BUS_END
+    elif ((opcode in JUMPS | CALLS) and (len(after) >= 2)):
+        ret = int.from_bytes(after[:2], "little")
+    elif ((opcode >= RST_FIRST) and ((opcode - RST_FIRST) % 8 == 0)):
+        ret = opcode - RST_FIRST
+
+    return ret

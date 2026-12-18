@@ -17,7 +17,7 @@ speed run each in half the time.
 
 from enum import Enum
 
-from .base import InstructionSet, Operation
+from glorp.isa.base import InstructionSet, Operation
 
 
 class Sm83Mode(Enum):
