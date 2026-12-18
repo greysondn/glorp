@@ -25,7 +25,7 @@ spelling stops being a type and says what it is now.
 | `u16f8` (fixed point) | `U16F8` |
 | `bool` `str` `char` | `Bool` `Str` `Char` |
 | `f32` `f64` | `F32` `F64` |
-| struct names, `pad(n)`, `reserved(n)` (see 3) | `Channel`, `Pad(n)`, `Reserved(n)` |
+| struct names, `pad(n)` (see 3) | `Channel`, `Pad(n)` |
 
 **Decided (the author, 2026-12-18).**
 
@@ -163,8 +163,11 @@ struct NoiseChannel(Channel):
 - This replaces the `mode:U8 in spare` form that was proposed before.
 - The type lives in the `.glorp` file; a map variable says
   `type: driver::Channel`, and its length is derived or checked.
-- Open: whether a `Reserved(n)` exists that cannot be packed into
-  (hardware or original-code bytes), apart from the claimable `Pad(n)`.
+- There is one padding type, `Pad(n)`. Bytes that nothing may be packed into
+  (hardware, original code) are a `Pad(n)` with the `@reserved` decorator:
+  `@pack_into` on it is refused. Without the decorator nothing is checked.
+  There is no `Reserved(n)` type; if it is wanted later it is sugar for
+  `@reserved` plus `Pad(n)`. (The author, 2026-12-18.)
 
 ## 4. Classes
 
