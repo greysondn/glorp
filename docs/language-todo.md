@@ -656,9 +656,18 @@ followed by an index of an array field, `voices[1].table[0]` (the tree has
 element is the variable's address plus index times the struct's size, and a
 field adds its offset; an index past the end is the same index error. A field
 the struct lacks, an index where no array is and a field where no struct is are
-each refused with that said. Tested from real files. Not built: an array of
-structs as a field of another struct (a field of another struct's type is not
-built at all), those lowerings, `copy`, passing by reference and inference.
+each refused with that said. Tested from real files. Not built: those
+lowerings, `copy`, passing by reference and inference.
+
+**Structs in structs (2026-12-18).** A field may be another struct's type,
+singly (`main:Voice`), in an array (`backing:Voice[2]`) or in an array of
+arrays. Layout takes the struct's size times the lengths, and the initial bytes
+come from the held struct's own defaults. Nested names are flattened
+(`Channel.main.volume`), and a map instance resolves `game.c.main.pitch`,
+`game.c.backing[1].volume` and `game.c.backing[0].table[1]`, with the same index
+error. A struct that holds itself, directly or through others, is refused with
+the chain (`Ant > Bee > Ant`). Not built: a struct from another module as a
+field.
 
 **Order of building.** 1: the type, the literal and the subscript in the
 language (lexer, tree, parser, printer), array fields in structs (layout,
