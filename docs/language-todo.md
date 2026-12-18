@@ -31,8 +31,9 @@ generator are deferred by the author. What is built:
 - The printer writes one layout, whatever the source had: the quotes each
   on a line of their own, the text between, indented as the body is, blank
   lines empty. A module's is followed by a blank line.
-- Not done: copies of a function made by lowering, translation or inlining
-  do not carry its doc over.
+- Lowering (MIPS I and 65816) and translation carry a function's doc to the
+  function they make. Inlining changes a function in place, so it keeps its
+  own; an inline function's doc is dropped with it.
 
 The wanted text:
 

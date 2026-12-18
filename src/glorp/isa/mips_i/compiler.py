@@ -146,6 +146,7 @@ class Compiler:
             namespace=source.namespace,
             isa=self._isa,
         )
+        ret.doc = source.doc
         ret.annotations[emitter.LOWERED_FROM] = source
 
         for node in nodes:

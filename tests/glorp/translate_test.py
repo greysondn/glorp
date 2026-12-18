@@ -384,6 +384,25 @@ def test_a_place_no_rule_takes_is_refused() -> None:
     with pytest.raises(ValueError, match="No rule translates mov at"):
         translator.translate(decoded(isa, SPC700_START, SPC700_CODE, None))
 
+def test_the_doc_comment_is_carried_to_the_translation() -> None:
+    """
+    A translated function says what its source said.
+    """
+    isa:Any = glorp.isa.spc700.InstructionSet()
+    function:Any = decoded(isa, SPC700_START, SPC700_CODE, None)
+    function.set_doc("Stores a zero.")
+    translator:Any = glorp.translate.Translator(
+        isa,
+        isa,
+        [glorp.translate.identity(isa.name)],
+    )
+
+    assert (translator.translate(function).function.doc == "Stores a zero.")
+
+    function.set_doc(None)
+
+    assert (translator.translate(function).function.doc is None)
+
 def test_the_portable_level_is_not_translated() -> None:
     """
     Translation is from machine level to machine level only.

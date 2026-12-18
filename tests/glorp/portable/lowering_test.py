@@ -189,6 +189,21 @@ def lowered(source:str) -> Any:
 
     return ret
 
+def test_the_doc_comment_is_carried_to_the_lowered_function() -> None:
+    """
+    What a function says it is is still said of what it was lowered to.
+    """
+    source:str = (
+        "def tried():\n" +
+        "    \"\"\"\n" +
+        "    Does nothing.\n" +
+        "    \"\"\"\n" +
+        "    pass\n"
+    )
+
+    assert (lowered(source).doc == "Does nothing.")
+    assert (lowered("def tried():\n    pass\n").doc is None)
+
 def printed(function:Any) -> str:
     """
     Print one body.
