@@ -226,7 +226,8 @@ belongs to each instance.
   a struct is an error that says to use `@static`. Printed after the fields.
 - **Not built:** `@static` functions, which wait on classes.
 - **Open:** whether a static constant may name the struct's own field
-  offsets; whether a plain struct (not a class) may have static functions.
+  offsets; whether a plain struct may have static functions (probably
+  not: a struct has no methods, 4).
 
 ### What a real user found wanting (snesai, 2026-12-18)
 
@@ -288,6 +289,27 @@ struct NoiseChannel(Channel):
 - **`super` is automatic** unless a field or method is overridden: a child
   has its parent's fields and methods without saying so, and writes only what
   it changes.
+
+**Decided (the author, 2026-12-18).** These replace the first bullet above
+where they differ.
+
+- **`class` is its own keyword**, next to `struct`. A struct has no methods.
+- **Inheritance runs one way:** a class may inherit from a struct (and from
+  a class); a struct may not inherit from a class.
+- **`self` is written, not hidden.** A method is declared
+  `def foo(self, bar, baz)`, with optional type hints. The first parameter is
+  the name the instance is bound to, and `self` is the standard name. The
+  call `x.foo(a, b)` is still `foo(x, a, b)`; what changed is that the
+  method's own text names its first parameter. (This replaces "the rename
+  of `self` is invisible".)
+- **Types are not dynamic.** No virtual calls. A method is chosen at build
+  time from the static type.
+- **Not wanted:** closures, garbage collection, reflection.
+- **Allocation:** nothing at run time for now. The author expects a `new`
+  may come later, on the stack or elsewhere; it is not designed.
+- **Why now:** literals (section 1's neighbour on the running list) want
+  non-standard types, such as a text type that owns its charset. Classes
+  are what declares such a type.
 
 **Open, to be worked out.**
 
