@@ -427,10 +427,14 @@ What each annotation means
 
 **No templates, macros or compile-time marks (the author, 2026-12-18).** There
 is no way to say "this is a job for the compiler", and none is wanted. The
-compiler is expected to do as much at build time as it can, and to report
-the rest on the console. What templates and macros exist for is already a
-design constant here. "Clever redefinitions" are not done yet and will
-probably come.
+compiler is expected to do as much at build time as it can, and whatever it
+cannot is left to run on the game console. What templates and macros exist
+for is already a design constant here. "Clever redefinitions" are not done
+yet and will probably come.
+
+**Open, left on the table:** the class rule above makes an untraceable type
+a build error, not a run-time fallback. That sits oddly beside "the rest runs
+on the console". It is not resolved.
 
 **To do (not started):** look at what glorp already knows about each platform
 before designing the platform map.
