@@ -821,3 +821,50 @@ def test_a_row_is_refused_where_it_does_not_fit(
 
     with pytest.raises((ValueError, LookupError), match=reason):
         project_test.opened(tmp_path, "patch.yaml")
+
+@pytest.mark.parametrize("source, address, expected", [
+    ("def it():\n    table = [1, 2, 3, 4, 5, 6, 7, 8]\n",
+     0x80100300, bytes([1, 2, 3, 4, 5, 6, 7, 8])),
+    ("def it():\n    table = 5\n",
+     0x80100300, bytes([5] * 8)),
+    ("def it(i:U32):\n    table = U8(i)\n",
+     0x80100300, bytes([3] * 8)),
+    ("def it():\n    grid = [[1, 2, 3], [4, 5, 6]]\n",
+     0x80100310,
+     b"".join(n.to_bytes(2, "little") for n in (1, 2, 3, 4, 5, 6))),
+    ("def it():\n    grid = 9\n",
+     0x80100310,
+     b"".join(n.to_bytes(2, "little") for n in (9,) * 6)),
+])
+def test_a_list_or_fill_is_assigned_to_a_whole_map_array(
+    tmp_path:pathlib.Path,
+    source:str,
+    address:int,
+    expected:bytes,
+) -> None:
+    """
+    Checks that a list or a number assigned to an array in the map writes
+    every element.
+    """
+    game:bytes = built(tmp_path, source)
+    trace:mips_trace.Trace = ran(game, {4: 3})
+
+    assert trace.peek(address, len(expected)) == expected
+
+def test_a_map_array_is_refused_a_list_of_the_wrong_length(
+    tmp_path:pathlib.Path,
+) -> None:
+    """
+    Checks that a list that is not as long as the map's array is refused.
+    """
+    tmp_path.mkdir(exist_ok=True)
+    written(tmp_path, bodies="def it():\n    table = [1, 2]\n")
+    with_tables(tmp_path)
+    made_up.patch_file(
+        tmp_path,
+        "patch.yaml",
+        "    - {name: it, what: 'main::second', to: 'better::it'}\n",
+    )
+
+    with pytest.raises((ValueError, LookupError), match="a list of 2"):
+        project_test.opened(tmp_path, "patch.yaml")

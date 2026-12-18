@@ -520,9 +520,8 @@ class Checker:
 
             if (
                 (isinstance(node, ASTAssignment)) and
-                (node.target.name in self._arrays) and
-                (node.target.name not in self._boxed) and
-                (isinstance(node.target, ASTReference))
+                (isinstance(node.target, ASTReference)) and
+                (self._is_whole_array(node.target))
             ):
                 kept.add(id(node.target))
 
@@ -642,8 +641,13 @@ class Checker:
         """
         ret:bool = (
             (isinstance(target, ASTReference)) and
-            (target.name in self._arrays) and
-            (target.name not in self._boxed)
+            (
+                (ARRAY_WHOLE in target.annotations) or
+                (
+                    (target.name in self._arrays) and
+                    (target.name not in self._boxed)
+                )
+            )
         )
 
         return ret
@@ -844,13 +848,9 @@ class Checker:
             ValueError: when a list is not the array's shape
         """
         name:str = node.target.name
-        element, dims = self._arrays[name]
+        start, (element, dims) = self._whole_array_of(node.target)
         size:int = integers.bits(element) // 8
         ret:list[ASTNode] = []
-        start:ASTNode = ASTFunctionCall(
-            ASTReference(LOCAL_ADDRESS),
-            [ASTReference(name)],
-        )
 
         if (isinstance(node.value, ASTList)):
             values:list[ASTNode] = _flattened(name, node.value, dims)
@@ -875,13 +875,20 @@ class Checker:
                     element,
                 ))
         else:
-            ret = self._filled(name, node.value, element, math.prod(dims))
+            ret = self._filled(
+                name,
+                start,
+                node.value,
+                element,
+                math.prod(dims),
+            )
 
         return ret
 
     def _filled(
         self,
         name:str,
+        start:ASTNode,
         value:ASTNode,
         element:str,
         count:int,
@@ -891,6 +898,7 @@ class Checker:
 
         Args:
             name: the array
+            start: where it starts
             value: what each is set to
             element: their type
             count: how many
@@ -903,10 +911,7 @@ class Checker:
         step:ASTNode = ASTFunctionCall(ASTReference(self._pointer), [counter])
         address:ASTNode = ASTBinaryOperation(
             Operator.ADD,
-            ASTFunctionCall(
-                ASTReference(LOCAL_ADDRESS),
-                [ASTReference(name)],
-            ),
+            start,
             self._shifted(step, size),
         )
         loop:ASTWhile = ASTWhile(

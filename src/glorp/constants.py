@@ -902,7 +902,10 @@ class _Known:
                 case ASTAssignment():
                     self._refuse_target(statement.target)
 
-                    if (self._is_element(statement.target)):
+                    if (
+                        (self._is_element(statement.target)) or
+                        (statement.target.name in self._map_arrays)
+                    ):
                         statement.target = self._portable(statement.target)
 
                     statement.value = self._portable(statement.value)
@@ -1054,6 +1057,10 @@ class _Known:
                 node.index = self._portable(node.index)
             case ASTMember():
                 pass
+            case ASTList():
+                node.elements = [
+                    self._portable(element) for element in node.elements
+                ]
             case ASTReference() if (self._instance_field(node.name)):
                 raise ValueError(
                     f"{node.name} is a field of a struct's instance, which " +
