@@ -11,7 +11,7 @@ because a class is a struct.
 
 ## 0. Types start with a capital
 
-**Decided in principle (the author, 2026-12-18); not built.** Every type
+**Decided (the author, 2026-12-18); ready to build, not built.** Every type
 name starts with a capital, including the ones that are hints to the
 compiler, so that a type used raw reads as a type (a typed initializer) and
 not as a magic function. A breaking change, taken at once: the lowercase
@@ -27,17 +27,21 @@ spelling stops being a type and says what it is now.
 | `f32` `f64` | `F32` `F64` |
 | struct names, `pad(n)`, `reserved(n)` (see 3) | `Channel`, `Pad(n)`, `Reserved(n)` |
 
-**Open.**
+**Decided (the author, 2026-12-18).**
 
-- A constant is written in upper case (`TICK:u8 = 0x10`), and `U8` and `F32`
-  are upper case too. They are reserved words, so no clash, but they read as
-  constants. `Uint8`, `Int16` and so on would not. Which?
-- Calls with a type in their name: `load_u16`, `store_u16`, `load_u32`.
-  Proposed: `load(U16, address)`, the type passed raw, which is the point of
-  the change. Or `load_U16`.
-- Data format hints are strings and are not types: `data("uint", 2, x)`,
-  `data("ascii", 21, ...)`, and `format: uint` in YAML. Proposed: leave them.
-  They say how bytes are read, not what a value is.
+- Types and constants colliding in spelling (`U8` against `TICK`) is a known
+  flaw of the scheme with no elegant fix. Let them collide for now. Longer
+  type names (`Uint8`, `Int16`) are wanted eventually: a deferred todo, to be
+  done when the types are settled.
+- Syntax is only convention; hard checks are opt-in. So a `@constant()`
+  decorator is added (like `@inline`): the compiler then checks the
+  constant behaviour at compile time (all upper case, a value known at
+  compile time, never assigned). Without it nothing is checked.
+- A call with a type in its name makes two ways to do one task, so it goes.
+  The type becomes an argument, passed raw: `load(U16, address)`,
+  `store(U16, address, value)`, `load(U32, address)`.
+- Data format hints (`"uint"`, `"ascii"`, YAML `format:`) stay as they are
+  for now. When the types are settled they are brought up to match: deferred.
 
 **The todo.** A smaller job than it looks, as the language is young: no
 `.glorp` file in the repo names a type yet.
@@ -51,7 +55,9 @@ spelling stops being a type and says what it is now.
 3. `portable/` (checker, integers, scope), `lowering.py` and both
    compilers, `constants.py`, `modules.py` (the language's own words that a
    module may not take), `printer.py` (it prints type names), `parser.py`.
-4. The calls with a type in their name, once ruled on.
+4. `load_u16`, `store_u16`, `load_u32` become `load(U16, ...)`,
+   `store(U16, ...)`, `load(U32, ...)`; the old names are refused with the
+   new spelling in the message. Add `@constant()` (its checks above).
 5. Tests: the type names in text inside tests, about 60 across
    `constants_test.py`, `random_program.py`, the lowering tests and the
    parser and printer tests; the snesai example tests if they print types.
