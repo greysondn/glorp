@@ -839,9 +839,14 @@ class Trace:
                 size = self._width(X)
                 self.y = self._fetch(size)
                 self._note(self.y, size)
-            case 0xE0:
+            case 0xC0:
                 size = self._width(X)
                 held:int = self._fetch(size)
+                self.set_flag(C, (self.y >= held))
+                self._note((self.y - held) & ((1 << (size * 8)) - 1), size)
+            case 0xE0:
+                size = self._width(X)
+                held = self._fetch(size)
                 self.set_flag(C, (self.x >= held))
                 self._note((self.x - held) & ((1 << (size * 8)) - 1), size)
             case 0xFB:

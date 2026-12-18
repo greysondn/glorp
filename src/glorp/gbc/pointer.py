@@ -198,11 +198,11 @@ def pair_function(
         ("label", "high"),
         ("ldx", "dir", offset),
         ("cpx", "imm", REGISTER_LOW),
-        ("bcs", "br", "memory"),
-        *_registers(direction, offset, kept),
-        ("label", "memory"),
+        ("bcc", "br", "registers"),
         (plain, "ind", offset),
         ("rts",),
+        ("label", "registers"),
+        *_registers(direction, offset, kept),
     ])
 
     return ret

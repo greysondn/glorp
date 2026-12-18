@@ -15,8 +15,8 @@ bits read 1.
 | 3 | down | start |
 
 The SNES reads its pads itself once a frame into 0x4218 and 0x4219. These
-two routines are the P1 of the memory model (`access`): `gb_write_p1` keeps
-the half the program chose, and `gb_read_p1` makes the byte from the
+two routines are the P1 of the memory model (`access`): `gb_write_joyp` keeps
+the half the program chose, and `gb_read_joyp` makes the byte from the
 SNES's, waiting for the SNES's own read to finish first. Both are called
 with the data bank at work RAM, so the SNES's registers are reached by their
 whole addresses.
@@ -28,12 +28,12 @@ hardware does: a bit is down if the button in either selected half is.
 from glorp.gbc import emit
 from glorp.lexparse.ast import ASTFunctionDef
 
-READ_NAME:str = "gb_read_p1"
+READ_NAME:str = "gb_read_joyp"
 """
 The routine a read of P1 calls.
 """
 
-WRITE_NAME:str = "gb_write_p1"
+WRITE_NAME:str = "gb_write_joyp"
 """
 The routine a write of P1 calls.
 """
