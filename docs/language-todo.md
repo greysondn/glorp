@@ -210,6 +210,16 @@ belongs to each instance.
 - **Open:** whether a static constant may name the struct's own field
   offsets; whether a plain struct (not a class) may have static functions.
 
+### What a real user found wanting (snesai, 2026-12-18)
+
+The NES and Game Boy sound drivers' channel records became structs with no
+change to the built bytes. The Mario physics block (44 bytes at
+`engine_physics`) did **not** fit: it is nine tables of seven or so bytes each,
+read as `engine_physics + 31` (a table's start plus an index) and indexed by Y.
+Naming it needs **arrays** (`vertical_force:u8[7]`), so a table's start has a
+name and `engine_physics.max_left + 1` or `absolute_y(...)` reads an element.
+Until arrays are built, those stay numbers.
+
 ### Iterated form (the author, 2026-12-18)
 
 ```
