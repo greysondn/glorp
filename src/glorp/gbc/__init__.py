@@ -6,6 +6,7 @@ The processor is the SM83; its instruction set is in glorp.isa.sm83.
 """
 
 from . import (
+    dispatch,
     emit,
     header,
     mappers,
@@ -15,6 +16,7 @@ from . import (
 )
 
 __all__ = [
+    "dispatch",
     "emit",
     "header",
     "mappers",

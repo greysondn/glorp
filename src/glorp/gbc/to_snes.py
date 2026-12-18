@@ -48,6 +48,7 @@ from collections.abc import Sequence
 from glorp.address import Address
 from glorp.gbc import (
     access,
+    dispatch,
     emit,
 )
 from glorp.lexparse.ast import (
@@ -1074,6 +1075,13 @@ def _translated(
         ret = _stacked(run, live)
     elif (mnemonic in ("cpl", "scf", "ccf")):
         ret = _flags(run, live)
+    elif ((mnemonic == "jp") and (_name_of(run[0].operands[0]) == "hl")):
+        ret = [emit.instruction(
+            "jmp",
+            ASTOperand("absolute", [ASTReference(dispatch.JUMP_NAME)]),
+        )]
+    elif (mnemonic == "rst"):
+        ret = _restart(run[0])
     elif (mnemonic in ("jr", "jp", "call", "ret", "reti")):
         ret = _jump(run)
 
@@ -1613,5 +1621,28 @@ def _around_pulls(pulls:list[ASTNode]) -> list[ASTNode]:
         emit.instruction("lda", emit.direct(SCRATCH_THREE)),
         *emit.pull_flags(),
     ]
+
+    return ret
+
+
+def _restart(node:ASTInstruction) -> list[ASTNode]|None:
+    """
+    Translate rst: a call to the routine named for where it goes.
+
+    Args:
+        node: the instruction
+
+    Returns:
+        what it becomes, or None where its vector is not a number
+    """
+    held:ASTNode = node.operands[0]
+    ret:list[ASTNode]|None = None
+
+    if (
+        (isinstance(held, ASTOperand)) and
+        (len(held.values) > 0) and
+        (isinstance(held.values[0], ASTNumber))
+    ):
+        ret = emit.call(dispatch.rst_name(held.values[0].value * 8))
 
     return ret

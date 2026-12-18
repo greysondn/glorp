@@ -266,6 +266,12 @@ functions:
   are the program's, by name, and a name with none is an error at build.
   They take and give the byte in A and may spoil X and the flags, nothing
   else. After a call or a plp the registers are bytes (`emit.eight_bit`).
+  Computed jumps (11b): `jp hl` is `jmp gb_jump_hl`, a routine
+  `glorp.gbc.dispatch.dispatch_function` makes from the places a program
+  is known to jump to (Game Boy address to the name of what it became): it
+  compares hl with each, jumps with the flags and a as they were, and runs
+  a `stp` for any other, so a jump nobody found stops and is seen. `rst n`
+  is a call to `gb_rst_NN` by name, as the memory routines are.
   `Reader.leaves` tells liveness that a conditional return or a jump to a
   place that is no label of the function may leave it.
 - A translated NES program runs on the SNES with what
