@@ -732,39 +732,39 @@ by-reference. Only arrays of integers are local for now. Tested on both traces
 and number indexes). **Not built:** an array as a parameter or result, `copy`,
 by reference, a fill with no length, and inference.
 
-**Superseded in part (the author, 2026-12-18, later the same day):** what is
-built below passes an array by reference *by default* and `copy` opts out;
-the ruling is now the other way round (a copy by default, `&` for the array
-itself, required at the call site and in the parameter's type, and `copy`
-deleted), and the code has not been changed to it yet.
-
-**Passing by reference and `copy`, for arrays (2026-12-18).** A parameter may
-be an array (`a:U8[4]`, or `a:U8[]` where only the caller knows the length),
-and an array given to a call is passed as its address: a local array, one in
-the map, or one the body was itself given, with nothing copied, so a callee that
-writes an element changes the caller's. Both compilers pass it as a pointer
-(the address type, two words on the 65816, in A and X, bank 0 for the stack),
-and an element of it is a load or store at that plus the scaled index, as for
-any other array. The element and lengths must be what the callee takes (a
-length the callee leaves out is any); an array given where none is taken, or
-none where one is, is refused saying so. **`copy(a)` is built**, a reserved
-word of the level (a module may not name anything `copy`): in a call's
-argument it makes a new local array before that statement (a store for each
-element, or a loop beyond 16), copies into it and passes its address, so the
-callee's writes do not reach the original. It needs the length known (not a
-`U8[]` it was given), and is refused in a condition (it would be made once)
-and anywhere but as an argument. Tested on the MIPS I trace (a callee that
-writes to a local, to a copy, to an array in the map) and the 65816 trace (a
-body given an array, with a stated and a left out length). **Not built:** an
-array as a result, a row of an array of arrays as an argument (fewer indexes),
-arrays other than of integers, and **scalar variables by reference**, which
-is a change of meaning for every function that writes to a parameter and
-wants its own step; `copy` of a scalar waits on it.
+**Passing by value and by reference (2026-12-18, built as the author ruled
+it).** A parameter is a copy unless its type is `&Type`: `x:&U8`, `a:&U8[4]`,
+`a:&U8[]`. The call site says so as well and has to: `f(&x)`, `f(&table)`. A
+missing `&` where a reference is taken, one where a value is, and a reference
+of another element, type or length are each an error saying which. `&` is
+written before a variable's name and nothing else (a number, a calculation or
+a field is no variable), and a reference is a parameter's type only: `n:&U8 =
+1` is refused. In the tree `&name` is a call, `reference_of(name)`, which
+cannot be written by hand, and the printer writes it back as `&name`.
+**What is passed is an address** in both compilers (two words on the 65816, in
+A and X, bank 0 for the stack; one register on MIPS I), whichever way: a
+reference is the variable's own, and an array by value is the address of a copy
+that the caller makes first (a store for each element, or a loop beyond 16),
+so the callee's writes reach only the copy; the callee cannot tell. A scalar
+by value stays a value in a register, which is what keeps the ABI of what the
+map describes. Inside, a reference scalar is read and written through its
+address, with no `*` written, and a reference may be passed on (`g(&x)` where
+`x` is a reference). A local scalar whose reference is given away lives in the
+frame, as an array of one, since a register has no address, and a parameter
+that is one is stored on entry. The variable may be a local, a parameter, a
+variable in the map or an array in the map. Tested on the MIPS I trace (a
+callee writing a local array, an array of the map and a scalar local through a
+reference, a copy leaving the original) and the 65816 trace (an array and a
+scalar given in, each with its length stated or left out), and every refusal
+through the project's build. `copy` is deleted and the name released. **Not
+built:** the compiler's skipping a copy it can show is not needed (the write
+trace), a row of an array of arrays as an argument, an array as a result,
+arrays other than of integers, an element or field as `&a[2]`, and pointers.
 
 **Order of building.** 1: the type, the literal and the subscript in the
 language (lexer, tree, parser, printer), array fields in structs (layout,
 offsets, `Name.field`), and a subscript with a constant index in a machine
-operand, with the index error. 2: `copy` and arrays as parameters. 3: arrays
+operand, with the index error. 2: arrays as parameters, by value and by reference. 3: arrays
 in portable code (declaring, assigning, indexing with a run time index) in the
 two compilers. 4: inference, nested arrays in every place, and the map's `type:`.
 

@@ -65,6 +65,8 @@ from .ast import (
     SOURCE_WORD,
     spelled_before,
     SPELLING,
+    REFERENCE_MARK,
+    REFERENCE_WORD,
     UNARY_BINDING,
 )
 from .token import (
@@ -391,7 +393,7 @@ class Parser:
 
         return ret
 
-    def _take_type(self, arrays:bool=True) -> str:
+    def _take_type(self, arrays:bool=True, reference:bool=False) -> str:
         """
         Eat a type's name, and give it, with the lengths of an array after it
         as [3][4], or [] for one a value gives.
@@ -399,6 +401,8 @@ class Parser:
         Args:
             arrays: whether lengths may follow (a struct's field reads its
                     own)
+            reference: whether it may start with & (a parameter's type may,
+                       and is then a reference to the type after it)
 
         Returns:
             the name, as written
@@ -407,11 +411,19 @@ class Parser:
             ValueError: when it is a name that types had before they took a
                         capital
         """
+        prefix:str = ""
+
+        if ((reference) and (self.current_token.type == TokenType.AMPERSAND)):
+            self._advance()
+            prefix = REFERENCE_MARK
+
         ret:str = self._take(TokenType.IDENTIFIER).value
         found:str|None = spelled_before(ret)
 
         if (found is not None):
             raise ValueError(f"{ret} is no type, now written {found}")
+
+        ret = prefix + ret
 
         while ((arrays) and (self.current_token.type == TokenType.LBRACKET)):
             self._advance()
@@ -1036,7 +1048,7 @@ class Parser:
 
             if (self.current_token.type == TokenType.COLON):
                 self._advance()
-                type_ = self._take_type()
+                type_ = self._take_type(reference=True)
 
             ret.append(ASTParameter(name, type_))
 
@@ -1472,6 +1484,9 @@ class Parser:
         if (found is not None):
             raise ValueError(f"{name} is now written {found}")
 
+        if (name == REFERENCE_WORD):
+            raise ValueError(f"{name!r} cannot be called: write & before a name")
+
         reference:ASTReference = ASTReference(name)
         arguments:list[ASTNode] = []
         type_:str|None = None
@@ -1583,7 +1598,14 @@ class Parser:
         token:Token = self.current_token
         operator:Operator|None = UNARY_OPERATOR.get(token.value)
 
-        if (operator is None):
+        if (token.type == TokenType.AMPERSAND):
+            # Before a value it is no operator: it gives the variable itself.
+            self._advance()
+            ret = ASTFunctionCall(
+                ASTReference(REFERENCE_WORD),
+                [self._read_primary()],
+            )
+        elif (operator is None):
             ret = self._read_primary()
         elif (
             (token.type == TokenType.MINUS) and

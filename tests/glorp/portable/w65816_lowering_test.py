@@ -842,3 +842,19 @@ def test_an_array_that_is_passed_in_is_reached_through_its_address() -> None:
     trace, _ = ran(open_ended, [0x1000, 0x7E, 3], memory, 0, False, 1)
 
     assert (trace.a == 13)
+
+def test_a_scalar_reference_is_read_and_written_through_its_address() -> None:
+    """
+    Checks that a body given `&U16` reads and writes the caller's variable
+    through the address in A and X, and that a plain U16 beside it is a value.
+    """
+    code:bytes = built(lowered(
+        "def tried(x:&U16, i:U16) -> U16:\n" +
+        "    x = x + i\n" +
+        "    return x\n",
+    ))
+    memory:dict[int, int] = {0x7E1000: 3, 0x7E1001: 1}
+    trace, _ = ran(code, [0x1000, 0x7E, 5], memory, 0, False, 1)
+
+    assert (trace.a == 0x108)
+    assert ([trace.peek(0x7E1000 + place, 1) for place in range(2)] == [8, 1])

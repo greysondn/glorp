@@ -64,17 +64,23 @@ The annotation that says a name is a whole array of the map, as an argument:
 a tuple of the array's start, the element's type and each length.
 """
 
-ARRAY_SHAPE:str = "array_shape"
+PASSED_AS:str = "passed_as"
 """
-The annotation that checking puts on the address it writes for a whole array
-that is passed: a tuple of the element's type and each length (the first may
-be None where it is not known).
+The annotation that checking puts on the address it writes for what is given
+to a function: ("reference" or "value", what), where what is ("array",
+element, lengths) or ("scalar", type).
 """
 
-COPY_WORD:str = "copy"
+REFERENCE_MARK:str = "&"
 """
-The reserved word of a call that makes a value of an array to pass: a fresh
-array with the same elements.
+What is written before a reference's type, and before the name given to it.
+"""
+
+REFERENCE_WORD:str = "reference_of"
+"""
+The name of the call that `&name` at a call site is in the tree: the variable
+itself, given to a parameter whose type is a reference. A name that cannot be
+called by hand.
 """
 
 ASM_ROOT:str = "asm"
@@ -1117,7 +1123,8 @@ class ASTParameter(ASTNode):
         _check_local(name)
 
         if (type_ is not None):
-            _check_type(type_)
+            # A reference is a parameter's type and no other's.
+            _check_type(type_.removeprefix(REFERENCE_MARK))
 
         self.name:str = name
         self.type:str|None = type_
@@ -2390,6 +2397,24 @@ def check_index(name:str, index:int, length:int) -> None:
             f"index {index} of {name} is out of range: it has {length} " +
             f"elements, from 0 to {length - 1}"
         )
+
+def reference_to(type_:str) -> str|None:
+    """
+    Take the type that a reference type refers to.
+
+    Args:
+        type_: a type's name, as written
+
+    Returns:
+        what it refers to (`U8[4]` of `&U8[4]`), or None when it is no
+        reference's type
+    """
+    ret:str|None = None
+
+    if (type_.startswith(REFERENCE_MARK)):
+        ret = type_[len(REFERENCE_MARK):]
+
+    return ret
 
 def array_parts(type_:str) -> tuple[str, tuple[int|None, ...]]|None:
     """

@@ -59,6 +59,8 @@ from .ast import (
     SIZE_WORD,
     SPELLING,
     TRUTHS,
+    REFERENCE_MARK,
+    REFERENCE_WORD,
     UNARY_BINDING,
 )
 
@@ -522,6 +524,9 @@ class Printer:
             its text
         """
         texts:list[str] = []
+
+        if (node.name == REFERENCE_WORD):
+            return f"{REFERENCE_MARK}{self._expression(node.arguments[0])}"
 
         # A load or a store says its type first, as it is, not as a value.
         if (node.type is not None):

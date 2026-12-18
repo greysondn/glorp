@@ -19,9 +19,10 @@ from glorp import (
 from glorp.address import Address
 from glorp.lexparse.ast import (
     ARRAY_PLACE,
-    ARRAY_SHAPE,
     ARRAY_WHOLE,
-    COPY_WORD,
+    PASSED_AS,
+    REFERENCE_MARK,
+    REFERENCE_WORD,
     ASTAssignment,
     ASTBinaryOperation,
     ASTData,
@@ -53,6 +54,7 @@ from glorp.lexparse.ast import (
     expression_nodes,
     array_parts,
     expressions_of,
+    reference_to,
     spelled_before,
     statements_in,
 )
@@ -80,7 +82,7 @@ The named call that gives where something is.
 """
 
 OWN_WORDS:frozenset[str] = frozenset(
-    (ADDRESS_OF, LOAD_WORD, STORE_WORD, COPY_WORD) + INTEGER_TYPES
+    (ADDRESS_OF, LOAD_WORD, STORE_WORD, REFERENCE_WORD) + INTEGER_TYPES
 )
 """
 The level's own words, which a module may not take as a name of its own.
@@ -263,19 +265,24 @@ class Checker:
         self._pointer:str = pointer_type
         self._arrays:dict[str, tuple[str, tuple[int|None, ...]]] = {}
         self._references:dict[str, tuple[str, tuple[int|None, ...]]] = {}
-        self._wanted:dict[ASTNode, list[tuple[str, tuple[int|None, ...]]|None]] = {}
+        self._ref_scalars:dict[str, str] = {}
+        self._boxed:dict[str, str] = {}
+        self._wanted:dict[ASTNode, list[Passing|None]] = {}
         self._hoisted:list[ASTNode] = []
         self._copies:int = 0
         signature:Signature = scope.signature_of_body(function, declared)
+        self._parameter_types:dict[str, str] = {}
 
         for place, parameter in enumerate(function.parameters):
-            shape:tuple[str, tuple[int|None, ...]]|None = _shape_of(
-                signature["parameters"][place],
-                parameter.name,
-            )
+            written:str = signature["parameters"][place]
+            passing:Passing|None = _passing_of(written, parameter.name)
+            self._parameter_types[parameter.name] = written
 
-            if (shape is not None):
-                self._references[parameter.name] = shape
+            if (passing is not None):
+                if (passing[1][0] == "array"):
+                    self._references[parameter.name] = passing[1][1:]
+                else:
+                    self._ref_scalars[parameter.name] = passing[1][1]
 
         self._function:ASTFunctionDef = function
         self._function = self._with_elements_loaded(function)
@@ -295,10 +302,9 @@ class Checker:
         )
         self._checked.arrays.update(self._arrays)
 
-        # An array that is passed in is where it is, and the body has the
-        # address.
+        # What is passed in as an address is the body's to reach through.
         for place, (name, _) in enumerate(self._checked.parameters):
-            if (name in self._references):
+            if ((name in self._references) or (name in self._ref_scalars)):
                 self._checked.parameters[place] = (name, self._pointer)
                 self._checked.locals[name] = self._pointer
 
@@ -364,23 +370,28 @@ class Checker:
                         declared as two shapes
         """
         ret:ASTFunctionDef = function
-        found:bool = (len(self._references) > 0) or any(
-            (_is_local_array(node)) or
+        found:bool = (
+            (len(self._references) > 0) or
+            (len(self._ref_scalars) > 0) or
             any(
-                (ARRAY_PLACE in part.annotations) or
-                (ARRAY_WHOLE in part.annotations) or
-                (
-                    (isinstance(part, ASTFunctionCall)) and
-                    (part.name == COPY_WORD)
+                (_is_local_array(node)) or
+                any(
+                    (ARRAY_PLACE in part.annotations) or
+                    (ARRAY_WHOLE in part.annotations) or
+                    (
+                        (isinstance(part, ASTFunctionCall)) and
+                        (part.name == REFERENCE_WORD)
+                    )
+                    for part in _parts_of(node)
                 )
-                for part in _parts_of(node)
+                for node in statements_in(function.body)
             )
-            for node in statements_in(function.body)
         )
 
         if (found):
             ret = copy.deepcopy(function)
             self._find_local_arrays(ret.body)
+            self._box_taken(ret)
             self._refuse_whole_arrays(ret.body)
             self._load_in_block(ret.body)
 
@@ -434,6 +445,57 @@ class Checker:
                                  "already, and cannot be another as well")
 
 
+    def _box_taken(self, function:ASTFunctionDef) -> None:
+        """
+        Put every local scalar whose reference is given away in memory, as
+        an array of one: a register has no address. A parameter that is
+        one is taken in under another name, and stored.
+
+        Args:
+            function: the body, changed where it stands
+        """
+        declared:dict[str, str] = {}
+
+        for node in statements_in(function.body):
+            if (
+                (isinstance(node, ASTAssignment)) and
+                (node.type is not None) and
+                (array_parts(node.type) is None) and
+                (isinstance(node.target, ASTReference))
+            ):
+                declared[node.target.name] = node.type
+
+        for name, type_ in self._parameter_types.items():
+            if (_passing_of(type_, name) is None):
+                declared.setdefault(name, type_)
+
+        taken:list[str] = []
+
+        for node in statements_in(function.body):
+            for part in _parts_of(node):
+                if (
+                    (isinstance(part, ASTFunctionCall)) and
+                    (part.name == REFERENCE_WORD) and
+                    (isinstance(part.arguments[0], ASTReference)) and
+                    (part.arguments[0].name in declared) and
+                    (part.arguments[0].name not in self._arrays) and
+                    (part.arguments[0].name not in taken)
+                ):
+                    taken.append(part.arguments[0].name)
+
+        for name in taken:
+            self._boxed[name] = declared[name]
+            self._arrays[name] = (declared[name], (1,))
+
+        for parameter in function.parameters:
+            if (parameter.name in self._boxed):
+                incoming:str = f"{parameter.name}_in"
+                function.body.insert(0, ASTAssignment(
+                    ASTReference(parameter.name),
+                    ASTReference(incoming),
+                ))
+                parameter.name = incoming
+
     def _refuse_whole_arrays(self, body:list[ASTNode]) -> None:
         """
         Refuse an array named as a whole where only an element, or the
@@ -453,6 +515,7 @@ class Checker:
             if (
                 (isinstance(node, ASTAssignment)) and
                 (node.target.name in self._arrays) and
+                (node.target.name not in self._boxed) and
                 (isinstance(node.target, ASTReference))
             ):
                 kept.add(id(node.target))
@@ -476,6 +539,7 @@ class Checker:
             for part in parts:
                 is_whole:bool = (
                     (isinstance(part, ASTReference)) and
+                    (part.name not in self._boxed) and
                     (
                         (part.name in self._arrays) or
                         (part.name in self._references) or
@@ -487,8 +551,7 @@ class Checker:
                     raise ValueError(
                         f"{part.name} is an array, so it is no value: " +
                         "write which element, as " +
-                        f"{part.name}[0], or pass it to a function, or " +
-                        f"{COPY_WORD}(...) it to pass"
+                        f"{part.name}[0], or pass it to a function"
                     )
 
     def _load_in_block(self, block:list[ASTNode]) -> None:
@@ -505,6 +568,8 @@ class Checker:
             made:list[ASTNode]|None = None
 
             match node:
+                case ASTAssignment() if (self._is_stored_through(node.target)):
+                    made = [self._stored_through(node)]
                 case ASTAssignment() if (self._is_whole_array(node.target)):
                     made = self._initialised(node)
                 case ASTAssignment() if (self._is_element(node.target)):
@@ -536,9 +601,9 @@ class Checker:
             if (len(pending) > 0):
                 if (isinstance(node, (ASTIf, ASTWhile))):
                     raise ValueError(
-                        f"{COPY_WORD}(...) is not allowed in a condition: " +
-                        "it would be made once, and not as often as the " +
-                        "condition is worked out"
+                        "An array passed by value is not allowed in a " +
+                        "condition: its copy would be made once, and not as " +
+                        "often as the condition is worked out"
                     )
 
                 made = [*pending, *(made or [node])]
@@ -561,8 +626,70 @@ class Checker:
         """
         ret:bool = (
             (isinstance(target, ASTReference)) and
-            (target.name in self._arrays)
+            (target.name in self._arrays) and
+            (target.name not in self._boxed)
         )
+
+        return ret
+
+    def _is_stored_through(self, target:ASTNode) -> bool:
+        """
+        Say whether an assignment's target is a scalar that is in memory:
+        one that is taken by reference, or boxed.
+
+        Args:
+            target: the target
+
+        Returns:
+            whether it is
+        """
+        ret:bool = (
+            (isinstance(target, ASTReference)) and
+            ((target.name in self._boxed) or
+             (target.name in self._ref_scalars))
+        )
+
+        return ret
+
+    def _stored_through(self, node:ASTAssignment) -> ASTNode:
+        """
+        Write an assignment to a scalar that is in memory as the store.
+
+        Args:
+            node: the assignment
+
+        Returns:
+            the store
+        """
+        name:str = node.target.name
+        type_:str = self._boxed.get(name) or self._ref_scalars[name]
+
+        ret:ASTNode = ASTFunctionCall(
+            ASTReference(STORE_WORD),
+            [self._scalar_address(name), self._elements_loaded(node.value)],
+            type_,
+        )
+
+        return ret
+
+    def _scalar_address(self, name:str) -> ASTNode:
+        """
+        Write where a scalar that is in memory is.
+
+        Args:
+            name: the scalar
+
+        Returns:
+            the expression: a boxed one's stack space, or what a reference
+            parameter holds
+        """
+        ret:ASTNode = ASTReference(name)
+
+        if (name in self._boxed):
+            ret = ASTFunctionCall(
+                ASTReference(LOCAL_ADDRESS),
+                [ASTReference(name)],
+            )
 
         return ret
 
@@ -802,10 +929,22 @@ class Checker:
             case ASTBinaryOperation():
                 node.left = self._elements_loaded(node.left)
                 node.right = self._elements_loaded(node.right)
-            case ASTFunctionCall() if (node.name == COPY_WORD):
+            case ASTReference() if (node.name in self._boxed):
+                ret = ASTFunctionCall(
+                    ASTReference(LOAD_WORD),
+                    [self._scalar_address(node.name)],
+                    self._boxed[node.name],
+                )
+            case ASTReference() if (node.name in self._ref_scalars):
+                ret = ASTFunctionCall(
+                    ASTReference(LOAD_WORD),
+                    [self._scalar_address(node.name)],
+                    self._ref_scalars[node.name],
+                )
+            case ASTFunctionCall() if (node.name == REFERENCE_WORD):
                 raise ValueError(
-                    f"{COPY_WORD}(...) is only passed as an argument, to " +
-                    "make a value of an array"
+                    f"{REFERENCE_MARK} is written before a name, in the " +
+                    "arguments of a call to a function that takes a reference"
                 )
             case ASTFunctionCall():
                 node.arguments = [
@@ -819,8 +958,9 @@ class Checker:
 
     def _argument_loaded(self, call:ASTFunctionCall, node:ASTNode) -> ASTNode:
         """
-        Write out an argument: an element, or a whole array as its address,
-        or a copy of one.
+        Write out an argument: an element or a scalar that is in memory
+        as the load it is; `&name` as the address of the variable; a whole
+        array that is passed by value as the address of a copy of it.
 
         Args:
             call: the call it is given to
@@ -830,77 +970,133 @@ class Checker:
             it as it is to be lowered
         """
         ret:ASTNode = node
-        whole:tuple[str, tuple[int|None, ...]]|None = None
 
-        if (
+        if (call.name in NO_ARRAY_WORDS):
+            ret = self._elements_loaded(node)
+        elif (
             (isinstance(node, ASTFunctionCall)) and
-            (node.name == COPY_WORD) and
-            (call.name not in NO_ARRAY_WORDS)
+            (node.name == REFERENCE_WORD)
         ):
-            ret = self._copied(node)
+            ret = self._referenced(node)
         elif (
             (isinstance(node, ASTReference)) and
-            (call.name not in NO_ARRAY_WORDS)
+            (self._whole_array_of(node) is not None)
         ):
-            if (node.name in self._arrays):
-                ret = self._array_start(node.name)
-                whole = self._arrays[node.name]
-            elif (node.name in self._references):
-                whole = self._references[node.name]
-            elif (ARRAY_WHOLE in node.annotations):
-                start, element, dims = node.annotations[ARRAY_WHOLE]
-                ret = ASTFunctionCall(
-                    ASTReference(ADDRESS_OF),
-                    [ASTReference(start.name)],
-                )
-                whole = (element, dims)
-
-            if (whole is not None):
-                ret.annotations[ARRAY_SHAPE] = whole
+            ret = self._copied(node)
         else:
             ret = self._elements_loaded(node)
 
         return ret
 
-    def _copied(self, node:ASTFunctionCall) -> ASTNode:
+    def _whole_array_of(
+        self,
+        node:ASTReference,
+    ) -> tuple[ASTNode, tuple[str, tuple[int|None, ...]]]|None:
         """
-        Make a value of an array: a new local array, copied into before the
-        statement, and its address.
+        Find where a whole array is, and its shape, if the name is one.
 
         Args:
-            node: the call of copy
+            node: the name
 
         Returns:
-            the new array's address, with its shape
-
-        Raises:
-            ValueError: when it is not given one array whose length is known
+            an expression for its address and its element and lengths, or
+            None when it is no array
         """
-        self._check_not_mapped(COPY_WORD)
+        ret:tuple[ASTNode, tuple[str, tuple[int|None, ...]]]|None = None
 
-        if (
-            (len(node.arguments) != 1) or
-            (not isinstance(node.arguments[0], ASTReference))
-        ):
-            raise ValueError(f"{COPY_WORD} takes the name of one array")
-
-        source:ASTNode = self._argument_loaded(
-            ASTFunctionCall(ASTReference("copying")),
-            node.arguments[0],
-        )
-
-        if (ARRAY_SHAPE not in source.annotations):
-            raise ValueError(
-                f"{node.arguments[0].name} is no array, so it cannot be " +
-                f"given to {COPY_WORD}"
+        if ((node.name in self._arrays) and (node.name not in self._boxed)):
+            ret = (self._array_start(node.name), self._arrays[node.name])
+        elif (node.name in self._references):
+            ret = (ASTReference(node.name), self._references[node.name])
+        elif (ARRAY_WHOLE in node.annotations):
+            start, element, dims = node.annotations[ARRAY_WHOLE]
+            ret = (
+                ASTFunctionCall(
+                    ASTReference(ADDRESS_OF),
+                    [ASTReference(start.name)],
+                ),
+                (element, dims),
             )
 
-        element, dims = source.annotations[ARRAY_SHAPE]
+        return ret
+
+    def _referenced(self, node:ASTFunctionCall) -> ASTNode:
+        """
+        Write `&name` as the address of the variable it names.
+
+        Args:
+            node: the call that stands for it
+
+        Returns:
+            the address, marked as a reference to an array or a scalar
+
+        Raises:
+            ValueError: when it is not a name, or a name that is no variable
+        """
+        target:ASTNode = node.arguments[0]
+        ret:ASTNode|None = None
+        info:tuple|None = None
+
+        if (not isinstance(target, ASTReference)):
+            raise ValueError(
+                f"{REFERENCE_MARK} is written before a variable's name, " +
+                "and nothing else"
+            )
+
+        whole:tuple[ASTNode, tuple[str, tuple[int|None, ...]]]|None = (
+            self._whole_array_of(target)
+        )
+
+        if (whole is not None):
+            ret = whole[0]
+            info = ("array", *whole[1])
+        elif (target.name in self._boxed):
+            ret = self._scalar_address(target.name)
+            info = ("scalar", self._boxed[target.name])
+        elif (target.name in self._ref_scalars):
+            ret = ASTReference(target.name)
+            info = ("scalar", self._ref_scalars[target.name])
+        else:
+            found:str|None = self._scope.resolve(
+                self._function.namespace,
+                target.name,
+            )
+
+            if ((found is None) or (found not in self._scope.variables)):
+                raise ValueError(
+                    f"{target.name} cannot be passed as a reference: only a " +
+                    "variable can (a number or a calculation is a value)"
+                )
+
+            ret = ASTFunctionCall(ASTReference(ADDRESS_OF), [target])
+            info = ("scalar", self._scope.type_of_variable(
+                self._scope.variables[found]
+            ))
+
+        ret.annotations[PASSED_AS] = ("reference", info)
+
+        return ret
+
+    def _copied(self, node:ASTReference) -> ASTNode:
+        """
+        Make a value of an array that is passed by value: a new local array,
+        copied into before the statement, and its address.
+
+        Args:
+            node: the array's name
+
+        Returns:
+            the new array's address, marked as a value
+
+        Raises:
+            ValueError: when its length is not known here
+        """
+        source, (element, dims) = self._whole_array_of(node)
 
         if (any(count is None for count in dims)):
             raise ValueError(
-                f"{node.arguments[0].name} has no length known here, so " +
-                f"{COPY_WORD} does not know how much to make"
+                f"{node.name} has no length known here, so a copy of it " +
+                "does not know how much to make: pass &" + node.name
             )
 
         self._copies += 1
@@ -916,7 +1112,7 @@ class Checker:
             size,
         ))
         ret:ASTNode = self._array_start(name)
-        ret.annotations[ARRAY_SHAPE] = (element, dims)
+        ret.annotations[PASSED_AS] = ("value", ("array", element, dims))
 
         return ret
 
@@ -943,9 +1139,6 @@ class Checker:
             the statements
         """
         ret:list[ASTNode] = []
-
-        # What is read is no array to pass on, only where one starts.
-        source.annotations.pop(ARRAY_SHAPE, None)
 
         if (count <= MOST_UNROLLED):
             for place in range(count):
@@ -1780,54 +1973,60 @@ class Checker:
         if (self._checked.types.setdefault(node, wanted) != wanted):
             raise ValueError("One node cannot be values of two types")
 
-    def _check_shape(
+    def _check_passed(
         self,
         argument:ASTNode,
-        wanted:tuple[str, tuple[int|None, ...]]|None,
+        wanted:"Passing|None",
     ) -> None:
         """
-        Check that an array is passed where one is taken, and no other.
+        Check that what is given is how the callee takes it: a reference
+        where one is taken, written `&name`, and a value where one is.
 
         Args:
-            argument: what is passed
-            wanted: the element and lengths that the callee takes, or None
-                    where it takes no array
+            argument: what is passed, as lowering will have it
+            wanted: how the callee takes it (by reference or by value, and
+                    of what), or None where it takes a scalar value
 
         Raises:
-            ValueError: when an array is passed where none is taken, none
-                        where one is, or one of another element or lengths
+            ValueError: when the way, or the element and lengths, differ
         """
-        given:tuple[str, tuple[int|None, ...]]|None = (
-            argument.annotations.get(ARRAY_SHAPE)
-        )
+        given:Passing|None = argument.annotations.get(PASSED_AS)
 
         if (wanted is None):
             if (given is not None):
-                raise ValueError(
-                    f"An array of {given[0]} is passed where an array is " +
-                    "not taken"
-                )
-        elif (given is None):
-            raise ValueError(
-                f"{wanted[0]}{list(wanted[1])} is taken: pass an array, or " +
-                f"{COPY_WORD}(an array)"
-            )
-        else:
-            element, dims = given
-            ok:bool = (
-                (element == wanted[0]) and
-                (len(dims) == len(wanted[1])) and
-                all(
-                    (want is None) or (want == have)
-                    for want, have in zip(wanted[1], dims)
-                )
-            )
+                how:str = "an array" if (given[1][0] == "array") else "a name"
 
-            if (not ok):
+                if (given[0] == "reference"):
+                    raise ValueError(
+                        f"{REFERENCE_MARK} is written where a value is " +
+                        "taken: write it without"
+                    )
+
+                raise ValueError(f"{how} is given where a number is taken")
+        elif (given is None):
+            if (wanted[0] == "reference"):
                 raise ValueError(
-                    f"An array of {element}{list(dims)} is passed where " +
-                    f"{wanted[0]}{list(wanted[1])} is taken"
+                    f"A reference is taken: write {REFERENCE_MARK}name"
                 )
+
+            raise ValueError(
+                f"{_described(wanted[1])} is taken: pass an array"
+            )
+        elif (given[0] != wanted[0]):
+            if (wanted[0] == "reference"):
+                raise ValueError(
+                    f"A reference is taken: write {REFERENCE_MARK}name"
+                )
+
+            raise ValueError(
+                f"A value is taken, so {REFERENCE_MARK} is not written: " +
+                "give it without"
+            )
+        elif (not _same_passed(wanted[1], given[1])):
+            raise ValueError(
+                f"{_described(given[1])} is passed where " +
+                f"{_described(wanted[1])} is taken"
+            )
 
     def _check_not_condition(self, operator:Operator) -> None:
         """
@@ -2161,8 +2360,8 @@ class Checker:
         if (declared is not None):
             convention = declared["convention"]
 
-        shapes:list[tuple[str, tuple[int|None, ...]]|None] = [
-            _shape_of(type_, node.name) for type_ in parameters
+        shapes:list[Passing|None] = [
+            _passing_of(type_, node.name) for type_ in parameters
         ]
         self._wanted[node] = shapes
         parameters = [
@@ -2202,17 +2401,15 @@ class Checker:
             self._value(converted, found)
         else:
             # An address_of states no parameters, as its name is not read.
-            shapes:list[tuple[str, tuple[int|None, ...]]|None] = (
-                self._wanted.get(node, [])
-            )
+            shapes:list[Passing|None] = self._wanted.get(node, [])
 
             for place, wanted in enumerate(callee["parameters"]):
-                shape:tuple[str, tuple[int|None, ...]]|None = None
+                shape:Passing|None = None
 
                 if (place < len(shapes)):
                     shape = shapes[place]
 
-                self._check_shape(node.arguments[place], shape)
+                self._check_passed(node.arguments[place], shape)
                 self._value(node.arguments[place], wanted)
 
 def _check_count(node:ASTFunctionCall, count:int) -> None:
@@ -2231,44 +2428,100 @@ def _check_count(node:ASTFunctionCall, count:int) -> None:
             f"{node.name} takes {count} and is given {len(node.arguments)}"
         )
 
-NO_ARRAY_WORDS:frozenset[str] = (OWN_WORDS - {COPY_WORD}) | {LOCAL_ADDRESS}
+NO_ARRAY_WORDS:frozenset[str] = (OWN_WORDS - {REFERENCE_WORD}) | {LOCAL_ADDRESS}
 """
 The words that are the level's own calls, none of which is given an array.
 """
 
-def _shape_of(
-    type_:str|None,
-    name:str,
-) -> tuple[str, tuple[int|None, ...]]|None:
+Passing = tuple[str, tuple]
+"""
+How a parameter takes what it is given: "reference" or "value", and what: an
+array as ("array", element, lengths) or a scalar as ("scalar", type).
+"""
+
+
+def _passing_of(type_:str|None, name:str) -> Passing|None:
     """
-    Take the element and lengths of an array that is passed.
+    Say how a parameter's type takes what it is given.
 
     Args:
-        type_: the parameter's type, or None
+        type_: the parameter's type as written, or None
         name: whose it is, for an error
 
     Returns:
-        the element and each length (the first may be left out), or None
-        where it is no array
+        the way and the thing, or None for a scalar that is a value
 
     Raises:
         NotImplementedError: when the elements are not integers
-        ValueError: when a length but the first is left out
+        ValueError: when a reference is to what is no integer
     """
-    ret:tuple[str, tuple[int|None, ...]]|None = None
-    parts:tuple[str, tuple[int|None, ...]]|None = None
+    ret:Passing|None = None
 
     if (type_ is not None):
-        parts = array_parts(type_)
+        inner:str|None = reference_to(type_)
+        written:str = type_ if (inner is None) else inner
+        mode:str = "value" if (inner is None) else "reference"
+        parts:tuple[str, tuple[int|None, ...]]|None = array_parts(written)
 
-    if (parts is not None):
-        if (parts[0] not in INTEGER_TYPES):
-            raise NotImplementedError(
-                f"{name} is {type_}: only an array of integers can be " +
-                "passed for now"
+        if (parts is not None):
+            if (parts[0] not in INTEGER_TYPES):
+                raise NotImplementedError(
+                    f"{name} is {type_}: only an array of integers can be " +
+                    "passed for now"
+                )
+
+            ret = (mode, ("array", parts[0], parts[1]))
+        elif (inner is not None):
+            if (inner not in INTEGER_TYPES):
+                raise ValueError(f"{name} is {type_}: no reference to that")
+
+            ret = (mode, ("scalar", inner))
+
+    return ret
+
+def _described(info:tuple) -> str:
+    """
+    Say what is passed, for an error.
+
+    Args:
+        info: ("array", element, lengths) or ("scalar", type)
+
+    Returns:
+        the words
+    """
+    ret:str = info[1]
+
+    if (info[0] == "array"):
+        lengths:str = "".join(
+            "[" + ("" if (count is None) else str(count)) + "]"
+            for count in info[2]
+        )
+        ret = f"{info[1]}{lengths}"
+
+    return ret
+
+def _same_passed(wanted:tuple, given:tuple) -> bool:
+    """
+    Say whether what is given is what a parameter takes.
+
+    Args:
+        wanted: what it takes, as ("array", element, lengths) or a scalar
+        given: what is passed
+
+    Returns:
+        whether it is: the same kind and element, and each length the
+        callee states the same (one it leaves out is any)
+    """
+    ret:bool = (wanted[:2] == given[:2])
+
+    if ((ret) and (wanted[0] == "array")):
+        ret = (
+            (len(wanted[2]) == len(given[2])) and
+            all(
+                (want is None) or (want == have)
+                for want, have in zip(wanted[2], given[2])
             )
-
-        ret = parts
+        )
 
     return ret
 
