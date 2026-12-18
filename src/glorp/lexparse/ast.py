@@ -50,6 +50,14 @@ The annotation that says a number is a typed constant's, and its type. The
 field it goes in is checked against the type, not only the value.
 """
 
+ARRAY_PLACE:str = "array_place"
+"""
+The annotation that says a subscript is an element of one of the map's arrays,
+and where: a tuple of the array's start (a name with an addend that is every
+index known when building), the element's type, and the (index, bytes) of each
+index that is only known at run time.
+"""
+
 ASM_ROOT:str = "asm"
 """
 The word instructions are written under.

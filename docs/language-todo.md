@@ -669,6 +669,26 @@ error. A struct that holds itself, directly or through others, is refused with
 the chain (`Ant > Bee > Ant`). Not built: a struct from another module as a
 field.
 
+**Lowering, first piece: map arrays (2026-12-18).** An element of an array
+in the map, read or written in a portable body, is lowered by both compilers,
+with any index: a number (checked against the length when building, and folded
+into the address), or any expression worked out when running. The constants
+pass notes where the element is (the array's start, the bytes of each step) and
+the portable checker writes it out, in a copy of the body, as the access it
+means: `load(T, address_of(a) + offset)` for a read, `store(T, ..., v)` for
+`a[i] = v`, each run time index as `PointerType(i)` shifted for each bit set
+in its step and added. So nothing is new in either compiler: what they do for
+a load and a store (random programs, on the trace) is what an element does.
+`grid[r][c]` steps a row for the first index. Tested on MIPS I on the trace,
+with a lowering to the 65816 checked to lay out. The element must be an
+integer; a struct as an element is refused in portable code. A step that is
+not a power of two needs its index worked out more than once, so the index
+must be a plain expression (a local, a number, arithmetic): a call or another
+element in it is refused, with "write it in a local first". **Not built:** an
+array that is a local or a parameter, a list or a fill assigned in portable
+code, an element of a struct's array field, `copy`, passing by reference and
+inference.
+
 **Order of building.** 1: the type, the literal and the subscript in the
 language (lexer, tree, parser, printer), array fields in structs (layout,
 offsets, `Name.field`), and a subscript with a constant index in a machine

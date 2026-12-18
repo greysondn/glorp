@@ -6,6 +6,7 @@ leaves as it was, so that each back end lowers without asking again. See
 docs/intermediate-language.md, "The portable level, first version".
 """
 
+import copy
 from enum import Enum
 from typing import TypedDict
 
@@ -16,6 +17,7 @@ from glorp import (
 )
 from glorp.address import Address
 from glorp.lexparse.ast import (
+    ARRAY_PLACE,
     ASTAssignment,
     ASTBinaryOperation,
     ASTData,
@@ -42,6 +44,7 @@ from glorp.lexparse.ast import (
     LOAD_WORD,
     Operator,
     STORE_WORD,
+    blocks_of,
     expression_nodes,
     array_parts,
     expressions_of,
@@ -238,9 +241,10 @@ class Checker:
         Raises:
             ValueError: when its signature does not hold up
         """
-        self._function:ASTFunctionDef = function
         self._scope:Scope = scope
         self._pointer:str = pointer_type
+        self._function:ASTFunctionDef = self._with_elements_loaded(function)
+        function = self._function
         self._natural_types:dict[ASTNode, str|None] = {}
 
         convention:str|None = None
@@ -291,6 +295,189 @@ class Checker:
             )
 
         ret:Checked = self._checked
+
+        return ret
+
+    def _with_elements_loaded(
+        self,
+        function:ASTFunctionDef,
+    ) -> ASTFunctionDef:
+        """
+        Write each element of one of the map's arrays as the load or store
+        at its address that it means, in a copy of the body, as the address
+        type is the processor's.
+
+        Args:
+            function: the body
+
+        Returns:
+            the body, or when it has such an element a copy with them
+            written out
+        """
+        ret:ASTFunctionDef = function
+        found:bool = any(
+            ARRAY_PLACE in part.annotations
+            for node in statements_in(function.body)
+            for part in _parts_of(node)
+        )
+
+        if (found):
+            ret = copy.deepcopy(function)
+            self._load_in_block(ret.body)
+
+        return ret
+
+    def _load_in_block(self, block:list[ASTNode]) -> None:
+        """
+        Write elements out in a block and the blocks in it, in place.
+
+        Args:
+            block: the statements
+        """
+        for place, node in enumerate(block):
+            match node:
+                case ASTAssignment() if (ARRAY_PLACE in (
+                    node.target.annotations
+                )):
+                    block[place] = ASTFunctionCall(
+                        ASTReference(STORE_WORD),
+                        [
+                            self._address_of_element(node.target),
+                            self._elements_loaded(node.value),
+                        ],
+                        node.target.annotations[ARRAY_PLACE][1],
+                    )
+                case ASTAssignment() | ASTReturn():
+                    if (node.value is not None):
+                        node.value = self._elements_loaded(node.value)
+                case ASTIf() | ASTWhile():
+                    node.condition = self._elements_loaded(node.condition)
+                case ASTFunctionCall():
+                    block[place] = self._elements_loaded(node)
+                case _:
+                    pass
+
+            for inner in blocks_of(node):
+                self._load_in_block(inner)
+
+    def _elements_loaded(self, node:ASTNode) -> ASTNode:
+        """
+        Write out the elements in an expression.
+
+        Args:
+            node: the expression
+
+        Returns:
+            it, or for an element the load that it is
+        """
+        ret:ASTNode = node
+
+        match node:
+            case ASTSubscript() if (ARRAY_PLACE in node.annotations):
+                ret = ASTFunctionCall(
+                    ASTReference(LOAD_WORD),
+                    [self._address_of_element(node)],
+                    node.annotations[ARRAY_PLACE][1],
+                )
+            case ASTUnaryOperation():
+                node.operand = self._elements_loaded(node.operand)
+            case ASTBinaryOperation():
+                node.left = self._elements_loaded(node.left)
+                node.right = self._elements_loaded(node.right)
+            case ASTFunctionCall():
+                node.arguments = [
+                    self._elements_loaded(argument)
+                    for argument in node.arguments
+                ]
+            case _:
+                pass
+
+        return ret
+
+    def _address_of_element(self, node:ASTNode) -> ASTNode:
+        """
+        Write where an element is: its array's address, and for each index
+        known only at run time, the index as an address times the bytes of
+        a step.
+
+        Args:
+            node: the element
+
+        Returns:
+            the expression
+        """
+        start, _, terms = node.annotations[ARRAY_PLACE]
+        ret:ASTNode = ASTFunctionCall(
+            ASTReference(ADDRESS_OF),
+            [ASTReference(start.name)],
+        )
+
+        if (start.addend != 0):
+            ret = ASTBinaryOperation(
+                Operator.ADD,
+                ret,
+                ASTNumber(start.addend),
+            )
+
+        for index, stride in terms:
+            ret = ASTBinaryOperation(
+                Operator.ADD,
+                ret,
+                self._scaled(index, stride),
+            )
+
+        return ret
+
+    def _scaled(self, index:ASTNode, stride:int) -> ASTNode:
+        """
+        Write an index times a number of bytes, as the level has no
+        multiplication: a shift for each bit that is set, added.
+
+        Args:
+            index: the index
+            stride: the bytes
+
+        Returns:
+            the expression, in the address type
+
+        Raises:
+            ValueError: when more than one shift is needed and the index
+                        is not a plain expression, which would be worked
+                        out more than once
+        """
+        shifts:list[int] = [
+            bit for bit in range(stride.bit_length())
+            if ((stride >> bit) & 1)
+        ]
+
+        if (
+            (len(shifts) > 1) and
+            (not all(_is_repeatable(part) for part in expression_nodes(index)))
+        ):
+            raise ValueError(
+                f"An index with a step of {stride} bytes is worked out " +
+                "more than once: write it in a local first"
+            )
+
+        ret:ASTNode|None = None
+
+        for bit in shifts:
+            step:ASTNode = ASTFunctionCall(
+                ASTReference(self._pointer),
+                [self._elements_loaded(copy.deepcopy(index))],
+            )
+
+            if (bit != 0):
+                step = ASTBinaryOperation(
+                    Operator.SHIFT_LEFT,
+                    step,
+                    ASTNumber(bit),
+                )
+
+            if (ret is None):
+                ret = step
+            else:
+                ret = ASTBinaryOperation(Operator.ADD, ret, step)
 
         return ret
 
@@ -1244,6 +1431,45 @@ def _check_count(node:ASTFunctionCall, count:int) -> None:
         raise ValueError(
             f"{node.name} takes {count} and is given {len(node.arguments)}"
         )
+
+def _parts_of(node:ASTNode) -> list[ASTNode]:
+    """
+    List every part of what a statement says itself, its target too.
+
+    Args:
+        node: the statement
+
+    Returns:
+        the parts
+    """
+    ret:list[ASTNode] = []
+
+    if (isinstance(node, ASTAssignment)):
+        ret.extend(expression_nodes(node.target))
+
+    for expression in expressions_of(node):
+        ret.extend(expression_nodes(expression))
+
+    return ret
+
+def _is_repeatable(node:ASTNode) -> bool:
+    """
+    Say whether working a part of an expression out again changes nothing.
+
+    Args:
+        node: the part
+
+    Returns:
+        whether it does not
+    """
+    ret:bool = True
+
+    if (isinstance(node, ASTFunctionCall)):
+        ret = (node.name in INTEGER_TYPES)
+    elif (isinstance(node, ASTSubscript)):
+        ret = False
+
+    return ret
 
 def _joined(
     first:set[str]|None,

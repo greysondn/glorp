@@ -720,3 +720,49 @@ def test_empty_body_only_returns() -> None:
     It has nothing to keep, so it is the one byte.
     """
     assert built(lowered("def tried():\n    pass\n", "jsl")) == b"\x6b"
+
+def test_an_element_of_a_map_array_lowers_to_a_load_and_a_store() -> None:
+    """
+    Checks that an element the constants pass has placed is lowered as the
+    load or store at the array's address plus a scaled index that it means,
+    and lays out. (What the load and store do is the random programs'.)
+    """
+    for source, mark in (
+        ("def tried(i:U32) -> U32:\n    return U32(t[i])\n", "lda"),
+        ("def tried(i:U32, v:U8):\n    t[i] = v\n", "sta"),
+    ):
+        body:Any = parsed(source)
+
+        for statement in body.body:
+            target:Any = getattr(statement, "target", None)
+            node:Any = target
+
+            if (node is None):
+                node = statement.value.arguments[0]
+
+            node.annotations[glorp.lexparse.ast.ARRAY_PLACE] = (
+                glorp.lexparse.ast.ASTReference("main.buffer", 2),
+                "U8",
+                [(node.index, 4)],
+            )
+
+        isa:Any = make_isa()
+        checked:portable.Checked = portable.Checker(
+            body,
+            scope(),
+            isa.pointer_type,
+            portable.Declared(
+                args=None,
+                returns=None,
+                convention="jsr",
+                defaults={},
+                body=body,
+                where="tried",
+            ),
+        ).check()
+        known:dict[Address, Any] = {}
+        function:Any = isa.lower(checked, known, None)
+        text:str = printed(function)
+
+        assert (mark in text)
+        assert (len(built(function)) > 0)

@@ -1,0 +1,221 @@
+"""
+Tests of arrays in portable bodies, through projects and the trace.
+"""
+
+import pathlib
+
+import pytest
+
+from ... import context
+from .. import (
+    cli_test,
+    made_up,
+    mips_trace,
+    project_test,
+)
+
+glorp = context.glorp
+
+TABLE:str = (
+    "    -   {name: table, address: 0x100100, length: 8, type: 'U8[]'}\n" +
+    "    -   {name: grid, address: 0x100110, length: 12, type: 'U16[2][3]'}\n"
+)
+"""
+A byte array and a grid of words, in the made-up map.
+"""
+
+RETURN_TO:int = 0x80000100
+"""
+Where a trace's caller is.
+"""
+
+STACK:int = 0x801F0000
+"""
+Its stack pointer.
+"""
+
+
+def with_tables(folder:pathlib.Path) -> None:
+    """
+    Put the arrays in the map's variables.
+
+    Args:
+        folder: where the map is
+    """
+    path:pathlib.Path = folder / "game.yaml"
+    text:str = path.read_text(encoding="utf-8")
+
+    path.write_text(
+        text.replace("variables:\n", "variables:\n" + TABLE, 1),
+        encoding="utf-8",
+    )
+
+def built(
+    folder:pathlib.Path,
+    bodies:str,
+) -> bytes:
+    """
+    Apply a body over the first function.
+
+    Args:
+        folder: a folder
+        bodies: the bodies, of which `it` is applied
+
+    Returns:
+        the game's bytes after its header
+    """
+    folder.mkdir(exist_ok=True)
+
+    game:pathlib.Path = made_up.written(folder, bodies=bodies)
+
+    with_tables(folder)
+
+    project:pathlib.Path = made_up.patch_file(
+        folder,
+        "patch.yaml",
+        "    - {name: it, what: 'main::second', to: 'better::it'}\n",
+    )
+    out:pathlib.Path = folder / "out"
+
+    assert cli_test.run("apply", project, "--game", game, "--out", out) == 0
+
+    ret:bytes = cli_test.patched(out)
+
+    return ret
+
+def ran(game:bytes, registers:dict[int, int]) -> mips_trace.Trace:
+    """
+    Run the first function.
+
+    Args:
+        game: the game's bytes after its header
+        registers: what to set first
+
+    Returns:
+        the trace, once it has returned
+    """
+    trace:mips_trace.Trace = mips_trace.Trace(made_up.LOAD + 0x10, STACK)
+
+    trace.poke(made_up.LOAD, game)
+    trace.poke(0x80100100, bytes(range(10, 18)))
+    trace.poke(
+        0x80100110,
+        b"".join(number.to_bytes(2, "little") for number in range(100, 106)),
+    )
+
+    for register, value in registers.items():
+        trace.registers[register] = value
+
+    trace.registers[29] = STACK
+    trace.registers[31] = RETURN_TO
+
+    for _ in range(2000):
+        if (trace.pc == RETURN_TO):
+            break
+
+        trace.step()
+
+    assert trace.pc == RETURN_TO
+
+    return trace
+
+@pytest.mark.parametrize("index", range(8))
+def test_an_element_is_read_at_a_run_time_index(
+    tmp_path:pathlib.Path,
+    index:int,
+) -> None:
+    """
+    Checks that a byte array in the map is read at an index given when
+    running.
+    """
+    game:bytes = built(
+        tmp_path,
+        "def it(i:U32) -> U32:\n    return U32(table[i])\n",
+    )
+
+    assert ran(game, {4: index}).registers[2] == 10 + index
+
+def test_an_element_is_written_at_a_run_time_index(
+    tmp_path:pathlib.Path,
+) -> None:
+    """
+    Checks that an element is written at an index given when running and
+    the others are left alone.
+    """
+    game:bytes = built(
+        tmp_path,
+        "def it(i:U32, v:U8):\n    table[i] = v\n",
+    )
+    trace:mips_trace.Trace = ran(game, {4: 3, 5: 99})
+
+    assert trace.peek(0x80100100, 8) == bytes([10, 11, 12, 99, 14, 15, 16, 17])
+
+@pytest.mark.parametrize("row, column", [(0, 0), (1, 1), (1, 2), (0, 2)])
+def test_a_grid_is_read_with_each_index_at_its_own_step(
+    tmp_path:pathlib.Path,
+    row:int,
+    column:int,
+) -> None:
+    """
+    Checks that an array of arrays steps by a row for the first index and an
+    element for the second, with indexes known and not.
+    """
+    game:bytes = built(
+        tmp_path,
+        "def it(r:U32, c:U32) -> U32:\n    return U32(grid[r][c])\n",
+    )
+
+    assert ran(game, {4: row, 5: column}).registers[2] == (
+        100 + row * 3 + column
+    )
+
+def test_an_index_known_when_building_is_checked_then(
+    tmp_path:pathlib.Path,
+) -> None:
+    """
+    Checks that an index that is a number is loaded at its place, and one
+    past the end fails the build.
+    """
+    game:bytes = built(
+        tmp_path / "in",
+        "def it() -> U32:\n    return U32(table[5])\n",
+    )
+
+    assert ran(game, {}).registers[2] == 15
+
+    (tmp_path / "out").mkdir()
+    made_up.written(
+        tmp_path / "out",
+        bodies="def it() -> U32:\n    return U32(table[8])\n",
+    )
+    with_tables(tmp_path / "out")
+    made_up.patch_file(
+        tmp_path / "out",
+        "patch.yaml",
+        "    - {name: it, what: 'main::second', to: 'better::it'}\n",
+    )
+
+    with pytest.raises(IndexError, match="out of range"):
+        project_test.opened(tmp_path / "out", "patch.yaml")
+
+def test_an_index_worked_out_twice_has_to_be_plain(
+    tmp_path:pathlib.Path,
+) -> None:
+    """
+    Checks that an index whose step is not a power of two, which is worked
+    out once for each bit, may not hold another element.
+    """
+    tmp_path.mkdir(exist_ok=True)
+    made_up.written(
+        tmp_path,
+        bodies="def it(i:U32) -> U32:\n    return U32(grid[table[i]][0])\n",
+    )
+    with_tables(tmp_path)
+    made_up.patch_file(
+        tmp_path,
+        "patch.yaml",
+        "    - {name: it, what: 'main::second', to: 'better::it'}\n",
+    )
+
+    with pytest.raises(ValueError, match="write it in a local first"):
+        project_test.opened(tmp_path, "patch.yaml")

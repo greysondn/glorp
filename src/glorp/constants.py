@@ -25,6 +25,7 @@ from glorp.diagnostic import (
     Level,
 )
 from glorp.lexparse.ast import (
+    ARRAY_PLACE,
     CONSTANT_TYPE,
     AST,
     ASTAssignment,
@@ -283,6 +284,7 @@ class _Known:
         ] = {}
         self._shapes:dict[str, tuple[int|str, tuple[int, ...]]] = {}
         self._map_arrays:dict[str, tuple[int|str, tuple[int, ...]]] = {}
+        self._map_types:dict[str, str] = {}
         self._exact:dict[str, Fraction] = {}
         self._working_out:bool = False
         self._places:Mapping[str, Mapping[str, tuple[int, ...]]] = places
@@ -462,6 +464,7 @@ class _Known:
             kept,
             tuple(count or 0 for count in counts),
         )
+        self._map_types[symbol] = element
 
     def _instance_field(self, name:str) -> tuple[str, int]|None:
         """
@@ -894,6 +897,10 @@ class _Known:
                     ]
                 case ASTAssignment():
                     self._refuse_target(statement.target)
+
+                    if (self._is_element(statement.target)):
+                        statement.target = self._portable(statement.target)
+
                     statement.value = self._portable(statement.value)
                 case ASTReturn() if (statement.value is not None):
                     statement.value = self._portable(statement.value)
@@ -1030,6 +1037,8 @@ class _Known:
         match node:
             case ASTSubscript() if (node.name in self._tables):
                 ret = _as_number(self._subscripted(node))
+            case ASTSubscript() if (self._is_element(node)):
+                self._place_element(node)
             case ASTSubscript():
                 node.index = self._portable(node.index)
             case ASTMember():
@@ -1055,6 +1064,84 @@ class _Known:
                 pass
 
         return ret
+
+    def _is_element(self, node:ASTNode) -> bool:
+        """
+        Say whether a node is an element of one of the map's arrays, with
+        an index for every length and no field.
+
+        Args:
+            node: the node
+
+        Returns:
+            whether it is
+        """
+        ret:bool = False
+
+        if (isinstance(node, ASTSubscript)):
+            count:int = 0
+            base:ASTNode = node
+
+            while (isinstance(base, ASTSubscript)):
+                count += 1
+                base = base.base
+
+            ret = (
+                (isinstance(base, ASTReference)) and
+                (base.name in self._map_arrays) and
+                (len(self._map_arrays[base.name][1]) == count)
+            )
+
+        return ret
+
+    def _place_element(self, node:ASTSubscript) -> None:
+        """
+        Note where an element of one of the map's arrays is, for the portable
+        level to load or store it: the array's start, moved on by each index
+        known when building, and each index that is not with its size in
+        bytes. An index known when building is checked here.
+
+        Args:
+            node: the element, changed where it stands
+
+        Raises:
+            ArrayIndexError: when an index known now is past the end
+            ValueError: when the element is not one of an integer type
+        """
+        indexes:list[ASTNode] = []
+        base:ASTNode = node
+
+        while (isinstance(base, ASTSubscript)):
+            indexes.insert(0, base)
+            base = base.base
+
+        name:str = base.name
+        element, dims = self._map_arrays[name]
+        type_:str = self._map_types[name]
+        delta:int = 0
+        terms:list[tuple[ASTNode, int]] = []
+
+        if (isinstance(element, str)):
+            raise ValueError(
+                f"{name}: portable code cannot read a struct as an element, " +
+                "only a number"
+            )
+
+        for place, each in enumerate(indexes):
+            stride:int = element * math.prod(dims[place + 1:])
+            each.index = self._portable(each.index)
+
+            if (isinstance(each.index, ASTNumber)):
+                _check_index(name, each.index.value, dims[place])
+                delta += each.index.value * stride
+            else:
+                terms.append((each.index, stride))
+
+        node.annotations[ARRAY_PLACE] = (
+            ASTReference(name, delta),
+            type_,
+            terms,
+        )
 
     def _constant(self, node:ASTReference) -> ASTNumber|ASTText:
         """
