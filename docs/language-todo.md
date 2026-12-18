@@ -641,9 +641,14 @@ nothing that catches either misses it. An index that is not worked out when
 building, or a name that is no array known then, is refused with that said.
 Portable code refuses any subscript still left (an index known only at run
 time, or an array that is a local) with "not lowered by either compiler yet".
-Not built: those lowerings, `copy`, passing by reference, inference, and the
-map's `type:` for arrays (so a map variable cannot be subscripted until it
-can say it is an array).
+**A map variable may be an array (2026-12-18):** `type: U8[7]`, `U16[3][2]`
+or `U16[]` in the map (see data-formats.md). The element is an integer, `Bool`,
+`Char` or fixed point; the lengths must make the variable's `length`, the first
+may be left out and is worked out from it; and `game.table[3]` in source is the
+variable's address plus 3 elements, with the same index error. Tested from a real
+map file. Not built: an array of structs (`type: driver::Channel[4]`, which
+also needs a field read after an index, `game.channels[2].duty`), those
+lowerings, `copy`, passing by reference and inference.
 
 **Order of building.** 1: the type, the literal and the subscript in the
 language (lexer, tree, parser, printer), array fields in structs (layout,

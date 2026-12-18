@@ -104,3 +104,34 @@ def test_a_program_is_built_from_nothing(tmp_path:pathlib.Path) -> None:
     assert (analysis.project.warnings == [])
     assert (runs[0].offset == 0x200)
     assert (runs[0].data[:6] == bytes.fromhex("e4f4" + "d0fc" + "cd03"))
+
+def test_a_map_variable_that_is_an_array_is_subscripted(
+    tmp_path:pathlib.Path,
+) -> None:
+    """
+    Checks that a variable the map types as an array is subscripted in a
+    program, from a real map file, and that an index past its end fails the
+    build.
+    """
+    project:str = PROJECT.replace(
+        "variables:\n",
+        "variables:\n    -   {name: table, address: 0xF0, bank: ram, "
+        "length: 8, type: 'U8[]'}\n",
+    )
+    (tmp_path / "project.yaml").write_text(project, encoding="utf-8")
+    (tmp_path / "driver.glorp").write_text(
+        DRIVER.replace("port0", "table[2]"),
+        encoding="utf-8",
+    )
+    analysis:Any = glorp.analysis.Analysis(tmp_path / "project.yaml", [])
+    runs:list[Any] = analysis.build()["ram"]
+
+    assert (runs[0].data[:2] == bytes.fromhex("e4" + "f2"))
+
+    (tmp_path / "driver.glorp").write_text(
+        DRIVER.replace("port0", "table[8]"),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(IndexError, match="out of range"):
+        glorp.analysis.Analysis(tmp_path / "project.yaml", []).build()

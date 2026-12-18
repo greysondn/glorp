@@ -752,3 +752,68 @@ def test_a_constant_array_is_read_in_portable_code_by_a_number() -> None:
             "@constant()\nT:U8[3] = [5, 6, 7]\n"
             "def f() -> U8:\n    return T[3]\n"
         )})
+
+def test_a_map_variable_may_say_it_is_an_array() -> None:
+    """
+    Checks that a variable whose map type is an array's, as U8[7] or
+    U16[3][2], is subscripted as an array field is, with its first length
+    worked out from its own when left out.
+    """
+    sources:dict[str, str] = {"apu.driver": (
+        "import game\n"
+        "def f():\n"
+        "    asm.mov(absolute(game.t[0]), reg.a)\n"
+        "    asm.mov(absolute(game.t[6]), reg.a)\n"
+        "    asm.mov(absolute(game.g[2][1]), reg.a)\n"
+        "    asm.mov(absolute(game.g[1]), reg.a)\n"
+        "    asm.mov(absolute(game.h[3]), reg.a)\n"
+        "    asm.mov(absolute(game.t), reg.a)\n"
+    )}
+    trees:dict[str, Any] = folded_with(sources, {
+        "game.t": ("U8[7]", 7, "t"),
+        "game.g": ("U16[3][2]", 12, "g"),
+        "game.h": ("U16[]", 8, "h"),
+    })
+    found:list[Any] = operands(trees["apu.driver"])
+
+    assert [(item.name, item.addend) for item in found] == [
+        ("game.t", 0), ("game.t", 6), ("game.g", 10), ("game.g", 4),
+        ("game.h", 6), ("game.t", 0),
+    ]
+
+@pytest.mark.parametrize("written, length, message", [
+    ("U8[7]", 6, "is 7 bytes and the variable is 6"),
+    ("U16[]", 7, "no whole number of rows"),
+    ("U8[2][]", 4, "only the first length"),
+    ("U8[0]", 0, "at least one element"),
+    ("Nope[4]", 4, "no type of an array's element"),
+    ("Pad[4]", 4, "no type of an array's element"),
+    ("apu::chan::Voice[4]", 28, "array of structs"),
+])
+def test_a_map_array_that_cannot_be_is_refused(
+    written:str,
+    length:int,
+    message:str,
+) -> None:
+    """
+    Checks that a variable whose length is not its array's, whose element is
+    no type of one, or is a struct, is refused.
+    """
+    with pytest.raises(ValueError, match=message):
+        folded_with(
+            {"apu.chan": "PADDING = 2\n" + STRUCTS},
+            {"game.v": (written, length, "v")},
+        )
+
+def test_an_index_past_the_end_of_a_map_array_is_an_error() -> None:
+    """
+    Checks that the index error holds for a map variable as for any array.
+    """
+    with pytest.raises(IndexError, match="index 7 of game.t is out of range"):
+        folded_with(
+            {"apu.driver": (
+                "import game\n"
+                "def f():\n    asm.mov(absolute(game.t[7]), reg.a)\n"
+            )},
+            {"game.t": ("U8[7]", 7, "t")},
+        )

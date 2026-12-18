@@ -46,8 +46,10 @@ from glorp.lexparse.ast import (
     BOOL_TYPE,
     TEXT_FORMATS,
     array_parts,
+    field_bytes,
     fixed_parts,
     Operator,
+    PAD_TYPE,
     Part,
 )
 from glorp.portable import integers
@@ -277,6 +279,7 @@ class _Known:
             str, tuple[tuple[int, ...], tuple[int, ...], str]
         ] = {}
         self._shapes:dict[str, tuple[int, tuple[int, ...]]] = {}
+        self._map_arrays:dict[str, tuple[int, tuple[int, ...]]] = {}
         self._exact:dict[str, Fraction] = {}
         self._working_out:bool = False
         self._places:Mapping[str, Mapping[str, tuple[int, ...]]] = places
@@ -347,6 +350,15 @@ class _Known:
                         variable
         """
         for symbol, (written, length, where) in instances.items():
+            counted:tuple[str, tuple[int|None, ...]]|None = array_parts(
+                written,
+            )
+
+            if (counted is not None):
+                self._add_map_array(symbol, counted, length, where)
+
+                continue
+
             struct:str = written.replace(NAMESPACE_MARK, ".")
             size:ASTNumber|ASTText|None = self._values.get(
                 _full_name(struct, SIZE_NAME)
@@ -365,6 +377,78 @@ class _Known:
                 )
 
             self._instances[symbol] = struct
+
+    def _add_map_array(
+        self,
+        symbol:str,
+        counted:tuple[str, tuple[int|None, ...]],
+        length:int,
+        where:str,
+    ) -> None:
+        """
+        Note that one of the map's variables is an array, as `type: U8[7]`.
+
+        Args:
+            symbol: the variable's full name in source
+            counted: its element's type, and each length (a first one may
+                     be left out, and is worked out from the variable's
+                     length)
+            length: how many bytes the variable is
+            where: where it was written, for an error
+
+        Raises:
+            ValueError: when the element is not one a field may be, is a
+                        struct (arrays of structs are not built), or the
+                        lengths do not make the variable's length
+        """
+        element, dims = counted
+        size:int|None = field_bytes(element)
+
+        if ((size is None) or (element == PAD_TYPE)):
+            if (NAMESPACE_MARK in element):
+                raise ValueError(
+                    f"{where}: an array of structs, {element}, is not built " +
+                    "yet: an array's element is an integer, a Bool, a Char " +
+                    "or a fixed-point type"
+                )
+
+            raise ValueError(
+                f"{where}: {element!r} is no type of an array's element"
+            )
+
+        counts:list[int|None] = list(dims)
+
+        if (any(count is None for count in counts[1:])):
+            raise ValueError(
+                f"{where}: only the first length may be left out"
+            )
+
+        if (any((count is not None) and (count < 1) for count in counts)):
+            raise ValueError(f"{where}: an array has at least one element")
+
+        row:int = size * math.prod(count or 0 for count in counts[1:])
+
+        if (counts[0] is None):
+            if (length % row != 0):
+                raise ValueError(
+                    f"{where}: the variable is {length} bytes, which is no " +
+                    f"whole number of rows of {row}"
+                )
+
+            counts[0] = length // row
+
+        whole:int = row * (counts[0] or 0)
+
+        if (whole != length):
+            raise ValueError(
+                f"{where}: {element} with those lengths is {whole} bytes " +
+                f"and the variable is {length}"
+            )
+
+        self._map_arrays[symbol] = (
+            size,
+            tuple(count or 0 for count in counts),
+        )
 
     def _instance_field(self, name:str) -> tuple[str, int]|None:
         """
@@ -1075,7 +1159,10 @@ class _Known:
         ret:tuple[ASTNode, int, tuple[int, ...]]|None = None
         instance, _, field = name.rpartition(".")
 
-        if (instance in self._instances):
+        if (name in self._map_arrays):
+            size, dims = self._map_arrays[name]
+            ret = (ASTReference(name, 0), size, dims)
+        elif (instance in self._instances):
             key:str = _full_name(self._instances[instance], field)
 
             if (key in self._shapes):
