@@ -308,3 +308,136 @@ def test_a_local_array_is_refused_when_wrong(
 
     with pytest.raises((ValueError, LookupError), match=reason):
         project_test.opened(tmp_path, "patch.yaml")
+
+def built_with_helper(folder:pathlib.Path, bodies:str) -> bytes:
+    """
+    Apply `it` over the second function and `put` over the first, which
+    `it` calls.
+
+    Args:
+        folder: a folder
+        bodies: the bodies
+
+    Returns:
+        the game's bytes after its header
+    """
+    folder.mkdir(exist_ok=True)
+
+    game:pathlib.Path = made_up.written(folder, bodies=bodies)
+
+    with_tables(folder)
+
+    project:pathlib.Path = made_up.patch_file(
+        folder,
+        "patch.yaml",
+        "    - {name: put, what: 'main::first', to: 'better::put'}\n" +
+        "    - {name: it, what: 'main::second', to: 'better::it'}\n",
+    )
+    out:pathlib.Path = folder / "out"
+
+    assert cli_test.run("apply", project, "--game", game, "--out", out) == 0
+
+    ret:bytes = cli_test.patched(out)
+
+    return ret
+
+PUT:str = "def put(a:U8[4], v:U8):\n    a[1] = v\n\n"
+"""
+A function that writes into an array it is given.
+"""
+
+@pytest.mark.parametrize("source, expected", [
+    # A local array is the callee's to change: nothing was copied.
+    (
+        PUT +
+        "def it() -> U32:\n" +
+        "    a:U8[4] = 0\n" +
+        "    put(a, 9)\n" +
+        "    return U32(a[1])\n",
+        9,
+    ),
+    # A copy is the callee's to change, and the original is as it was.
+    (
+        PUT.replace("U8[4]", "U8[2]") +
+        "def it() -> U32:\n" +
+        "    a:U8[2] = 3\n" +
+        "    put(copy(a), 9)\n" +
+        "    return U32(a[1])\n",
+        3,
+    ),
+    # An array in the map is passed as it is.
+    (
+        PUT.replace("U8[4]", "U8[8]") +
+        "def it() -> U32:\n" +
+        "    put(table, 99)\n" +
+        "    return U32(table[1])\n",
+        99,
+    ),
+    # A parameter is passed on, and its length may be left out.
+    (
+        "def put(a:U8[4], v:U8):\n    a[2] = v\n\n" +
+        "def it() -> U32:\n" +
+        "    a:U8[4] = 1\n" +
+        "    put(a, 7)\n" +
+        "    return U32(a[2])\n",
+        7,
+    ),
+])
+def test_an_array_is_passed_by_reference_and_copy_makes_a_value(
+    tmp_path:pathlib.Path,
+    source:str,
+    expected:int,
+) -> None:
+    """
+    Checks that an array given to a function is the callee's to change, as
+    nothing is copied, and that `copy` gives it a fresh one instead.
+    """
+    game:bytes = built_with_helper(tmp_path, source)
+
+    assert ran(game, {}).registers[2] == expected
+
+@pytest.mark.parametrize("source, reason", [
+    ("def put(a:U8[4], v:U8):\n    a[1] = v\n" +
+     "def it() -> U32:\n    a:U16[4] = 0\n    put(a, 1)\n    return 1\n",
+     "is passed where U8"),
+    ("def put(a:U8[4], v:U8):\n    a[1] = v\n" +
+     "def it() -> U32:\n    a:U8[3] = 0\n    put(a, 1)\n    return 1\n",
+     "is passed where U8"),
+    ("def put(a:U8[4], v:U8):\n    a[1] = v\n" +
+     "def it() -> U32:\n    put(1, 1)\n    return 1\n",
+     "is taken"),
+    ("def put(a:U8, v:U8):\n    pass\n" +
+     "def it() -> U32:\n    a:U8[3] = 0\n    put(a, 1)\n    return 1\n",
+     "is not taken"),
+    ("def put(a:U8[], v:U8):\n    pass\n" +
+     "def it(b:U8[]) -> U32:\n    put(copy(b), 1)\n    return 1\n",
+     "no length known"),
+    ("def put(a:U8[2]) -> U8:\n    return a[0]\n" +
+     "def it() -> U32:\n    a:U8[2] = 0\n" +
+     "    while put(copy(a)) < 1:\n        a[0] = 1\n    return 1\n",
+     "not allowed in a condition"),
+    ("def put():\n    pass\n" +
+     "def it() -> U32:\n    a:U8[2] = 0\n    b:U8 = copy(a)\n    return 1\n",
+     "only passed as an argument"),
+])
+def test_passing_an_array_is_refused_when_it_does_not_fit(
+    tmp_path:pathlib.Path,
+    source:str,
+    reason:str,
+) -> None:
+    """
+    Checks that an array has to be passed as the callee takes it, in its
+    element and its lengths, and that copy is for passing.
+    """
+    tmp_path.mkdir(exist_ok=True)
+    made_up.written(tmp_path, bodies=source)
+    with_tables(tmp_path)
+    made_up.patch_file(
+        tmp_path,
+        "patch.yaml",
+        "    - {name: put, what: 'main::first', to: 'better::put'}\n" +
+        "    - {name: it, what: 'main::second', to: 'better::it'}\n",
+    )
+
+    with pytest.raises((ValueError, LookupError), match=reason):
+        project_test.opened(tmp_path, "patch.yaml")

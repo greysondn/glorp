@@ -813,3 +813,32 @@ def test_a_local_array_is_on_the_stack_and_works_on_the_trace(
     trace, _ = ran(code, [given, 0, 0], {}, 0, False, 1)
 
     assert (trace.a == expected)
+
+def test_an_array_that_is_passed_in_is_reached_through_its_address() -> None:
+    """
+    Checks that a body given an array reads and writes the caller's own
+    bytes, with the address in A and X as a 24 bit pointer, and a length
+    only the caller knows (`U8[]`) as well as one it states.
+    """
+    code:bytes = built(lowered(
+        "def tried(a:U8[4], i:U16) -> U16:\n" +
+        "    a[1] = 77\n" +
+        "    return U16(a[i]) + U16(a[3])\n",
+    ))
+    memory:dict[int, int] = {
+        0x7E1000 + place: 10 + place for place in range(4)
+    }
+    trace, _ = ran(code, [0x1000, 0x7E, 2], memory, 0, False, 1)
+
+    assert (trace.a == 12 + 13)
+    after:list[int] = [trace.peek(0x7E1000 + place, 1) for place in range(4)]
+
+    assert (after == [10, 77, 12, 13])
+
+    open_ended:bytes = built(lowered(
+        "def tried(a:U8[], i:U16) -> U16:\n" +
+        "    return U16(a[i])\n",
+    ))
+    trace, _ = ran(open_ended, [0x1000, 0x7E, 3], memory, 0, False, 1)
+
+    assert (trace.a == 13)

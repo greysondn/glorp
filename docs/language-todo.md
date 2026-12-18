@@ -707,6 +707,29 @@ by-reference. Only arrays of integers are local for now. Tested on both traces
 and number indexes). **Not built:** an array as a parameter or result, `copy`,
 by reference, a fill with no length, and inference.
 
+**Passing by reference and `copy`, for arrays (2026-12-18).** A parameter may
+be an array (`a:U8[4]`, or `a:U8[]` where only the caller knows the length),
+and an array given to a call is passed as its address: a local array, one in
+the map, or one the body was itself given, with nothing copied, so a callee that
+writes an element changes the caller's. Both compilers pass it as a pointer
+(the address type, two words on the 65816, in A and X, bank 0 for the stack),
+and an element of it is a load or store at that plus the scaled index, as for
+any other array. The element and lengths must be what the callee takes (a
+length the callee leaves out is any); an array given where none is taken, or
+none where one is, is refused saying so. **`copy(a)` is built**, a reserved
+word of the level (a module may not name anything `copy`): in a call's
+argument it makes a new local array before that statement (a store for each
+element, or a loop beyond 16), copies into it and passes its address, so the
+callee's writes do not reach the original. It needs the length known (not a
+`U8[]` it was given), and is refused in a condition (it would be made once)
+and anywhere but as an argument. Tested on the MIPS I trace (a callee that
+writes to a local, to a copy, to an array in the map) and the 65816 trace (a
+body given an array, with a stated and a left out length). **Not built:** an
+array as a result, a row of an array of arrays as an argument (fewer indexes),
+arrays other than of integers, and **scalar variables by reference**, which
+is a change of meaning for every function that writes to a parameter and
+wants its own step; `copy` of a scalar waits on it.
+
 **Order of building.** 1: the type, the literal and the subscript in the
 language (lexer, tree, parser, printer), array fields in structs (layout,
 offsets, `Name.field`), and a subscript with a constant index in a machine

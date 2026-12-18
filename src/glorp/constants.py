@@ -26,6 +26,7 @@ from glorp.diagnostic import (
 )
 from glorp.lexparse.ast import (
     ARRAY_PLACE,
+    ARRAY_WHOLE,
     ArrayIndexError,
     CONSTANT_TYPE,
     AST,
@@ -1039,6 +1040,13 @@ class _Known:
         match node:
             case ASTSubscript() if (node.name in self._tables):
                 ret = _as_number(self._subscripted(node))
+            case ASTReference() if (node.name in self._map_arrays):
+                self._used.add(node.name)
+                node.annotations[ARRAY_WHOLE] = (
+                    ASTReference(node.name, 0),
+                    self._map_types[node.name],
+                    self._map_arrays[node.name][1],
+                )
             case ASTSubscript() if (self._is_element(node)):
                 self._place_element(node)
             case ASTSubscript():

@@ -58,6 +58,25 @@ index known when building), the element's type, and the (index, bytes) of each
 index that is only known at run time.
 """
 
+ARRAY_WHOLE:str = "array_whole"
+"""
+The annotation that says a name is a whole array of the map, as an argument:
+a tuple of the array's start, the element's type and each length.
+"""
+
+ARRAY_SHAPE:str = "array_shape"
+"""
+The annotation that checking puts on the address it writes for a whole array
+that is passed: a tuple of the element's type and each length (the first may
+be None where it is not known).
+"""
+
+COPY_WORD:str = "copy"
+"""
+The reserved word of a call that makes a value of an array to pass: a fresh
+array with the same elements.
+"""
+
 ASM_ROOT:str = "asm"
 """
 The word instructions are written under.
