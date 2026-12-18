@@ -125,3 +125,21 @@ def test_a_class_that_cannot_be_is_refused(
     """
     with pytest.raises(ValueError, match=message):
         parse(source)
+
+def test_a_method_of_an_element_is_called_and_printed() -> None:
+    """
+    Checks that `voices[2].reset(1)` is read as a call of reset on the
+    element, in a statement and in an expression, and printed as written.
+    """
+    text:str = (
+        "def f(i:U32) -> U32:\n"
+        "    voices[2].reset(1)\n"
+        "    x:U32 = voices[i].main.get()\n"
+        "    return x\n"
+    )
+    tree:ast.AST = parse(text)
+    call:ast.ASTFunctionCall = tree.body[0].body[0]
+
+    assert call.name == "reset"
+    assert isinstance(call.annotations[ast.RECEIVER], ast.ASTSubscript)
+    assert printed(tree) == text

@@ -56,6 +56,7 @@ from .ast import (
     INLINE_WORD,
     PACK_INTO_WORD,
     RESERVED_WORD,
+    RECEIVER,
     STATIC_WORD,
     SIZE_WORD,
     SPELLING,
@@ -570,7 +571,12 @@ class Printer:
         for argument in node.arguments:
             texts.append(self._expression(argument))
 
-        ret:str = f"{node.name}({', '.join(texts)})"
+        name:str = node.name
+
+        if (RECEIVER in node.annotations):
+            name = f"{self._expression(node.annotations[RECEIVER])}.{name}"
+
+        ret:str = f"{name}({', '.join(texts)})"
 
         return ret
 

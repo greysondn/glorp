@@ -17,7 +17,7 @@ Each has no section of its own yet unless it says so. The author's ranking:
 
 | Item | Notes | Ranking |
 |---|---|---|
-| classes | section 4; their own keyword, methods with a written `self`, multiple inheritance in Python's order; not built | |
+| classes | section 4; their own keyword, methods with a written `self`, multiple inheritance in Python's order; built (2026-12-18) as inlining, see "Built" in section 4 | |
 | arrays | **Built 2026-12-18 (see "Arrays: the meaning" and the lowering notes under it)**: in a struct, in the map, as locals, passed by value and by `&`, rows, elements, struct fields. Left: array results, arrays that are not integers, a struct from another module as a field, pointers | |
 | `label` | **Built 2026-12-18**: a keyword; `label wait`, no quotes, an identifier in its function, hiding another name is a warning (see intermediate-language.md); also allowed among portable statements, 2026-12-18, at the top of a body only | lowest hanging fruit |
 | `goto` | **Built 2026-12-18**: an unconditional jump to a label, and nothing else; lowered to each processor's short or long jump, lifted by the decoder (see "goto and conditionals" below and intermediate-language.md); also allowed among portable statements, 2026-12-18 | |
@@ -245,7 +245,7 @@ belongs to each instance.
   and worked out like any constant, of numbers and other constants (not of
   field offsets, which wait on constants). A bare upper-case assignment in
   a struct is an error that says to use `@static`. Printed after the fields.
-- **Not built:** `@static` functions, which wait on classes.
+- `@static def` in a class is built: no `self`, called `Class.reset(x)` or on an instance, laid out where it is called.
 - **Open:** whether a static constant may name the struct's own field
   offsets; whether a plain struct may have static functions (probably
   not: a struct has no methods, 4).
@@ -409,6 +409,31 @@ where they differ.
   path (two copies), and a conflict is settled by the order, A before B.
   Consequence, accepted: code of the shared ancestor that runs once (through
   `Super`) works on one of the two copies, so the other is not touched by it.
+
+### Built (2026-12-18)
+
+Syntax (`class`, bases, `self`, `@static`), layout (a later base after the
+first, a clashing name written `Base.name`, a struct may not inherit a
+class) and C3 order with signature agreement are built. A method call is
+**laid out where it is called** (`src/glorp/classes.py`, before `@inline`):
+the actual type is the map variable's, so there is no run-time choice, and
+`Super.m(self, ...)` goes to the next class in that type's order. Receivers
+are a map instance (`game.c.m()`), an element of a map array of classes
+(`voices[i].m()`), `self.m()` and `Super`. Static functions are laid out
+the same way.
+
+Not built, and each says so when met:
+
+- clones per type and direct calls (a new function has no address to be
+  placed at); a class-typed parameter is refused ("the type ... is not
+  known here");
+- a method bound to an existing translated routine, and conventions;
+- in a method body: labels and gotos, a `return` that is not last, `self`
+  as a value, recursion, and a value method in an `if`/`while` condition
+  that needs statements first;
+- a parent from another module for a plain struct is built; a class
+  parent from another module is laid out but its methods are only found
+  when it is in the same build.
 
 ### Variables, maps and platforms (the author, 2026-12-18)
 

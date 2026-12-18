@@ -419,8 +419,8 @@ and to prove the toolchain on MIPS I and then the 65816:
   `continue`;
 - multiply and divide are calls to named functions, so their cost shows.
 
-The object-oriented face in design.md is outside this version: the lexer
-forbids `class`, so that wish needs a decision of its own.
+Classes (methods laid out where they are called) are described in
+`language-todo.md`, section 4.
 
 ```python
 def add_gems(amount:U8) -> U32:

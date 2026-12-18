@@ -151,6 +151,13 @@ The type of bytes that hold nothing yet, as Pad(1): a field of a struct that
 a child may put its own fields in.
 """
 
+RECEIVER:str = "receiver"
+"""
+The annotation that says a call is of a method of an element or a field of
+an array of classes, as `voices[2].reset()`: the element, as the node that
+names it. The call's own name is the method's.
+"""
+
 SELF_NAME:str = "self"
 """
 What a method's first parameter is called, as a rule.

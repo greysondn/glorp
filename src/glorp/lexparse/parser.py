@@ -44,6 +44,7 @@ from .ast import (
     PAD_TYPE,
     RESERVED_WORD,
     SIZE_WORD,
+    RECEIVER,
     STATIC_WORD,
     ASTUnaryOperation,
     ACCESS_WORDS,
@@ -334,7 +335,19 @@ class Parser:
             # A field of the element, then perhaps an index of that.
             while (self.current_token.type == TokenType.DOT):
                 self._advance()
-                ret = ASTMember(ret, self._take(TokenType.IDENTIFIER).value)
+                member:str = self._take(TokenType.IDENTIFIER).value
+
+                # A call of a method of the element.
+                if (
+                    (not worked_out) and
+                    (self.current_token.type == TokenType.LPAREN)
+                ):
+                    call:ASTFunctionCall = self._read_call([member])
+                    call.annotations[RECEIVER] = ret
+
+                    return call
+
+                ret = ASTMember(ret, member)
 
         return ret
 
@@ -1460,7 +1473,10 @@ class Parser:
 
         return ret
 
-    def _read_assignment(self, words:list[str]) -> ASTAssignment:
+    def _read_assignment(
+        self,
+        words:list[str],
+    ) -> ASTAssignment|ASTFunctionCall:
         """
         Read an assignment from after its target.
 
@@ -1468,7 +1484,8 @@ class Parser:
             words: the dotted words assigned to
 
         Returns:
-            the assignment
+            the assignment, or when it is a method of an element that is
+            called, the call
 
         Raises:
             ValueError: when it is misshapen
@@ -1482,6 +1499,9 @@ class Parser:
             type_ = self._take_type()
         elif (self.current_token.type == TokenType.LBRACKET):
             target = self._read_subscripts(target, False)
+
+            if (isinstance(target, ASTFunctionCall)):
+                return target
 
         self._expect(TokenType.ASSIGN)
 

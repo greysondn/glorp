@@ -18,6 +18,7 @@ from typing import (
 )
 
 from glorp import (
+    classes,
     condition,
     constants,
     diagnostic,
@@ -1154,6 +1155,7 @@ class Project:
             set(self._instances()),
             self._map_names(),
         ))
+        classes.expand(trees, self._instances())
         self.env_read, dropped = inline.expand(trees, self.settings)
         self._diagnostics.extend(dropped)
         isa:InstructionSet = self.platform.instruction_set
