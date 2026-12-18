@@ -272,6 +272,10 @@ functions:
   compares hl with each, jumps with the flags and a as they were, and runs
   a `stp` for any other, so a jump nobody found stops and is seen. `rst n`
   is a call to `gb_rst_NN` by name, as the memory routines are.
+  A source function bound to a native routine (`rules(natives)`, source
+  name to routine name) is called or jumped to by the routine's name; the
+  routine takes a in A and the other registers at `OFFSETS` in the direct
+  page, with Z and C native. A jump into the middle of one is an error.
   `Reader.leaves` tells liveness that a conditional return or a jump to a
   place that is no label of the function may leave it.
 - A translated NES program runs on the SNES with what

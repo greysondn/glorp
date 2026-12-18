@@ -43,7 +43,11 @@ took. `daa` and `push af` are refused outright, so that the flags that are
 not kept are never read without saying so.
 """
 
-from collections.abc import Sequence
+import functools
+from collections.abc import (
+    Mapping,
+    Sequence,
+)
 
 from glorp.address import Address
 from glorp.gbc import (
@@ -844,9 +848,47 @@ def _arithmetic(
     return ret
 
 
+def _native(
+    place:ASTNode|None,
+    natives:Mapping[str, str]|None,
+) -> ASTNode|None:
+    """
+    Choose the native routine a jump or call to a function is bound to.
+
+    Args:
+        place: the name the jump goes to
+        natives: each source function that has a native routine, by name,
+                 and the routine's name
+
+    Returns:
+        the routine's name where it is bound, else the place as it was
+
+    Raises:
+        ValueError: when the jump goes into the middle of a bound function,
+                    which the routine cannot be entered at
+    """
+    ret:ASTNode|None = place
+
+    if (
+        (natives is not None) and
+        (type(place) is ASTReference) and
+        (place.name in natives)
+    ):
+        if (place.addend != 0):
+            raise ValueError(
+                f"{place.name} is bound to a native routine, so it cannot " +
+                f"be jumped into {place.addend} bytes in"
+            )
+
+        ret = ASTReference(natives[place.name])
+
+    return ret
+
+
 def _jump(
     run:Sequence[ASTInstruction],
     borrow:bool=False,
+    natives:Mapping[str, str]|None=None,
 ) -> list[ASTNode]|None:
     """
     Translate a jump, call or return, conditional or not.
@@ -855,6 +897,7 @@ def _jump(
         run: the instructions, of which the first is it
         borrow: whether the carry is the other way up, as after a
                 subtraction or compare that the jump is the only reader of
+        natives: the source functions that have a native routine
 
     Returns:
         what it becomes, or None where no rule takes it
@@ -871,7 +914,7 @@ def _jump(
         if ((kind is not None) and (kind.startswith("if_"))):
             condition = kind[3:]
         elif (kind in ("relative", "absolute")):
-            place = _target_of(operand)
+            place = _native(_target_of(operand), natives)
 
     if (node.mnemonic in JUMPS):
         goes = JUMPS[node.mnemonic]
@@ -963,6 +1006,7 @@ def _reads_carry_only(first:Facts, second:ASTInstruction, then:Facts) -> bool:
 def fused_compare(
     run:Sequence[ASTInstruction],
     facts:Sequence[Facts],
+    natives:Mapping[str, str]|None=None,
 ) -> tuple[int, list[ASTNode]]|None:
     """
     A rule: a subtract or compare and the jump on its carry, where nothing
@@ -985,7 +1029,7 @@ def fused_compare(
         (_reads_carry_only(facts[0], run[1], facts[1]))
     ):
         first:list[ASTNode]|None = _arithmetic(run, facts[0].live_after, True)
-        second:list[ASTNode]|None = _jump(run[1:], borrow=True)
+        second:list[ASTNode]|None = _jump(run[1:], True, natives)
 
         if ((first is not None) and (second is not None)):
             ret = (2, first + second)
@@ -996,6 +1040,7 @@ def fused_compare(
 def each_instruction(
     run:Sequence[ASTInstruction],
     facts:Sequence[Facts],
+    natives:Mapping[str, str]|None=None,
 ) -> tuple[int, list[ASTNode]]|None:
     """
     A rule: one SM83 instruction becomes the 65816's, with the flags that
@@ -1017,7 +1062,7 @@ def each_instruction(
     made:list[ASTNode]|None = None
 
     if (node.isa == SOURCE):
-        made = _translated(run, live)
+        made = _translated(run, live, natives)
 
     ret:tuple[int, list[ASTNode]]|None = None
 
@@ -1030,6 +1075,7 @@ def each_instruction(
 def _translated(
     run:Sequence[ASTInstruction],
     live:frozenset[str],
+    natives:Mapping[str, str]|None=None,
 ) -> list[ASTNode]|None:
     """
     Translate the first of a run by its mnemonic.
@@ -1083,19 +1129,30 @@ def _translated(
     elif (mnemonic == "rst"):
         ret = _restart(run[0])
     elif (mnemonic in ("jr", "jp", "call", "ret", "reti")):
-        ret = _jump(run)
+        ret = _jump(run, False, natives)
 
     return ret
 
 
-def rules() -> list[Rule]:
+def rules(natives:Mapping[str, str]|None=None) -> list[Rule]:
     """
     Give the rules, in the order they are tried.
+
+    Args:
+        natives: the source functions that are not translated but have a
+                 routine of the target's, by name, and the routine's name.
+                 A jump or call to one goes to the routine, which is made
+                 as translated code is: a in A, the other registers in the
+                 direct page where OFFSETS says, Z and C native, bytes for
+                 registers on return
 
     Returns:
         the compare and its jump first, then each instruction alone
     """
-    ret:list[Rule] = [fused_compare, each_instruction]
+    ret:list[Rule] = [
+        functools.partial(fused_compare, natives=natives),
+        functools.partial(each_instruction, natives=natives),
+    ]
 
     return ret
 
