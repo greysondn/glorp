@@ -185,12 +185,23 @@ def model(held:dict[str, int]) -> dict[int, list[int]]:
     if (lcdc & 2):
         layers |= 0x10
 
+    if (lcdc & 0x20):
+        layers |= 0x02
+
+    maps:dict[bool, int] = {False: 0x10, True: 0x14}
+    lit:dict[bool, int] = {False: 0x80, True: 0x0F}
+    across:int = (-(held["wx"] + 41)) & 0x3FF
+    down:int = (-(held["wy"] + 40)) & 0x3FF
+
     ret:dict[int, list[int]] = {
         picture.BG1HOFS: [hofs & 0xFF, hofs >> 8],
         picture.BG1VOFS: [vofs & 0xFF, vofs >> 8],
-        picture.BG1SC: [0x14 if (lcdc & 8) else 0x10],
+        picture.BG1SC: [maps[bool(lcdc & 8)]],
         picture.TM: [layers],
-        picture.INIDISP: [0x0F if (lcdc & 0x80) else 0x80],
+        picture.BG2SC: [maps[bool(lcdc & 0x40)]],
+        picture.BG2HOFS: [across & 0xFF, across >> 8],
+        picture.BG2VOFS: [down & 0xFF, down >> 8],
+        picture.INIDISP: [lit[bool(lcdc & 0x80)]],
         picture.CGADD: [],
         picture.CGDATA: [],
         picture.OBSEL: [2],
@@ -222,6 +233,7 @@ def states() -> list[dict[str, int]]:
 
     for scroll in (0, 1, 47, 48, 49, 0x7F, 0x80, 0xFF):
         ret.append({**base, "scx": scroll, "scy": scroll})
+        ret.append({**base, "wx": scroll, "wy": scroll})
 
     for bit in range(8):
         ret.append({**base, "lcdc": 1 << bit})

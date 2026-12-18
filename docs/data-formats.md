@@ -305,6 +305,11 @@ functions:
   The border is hidden by `gb_setup_border` (`glorp.gbc.border`, step
   12h): window 1 inverted over BG1 and the sprites, 48 to 207 across, and
   channel 1's HDMA makes it empty above line 41 and below line 185.
+  The window layer (step 12i): BG2 holds the window's map, scrolled to put
+  its corner at WX less 7 and WY; `gb_build_window` makes window 2's edges
+  each frame (left WX plus 41 from line WY plus 41, right 255), and BG1 is
+  masked inside that window and BG2 outside it. A WX under 7 is not
+  special-cased.
   `Reader.leaves` tells liveness that a conditional return or a jump to a
   place that is no label of the function may leave it.
 - A translated NES program runs on the SNES with what

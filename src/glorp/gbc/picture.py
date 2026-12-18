@@ -15,6 +15,7 @@ written).
 | LCDC bit 0, the background | BG1 on the main screen |
 | LCDC bit 1, the sprites | the objects on the main screen |
 | LCDC bit 3, the background's map | BG1's map, at word 0x1000 or 0x1400 |
+| LCDC bit 5, 6; WX, WY | the window: BG2, its map, scrolled to its corner |
 | LCDC bit 4, tile numbering | `flush.TILE_MODE`; maps sent again |
 | SCX, SCY | BG1's scroll, less 48 and 40, which centres 160 by 144 |
 | BGP | the first four colours, a grey for each shade |
@@ -84,6 +85,16 @@ LCDC_TILES:int = 0x10
 LCDC's bit for tiles numbered from 0x8000.
 """
 
+LCDC_WINDOW:int = 0x20
+"""
+LCDC's bit for the window.
+"""
+
+LCDC_WINDOW_MAP:int = 0x40
+"""
+LCDC's bit for the window's second map.
+"""
+
 LEFT:int = 48
 """
 How many pixels the picture is from the SNES screen's left edge.
@@ -103,6 +114,21 @@ brightness.
 BG1SC:int = 0x002107
 """
 Where BG1's map is, in 1 K word steps from bit 2.
+"""
+
+BG2SC:int = 0x002108
+"""
+Where BG2's map is, which is the window's.
+"""
+
+BG2HOFS:int = 0x00210F
+"""
+BG2's horizontal scroll, written twice.
+"""
+
+BG2VOFS:int = 0x002110
+"""
+BG2's vertical scroll, written twice.
 """
 
 BG1HOFS:int = 0x00210D
@@ -300,6 +326,14 @@ def _screen() -> list[emit.Step]:
         ("asl", "a"),
         ("asl", "a"),
         ("ora", "abs", TEMPORARY),
+        ("sta", "abs", TEMPORARY),
+        ("lda", "abs", lcdc),
+        ("and", "imm", LCDC_WINDOW),
+        ("lsr", "a"),
+        ("lsr", "a"),
+        ("lsr", "a"),
+        ("lsr", "a"),
+        ("ora", "abs", TEMPORARY),
         ("sta", "long", TM),
         ("lda", "abs", lcdc),
         ("and", "imm", LCDC_ON),
@@ -310,6 +344,66 @@ def _screen() -> list[emit.Step]:
         ("lda", "imm", BLANKED),
         ("label", "show"),
         ("sta", "long", INIDISP),
+    ]
+
+    return ret
+
+
+def _window_scroll(register:int, source:str, away:int) -> list[emit.Step]:
+    """
+    Say how a scroll register of the window's layer is set: minus where
+    the window's corner is, in ten bits, as the layer's map starts there.
+
+    Args:
+        register: the SNES's, written twice
+        source: the Game Boy's register, WX or WY
+        away: the pixels from the corner's number to the screen: for WX
+              the picture's 48 less 7, for WY its 40
+
+    Returns:
+        the lines
+    """
+    part:int = TEMPORARY + 1
+    ret:list[emit.Step] = [
+        ("lda", "abs", where(source)),
+        ("clc",),
+        ("adc", "imm", away),
+        ("sta", "abs", TEMPORARY),
+        ("lda", "imm", 0),
+        ("rol", "a"),
+        ("sta", "abs", part),
+        ("lda", "imm", 0),
+        ("sec",),
+        ("sbc", "abs", TEMPORARY),
+        ("sta", "long", register),
+        ("lda", "imm", 0),
+        ("sbc", "abs", part),
+        ("and", "imm", 3),
+        ("sta", "long", register),
+    ]
+
+    return ret
+
+
+def _window_layer() -> list[emit.Step]:
+    """
+    Say how the window's map is chosen and the layer scrolled to put the
+    map's corner at the window's.
+
+    Returns:
+        the lines
+    """
+    ret:list[emit.Step] = [
+        ("lda", "abs", where("lcdc")),
+        ("and", "imm", LCDC_WINDOW_MAP),
+        ("lsr", "a"),
+        ("lsr", "a"),
+        ("lsr", "a"),
+        ("lsr", "a"),
+        ("ora", "imm", FIRST_MAP),
+        ("sta", "long", BG2SC),
+        *_window_scroll(BG2HOFS, "wx", LEFT - 7),
+        *_window_scroll(BG2VOFS, "wy", TOP),
     ]
 
     return ret
@@ -389,6 +483,7 @@ def apply_function() -> ASTFunctionDef:
         *_scroll(BG1HOFS, "scx", LEFT),
         *_scroll(BG1VOFS, "scy", TOP),
         *_screen(),
+        *_window_layer(),
         *_palette("bgp", 0),
         *_palette("obp0", OBJECT_COLOURS),
         *_palette("obp1", OBJECT_COLOURS + 16),

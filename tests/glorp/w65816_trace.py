@@ -127,6 +127,8 @@ What shifts A.
 
 MEMORY:dict[int, tuple[str, str]] = {
     0xAE: ("ldx", "absolute"),
+    0xEC: ("cpx", "absolute"),
+    0xE4: ("cpx", "direct"),
     0xAC: ("ldy", "absolute"),
     0x9C: ("stz", "absolute"),
     0x9E: ("stz", "absolute_x"),
@@ -608,7 +610,7 @@ class Trace:
 
         address &= 0xFFFFFF
 
-        if (name in ("ldx", "ldy", "stx", "sty")):
+        if (name in ("ldx", "ldy", "stx", "sty", "cpx")):
             size = self._width(X)
 
         mask:int = (1 << (size * 8)) - 1
@@ -620,6 +622,9 @@ class Trace:
             self.seen.append(("read", self.bus(address), size, held))
 
         match name:
+            case "cpx":
+                self.set_flag(C, (self.x >= held))
+                self._note((self.x - held) & mask, size)
             case "ldx":
                 self.x = held
                 self._note(held, size)
