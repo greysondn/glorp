@@ -1,0 +1,20 @@
+# snesai's credits state (glorp/states/credits.glorp). The layout is the
+# one the loader expects.
+include: [common.yaml]
+functions:
+    -   {name: slots, address: 0xC10000, bank: rom, length: 0x8,
+        action: {type: replace, body: credits::slots}}
+    -   {name: entry, address: 0xC10008, bank: rom, length: 0xE5,
+        action: {type: replace, body: credits::entry}}
+    -   {name: str_title, address: 0xC100ED, bank: rom, length: 0x8,
+        action: {type: replace, body: credits::str_title}}
+    -   {name: str_made, address: 0xC100F5, bank: rom, length: 0x1B,
+        action: {type: replace, body: credits::str_made}}
+    -   {name: str_archipelago, address: 0xC10110, bank: rom, length: 0x1C,
+        action: {type: replace, body: credits::str_archipelago}}
+    -   {name: str_written, address: 0xC1012C, bank: rom, length: 0x1C,
+        action: {type: replace, body: credits::str_written}}
+    -   {name: str_press, address: 0xC10148, bank: rom, length: 0xF,
+        action: {type: replace, body: credits::str_press}}
+bodies:
+    -   file: credits.glorp

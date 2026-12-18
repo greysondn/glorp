@@ -1,0 +1,32 @@
+# snesai's options state (glorp/states/options.glorp). The options list, from a table Python writes.
+# The layout is the one the loader expects.
+include: [common.yaml]
+variables:
+    -   {name: cursor, address: 0x000010, length: 2}
+    -   {name: pressed, address: 0x000012, length: 2}
+    -   {name: count, address: 0x000014, length: 2}
+    -   {name: current_entry, address: 0x000016, length: 2}
+    -   {name: row_y, address: 0x000018, length: 2}
+    -   {name: row_attr, address: 0x00001A, length: 2}
+    # Where Python writes the table (a count, a spare byte, then 128 bytes
+    # to an option).
+    -   {name: options_table, address: 0x7E2000, length: 0x1000}
+functions:
+    -   {name: slots, address: 0xC10000, bank: rom, length: 0x8,
+        action: {type: replace, body: options::slots}}
+    -   {name: entry, address: 0xC10008, bank: rom, length: 0xE4,
+        action: {type: replace, body: options::entry}}
+    -   {name: entry_offset, address: 0xC100EC, bank: rom, length: 0x9,
+        action: {type: replace, body: options::entry_offset}}
+    -   {name: draw_items, address: 0xC100F5, bank: rom, length: 0xE6,
+        action: {type: replace, body: options::draw_items}}
+    -   {name: str_options, address: 0xC101DB, bank: rom, length: 0x8,
+        action: {type: replace, body: options::str_options}}
+    -   {name: str_hint, address: 0xC101E3, bank: rom, length: 0x19,
+        action: {type: replace, body: options::str_hint}}
+    -   {name: str_marker, address: 0xC101FC, bank: rom, length: 0x2,
+        action: {type: replace, body: options::str_marker}}
+    -   {name: str_blank, address: 0xC101FE, bank: rom, length: 0x2,
+        action: {type: replace, body: options::str_blank}}
+bodies:
+    -   file: options.glorp

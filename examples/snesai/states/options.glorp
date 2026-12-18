@@ -1,0 +1,244 @@
+from api import ATTRIBUTE_ACCENT, ATTRIBUTE_DIM, ATTRIBUTE_NORMAL
+from api import ATTRIBUTE_SELECTED
+from api import BTN_A, BTN_B, BTN_DOWN, BTN_START, BTN_UP
+from api import REQ_MENU
+from lib import print_at
+
+FIRST_ENTRY = 2  # where the first entry starts in the table
+VALUE_OFFSET = 0  # where an entry's value is
+COUNT_OFFSET = 1  # where its number of choices is
+
+# glorp cannot yet take a part of a name and a constant sum, so these three
+# are written out, as FIRST_ENTRY + 64 (where the names of an entry's
+# choices start), + 2 (its first line of name) and + 32 (its second).
+# low(options_table + 66), low(options_table + 4), low(options_table + 34).
+
+TITLE_ROW = 2
+HINT_ROW = 26
+FIRST_ROW = 6  # tile row of the first option
+MARKER_COLUMN = 2
+VALUE_COLUMN = 4
+TEXT_COLUMN = 10  # a column of room after the choice's name (5 wide, from 4)
+
+def slots():
+    asm.jml(long(entry_nmi_tick))  # NMI slot
+    asm.jml(long(entry_rti))  # IRQ slot
+
+def entry():
+    asm.assume(db(0), dp(0))
+    asm.sei()
+    asm.rep(imm8(0x10))
+    asm.sep(imm8(0x20))
+    asm.jsl(long(entry_screen_init))
+
+    asm.rep(imm8(0x20))
+    asm.stz(absolute(cursor))
+    asm.lda(long(options_table))
+    asm.and_(imm16(0x00FF))
+    asm.sta(absolute(count))
+    asm.sep(imm8(0x20))
+
+    print_at(str_options, 12, TITLE_ROW, ATTRIBUTE_ACCENT)
+    print_at(str_hint, 2, HINT_ROW, ATTRIBUTE_DIM)
+    asm.jsr(absolute(draw_items))
+    asm.jsl(long(entry_screen_on))
+
+    label("loop")
+    asm.wai()
+    asm.rep(imm8(0x20))
+    asm.lda(absolute(mailbox_pad_new))
+    asm.beq(relative("loop"))
+    asm.sta(absolute(pressed))
+
+    asm.and_(imm16(BTN_UP))
+    asm.beq(relative("not_up"))
+    asm.lda(absolute(cursor))
+    asm.dec(reg.a)
+    asm.bpl(relative("store_up"))
+    asm.lda(absolute(count))
+    asm.dec(reg.a)
+    label("store_up")
+    asm.sta(absolute(cursor))
+    asm.jmp(absolute("moved"))
+
+    label("not_up")
+    asm.lda(absolute(pressed))
+    asm.and_(imm16(BTN_DOWN))
+    asm.beq(relative("not_down"))
+    asm.lda(absolute(cursor))
+    asm.inc(reg.a)
+    asm.cmp(absolute(count))
+    asm.bcc(relative("store_down"))
+    asm.lda(imm16(0x0000))
+    label("store_down")
+    asm.sta(absolute(cursor))
+    asm.jmp(absolute("moved"))
+
+    label("not_down")
+    asm.lda(absolute(pressed))
+    asm.and_(imm16(BTN_A))
+    asm.bne(relative("flip"))
+    asm.lda(absolute(pressed))
+    asm.and_(imm16(BTN_B | BTN_START))
+    asm.beq(relative("loop"))
+    asm.lda(imm16(REQ_MENU))
+    asm.sta(absolute(mailbox_request))
+    asm.jml(long(entry_return))
+
+    # Go to the selected option's next choice, or back to the first.
+    label("flip")
+    asm.lda(absolute(cursor))
+    asm.jsr(absolute(entry_offset))
+    asm.sep(imm8(0x20))
+    asm.lda(long_x(options_table + FIRST_ENTRY + VALUE_OFFSET))
+    asm.inc(reg.a)
+    asm.cmp(long_x(options_table + FIRST_ENTRY + COUNT_OFFSET))
+    asm.bcc(relative("flipped"))
+    asm.lda(imm8(0x00))
+    label("flipped")
+    asm.sta(long_x(options_table + FIRST_ENTRY + VALUE_OFFSET))
+
+    # The cursor moved or a value changed: redraw the rows.
+    label("moved")
+    asm.sep(imm8(0x20))
+    asm.jsr(absolute(draw_items))
+    asm.jmp(absolute("loop"))
+
+# X = the offset of an entry in the table (not counting the table's header),
+# for the index in A. Call with a 16 bit A.
+def entry_offset():
+    asm.asl(reg.a)
+    asm.asl(reg.a)
+    asm.asl(reg.a)
+    asm.asl(reg.a)
+    asm.asl(reg.a)
+    asm.asl(reg.a)
+    asm.asl(reg.a)
+    asm.tax()
+    asm.rts()
+
+# Draw every option, highlighting the one the cursor is on.
+def draw_items():
+    asm.assume(db(0), dp(0))
+    asm.rep(imm8(0x30))
+    asm.ldy(imm16(0x0000))
+    label("row")
+    asm.rep(imm8(0x20))
+    asm.tya()
+    asm.jsr(absolute(entry_offset))
+    asm.stx(absolute(current_entry))
+
+    # The tile row the option starts on: FIRST_ROW + 3 * index.
+    asm.tya()
+    asm.asl(reg.a)
+    asm.sta(absolute(row_y))
+    asm.tya()
+    asm.clc()
+    asm.adc(absolute(row_y))
+    asm.clc()
+    asm.adc(imm16(FIRST_ROW))
+    asm.sta(absolute(row_y))
+
+    # The color: brighter on the selected option.
+    asm.lda(imm16(ATTRIBUTE_NORMAL))
+    asm.cpy(absolute(cursor))
+    asm.bne(relative("color"))
+    asm.lda(imm16(ATTRIBUTE_SELECTED))
+    label("color")
+    asm.sta(absolute(row_attr))
+
+    # The marker goes left of the option, on the selected one only.
+    asm.lda(imm16(low(str_blank)))
+    asm.cpy(absolute(cursor))
+    asm.bne(relative("marker"))
+    asm.lda(imm16(low(str_marker)))
+    label("marker")
+    asm.sta(absolute(mailbox_print_pointer))
+    asm.sep(imm8(0x20))
+    asm.lda(imm8(bank(str_marker)))
+    asm.sta(absolute(mailbox_print_pointer + 2))
+    asm.lda(imm8(MARKER_COLUMN))
+    asm.sta(absolute(mailbox_print_x))
+    asm.lda(absolute(row_y))
+    asm.sta(absolute(mailbox_print_y))
+    asm.lda(imm8(ATTRIBUTE_SELECTED))
+    asm.sta(absolute(mailbox_print_attribute))
+    asm.jsl(long(entry_print))
+
+    # The value: the name of the choice picked, 8 bytes on from the start of
+    # the entry's names for each choice before it.
+    asm.ldx(absolute(current_entry))
+    asm.lda(long_x(options_table + FIRST_ENTRY + VALUE_OFFSET))
+    asm.rep(imm8(0x20))
+    asm.and_(imm16(0x00FF))
+    asm.asl(reg.a)
+    asm.asl(reg.a)
+    asm.asl(reg.a)
+    asm.clc()
+    asm.adc(absolute(current_entry))
+    asm.adc(imm16(low(options_table + 66)))
+    asm.sta(absolute(mailbox_print_pointer))
+    asm.sep(imm8(0x20))
+    asm.lda(imm8(bank(options_table)))
+    asm.sta(absolute(mailbox_print_pointer + 2))
+    asm.lda(imm8(VALUE_COLUMN))
+    asm.sta(absolute(mailbox_print_x))
+    asm.lda(absolute(row_y))
+    asm.sta(absolute(mailbox_print_y))
+    asm.lda(absolute(row_attr))
+    asm.sta(absolute(mailbox_print_attribute))
+    asm.jsl(long(entry_print))
+
+    # The first line of the name, in the table.
+    asm.rep(imm8(0x20))
+    asm.lda(absolute(current_entry))
+    asm.clc()
+    asm.adc(imm16(low(options_table + 4)))
+    asm.sta(absolute(mailbox_print_pointer))
+    asm.sep(imm8(0x20))
+    asm.lda(imm8(bank(options_table)))
+    asm.sta(absolute(mailbox_print_pointer + 2))
+    asm.lda(imm8(TEXT_COLUMN))
+    asm.sta(absolute(mailbox_print_x))
+    asm.lda(absolute(row_y))
+    asm.sta(absolute(mailbox_print_y))
+    asm.lda(absolute(row_attr))
+    asm.sta(absolute(mailbox_print_attribute))
+    asm.jsl(long(entry_print))
+
+    # The second line, one tile row down.
+    asm.rep(imm8(0x20))
+    asm.lda(absolute(current_entry))
+    asm.clc()
+    asm.adc(imm16(low(options_table + 34)))
+    asm.sta(absolute(mailbox_print_pointer))
+    asm.sep(imm8(0x20))
+    asm.lda(imm8(bank(options_table)))
+    asm.sta(absolute(mailbox_print_pointer + 2))
+    asm.lda(imm8(TEXT_COLUMN))
+    asm.sta(absolute(mailbox_print_x))
+    asm.lda(absolute(row_y))
+    asm.inc(reg.a)
+    asm.sta(absolute(mailbox_print_y))
+    asm.lda(absolute(row_attr))
+    asm.sta(absolute(mailbox_print_attribute))
+    asm.jsl(long(entry_print))
+
+    asm.iny()
+    asm.cpy(absolute(count))
+    asm.beq(relative("done"))
+    asm.jmp(absolute("row"))
+    label("done")
+    asm.rts()
+
+def str_options():
+    data("ascii", 8, "OPTIONS", 0)
+
+def str_hint():
+    data("ascii", 25, "A CHANGES    B GOES BACK", 0)
+
+def str_marker():
+    data("ascii", 2, ">", 0)
+
+def str_blank():
+    data("ascii", 2, " ", 0)

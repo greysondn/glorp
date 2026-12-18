@@ -1,0 +1,109 @@
+from api import ATTRIBUTE_ACCENT, ATTRIBUTE_DIM, ATTRIBUTE_NORMAL
+from api import BTN_A, BTN_DOWN, BTN_LEFT, BTN_RIGHT, BTN_START, BTN_UP
+from api import REQ_MENU
+from lib import print_at
+
+CHEAT_LENGTH = 13
+
+def slots():
+    asm.jml(long(entry_nmi_tick))  # NMI slot
+    asm.jml(long(entry_rti))  # IRQ slot
+
+def entry():
+    asm.assume(db(0), dp(0))
+    asm.sei()
+    asm.rep(imm8(0x10))
+    asm.sep(imm8(0x20))
+    asm.jsl(long(entry_screen_init))
+
+    asm.rep(imm8(0x20))
+    asm.stz(absolute(cheat_pos))
+    asm.stz(absolute(cheat_ok))
+    asm.sep(imm8(0x20))
+
+    print_at(str_name, 13, 8, ATTRIBUTE_ACCENT)
+    print_at(str_tagline, 3, 10, ATTRIBUTE_DIM)
+    print_at(str_start, 10, 16, ATTRIBUTE_NORMAL)
+    asm.jsl(long(entry_screen_on))
+
+    label("loop")
+    asm.wai()
+    asm.rep(imm8(0x20))
+    asm.lda(absolute(mailbox_pad_new))
+    asm.beq(relative("loop"))
+    asm.sta(absolute(pressed))
+    asm.cmp(imm16(BTN_START))
+    asm.beq(relative("start"))
+
+    # Any other button: is it the next one in the code?
+    asm.lda(absolute(cheat_pos))
+    asm.asl(reg.a)
+    asm.tax()
+    asm.lda(long_x(cheat_sequence))
+    asm.cmp(absolute(pressed))
+    asm.bne(relative("miss"))
+    asm.inc(absolute(cheat_pos))
+    asm.lda(absolute(cheat_pos))
+    asm.cmp(imm16(CHEAT_LENGTH))
+    asm.bne(relative("loop"))
+    asm.lda(imm16(0x0001))
+    asm.sta(absolute(cheat_ok))
+    asm.jmp(absolute("loop"))
+
+    # A wrong button starts over, but if it was the first button of the code
+    # it counts as the first one.
+    label("miss")
+    asm.stz(absolute(cheat_pos))
+    asm.lda(absolute(pressed))
+    asm.cmp(imm16(BTN_UP))
+    asm.bne(relative("loop"))
+    asm.lda(imm16(0x0001))
+    asm.sta(absolute(cheat_pos))
+    asm.jmp(absolute("loop"))
+
+    label("start")
+    asm.lda(absolute(cheat_ok))
+    asm.bne(relative("debug"))
+    asm.lda(imm16(REQ_MENU))
+    asm.sta(absolute(mailbox_request))
+    asm.jml(long(entry_return))
+
+    # The debug page. The real debug data is still to be decided.
+    label("debug")
+    asm.sep(imm8(0x20))
+    asm.jsl(long(entry_clear))
+    print_at(str_debug, 13, 8, ATTRIBUTE_ACCENT)
+    print_at(str_yep, 14, 11, ATTRIBUTE_NORMAL)
+    print_at(str_carry_on, 4, 16, ATTRIBUTE_DIM)
+    label("debug_wait")
+    asm.wai()
+    asm.rep(imm8(0x20))
+    asm.lda(absolute(mailbox_pad_new))
+    asm.and_(imm16(BTN_START))
+    asm.beq(relative("debug_wait"))
+    asm.lda(imm16(REQ_MENU))
+    asm.sta(absolute(mailbox_request))
+    asm.jml(long(entry_return))
+
+def cheat_sequence():
+    data("uint", 10, BTN_UP, BTN_DOWN, BTN_RIGHT, BTN_LEFT, BTN_RIGHT)
+    data("uint", 10, BTN_DOWN, BTN_DOWN, BTN_A, BTN_LEFT, BTN_LEFT)
+    data("uint", 6, BTN_UP, BTN_RIGHT, BTN_RIGHT)
+
+def str_name():
+    data("ascii", 7, "SNESAI", 0)
+
+def str_tagline():
+    data("ascii", 27, "A GAME MADE OF OTHER GAMES", 0)
+
+def str_start():
+    data("ascii", 12, "PRESS START", 0)
+
+def str_debug():
+    data("ascii", 6, "DEBUG", 0)
+
+def str_yep():
+    data("ascii", 5, "YEP.", 0)
+
+def str_carry_on():
+    data("ascii", 24, "PRESS START TO CARRY ON", 0)

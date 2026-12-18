@@ -11,10 +11,18 @@ references beside that test were made once with asar; glorp never calls it.
 | `nes_sound/` | `asm/nes/apu_driver.asm` and its generated tables | SPC700 |
 | `gb_sound/` | `asm/gb/apu_driver.asm` and its generated tables | SPC700 |
 | `bootstrap/` | `asm/bootstrap.asm`, `asm/api.inc`, palette and font | 65816 |
+| `states/` | the credits, title, menu and options states, and the mailbox (`api.glorp`) | 65816 |
 
-Translated from snesai `477e12d`. A change to snesai's source, or to the
-data `nes_sound.py`, `gb_sound.py` and `rom_build.py` write, means writing
-the change here too and making the reference again.
+Translated from snesai `477e12d`. Since then snesai has dropped asar and keeps
+its source in its own `glorp/` folder, which is now the one edited. Checked
+against snesai `433aecf` on 2026-12-18: the code of `bootstrap`, `gb_sound`
+and `nes_sound` is the same as here (only comments differ), the bootstrap's
+shipped blobs equal asar's references here, and the tables the generators
+write now are the ones here. `states/` is copied from snesai `433aecf`; its
+references are the blobs snesai ships, built by glorp there and checked
+against asar before it went. Not copied, on purpose: the `play` state, the
+`decks` state (it needs art made from a mockup that has not been checked for
+where it came from) and snesai's NES Excitebike port.
 
 ## How the asm was written
 

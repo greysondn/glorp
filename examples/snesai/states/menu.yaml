@@ -1,0 +1,35 @@
+# snesai's menu state (glorp/states/menu.glorp). The main menu.
+# The layout is the one the loader expects.
+include: [common.yaml]
+variables:
+    -   {name: cursor, address: 0x000010, length: 2}
+    -   {name: pressed, address: 0x000012, length: 2}
+functions:
+    -   {name: slots, address: 0xC10000, bank: rom, length: 0x8,
+        action: {type: replace, body: menu::slots}}
+    -   {name: entry, address: 0xC10008, bank: rom, length: 0x109,
+        action: {type: replace, body: menu::entry}}
+    -   {name: draw_items, address: 0xC10111, bank: rom, length: 0x61,
+        action: {type: replace, body: menu::draw_items}}
+    -   {name: item_pointers, address: 0xC10172, bank: rom, length: 0xA,
+        action: {type: replace, body: menu::item_pointers}}
+    -   {name: str_menu, address: 0xC1017C, bank: rom, length: 0xA,
+        action: {type: replace, body: menu::str_menu}}
+    -   {name: item_play, address: 0xC10186, bank: rom, length: 0x5,
+        action: {type: replace, body: menu::item_play}}
+    -   {name: item_decks, address: 0xC1018B, bank: rom, length: 0x6,
+        action: {type: replace, body: menu::item_decks}}
+    -   {name: item_options, address: 0xC10191, bank: rom, length: 0x8,
+        action: {type: replace, body: menu::item_options}}
+    -   {name: item_credits, address: 0xC10199, bank: rom, length: 0x8,
+        action: {type: replace, body: menu::item_credits}}
+    -   {name: item_title, address: 0xC101A1, bank: rom, length: 0x6,
+        action: {type: replace, body: menu::item_title}}
+    -   {name: str_marker, address: 0xC101A7, bank: rom, length: 0x2,
+        action: {type: replace, body: menu::str_marker}}
+    -   {name: str_blank, address: 0xC101A9, bank: rom, length: 0x2,
+        action: {type: replace, body: menu::str_blank}}
+    -   {name: str_clear, address: 0xC101AB, bank: rom, length: 0x1D,
+        action: {type: replace, body: menu::str_clear}}
+bodies:
+    -   file: menu.glorp

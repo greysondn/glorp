@@ -1,0 +1,28 @@
+# snesai's title state (glorp/states/title.glorp). A plain title screen, and one cheat code.
+# The layout is the one the loader expects.
+include: [common.yaml]
+variables:
+    -   {name: cheat_pos, address: 0x000010, length: 2}
+    -   {name: cheat_ok, address: 0x000012, length: 2}
+    -   {name: pressed, address: 0x000014, length: 2}
+functions:
+    -   {name: slots, address: 0xC10000, bank: rom, length: 0x8,
+        action: {type: replace, body: title::slots}}
+    -   {name: entry, address: 0xC10008, bank: rom, length: 0x171,
+        action: {type: replace, body: title::entry}}
+    -   {name: cheat_sequence, address: 0xC10179, bank: rom, length: 0x1A,
+        action: {type: replace, body: title::cheat_sequence}}
+    -   {name: str_name, address: 0xC10193, bank: rom, length: 0x7,
+        action: {type: replace, body: title::str_name}}
+    -   {name: str_tagline, address: 0xC1019A, bank: rom, length: 0x1B,
+        action: {type: replace, body: title::str_tagline}}
+    -   {name: str_start, address: 0xC101B5, bank: rom, length: 0xC,
+        action: {type: replace, body: title::str_start}}
+    -   {name: str_debug, address: 0xC101C1, bank: rom, length: 0x6,
+        action: {type: replace, body: title::str_debug}}
+    -   {name: str_yep, address: 0xC101C7, bank: rom, length: 0x5,
+        action: {type: replace, body: title::str_yep}}
+    -   {name: str_carry_on, address: 0xC101CC, bank: rom, length: 0x18,
+        action: {type: replace, body: title::str_carry_on}}
+bodies:
+    -   file: title.glorp

@@ -1,0 +1,17 @@
+# Print a string at a tile position, through the bootstrap's print. Call with
+# DB = 0, in any register width. (asar's print macro, in api.inc.)
+@inline
+def print_at(text, column, row, attribute):
+    asm.rep(imm8(0x20))
+    asm.lda(imm16(low(text)))
+    asm.sta(long(mirror(mailbox_print_pointer, 0x00)))
+    asm.sep(imm8(0x20))
+    asm.lda(imm8(bank(text)))
+    asm.sta(long(mirror(mailbox_print_pointer + 2, 0x00)))
+    asm.lda(imm8(column))
+    asm.sta(long(mirror(mailbox_print_x, 0x00)))
+    asm.lda(imm8(row))
+    asm.sta(long(mirror(mailbox_print_y, 0x00)))
+    asm.lda(imm8(attribute))
+    asm.sta(long(mirror(mailbox_print_attribute, 0x00)))
+    asm.jsl(long(entry_print))

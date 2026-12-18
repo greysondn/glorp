@@ -1,0 +1,46 @@
+from api import ATTRIBUTE_ACCENT, ATTRIBUTE_DIM, ATTRIBUTE_NORMAL
+from api import BTN_A, BTN_B, BTN_START, REQ_MENU
+from lib import print_at
+
+def slots():
+    asm.jml(long(entry_nmi_tick))  # NMI slot
+    asm.jml(long(entry_rti))  # IRQ slot
+
+def entry():
+    asm.assume(db(0), dp(0))
+    asm.sei()
+    asm.rep(imm8(0x10))
+    asm.sep(imm8(0x20))
+    asm.jsl(long(entry_screen_init))
+
+    print_at(str_title, 12, 5, ATTRIBUTE_ACCENT)
+    print_at(str_made, 3, 9, ATTRIBUTE_NORMAL)
+    print_at(str_archipelago, 2, 11, ATTRIBUTE_NORMAL)
+    print_at(str_written, 2, 13, ATTRIBUTE_NORMAL)
+    print_at(str_press, 9, 18, ATTRIBUTE_DIM)
+    asm.jsl(long(entry_screen_on))
+
+    label("loop")
+    asm.wai()
+    asm.rep(imm8(0x20))
+    asm.lda(absolute(mailbox_pad_new))
+    asm.and_(imm16(BTN_A | BTN_B | BTN_START))
+    asm.beq(relative("loop"))
+    asm.lda(imm16(REQ_MENU))
+    asm.sta(absolute(mailbox_request))
+    asm.jml(long(entry_return))
+
+def str_title():
+    data("ascii", 8, "CREDITS", 0)
+
+def str_made():
+    data("ascii", 27, "A GAME MADE OF OTHER GAMES", 0)
+
+def str_archipelago():
+    data("ascii", 28, "RANDOMIZED WITH ARCHIPELAGO", 0)
+
+def str_written():
+    data("ascii", 28, "WRITTEN IN 65816 AND PYTHON", 0)
+
+def str_press():
+    data("ascii", 15, "PRESS A BUTTON", 0)

@@ -1,0 +1,46 @@
+# What every state project shares: a HiROM image made from nothing (bank $C0
+# is the bootstrap's and is left empty; a state's bank is $C1), the
+# mailbox, and the bootstrap's entry points. The blob a state builds is
+# what the image holds from $C10000 on, as rom_build slices it.
+meta:
+    game: snesai state
+    platform: snes
+    versions:
+        built: {files: {}}
+    images:
+        -   name: rom
+            made: {size: 0x20000, fill: 0, layout: HiROM}
+variables:
+    -   {name: tile_buffer, address: 0x001000, length: 0x800}
+    -   {name: mailbox_signature, address: 0x001E00, length: 2}
+    -   {name: mailbox_version, address: 0x001E02, length: 1}
+    -   {name: mailbox_ready, address: 0x001E04, length: 1}
+    -   {name: mailbox_go, address: 0x001E05, length: 1}
+    -   {name: mailbox_fault, address: 0x001E06, length: 1}
+    -   {name: mailbox_jump, address: 0x001E08, length: 3}
+    -   {name: mailbox_request, address: 0x001E0C, length: 2}
+    -   {name: mailbox_nmi_target, address: 0x001E10, length: 3}
+    -   {name: mailbox_irq_target, address: 0x001E13, length: 3}
+    -   {name: mailbox_frame, address: 0x001E18, length: 2}
+    -   {name: mailbox_pad, address: 0x001E1A, length: 2}
+    -   {name: mailbox_pad_new, address: 0x001E1C, length: 2}
+    -   {name: mailbox_pad_old, address: 0x001E1E, length: 2}
+    -   {name: mailbox_delay, address: 0x001E20, length: 2}
+    -   {name: mailbox_poll, address: 0x001E22, length: 2}
+    -   {name: mailbox_dirty, address: 0x001E24, length: 1}
+    -   {name: mailbox_fault_pc, address: 0x001E26, length: 3}
+    -   {name: mailbox_print_pointer, address: 0x001E30, length: 3}
+    -   {name: mailbox_print_x, address: 0x001E33, length: 1}
+    -   {name: mailbox_print_y, address: 0x001E34, length: 1}
+    -   {name: mailbox_print_attribute, address: 0x001E35, length: 1}
+    -   {name: mailbox_scratch, address: 0x001E38, length: 2}
+    -   {name: mailbox_stop, address: 0x001E3C, length: 1}
+functions:
+    -   {name: entry_return, address: 0xC08000, bank: rom, length: 4}
+    -   {name: entry_screen_init, address: 0xC08004, bank: rom, length: 4}
+    -   {name: entry_screen_on, address: 0xC08008, bank: rom, length: 4}
+    -   {name: entry_print, address: 0xC0800C, bank: rom, length: 4}
+    -   {name: entry_wait_frame, address: 0xC08010, bank: rom, length: 4}
+    -   {name: entry_nmi_tick, address: 0xC08014, bank: rom, length: 4}
+    -   {name: entry_clear, address: 0xC08018, bank: rom, length: 4}
+    -   {name: entry_rti, address: 0xC0801C, bank: rom, length: 4}

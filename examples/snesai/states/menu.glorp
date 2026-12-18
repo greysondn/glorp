@@ -1,0 +1,198 @@
+from api import ATTRIBUTE_ACCENT, ATTRIBUTE_NORMAL, ATTRIBUTE_SELECTED
+from api import BTN_A, BTN_B, BTN_DOWN, BTN_START, BTN_UP
+from api import REQ_CREDITS, REQ_DECKS, REQ_OPTIONS, REQ_PLAY, REQ_TITLE
+from lib import print_at
+
+ITEM_COUNT = 5
+FIRST_ROW = 10  # tile row of the first item
+ITEM_COLUMN = 10  # tile column of every item
+MESSAGE_ROW = 20  # tile row of the "not built yet" message
+
+def slots():
+    asm.jml(long(entry_nmi_tick))  # NMI slot
+    asm.jml(long(entry_rti))  # IRQ slot
+
+def entry():
+    asm.assume(db(0), dp(0))
+    asm.sei()
+    asm.rep(imm8(0x10))
+    asm.sep(imm8(0x20))
+    asm.jsl(long(entry_screen_init))
+
+    asm.rep(imm8(0x20))
+    asm.stz(absolute(cursor))
+    asm.sep(imm8(0x20))
+
+    print_at(str_menu, 11, 6, ATTRIBUTE_ACCENT)
+    asm.jsr(absolute(draw_items))
+    asm.jsl(long(entry_screen_on))
+
+    label("loop")
+    asm.wai()
+    asm.rep(imm8(0x20))
+    asm.lda(absolute(mailbox_pad_new))
+    asm.beq(relative("loop"))
+    asm.sta(absolute(pressed))
+
+    asm.and_(imm16(BTN_UP))
+    asm.beq(relative("not_up"))
+    asm.lda(absolute(cursor))
+    asm.dec(reg.a)
+    asm.bpl(relative("store_up"))
+    asm.lda(imm16(ITEM_COUNT - 1))
+    label("store_up")
+    asm.sta(absolute(cursor))
+    asm.jmp(absolute("moved"))
+
+    label("not_up")
+    asm.lda(absolute(pressed))
+    asm.and_(imm16(BTN_DOWN))
+    asm.beq(relative("not_down"))
+    asm.lda(absolute(cursor))
+    asm.inc(reg.a)
+    asm.cmp(imm16(ITEM_COUNT))
+    asm.bcc(relative("store_down"))
+    asm.lda(imm16(0x0000))
+    label("store_down")
+    asm.sta(absolute(cursor))
+    asm.jmp(absolute("moved"))
+
+    label("not_down")
+    asm.lda(absolute(pressed))
+    asm.and_(imm16(BTN_A | BTN_START))
+    asm.bne(relative("choose"))
+    asm.lda(absolute(pressed))
+    asm.and_(imm16(BTN_B))
+    asm.beq(relative("loop"))
+    asm.lda(imm16(REQ_TITLE))
+    asm.sta(absolute(mailbox_request))
+    asm.jml(long(entry_return))
+
+    # The cursor moved: clear any message and redraw the rows.
+    label("moved")
+    asm.sep(imm8(0x20))
+    print_at(str_clear, 2, MESSAGE_ROW, ATTRIBUTE_NORMAL)
+    asm.jsr(absolute(draw_items))
+    asm.jmp(absolute("loop"))
+
+    label("choose")
+    asm.lda(absolute(cursor))
+    asm.cmp(imm16(0x0000))
+    asm.beq(relative("play"))
+    asm.cmp(imm16(0x0001))
+    asm.beq(relative("decks"))
+    asm.cmp(imm16(0x0002))
+    asm.beq(relative("options"))
+    asm.cmp(imm16(0x0003))
+    asm.beq(relative("credits"))
+    asm.lda(imm16(REQ_TITLE))
+    asm.sta(absolute(mailbox_request))
+    asm.jml(long(entry_return))
+
+    label("options")
+    asm.lda(imm16(REQ_OPTIONS))
+    asm.sta(absolute(mailbox_request))
+    asm.jml(long(entry_return))
+
+    label("credits")
+    asm.lda(imm16(REQ_CREDITS))
+    asm.sta(absolute(mailbox_request))
+    asm.jml(long(entry_return))
+
+    label("play")
+    asm.lda(imm16(REQ_PLAY))
+    asm.sta(absolute(mailbox_request))
+    asm.jml(long(entry_return))
+
+    label("decks")
+    asm.lda(imm16(REQ_DECKS))
+    asm.sta(absolute(mailbox_request))
+    asm.jml(long(entry_return))
+
+# Draw every row, highlighting the one the cursor is on.
+def draw_items():
+    asm.assume(db(0), dp(0))
+    asm.rep(imm8(0x30))
+    asm.ldy(imm16(0x0000))
+    label("row")
+    asm.rep(imm8(0x20))
+    asm.tya()
+    asm.asl(reg.a)
+    asm.tax()
+    asm.lda(long_x(item_pointers))
+    asm.sta(absolute(mailbox_print_pointer))
+    asm.sep(imm8(0x20))
+    asm.lda(imm8(bank(item_pointers)))
+    asm.sta(absolute(mailbox_print_pointer + 2))
+    asm.lda(imm8(ITEM_COLUMN))
+    asm.sta(absolute(mailbox_print_x))
+    asm.tya()
+    asm.asl(reg.a)
+    asm.clc()
+    asm.adc(imm8(FIRST_ROW))
+    asm.sta(absolute(mailbox_print_y))
+    asm.lda(imm8(ATTRIBUTE_NORMAL))
+    asm.cpy(absolute(cursor))
+    asm.bne(relative("set"))
+    asm.lda(imm8(ATTRIBUTE_SELECTED))
+    label("set")
+    asm.sta(absolute(mailbox_print_attribute))
+    asm.jsl(long(entry_print))
+
+    # The marker goes two columns left of the row, on the selected row only.
+    # Background tiles cannot show a fill color (color 0 is transparent), so
+    # the selection is a marker and a brighter color.
+    asm.rep(imm8(0x20))
+    asm.lda(imm16(low(str_blank)))
+    asm.cpy(absolute(cursor))
+    asm.bne(relative("marker"))
+    asm.lda(imm16(low(str_marker)))
+    label("marker")
+    asm.sta(absolute(mailbox_print_pointer))
+    asm.sep(imm8(0x20))
+    asm.lda(imm8(bank(str_marker)))
+    asm.sta(absolute(mailbox_print_pointer + 2))
+    asm.lda(imm8(ITEM_COLUMN - 2))
+    asm.sta(absolute(mailbox_print_x))
+    asm.lda(imm8(ATTRIBUTE_SELECTED))
+    asm.sta(absolute(mailbox_print_attribute))
+    asm.jsl(long(entry_print))
+
+    asm.iny()
+    asm.cpy(imm16(ITEM_COUNT))
+    asm.bne(relative("row"))
+    asm.rts()
+
+def item_pointers():
+    data(
+        "uint", 10,
+        low(item_play), low(item_decks), low(item_options),
+        low(item_credits), low(item_title),
+    )
+
+def str_menu():
+    data("ascii", 10, "MAIN MENU", 0)
+
+def item_play():
+    data("ascii", 5, "PLAY", 0)
+
+def item_decks():
+    data("ascii", 6, "DECKS", 0)
+
+def item_options():
+    data("ascii", 8, "OPTIONS", 0)
+
+def item_credits():
+    data("ascii", 8, "CREDITS", 0)
+
+def item_title():
+    data("ascii", 6, "TITLE", 0)
+
+def str_marker():
+    data("ascii", 2, ">", 0)
+
+def str_blank():
+    data("ascii", 2, " ", 0)
+
+def str_clear():
+    data("ascii", 29, "                            ", 0)

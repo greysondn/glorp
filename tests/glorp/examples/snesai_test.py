@@ -144,3 +144,27 @@ def test_the_command_writes_the_bootstrap(tmp_path:pathlib.Path) -> None:
     glorp.cli.main(["apply", str(project), "--output", str(folder)])
 
     assert ((folder / "rom.sfc").read_bytes() == written)
+
+STATE_START:int = 0x10000
+"""
+Where a state's blob starts in the image its project makes: $C10000.
+"""
+
+@pytest.mark.parametrize("state", ["credits", "title", "menu", "options"])
+def test_a_state_is_what_snesai_ships(state:str) -> None:
+    """
+    Checks that a state of snesai's, written in glorp, builds to the blob
+    snesai ships. These references were built by glorp in snesai (they were
+    checked against asar's build there, before asar went), not by asar here.
+
+    Args:
+        state: the state's name
+    """
+    expected:bytes = (REFERENCES / f"state_{state}.bin").read_bytes()
+    built:bytes = made_image(
+        EXAMPLES / "states" / f"{state}.yaml",
+        "rom",
+        STATE_START + len(expected),
+    )[STATE_START:]
+
+    assert (built == expected)
