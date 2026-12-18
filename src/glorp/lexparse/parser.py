@@ -151,7 +151,9 @@ class Parser:
 
         # Start eating tokens.
         while (self.position < len(self.source)):
-            if (self.current_token.type == TokenType.DEF):
+            if (self.current_token.type == TokenType.DOC):
+                self._handle_module_doc()
+            elif (self.current_token.type == TokenType.DEF):
                 # This leaves the position just after the definition.
                 self._handle_def()
             elif (self.current_token.type == TokenType.AT):
@@ -281,6 +283,34 @@ class Parser:
         self._expect(type_)
 
         return ret
+
+    def _handle_module_doc(self) -> None:
+        """
+        Read the module's doc comment, which has to be the first thing in
+        the file, and be there only once.
+
+        Raises:
+            ValueError: when something came before it, or its text could
+                        not be kept
+        """
+        token:Token = self._take(TokenType.DOC)
+        first:bool = (
+            (self.ast.doc is None) and
+            (len(self.ast.imports) == 0) and
+            (len(self.ast.constants) == 0) and
+            (len(self.ast.body) == 0)
+        )
+
+        if (not first):
+            raise ValueError(
+                "A doc comment on a module has to be the first thing in " +
+                f"it (line {token.line})"
+            )
+
+        try:
+            self.ast.set_doc(token.value[3:-3])
+        except ValueError as error:
+            raise ValueError(f"{error} (line {token.line})") from error
 
     def _handle_import(self) -> None:
         """
@@ -523,7 +553,7 @@ class Parser:
         definition.annotations[LINE] = name_token.line
 
         # Read the body, and only then is it known to have nested well.
-        for line, statement in self._read_block(definition):
+        for line, statement in self._read_block(definition, True):
             try:
                 definition.add_node(statement)
             except (TypeError, ValueError) as error:
@@ -567,12 +597,16 @@ class Parser:
     def _read_block(
         self,
         definition:ASTFunctionDef,
+        takes_doc:bool=False,
     ) -> list[tuple[int, ASTNode]]:
         """
         Read an indented block from the colon before it.
 
         Args:
             definition: the function it is in
+            takes_doc: whether the block may start with a doc comment,
+                       which is then the function's, as the body of a
+                       function may and no other block may
 
         Returns:
             each statement and the line it is on. A "pass" is none.
@@ -589,6 +623,18 @@ class Parser:
 
         # An indent comes here, and its dedent will have the same value.
         indent:str = self._take(TokenType.INDENT).value
+
+        if ((takes_doc) and (self.current_token.type == TokenType.DOC)):
+            token:Token = self._take(TokenType.DOC)
+
+            try:
+                definition.set_doc(token.value[3:-3])
+            except ValueError as error:
+                raise ValueError(
+                    f"{error} (in the doc comment at line {token.line})"
+                ) from error
+
+            self._expect(TokenType.NEWLINE)
 
         while (self.current_token.type not in BLOCK_ENDS):
             line:int = self.current_token.line
@@ -634,6 +680,11 @@ class Parser:
             case TokenType.ELIF | TokenType.ELSE:
                 raise ValueError(
                     f"There is no if for {self._describe_current()}"
+                )
+            case TokenType.DOC:
+                raise ValueError(
+                    "A doc comment has to be the first thing in a " +
+                    f"function (line {line})"
                 )
             case _:
                 raise NotImplementedError(

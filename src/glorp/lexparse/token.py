@@ -102,6 +102,7 @@ class TokenType(Enum):
     DECIMAL = "decimal"
     PLUS = "+"
     STRING = "string"
+    DOC = "doc"
     ASSIGN = "="
     ARROW = "->"
     AT = "@"

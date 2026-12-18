@@ -11,6 +11,31 @@ because a class is a struct.
 
 ## 1. Doc comments
 
+**Built for `.glorp` files (2026-12-18), on a module and on a function.**
+Structs and classes take them when they exist. YAML (map entries) and the
+generator are deferred by the author. What is built:
+
+- The lexer reads `"""..."""` as one `DOC` token, over lines, raw: no
+  escapes, so a backslash is an error, and it closes at the first three
+  quotes. A single quoted string is still one line.
+- The parser takes it as the module's doc if it is the first thing in the
+  file (once, before imports), or as a function's if it is the first thing
+  in the body, and refuses it anywhere else, in an `if` or `while` too.
+  A function of only a doc comment has an empty body.
+- The tree keeps it in `doc` on `AST` and `ASTFunctionDef` (`set_doc`),
+  cleaned: dedented as Python's `inspect.cleandoc` does, blank lines at
+  the ends dropped, no space at a line's end, nothing left is an error,
+  and it may not hold three quotes together, a backslash or a character the
+  lexer refuses. **It is not part of `meaning()`**: a change to a doc
+  comment changes no code.
+- The printer writes one layout, whatever the source had: the quotes each
+  on a line of their own, the text between, indented as the body is, blank
+  lines empty. A module's is followed by a blank line.
+- Not done: copies of a function made by lowering, translation or inlining
+  do not carry its doc over.
+
+The wanted text:
+
 **Wanted.** Triple quoted doc comments, as in Python, with one right way.
 
 - A doc comment is a `"""..."""` string that is the first statement of a

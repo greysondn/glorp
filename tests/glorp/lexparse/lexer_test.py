@@ -351,16 +351,15 @@ def test_a_string_keeps_its_source_text() -> None:
 
 def test_strings_glorp_does_not_have_are_refused() -> None:
     """
-    Checks that open strings, escapes, prefixes and triple quotes are
-    errors, where they could have been misread as simpler tokens.
+    Checks that open strings, escapes and prefixes are errors, where they
+    could have been misread as simpler tokens.
     """
-    # Open, open across a line, an escape, a prefix, a triple quote.
+    # Open, open across a line, an escape, a prefix.
     cases:list[str] = [
         "\"open",
         "\"open\nnext\"",
         "\"a\\n\"",
         "f\"text\"",
-        "\"\"\"doc\"\"\"",
     ]
 
     for source in cases:

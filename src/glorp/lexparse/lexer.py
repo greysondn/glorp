@@ -18,6 +18,7 @@ AVOID_TYPES:list[TokenType] = [
     TokenType.NUMBER,
     TokenType.DECIMAL,
     TokenType.STRING,
+    TokenType.DOC,
 ]
 """
 Token types a word must never become on its own. A word spelled like one of
@@ -72,9 +73,9 @@ NAME_FORM:str = "NFKC"
 The Unicode normal form Python reads names in.
 """
 
-EMPTY_STRING:str = "\"\""
+DOC_QUOTES:str = "\"\"\""
 """
-The source text of a string with nothing in it.
+What opens and closes a doc comment.
 """
 
 REFUSED_SYMBOLS:list[str] = [
@@ -296,7 +297,10 @@ class Lexer:
             case ".":
                 self._handle_dot()
             case "\"":
-                self._handle_string()
+                if (self.source.startswith(DOC_QUOTES, self.position)):
+                    self._handle_doc()
+                else:
+                    self._handle_string()
             case _:
                 if ((symbol.isascii()) and (symbol.isdigit())):
                     self._handle_number()
@@ -531,8 +535,7 @@ class Lexer:
         Read a string that starts at the current character.
 
         Raises:
-            SyntaxError: when it is not closed on its line, has a backslash,
-                         or opens with three quotes
+            SyntaxError: when it is not closed on its line or has a backslash
         """
         # Stash where it starts, then step inside.
         start_position:int = self.position
@@ -556,15 +559,56 @@ class Lexer:
         self._advance()
         text:str = self.source[start_position:self.position]
 
-        # Python would read an empty string and a third quote as one.
-        if ((text == EMPTY_STRING) and (self._is_at("\""))):
-            raise SyntaxError(
-                "Triple quotes are not supported! See: " +
-                f"line {self.line}, column {start_column}"
-            )
-
         # The quotes are source text too, so they stay.
         self._emit(TokenType.STRING, text, start_column)
+
+    def _handle_doc(self) -> None:
+        """
+        Read a doc comment, which starts with three quotes at the current
+        character and ends at the next three. It may span lines, as the
+        text in it is raw: nothing is an escape, so a backslash is refused,
+        as it is in a string.
+
+        Raises:
+            SyntaxError: when it is never closed or has a backslash
+        """
+        start_position:int = self.position
+        start_line:int = self.line
+        start_column:int = self.column
+
+        for _ in DOC_QUOTES:
+            self._advance()
+
+        while (
+            (self.position < len(self.source)) and
+            (not self.source.startswith(DOC_QUOTES, self.position))
+        ):
+            if (self.current_symbol == "\\"):
+                raise SyntaxError(
+                    "Expected no escapes in a doc comment, at " +
+                    f"line {self.line}, column {self.column}"
+                )
+
+            self._advance()
+
+        if (self.position >= len(self.source)):
+            raise SyntaxError(
+                "A doc comment opened at " +
+                f"line {start_line}, column {start_column} is never closed"
+            )
+
+        for _ in DOC_QUOTES:
+            self._advance()
+
+        # It is one token, at the line it starts on, and what follows it on
+        # its last line is on a line that now holds something.
+        self.stream.append(Token(
+            TokenType.DOC,
+            value=self.source[start_position:self.position],
+            line=start_line,
+            column=start_column,
+        ))
+        self.line_has_token = True
 
     def _handle_newline(self) -> None:
         """

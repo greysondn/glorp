@@ -89,6 +89,10 @@ class Printer:
         """
         sections:list[str] = []
         functions:list[str] = []
+
+        if (tree.doc is not None):
+            sections.append("\n".join(self._doc(tree.doc, "")) + "\n")
+
         imports:str = ""
         constants:str = ""
 
@@ -206,9 +210,39 @@ class Printer:
             )
 
         lines.append(f"def {function.name}{self._signature(function)}:")
-        lines.extend(self._block(function.body, INDENT))
+
+        if (function.doc is not None):
+            lines.extend(self._doc(function.doc, INDENT))
+
+        # A doc comment is a body of its own, with nothing to pass.
+        if ((function.doc is None) or (len(function.body) > 0)):
+            lines.extend(self._block(function.body, INDENT))
 
         ret:str = "\n".join(lines) + "\n"
+
+        return ret
+
+    def _doc(self, text:str, indent:str) -> list[str]:
+        """
+        Print a doc comment: the quotes each on a line of their own and the
+        text between them, a line at a time, with no space on a blank line.
+
+        Args:
+            text: the cleaned text
+            indent: what goes before each line
+
+        Returns:
+            the lines
+        """
+        ret:list[str] = [f"{indent}{lexer.DOC_QUOTES}"]
+
+        for line in text.split("\n"):
+            if (line == ""):
+                ret.append("")
+            else:
+                ret.append(f"{indent}{line}")
+
+        ret.append(f"{indent}{lexer.DOC_QUOTES}")
 
         return ret
 

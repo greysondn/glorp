@@ -10,6 +10,7 @@ is the fields each class lists in MEANING. Everything noted goes in
 `annotations`, and throwing all of it away changes no meaning.
 """
 
+import inspect
 import re
 from enum import Enum
 from fractions import Fraction
@@ -1163,6 +1164,23 @@ class ASTFunctionDef(ASTNodeWithBody):
         self.result:str|None = result
         self.inline:bool = inline
         self.env_if:ASTNode|None = env_if
+        self.doc:str|None = None
+
+    def set_doc(self, text:str|None) -> None:
+        """
+        Say what the function is, in a doc comment. It is not part of what
+        the function means, as a change to it changes no code.
+
+        Args:
+            text: the doc comment's text, or None for none
+
+        Raises:
+            ValueError: when it would not read back, as `cleaned_doc` says
+        """
+        self.doc = None
+
+        if (text is not None):
+            self.doc = cleaned_doc(text)
 
     def add_node(self, node:ASTNode) -> None:
         """
@@ -1365,6 +1383,23 @@ class AST(ASTNodeWithBody):
 
         self.imports:list[ASTImport] = []
         self.constants:list[ASTConstant] = []
+        self.doc:str|None = None
+
+    def set_doc(self, text:str|None) -> None:
+        """
+        Say what the module is, in a doc comment. It is not part of what the
+        module means.
+
+        Args:
+            text: the doc comment's text, or None for none
+
+        Raises:
+            ValueError: when it would not read back, as `cleaned_doc` says
+        """
+        self.doc = None
+
+        if (text is not None):
+            self.doc = cleaned_doc(text)
 
     def add_node(self, node:ASTNode) -> None:
         """
@@ -1792,6 +1827,45 @@ def _check_name(name:str, what:str) -> None:
     # all.
     if (not lexer.is_name(name)):
         raise ValueError(f"{name!r} cannot be {what}")
+
+def cleaned_doc(text:str) -> str:
+    """
+    Put a doc comment's text in the one form it is kept in: the first
+    line's leading space and the common indentation of the others taken
+    off, blank lines at the start and the end dropped, and no space left at
+    the end of a line. The form of a doc comment on the page is then only
+    layout, and the printer chooses it.
+
+    Args:
+        text: the text, as written between the quotes
+
+    Returns:
+        the cleaned text, with LF line breaks
+
+    Raises:
+        ValueError: when nothing is left, or the text has what a doc comment
+                    cannot hold: three quotes together, a backslash, or a
+                    character the lexer refuses
+    """
+    ret:str = "\n".join(
+        line.rstrip() for line in inspect.cleandoc(text).split("\n")
+    ).strip("\n")
+
+    if (ret == ""):
+        raise ValueError("A doc comment has to say something")
+
+    if (lexer.DOC_QUOTES in ret):
+        raise ValueError("A doc comment cannot hold three quotes together")
+
+    if ("\\" in ret):
+        raise ValueError("A doc comment cannot hold a backslash")
+
+    for symbol in lexer.REFUSED_SYMBOLS:
+        if (symbol in ret):
+            raise ValueError(f"A doc comment cannot hold {symbol!r}")
+
+    return ret
+
 
 def _check_text(text:str, what:str) -> None:
     """
