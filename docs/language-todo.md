@@ -570,20 +570,30 @@ to run at build time, and a charset is a table, so it rests on arrays.
   reference is an error (there is nothing to refer to; declare where the value
   is kept). Arrays follow the same rule: `a:U8[4]` is a copy and `a:&U8[4]` the
   array itself. `copy` is no longer needed to pass a value (the default is one),
-  and its place is for the author to say.
-- **Four things, not one (the author, 2026-12-18; being settled).** A *value*
-  (any type), a *reference* (above: a place bound to a name, a binding mode, an
-  address underneath with every use read through it), a *pointer* (a value
-  that holds where something is and remembers what: a type of its own) and an
-  *address* (a bare unsigned integer of the machine's width, which `address_of`
-  gives today). **Decided:** `*identifier` turns a value into a pointer (taking
-  where it is; today `address_of`). **Open:** the way back from a pointer to
-  the value or place, and whether `*` is its own reverse (the type tells
-  them apart, so it can be: but the address of a pointer variable and
-  forwarding something that is already a reference are the two places it
-  fails, and a pointer is a plain `U32` until it has a type); whether
-  `*` gives a pointer or a bare address; how a pointer steps (in bytes today,
-  by element size in C); and how pointer and address convert.
+  and is deleted (below).
+- **Four things, not one (the author, 2026-12-18).** A *value* (any type), a
+  *reference* (above: a place bound to a name at an interface, an address
+  underneath with every use read through it), a *pointer* and an *address* (a
+  bare unsigned integer of the machine's width, which `address_of` gives
+  today). **A pointer is a type of its own**, `Pointer`, that stores an address
+  and the type it points at; it is mostly a compiler utility, with no
+  run time cost over the address. `*` **changes by the type it is on**: on a
+  value it makes a pointer to it, on a pointer it gives the value (a place, so
+  it may be written to). Pointer and address convert by an explicit step, the
+  pointer's type being said going back. `&` is one way only: it makes a
+  reference, and on something that is already a reference it passes the same
+  one on (so a reference can be forwarded: `g(&r)`). **Left for when it is
+  needed:** a pointer to a pointer, where `*` on a pointer variable could not
+  also give its address. **Not decided:** how a pointer steps (by the
+  element's size, as in C, is the likely answer). **Not built:** all of this
+  but the address; `load` and `store` stay for a bare address until it is.
+- **`copy` is deleted (the author, 2026-12-18),** and its name is released:
+  the default is a copy, so nothing is needed to ask for one. The compiler
+  keeps a copy only where it cannot show that nobody could tell (a callee that
+  never writes the parameter, nor passes it to one that does, and nothing else
+  changing the original during the call; for an array in the map that is only
+  where nothing that runs then writes it), so what is written is a copy and
+  what is compiled is the cheaper form.
 - **Held:** an array in a module level declaration with a start value and no
   `@constant()` waits on the variable design ("Variables, maps and platforms").
 
@@ -725,8 +735,8 @@ by reference, a fill with no length, and inference.
 **Superseded in part (the author, 2026-12-18, later the same day):** what is
 built below passes an array by reference *by default* and `copy` opts out;
 the ruling is now the other way round (a copy by default, `&` for the array
-itself, required at the call site and in the parameter's type), and the code
-has not been changed to it yet.
+itself, required at the call site and in the parameter's type, and `copy`
+deleted), and the code has not been changed to it yet.
 
 **Passing by reference and `copy`, for arrays (2026-12-18).** A parameter may
 be an array (`a:U8[4]`, or `a:U8[]` where only the caller knows the length),
