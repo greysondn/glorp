@@ -29,7 +29,8 @@ to, what the printer writes) before it is built; none has been.
 
 ## 0. Types start with a capital
 
-**Decided (the author, 2026-12-18); ready to build, not built.** Every type
+**Decided (the author, 2026-12-18). Built 2026-12-18, except `@constant()`
+and the longer names (below).** Every type
 name starts with a capital, including the ones that are hints to the
 compiler, so that a type used raw reads as a type (a typed initializer) and
 not as a magic function. A breaking change, taken at once: the lowercase
@@ -60,6 +61,18 @@ spelling stops being a type and says what it is now.
   `store(U16, address, value)`, `load(U32, address)`.
 - Data format hints (`"uint"`, `"ascii"`, YAML `format:`) stay as they are
   for now. When the types are settled they are brought up to match: deferred.
+
+**Built:** items 1 to 3 and 5 below, and item 4 for `load` and `store`
+(`Pad` was already capitalised). The lower case spellings fail in the parser
+and the checker with "now written ...". `load` and `store` keep their type on
+the call (`ASTFunctionCall.type`), apart from the arguments, so the compilers
+read the same arguments as before, and the printer writes it back first. The
+type name is checked as an integer type there. `F32`/`F64` are not types in the
+code (nothing used them). **Not built:** `@constant()`. Every upper case module
+constant is already checked for its name, a value known when building, and no
+assignment, with or without it, so a decorator that only turns those checks on
+would do nothing yet; it needs the "constants are marked, not guessed" ruling
+(see "Arrays, declarations, literals") to mean anything. Waiting on the author.
 
 **The todo.** A smaller job than it looks, as the language is young: no
 `.glorp` file in the repo names a type yet.
@@ -156,8 +169,7 @@ The format is not chosen.
 ### Built (2026-12-18)
 
 The language reads, prints and lays out structs as written below, with the
-types spelled as the language has them today (`u8`, not `U8`: the capital
-change, section 0, is not built, and when it is, structs change with it).
+types capitalised (`U8`, section 0, built).
 `struct` is a word of its own. Decorators: `@size(n)` on a struct,
 `@pack_into(pad)` or `@pack_into(pad, offset)` and `@reserved` on a field.
 Parsed into `ASTStruct` and `ASTField` (`AST.structs`), printed in one
