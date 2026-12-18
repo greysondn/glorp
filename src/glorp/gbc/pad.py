@@ -25,16 +25,8 @@ A button that both halves share, or both halves selected, are read as the
 hardware does: a bit is down if the button in either selected half is.
 """
 
-from collections.abc import Sequence
-from typing import Any
-
 from glorp.gbc import emit
-from glorp.lexparse.ast import (
-    ASTFunctionDef,
-    ASTLabel,
-    ASTNode,
-    ASTRegister,
-)
+from glorp.lexparse.ast import ASTFunctionDef
 
 READ_NAME:str = "gb_read_p1"
 """
@@ -88,64 +80,6 @@ SELECT_MASK:int = 0x30
 The two bits of P1 that a program writes.
 """
 
-Step = tuple[Any, ...]
-"""
-One line of a routine: the mnemonic and its operand, as a kind and a number
-or a label, or a lone label.
-"""
-
-
-def _node(line:Step) -> ASTNode:
-    """
-    Make one line.
-
-    Args:
-        line: ("label", name), (mnemonic,), (mnemonic, "a"),
-              (mnemonic, "imm" | "abs" | "long", number) or
-              (mnemonic, "br", label)
-
-    Returns:
-        the node
-    """
-    ret:ASTNode
-
-    if (line[0] == "label"):
-        ret = ASTLabel(line[1])
-    elif (len(line) == 1):
-        ret = emit.instruction(line[0])
-    elif (line[1] == "a"):
-        ret = emit.instruction(line[0], ASTRegister("a"))
-    elif (line[1] == "br"):
-        ret = emit.branch(line[0], line[2])
-    elif (line[1] == "imm"):
-        ret = emit.instruction(line[0], emit.immediate(line[2]))
-    elif (line[1] == "long"):
-        ret = emit.instruction(line[0], emit.long(line[2]))
-    else:
-        ret = emit.instruction(line[0], emit.absolute(line[2]))
-
-    return ret
-
-
-def _function(name:str, lines:Sequence[Step]) -> ASTFunctionDef:
-    """
-    Make a routine for the 65816 with bytes for registers.
-
-    Args:
-        name: its name
-        lines: what it does
-
-    Returns:
-        the function
-    """
-    ret:ASTFunctionDef = ASTFunctionDef(name, isa=emit.TARGET)
-
-    for line in lines:
-        ret.add_node(_node(line))
-
-    return ret
-
-
 def write_function() -> ASTFunctionDef:
     """
     Make the routine for a write of P1: A is the byte written, and is
@@ -154,7 +88,7 @@ def write_function() -> ASTFunctionDef:
     Returns:
         the function
     """
-    ret:ASTFunctionDef = _function(WRITE_NAME, [
+    ret:ASTFunctionDef = emit.routine(WRITE_NAME, [
         ("pha",),
         ("and", "imm", SELECT_MASK),
         ("sta", "abs", SELECT),
@@ -165,7 +99,7 @@ def write_function() -> ASTFunctionDef:
     return ret
 
 
-def _directions() -> list[Step]:
+def _directions() -> list[emit.Step]:
     """
     Say how the SNES's directions become P1's: right and left are in the
     same bits, up and down are each other's.
@@ -173,7 +107,7 @@ def _directions() -> list[Step]:
     Returns:
         the lines, which leave the directions in DIRECTIONS
     """
-    ret:list[Step] = [
+    ret:list[emit.Step] = [
         ("lda", "long", PAD_HIGH),
         ("and", "imm", 0x03),
         ("sta", "abs", DIRECTIONS),
@@ -192,14 +126,14 @@ def _directions() -> list[Step]:
     return ret
 
 
-def _buttons() -> list[Step]:
+def _buttons() -> list[emit.Step]:
     """
     Say how the SNES's A, B, select and start become P1's.
 
     Returns:
         the lines, which leave the buttons in BUTTONS
     """
-    ret:list[Step] = [
+    ret:list[emit.Step] = [
         ("lda", "long", PAD_LOW),
         ("asl", "a"),
         ("lda", "imm", 0),
@@ -229,7 +163,7 @@ def _buttons() -> list[Step]:
     return ret
 
 
-def _chosen() -> list[Step]:
+def _chosen() -> list[emit.Step]:
     """
     Say how the halves the program chose pick what is down, and make the
     byte P1 reads.
@@ -237,7 +171,7 @@ def _chosen() -> list[Step]:
     Returns:
         the lines, which end with the byte in A
     """
-    ret:list[Step] = [
+    ret:list[emit.Step] = [
         ("lda", "imm", 0),
         ("sta", "abs", PRESSED),
         ("lda", "abs", SELECT),
@@ -273,7 +207,7 @@ def read_function() -> ASTFunctionDef:
     Returns:
         the function
     """
-    ret:ASTFunctionDef = _function(READ_NAME, [
+    ret:ASTFunctionDef = emit.routine(READ_NAME, [
         ("label", "waiting"),
         ("lda", "long", STATUS),
         ("and", "imm", 0x01),

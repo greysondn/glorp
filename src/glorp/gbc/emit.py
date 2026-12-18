@@ -4,14 +4,20 @@ operand forms the rules use, so that each module that makes them says them
 the same way.
 """
 
+from collections.abc import Sequence
+from typing import Any
+
 from glorp.isa.w65816.state import ASSUME
 from glorp.lexparse.ast import (
+    ASTFunctionDef,
     ASTInstruction,
+    ASTLabel,
     ASTLabelReference,
     ASTNode,
     ASTNumber,
     ASTOperand,
     ASTReference,
+    ASTRegister,
 )
 
 TARGET:str = "w65816"
@@ -194,5 +200,68 @@ def call(name:str) -> list[ASTNode]:
         ),
         eight_bit(),
     ]
+
+    return ret
+
+
+Step = tuple[Any, ...]
+"""
+One line of a routine, as `routine` takes it: a mnemonic and its operand,
+which is a kind and a number or a label, or a lone label.
+"""
+
+
+def _line(line:Step) -> ASTNode:
+    """
+    Make one line of a routine.
+
+    Args:
+        line: ("label", name), (mnemonic,), (mnemonic, "a"),
+              (mnemonic, kind, number) with the kind imm, abs, abs_x,
+              long or ind (the byte a direct page word points to), or
+              (mnemonic, "br", label)
+
+    Returns:
+        the node
+    """
+    ret:ASTNode
+    kinds:dict[str, Any] = {
+        "imm": immediate,
+        "abs": absolute,
+        "abs_x": absolute_x,
+        "long": long,
+        "dir": direct,
+        "ind": indirect,
+    }
+
+    if (line[0] == "label"):
+        ret = ASTLabel(line[1])
+    elif (len(line) == 1):
+        ret = instruction(line[0])
+    elif (line[1] == "a"):
+        ret = instruction(line[0], ASTRegister("a"))
+    elif (line[1] == "br"):
+        ret = branch(line[0], line[2])
+    else:
+        ret = instruction(line[0], kinds[line[1]](line[2]))
+
+    return ret
+
+
+def routine(name:str, lines:Sequence[Step]) -> ASTFunctionDef:
+    """
+    Make a routine for the 65816 with bytes for registers, from lines.
+
+    Args:
+        name: its name
+        lines: what it does
+
+    Returns:
+        the function
+    """
+    ret:ASTFunctionDef = ASTFunctionDef(name, isa=TARGET)
+
+    for line in lines:
+        ret.add_node(_line(line))
 
     return ret
