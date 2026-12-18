@@ -23,21 +23,12 @@ Address = glorp.address.Address
 AddressRange = glorp.address.AddressRange
 boot = glorp.gbc.boot
 runtime = glorp.gbc.runtime
+
 to_snes = glorp.gbc.to_snes
 
 ROUTINES:int = 0xC00000
 """
 Where the machine's routines are laid out.
-"""
-
-PROGRAM:int = 0xC02000
-"""
-Where the translated program is, after them in the same bank.
-"""
-
-BASE:int = 0xC4
-"""
-The bank the ROM file starts at.
 """
 
 WORK:int = 0x7E0000
@@ -53,6 +44,56 @@ OPVCT:int = 0x213D
 """
 The registers a read waits on, which are given values to be read.
 """
+
+
+class Ipl:
+    """
+    The chip's boot ROM, as far as the main CPU can tell: it says 0xAA and
+    0xBB, takes a kick, then bytes in order each echoed, and a new kick or a
+    run in place of a byte.
+    """
+
+    def __init__(self) -> None:
+        """
+        Make one that is ready.
+        """
+        self.memory:dict[int, int] = {}
+        self.entry:int|None = None
+        self.kicks:list[int] = []
+        self.out:dict[int, int] = {0: 0xAA, 1: 0xBB}
+        self.expected:int|None = None
+        self.address:int = 0
+        self.last:int = 0
+        self.latch:dict[int, int] = {0: 0, 1: 0, 2: 0, 3: 0}
+
+    def write(self, port:int, value:int, ports:dict[int, int]) -> None:
+        """
+        Take a write to a port the chip reads.
+
+        Args:
+            port: 0 to 3
+            value: the byte
+            ports: what the CPU has written to each, including this
+        """
+        if (port != 0):
+            pass
+        elif (self.expected is not None and value == self.expected):
+            self.memory[self.address] = ports[1]
+            self.address = (self.address + 1) & 0xFFFF
+            self.expected = (self.expected + 1) & 0xFF
+            self.out[0] = value
+        elif ((self.expected is None) and (value != 0xCC)):
+            pass
+        elif (ports[1] != 0):
+            assert (value != 0)
+            self.kicks.append(value)
+            self.address = ports[2] | (ports[3] << 8)
+            self.expected = 0
+            self.out[0] = value
+        else:
+            self.entry = ports[2] | (ports[3] << 8)
+            self.out[0] = ports[2]
+            self.expected = None
 
 
 class Snes:
@@ -190,50 +231,41 @@ class Console:
         rom:bytes,
         start:int=0x0150,
         board:str="none",
+        driver:Any=None,
     ) -> None:
         """
-        Translate a program, lay it out with the routines and be at the
-        reset.
+        Translate a program, make the image and be at the reset.
 
         Args:
             program: the SM83 code of the whole program, a function
             rom: the cartridge file, in which it is at `start`
             start: its address
             board: the cartridge's board
+            driver: the sound driver to send, or None
         """
         self.snes:Snes = Snes()
+        self.chip:Ipl = Ipl()
         self.nmi_steps:list[int] = []
         self.nmi_profile:list[dict[str, int]] = []
         self.steps:int = 0
         self.profile:dict[str, int] = {}
         target:Any = glorp.snes.platform.Platform().instruction_set
-        functions:list[Any] = runtime.all_functions("entry", board, BASE)
         translated:Any = self._translated(program, start, target)
-        layout, self.where = runtime.place(
-            functions,
-            ROUTINES,
-            {"entry": Address("snes", None, PROGRAM)},
+        self.built:Any = glorp.gbc.build.image(
+            rom, [translated.function], "entry", board, "MADE UP", driver,
         )
-        layout.add(
-            translated.function,
-            Address("snes", None, PROGRAM),
-            entry=runtime.FACTS,
+        self.where:dict[str, int] = self.built.where
+        self.program:int = self.where["entry"]
+        reset:int = int.from_bytes(
+            self.built.image[0xFFFC:0xFFFE], "little",
         )
-        built:list[Any] = layout.build()
         self.running:Any = trace.Trace(
-            self.where[boot.BOOT_NAME],
+            ROUTINES | reset,
             0x01FF,
             trace.hirom_spot,
             emulation=True,
         )
-
-        for function, emitted in zip([*functions, translated.function], built):
-            self.running.poke(
-                self.where.get(function.name, PROGRAM),
-                emitted["code"],
-            )
-
-        self.running.poke(BASE << 16, rom)
+        self.running.poke(ROUTINES, self.built.image)
         self._hardware()
         by_start:dict[int, str] = {
             at: name for name, at in self.where.items()
@@ -300,6 +332,9 @@ class Console:
             (OPHCT, 0x00),
             (OPVCT, 0x00),
             (boot.SLHV, 0x00),
+            (0x4211, 0x80),
+            (0x2140, 0xAA),
+            (0x2141, 0xBB),
         ):
             self.running.poke(place, bytes((value,)))
 
@@ -320,9 +355,26 @@ class Console:
         for kind, place, _, value in self.running.seen[before:]:
             if (kind == "write"):
                 self.snes.write(place, value, self.running)
+                self._port(place, value)
 
         # The trace has no use for the notes, and they grow without end.
         del self.running.seen[:]
+
+    def _port(self, place:int, value:int) -> None:
+        """
+        Let the sound chip see a write to its ports and answer.
+
+        Args:
+            place: the address
+            value: the byte
+        """
+        ports:tuple[int, ...] = (0x2140, 0x2141, 0x2142, 0x2143)
+
+        if (place in ports):
+            self.chip.latch[ports.index(place)] = value
+            self.chip.write(ports.index(place), value, self.chip.latch)
+            self.running.poke(ports[0], bytes((self.chip.out[0],)))
+            self.running.poke(ports[1], bytes((self.chip.out.get(1, 0),)))
 
     def owner(self, pc:int) -> str:
         """
@@ -337,7 +389,7 @@ class Console:
         ret:str = "program"
         place:int = bisect.bisect_right(self._starts, pc) - 1
 
-        if ((pc < PROGRAM) and (place >= 0)):
+        if ((pc < self.program) and (place >= 0)):
             ret = self._names[place]
 
         return ret
@@ -352,19 +404,39 @@ class Console:
         for _ in range(count):
             self.step()
 
-    def vertical_blank(self) -> None:
+    def _vector(self, offset:int) -> int:
         """
-        Deliver the vertical blank as the chip would, between two
-        instructions of native code, and run its routine to its return.
+        Read a vector of the image's header.
+
+        Args:
+            offset: where it is, from the header's start
+
+        Returns:
+            where it goes, in the code's bank
+        """
+        at:int = 0xFFC0 + offset
+        ret:int = ROUTINES | int.from_bytes(
+            self.built.image[at:at + 2],
+            "little",
+        )
+
+        return ret
+
+    def interrupt(self, offset:int) -> None:
+        """
+        Deliver an interrupt as the chip would, between two instructions
+        of native code, and run its routine to its return.
+
+        Args:
+            offset: where its vector is, from the header's start
         """
         running:Any = self.running
         resume:int = running.pc
         running.push(resume >> 16, 1)
         running.push(resume & 0xFFFF, 2)
         running.push(running.p, 1)
-        was:bool = running.emulation
-        assert (not was)
-        running.pc = self.where[boot.NMI_NAME]
+        assert (not running.emulation)
+        running.pc = self._vector(offset)
         before:int = self.steps
         profile:dict[str, int] = dict(self.profile)
 
@@ -377,6 +449,18 @@ class Console:
             for name, count in self.profile.items()
             if (count != profile.get(name, 0))
         })
+
+    def vertical_blank(self) -> None:
+        """
+        Deliver the vertical blank, by the native NMI vector.
+        """
+        self.interrupt(glorp.snes.header.VECTOR_OFFSETS["native_nmi"])
+
+    def irq(self) -> None:
+        """
+        Deliver the IRQ, by the native IRQ vector.
+        """
+        self.interrupt(glorp.snes.header.VECTOR_OFFSETS["native_irq"])
 
     def frame(self, steps:int) -> None:
         """
@@ -392,7 +476,7 @@ class Console:
         """
         Run the boot to the program's first instruction.
         """
-        while (self.running.pc != PROGRAM):
+        while (self.running.pc != self.program):
             self.step()
 
     def peek(self, address:int, size:int=1) -> int:

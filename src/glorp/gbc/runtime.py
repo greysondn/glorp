@@ -15,6 +15,7 @@ from glorp import layout as layout_module
 from glorp.address import Address
 from glorp.gbc import (
     border,
+    emit,
     boot,
     cartridge,
     flush,
@@ -28,6 +29,11 @@ from glorp.gbc import (
 )
 from glorp.lexparse.ast import ASTFunctionDef
 from glorp.snes.platform import Platform
+
+FAULT_NAME:str = "gb_fault"
+"""
+What every interrupt that should never come goes to.
+"""
 
 FACTS:dict[str, int] = {"m": 1, "x": 1}
 """
@@ -95,6 +101,7 @@ def all_functions(
         cartridge.write_rom_function(board),
         cartridge.read_sram_function(),
         cartridge.write_sram_function(),
+        emit.routine(FAULT_NAME, [("stp",)]),
         sound.queue_function(),
         sound.irq_function(),
         *ioports.all_functions(),

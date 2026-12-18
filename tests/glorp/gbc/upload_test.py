@@ -14,6 +14,7 @@ import pytest
 
 from ... import context
 from .. import w65816_trace as trace
+from . import console
 
 glorp = context.glorp
 Address = glorp.address.Address
@@ -48,60 +49,11 @@ The four ports.
 """
 
 
-class Ipl:
-    """
-    The chip's boot ROM, as far as the main CPU can tell: it says 0xAA and
-    0xBB, takes a kick, then bytes in order each echoed, and a new kick or a
-    run in place of a byte.
-    """
-
-    def __init__(self) -> None:
-        """
-        Make one that is ready.
-        """
-        self.memory:dict[int, int] = {}
-        self.entry:int|None = None
-        self.kicks:list[int] = []
-        self.out:dict[int, int] = {0: 0xAA, 1: 0xBB}
-        self.expected:int|None = None
-        self.address:int = 0
-        self.last:int = 0
-
-    def write(self, port:int, value:int, ports:dict[int, int]) -> None:
-        """
-        Take a write to a port the chip reads.
-
-        Args:
-            port: 0 to 3
-            value: the byte
-            ports: what the CPU has written to each, including this
-        """
-        if (port != 0):
-            pass
-        elif (self.expected is not None and value == self.expected):
-            self.memory[self.address] = ports[1]
-            self.address = (self.address + 1) & 0xFFFF
-            self.expected = (self.expected + 1) & 0xFF
-            self.out[0] = value
-        elif ((self.expected is None) and (value != 0xCC)):
-            pass
-        elif (ports[1] != 0):
-            assert (value != 0)
-            self.kicks.append(value)
-            self.address = ports[2] | (ports[3] << 8)
-            self.expected = 0
-            self.out[0] = value
-        else:
-            self.entry = ports[2] | (ports[3] << 8)
-            self.out[0] = ports[2]
-            self.expected = None
-
-
 def run(
     blocks:list[tuple[int, bytes]],
     entry:int,
     hold:bool=True,
-) -> tuple[Any, Ipl]:
+) -> tuple[Any, Any]:
     """
     Run the upload of blocks, then the chip as a driver.
 
@@ -144,7 +96,7 @@ def run(
         table += entry.to_bytes(2, "little")
 
     running.poke(TABLE, bytes(table))
-    chip:Ipl = Ipl()
+    chip:Any = console.Ipl()
     ports:dict[int, int] = {0: 0, 1: 0, 2: 0, 3: 0}
 
     for number, place in enumerate(PORTS):

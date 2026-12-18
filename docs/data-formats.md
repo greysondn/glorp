@@ -334,6 +334,8 @@ functions:
   `gb_irq` is the pump that sends the ring to the sound chip's ports.
   `glorp.gbc.upload` sends the driver at boot from a table of blocks (7-byte
   rows, a size-0 row, then the entry).
+  `glorp.gbc.build.image` makes the HiROM image: code bank 0xC0, driver bank
+  0xC1, the cartridge file from bank 0xC2, a header and the vectors.
 - `glorp.gbc.runtime` collects every routine the Game Boy's machine needs
   (`all_functions(entry, board, base)`) and lays them out end to end in one
   bank (`place`), each with the facts it is entered with (`entry_facts`).

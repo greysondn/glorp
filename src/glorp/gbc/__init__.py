@@ -8,6 +8,7 @@ The processor is the SM83; its instruction set is in glorp.isa.sm83.
 from . import (
     border,
     boot,
+    build,
     cartridge,
     dispatch,
     emit,
@@ -31,6 +32,7 @@ from . import (
 __all__ = [
     "border",
     "boot",
+    "build",
     "cartridge",
     "dispatch",
     "emit",
