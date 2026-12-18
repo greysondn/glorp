@@ -14,7 +14,10 @@ from typing import (
     Optional,
 )
 
-from glorp import flow
+from glorp import (
+    branches,
+    flow,
+)
 from glorp.address import (
     Address,
     AddressRange,
@@ -26,6 +29,9 @@ from glorp.contract import (
 from glorp.lexparse.ast import (
     ASTData,
     ASTFunctionDef,
+    ASTBranch,
+    ASTLoop,
+    ASTCompareBranch,
     ASTGoto,
     ASTInstruction,
     ASTLabel,
@@ -522,6 +528,228 @@ def lift_jumps(function:ASTFunctionDef, instruction_set:Reader) -> None:
                 instruction_set,
             )
 
+    function.body[:] = _compared(function.body, instruction_set)
+    function.body[:] = _looped(function.body)
+
+
+def _looped(body:list[ASTNode]) -> list[ASTNode]:
+    """
+    Write each loop of exactly the shape layout makes of one as a loop: its
+    label, the test that leaves it, the block, a goto back and the label
+    that is out. The smallest are found first, so a loop in a loop is one in
+    the other's block.
+
+    Nothing else may use the loop's two labels, and nothing from outside may
+    go to a label in the block, or it would not be a loop with one way in.
+
+    Args:
+        body: the statements, their jumps and compares lifted
+
+    Returns:
+        the statements
+    """
+    ret:list[ASTNode] = list(body)
+    found:tuple[int, int]|None = _smallest_loop(ret)
+
+    while (found is not None):
+        start, end = found
+        test:ASTNode = ret[start + 1]
+        label:ASTLabelReference = ASTLabelReference(ASTLoop.TARGET)
+
+        if (isinstance(test, ASTCompareBranch)):
+            held:ASTNode = ASTCompareBranch(
+                test.register,
+                branches.COMPARE_INVERSE[test.operator],
+                test.operand,
+                label,
+            )
+        else:
+            held = ASTBranch(branches.inverse_of(test.condition), label)
+
+        held.annotations.update(test.annotations)
+        loop:ASTLoop = ASTLoop(held)
+        loop.annotations.update(ret[start].annotations)
+
+        for node in ret[start + 2:end - 1]:
+            loop.add_node(node)
+
+        ret[start:end + 1] = [loop]
+        found = _smallest_loop(ret)
+
+    return ret
+
+
+def _smallest_loop(body:list[ASTNode]) -> tuple[int, int]|None:
+    """
+    Find the shortest stretch of a body that is a loop.
+
+    Args:
+        body: the statements
+
+    Returns:
+        where its label is and where the label that is out is, or None
+    """
+    ret:tuple[int, int]|None = None
+    positions:dict[str, int] = {
+        node.name: number for number, node in enumerate(body)
+        if (isinstance(node, ASTLabel))
+    }
+    uses:dict[str, int] = {}
+
+    for node in body:
+        for name in _labels_used(node):
+            uses[name] = uses.get(name, 0) + 1
+
+    for start, node in enumerate(body[:-3]):
+        test:ASTNode = body[start + 1]
+
+        if (
+            (isinstance(node, ASTLabel)) and
+            (isinstance(test, (ASTBranch, ASTCompareBranch))) and
+            (test.target.name in positions) and
+            (uses.get(node.name, 0) == 1) and
+            (uses.get(test.target.name, 0) == 1)
+        ):
+            end:int = positions[test.target.name]
+            back:ASTNode = body[end - 1]
+
+            if (
+                (end > start + 2) and
+                (isinstance(back, ASTGoto)) and
+                (back.target.name == node.name) and
+                (_is_closed(body, start, end))
+            ):
+                if ((ret is None) or (end - start < ret[1] - ret[0])):
+                    ret = (start, end)
+
+    return ret
+
+
+def _is_closed(body:list[ASTNode], start:int, end:int) -> bool:
+    """
+    Say whether nothing outside a stretch goes to a label inside it.
+
+    Args:
+        body: the statements
+        start: where the stretch starts
+        end: where it ends, which is its last statement
+
+    Returns:
+        True when nothing does
+    """
+    inside:set[str] = {
+        node.name for node in body[start + 1:end]
+        if (isinstance(node, ASTLabel))
+    }
+    ret:bool = True
+
+    for number, node in enumerate(body):
+        if (not start <= number <= end):
+            if (inside & set(_labels_used(node))):
+                ret = False
+
+    return ret
+
+
+def _labels_used(node:Any) -> list[str]:
+    """
+    List the labels a statement goes to or names, all the way down.
+
+    Args:
+        node: a node, a list of them, or a plain value
+
+    Returns:
+        the names, once for each use
+    """
+    ret:list[str] = []
+
+    if (isinstance(node, ASTLabelReference)):
+        ret.append(node.name)
+
+    if (isinstance(node, ASTNode)):
+        for attribute in type(node).MEANING:
+            ret.extend(_labels_used(getattr(node, attribute)))
+    elif (isinstance(node, (list, tuple))):
+        for each in node:
+            ret.extend(_labels_used(each))
+
+    return ret
+
+
+def _compared(
+    body:list[ASTNode],
+    instruction_set:Reader,
+) -> list[ASTNode]:
+    """
+    Join each compare to the branch directly after it that reads what it
+    sets, as one compare and branch. With nothing between them, nothing
+    could change the flag, and no label means nothing jumps in between.
+
+    Args:
+        body: the statements, their branches lifted
+        instruction_set: the processor
+
+    Returns:
+        the statements
+    """
+    ret:list[ASTNode] = []
+
+    for node in body:
+        joined:ASTNode|None = None
+
+        if ((isinstance(node, ASTBranch)) and (len(ret) > 0)):
+            joined = _compare_and_branch(ret[-1], node, instruction_set)
+
+        if (joined is None):
+            ret.append(node)
+        else:
+            ret[-1] = joined
+
+    return ret
+
+
+def _compare_and_branch(
+    before:ASTNode,
+    branch:ASTBranch,
+    instruction_set:Reader,
+) -> ASTCompareBranch|None:
+    """
+    Join a compare and the branch after it, where layout would give both
+    back exactly.
+
+    Args:
+        before: the statement before the branch
+        branch: the branch
+        instruction_set: the processor
+
+    Returns:
+        the compare and branch, or None where they are not one
+    """
+    ret:ASTCompareBranch|None = None
+    compared:tuple[str, Any]|None = None
+
+    if (isinstance(before, ASTInstruction)):
+        compared = instruction_set.compared(before)
+
+    relation:str|None = branches.relation_of(
+        branch.condition,
+        instruction_set.COMPARE_BORROWS,
+    )
+
+    if ((compared is not None) and (relation is not None)):
+        joined:ASTCompareBranch = ASTCompareBranch(
+            compared[0],
+            relation,
+            compared[1],
+            branch.target,
+        )
+        joined.annotations.update(before.annotations)
+
+        if (_same(before, instruction_set.compare(*compared))):
+            ret = joined
+
+    return ret
+
 
 def _lifted(
     node:ASTNode,
@@ -543,8 +771,20 @@ def _lifted(
     """
     ret:ASTNode = node
     label:str|None = _label_of(node)
+    branch:tuple[str, str]|None = None
 
-    if ((label is not None) and (label in labels)):
+    if (isinstance(node, ASTInstruction)):
+        branch = instruction_set.branch_of(node)
+
+    # A branch is the one instruction layout would give back, so it is lifted
+    # wherever it goes to a label of the function.
+    if ((branch is not None) and (branch[1] in labels)):
+        wanted_branch:ASTInstruction = instruction_set.branch(*branch)
+
+        if (_same(node, wanted_branch)):
+            ret = ASTBranch(branch[0], ASTLabelReference(branch[1]))
+            ret.annotations.update(node.annotations)
+    elif ((label is not None) and (label in labels)):
         # A goto is measured from the end of its short form.
         short:ASTInstruction = instruction_set.goto(label, 0)
         ends:int = address.offset + instruction_set.length(

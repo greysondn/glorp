@@ -59,12 +59,12 @@ def test_constants_are_put_in_as_numbers() -> None:
     an import, are put in as numbers, with their type when they have one.
     """
     trees:dict[str, Any] = folded({
-        "apu.ports": "PORT:u8 = 0xF4\n",
+        "apu.ports": "PORT:U8 = 0xF4\n",
         "apu.driver": (
             "from .ports import PORT\n"
             "NEXT = PORT + STEP\n"
             "STEP = 1 << 2\n"
-            "MASK:u16 = ~STEP & 0xFFFF\n"
+            "MASK:U16 = ~STEP & 0xFFFF\n"
             "def f():\n"
             "    asm.mov(direct(PORT), reg.a)\n"
             "    asm.mov(direct(NEXT), reg.a)\n"
@@ -79,7 +79,7 @@ def test_constants_are_put_in_as_numbers() -> None:
     ])
     assert ([
         value.annotations.get(ast.CONSTANT_TYPE) for value in found
-    ] == ["u8", None, "u16", "u8"])
+    ] == ["U8", None, "U16", "U8"])
 
 def test_arithmetic_on_a_name_is_its_addend() -> None:
     """
@@ -122,8 +122,8 @@ def test_a_portable_constant_keeps_its_arithmetic() -> None:
     """
     trees:dict[str, Any] = folded({
         "m": (
-            "LIMIT:u8 = 200\n"
-            "def f(x:u8) -> u8:\n"
+            "LIMIT:U8 = 200\n"
+            "def f(x:U8) -> U8:\n"
             "    if (x < LIMIT):\n"
             "        x = x + LIMIT\n"
             "    return LIMIT\n"
@@ -132,13 +132,13 @@ def test_a_portable_constant_keeps_its_arithmetic() -> None:
     body:list[Any] = trees["m"].body[0].body
 
     assert (body[0].condition.right.value == 200)
-    assert (body[0].body[0].value.right.annotations[ast.CONSTANT_TYPE] == "u8")
+    assert (body[0].body[0].value.right.annotations[ast.CONSTANT_TYPE] == "U8")
     assert (isinstance(body[0].body[0].value, ast.ASTBinaryOperation))
     assert (body[1].value.value == 200)
 
 @pytest.mark.parametrize("sources, message", [
-    ({"m": "A:u8 = 0x100\n"}, "no u8"),
-    ({"m": "A:s8 = 128\n"}, "no s8"),
+    ({"m": "A:U8 = 0x100\n"}, "no U8"),
+    ({"m": "A:S8 = 128\n"}, "no S8"),
     ({"m": "A = B\nB = A + 1\n"}, "each other"),
     ({"m": "A = A\n"}, "each other"),
     ({"m": "A = 1 << 65\n"}, "further"),
@@ -155,7 +155,7 @@ def test_a_portable_constant_keeps_its_arithmetic() -> None:
      "only adding"),
     ({"m": "def f():\n    asm.mov(direct(low(table) + 1), reg.a)\n"},
      "around the sum"),
-    ({"m": "A = 1\ndef f(x:u8) -> u8:\n    A = x\n    return x\n"},
+    ({"m": "A = 1\ndef f(x:U8) -> U8:\n    A = x\n    return x\n"},
      "assigned"),
     ({"m": "A = 1\ndef f():\n    A()\n"}, "called"),
 ])
@@ -205,8 +205,8 @@ def test_a_typed_constant_fits_its_field() -> None:
     including a narrow type in a wide field.
     """
     assert (built(
-        "TICK:u8 = 0x10\n"
-        "WIDE:u16 = 0x1234\n"
+        "TICK:U8 = 0x10\n"
+        "WIDE:U16 = 0x1234\n"
         "def f():\n"
         "    asm.mov(reg.a, imm8(TICK))\n"
         "    asm.mov(reg.a, absolute(TICK))\n"
@@ -221,11 +221,11 @@ def test_a_typed_constant_fits_its_field() -> None:
 ])
 def test_a_typed_constant_is_refused_a_narrower_field(line:str) -> None:
     """
-    Checks that a u16 constant is refused an 8-bit field even though its
+    Checks that a U16 constant is refused an 8-bit field even though its
     value fits, as its type says what it may be; an untyped one is not.
     """
     with pytest.raises(ValueError, match="wider than the 8-bit field"):
-        built(f"WIDE:u16 = 0x10\ndef f():\n    {line}\n")
+        built(f"WIDE:U16 = 0x10\ndef f():\n    {line}\n")
 
     assert (len(built(
         f"WIDE = 0x10\ndef f():\n    {line}\n"
@@ -271,10 +271,10 @@ def test_the_65816_checks_a_typed_constant_too() -> None:
 
     text:str = "{0} = 0x80\ndef f():\n    asm.lda(imm8(MASK))\n"
 
-    assert (built_65816(text.format("MASK:u8")) == bytes.fromhex("a980"))
+    assert (built_65816(text.format("MASK:U8")) == bytes.fromhex("a980"))
 
     with pytest.raises(ValueError, match="wider"):
-        built_65816(text.format("MASK:u16"))
+        built_65816(text.format("MASK:U16"))
 
 def test_a_constant_as_a_place_is_warned_of() -> None:
     """
@@ -310,10 +310,10 @@ def test_text_and_truth_are_built() -> None:
     char is its byte where a number goes, and that a bool is 0 or 1.
     """
     assert (built(
-        "NAME:str = \"SNESAI\"\n"
+        "NAME:Str = \"SNESAI\"\n"
         "UNTYPED = \"AB\"\n"
-        "LETTER:char = \"A\"\n"
-        "DEBUG:bool = True\n"
+        "LETTER:Char = \"A\"\n"
+        "DEBUG:Bool = True\n"
         "def f():\n"
         "    data(\"ascii\", 7, NAME, 0)\n"
         "    data(\"ascii\", 4, UNTYPED, LETTER, 0)\n"
@@ -327,10 +327,10 @@ def test_text_and_truth_are_built() -> None:
     ))
 
 @pytest.mark.parametrize("text, message", [
-    ("A:char = \"AB\"\n", "one character, not 2"),
-    ("A:u8 = \"A\"\n", "is text, which is no u8"),
-    ("A:str = 1\n", "is a number, which is no str"),
-    ("A:bool = 2\n", "no bool"),
+    ("A:Char = \"AB\"\n", "one character, not 2"),
+    ("A:U8 = \"A\"\n", "is text, which is no U8"),
+    ("A:Str = 1\n", "is a number, which is no Str"),
+    ("A:Bool = 2\n", "no Bool"),
     ("A = \"A\" + 1\n", "no arithmetic on text"),
     ("A = ~\"A\"\n", "no arithmetic on text"),
     ("A = \"AB\"\ndef f():\n    asm.mov(reg.a, imm8(A))\n", "goes in data"),
@@ -351,6 +351,54 @@ def test_bad_text_is_refused(text:str, message:str) -> None:
 
         built(text)
 
+CHARSET:str = (
+    "class Text:\n"
+    "    @static\n"
+    "    CHARS = \"ABC 0\"\n"
+    "    @static\n"
+    "    CODES:U8[5] = [0x80, 0x81, 0x82, 0xFF, 0x10]\n\n"
+    "class Plain:\n"
+    "    @static\n"
+    "    CHARS = \"xyz\"\n\n"
+)
+
+def test_a_charset_class_gives_text_and_characters_their_bytes() -> None:
+    """
+    Checks that data names a charset as its format, and that a charset
+    called on a character is a byte where a number goes; a charset with no
+    codes uses each character's place.
+    """
+    assert (built(
+        CHARSET +
+        "def f():\n"
+        "    data(\"Text\", 5, \"CAB\", \" \", \"0\")\n"
+        "    data(\"Plain\", 4, \"zyx\", 7)\n"
+        "    asm.mov(reg.a, imm8(Text(\"B\")))\n"
+        "    asm.mov(reg.a, imm8(Plain(\"y\")))\n"
+    ) == (
+        bytes.fromhex("82808" + "1ff10") + bytes.fromhex("02010007") +
+        bytes.fromhex("e881" + "e801")
+    ))
+
+@pytest.mark.parametrize("text, message", [
+    ("def f():\n    data(\"Text\", 1, \"Z\")\n", "not in the charset Text"),
+    ("def f():\n    data(\"Text\", 3, \"AB\")\n", "do not make|bytes"),
+    ("def f():\n    asm.mov(reg.a, imm8(Text(\"AB\")))\n",
+     "2 characters"),
+    ("def f():\n    asm.mov(reg.a, imm8(Text(\"?\")))\n",
+     "not in the charset Text"),
+])
+def test_a_character_outside_the_charset_is_refused(
+    text:str,
+    message:str,
+) -> None:
+    """
+    Checks that a character the charset lacks, or text where one character
+    goes, is an error.
+    """
+    with pytest.raises(ValueError, match=message):
+        built(CHARSET + text)
+
 def test_fixed_point_constants_are_their_bits() -> None:
     """
     Checks that a fixed-point constant is its value times two to its
@@ -358,11 +406,11 @@ def test_fixed_point_constants_are_their_bits() -> None:
     others.
     """
     assert (built(
-        "RATE:u16f8 = 1.5\n"
-        "STEP:u8f4 = 0.25\n"
-        "NEG:s16f8 = -RATE\n"
-        "SUM:u16f8 = RATE + 0.125 - 1\n"
-        "WHOLE:u8f4 = 2\n"
+        "RATE:U16F8 = 1.5\n"
+        "STEP:U8F4 = 0.25\n"
+        "NEG:S16F8 = -RATE\n"
+        "SUM:U16F8 = RATE + 0.125 - 1\n"
+        "WHOLE:U8F4 = 2\n"
         "def f():\n"
         "    data(\"uint\", 2, RATE)\n"
         "    data(\"uint\", 1, STEP)\n"
@@ -372,14 +420,14 @@ def test_fixed_point_constants_are_their_bits() -> None:
     ) == bytes.fromhex("8001" + "04" + "80fe" + "a000" + "e820"))
 
 @pytest.mark.parametrize("text, message", [
-    ("A:u16f8 = 1.001\n", "not exact in u16f8: it is a multiple of 1/256"),
-    ("A:u8f4 = 16\n", "no u8f4"),
+    ("A:U16F8 = 1.001\n", "not exact in U16F8: it is a multiple of 1/256"),
+    ("A:U8F4 = 16\n", "no U8F4"),
     ("A = 1.5\n", "give it a fixed-point type"),
-    ("A:u16 = 1.5\n", "give it a fixed-point type"),
-    ("A:u16f8 = 1.5 << 1\n", "only \\+ and -"),
-    ("A:u16f8 = ~1.5\n", "only \\+ and -"),
+    ("A:U16 = 1.5\n", "give it a fixed-point type"),
+    ("A:U16F8 = 1.5 << 1\n", "only \\+ and -"),
+    ("A:U16F8 = ~1.5\n", "only \\+ and -"),
     ("def f():\n    asm.mov(reg.a, imm8(1.5))\n", "constant of a fixed"),
-    ("A:u16f8 = 1.5\ndef f():\n    asm.mov(reg.a, imm8(A))\n",
+    ("A:U16F8 = 1.5\ndef f():\n    asm.mov(reg.a, imm8(A))\n",
      "wider than the 8-bit field"),
 ])
 def test_bad_fixed_point_is_refused(text:str, message:str) -> None:
@@ -395,11 +443,11 @@ def test_bad_fixed_point_is_refused(text:str, message:str) -> None:
 
 STRUCTS:str = (
     "struct Channel:\n"
-    "    duty:u8 = 0\n"
+    "    duty:U8 = 0\n"
     "    spare:Pad(PADDING)\n"
-    "    volume:u16\n"
+    "    volume:U16\n"
     "struct Voice(Channel):\n"
-    "    pitch:u16\n"
+    "    pitch:U16\n"
 )
 """
 Two structs, the second a child of the first, with a pad as long as a
@@ -547,11 +595,11 @@ def test_a_static_constant_belongs_to_the_struct() -> None:
         "apu.driver": (
             "BASE = 3\n"
             "struct Channel:\n"
-            "    duty:u8 = 0\n"
+            "    duty:U8 = 0\n"
             "    @static\n"
             "    DEFAULT_DUTY = BASE + 1\n"
             "    @static\n"
-            "    LIMIT:u16 = Channel.DEFAULT_DUTY << 2\n"
+            "    LIMIT:U16 = Channel.DEFAULT_DUTY << 2\n"
             "def f():\n"
             "    asm.mov(direct(Channel.DEFAULT_DUTY), reg.a)\n"
             "    asm.mov(direct(Channel.LIMIT), reg.a)\n"
@@ -580,3 +628,575 @@ def test_a_constant_in_a_struct_needs_static() -> None:
     with pytest.raises(ValueError):
         read({"m": "struct Box:\n    @static\n    duty = 1\n"})
 
+
+def test_an_array_constant_is_checked_where_it_is_worked_out() -> None:
+    """
+    Checks that array constants of both forms, a nested one, one worked out
+    of other constants and one with its length from its list are accepted,
+    even when nothing uses them.
+    """
+    for text in (
+        "@constant()\nT:U8[3] = [1, 2, 3]\n",
+        "@constant()\nT:U8[4] = 7\n",
+        "@constant()\nT:U16[2][2] = [[1, 2], [3, 4]]\n",
+        "A = 2\n@constant()\nT:U8[] = [A, A + 1]\n",
+        "@constant()\nT:U16F8[2] = [1.5, 2]\n",
+    ):
+        built(text + "def f():\n    asm.nop()\n")
+
+@pytest.mark.parametrize("text, message", [
+    ("T:U8[3] = [1, 2]\n", "no padding and no zero fill"),
+    ("T:U8[2] = [1, 256]\n", "which is no U8"),
+    ("T:U8[2][2] = [1, 2]\n", "different depth"),
+    ("T:U8[2] = [[1], [2]]\n", "different depth"),
+    ("T:U8[] = 0\n", "known in advance"),
+    ("T = [1, 2]\n", "could not be inferred, please declare it"),
+    ("T:U8[2] = [1, 2]\nU:U8 = T\n", "is an array, so it is no number"),
+    ("T:U8[2] = [1, MISSING]\n", "MISSING"),
+])
+def test_a_bad_array_constant_says_why(text:str, message:str) -> None:
+    """
+    Checks that a wrong length, depth, value, a fill with no length, an array
+    with no type and an array used as a number are each refused.
+    """
+    with pytest.raises(ValueError, match=message):
+        built(text + "def f():\n    asm.nop()\n")
+
+TABLES:str = (
+    "struct Physics:\n"
+    "    mode:U8\n"
+    "    force:U8[3]\n"
+    "    grid:U16[2][3]\n"
+    "    last:U8\n"
+)
+"""
+A struct with a one dimensional array and a two dimensional one.
+"""
+
+def test_an_array_constants_elements_are_numbers() -> None:
+    """
+    Checks that an element of an array constant is its number where one goes,
+    in an operand and in a constant, for one and two dimensions.
+    """
+    trees:dict[str, Any] = folded({"m": (
+        "@constant()\nT:U8[3] = [5, 6, 7]\n"
+        "@constant()\nG:U8[2][2] = [[1, 2], [3, 4]]\n"
+        "@constant()\nF:U8[3] = 9\n"
+        "I = 1\n"
+        "BOTH = T[I] + G[1][0]\n"
+        "def f():\n"
+        "    asm.mov(direct(T[0]), reg.a)\n"
+        "    asm.mov(direct(T[I + 1]), reg.a)\n"
+        "    asm.mov(direct(G[1][1]), reg.a)\n"
+        "    asm.mov(direct(F[2]), reg.a)\n"
+        "    asm.mov(direct(BOTH), reg.a)\n"
+    )})
+
+    assert [item.value for item in operands(trees["m"])] == [5, 7, 4, 9, 9]
+
+@pytest.mark.parametrize("text, message", [
+    ("T[3]", "index 3 of m.T is out of range: it has 3 elements"),
+    ("T[-1]", "index -1 of m.T is out of range"),
+    ("G[2][0]", "index 2 of m.G is out of range"),
+    ("G[0][2]", "index 2 of m.G is out of range"),
+    ("G[0]", "2 dimensions and is given 1 indexes"),
+    ("T[0][0]", "1 dimensions and is given 2 indexes"),
+    ("T[reg.a]", "not a portable value"),
+    ("NOPE[0]", "no array known when building"),
+])
+def test_an_index_past_the_end_is_an_error_when_building(
+    text:str,
+    message:str,
+) -> None:
+    """
+    Checks the index error, and the wrong number of indexes, and an index or
+    a name that is not known when building.
+    """
+    with pytest.raises((ValueError, SyntaxError, TypeError), match=message):
+        folded({"m": (
+            "@constant()\nT:U8[3] = [5, 6, 7]\n"
+            "@constant()\nG:U8[2][2] = [[1, 2], [3, 4]]\n"
+            f"def f():\n    asm.mov(direct({text}), reg.a)\n"
+        )})
+
+def test_an_index_error_is_an_index_error() -> None:
+    """
+    Checks that it can be caught as either kind, so no caller misses it.
+    """
+    with pytest.raises(IndexError):
+        folded({"m": (
+            "@constant()\nT:U8[3] = [5, 6, 7]\n"
+            "def f():\n    asm.mov(direct(T[3]), reg.a)\n"
+        )})
+
+def test_an_array_fields_elements_are_places_in_the_field() -> None:
+    """
+    Checks that an element of an array field of an instance is the variable
+    with the field's offset and the index times the element's size as its
+    addend, for one and two dimensions, and that a row is where it starts.
+    """
+    trees:dict[str, Any] = folded_with(
+        {
+            "apu.chan": TABLES,
+            "apu.driver": (
+                "import game\n"
+                "def f():\n"
+                "    asm.mov(absolute(game.p.force[0]), reg.a)\n"
+                "    asm.mov(absolute(game.p.force[2]), reg.a)\n"
+                "    asm.mov(absolute(game.p.grid[1][2]), reg.a)\n"
+                "    asm.mov(absolute(game.p.grid[1]), reg.a)\n"
+                "    asm.mov(absolute(game.p.last), reg.a)\n"
+            ),
+        },
+        {"game.p": ("apu::chan::Physics", 17, "p")},
+    )
+    found:list[Any] = operands(trees["apu.driver"])
+
+    # mode 0, force 1 to 3, grid 4 to 15 in rows of three words, last 16.
+    assert [(item.name, item.addend) for item in found] == [
+        ("game.p", 1), ("game.p", 3), ("game.p", 14), ("game.p", 10),
+        ("game.p", 16),
+    ]
+
+def test_an_array_field_of_a_struct_is_an_offset() -> None:
+    """
+    Checks that an element of an array field named through the struct is the
+    number of its offset, and that its index is checked.
+    """
+    trees:dict[str, Any] = folded({
+        "apu.driver": (
+            TABLES +
+            "def f():\n"
+            "    asm.mov(direct(Physics.force[2]), reg.a)\n"
+            "    asm.mov(direct(Physics.grid[1][0]), reg.a)\n"
+        ),
+    })
+
+    assert [item.value for item in operands(trees["apu.driver"])] == [3, 10]
+
+    with pytest.raises(IndexError, match="out of range"):
+        folded({"apu.driver": (
+            TABLES +
+            "def f():\n    asm.mov(direct(Physics.force[3]), reg.a)\n"
+        )})
+
+def test_a_constant_array_is_read_in_portable_code_by_a_number() -> None:
+    """
+    Checks that an element at a constant index is a number in portable code
+    too, with the index checked, and that a local array is left for the
+    checker.
+    """
+    trees:dict[str, Any] = folded({"m": (
+        "@constant()\nT:U8[3] = [5, 6, 7]\n"
+        "def f() -> U8:\n    return T[1]\n"
+    )})
+    value:Any = trees["m"].body[0].body[0].value
+
+    assert (isinstance(value, glorp.lexparse.ast.ASTNumber))
+    assert (value.value == 6)
+
+    with pytest.raises(IndexError, match="out of range"):
+        folded({"m": (
+            "@constant()\nT:U8[3] = [5, 6, 7]\n"
+            "def f() -> U8:\n    return T[3]\n"
+        )})
+
+def test_a_map_variable_may_say_it_is_an_array() -> None:
+    """
+    Checks that a variable whose map type is an array's, as U8[7] or
+    U16[3][2], is subscripted as an array field is, with its first length
+    worked out from its own when left out.
+    """
+    sources:dict[str, str] = {"apu.driver": (
+        "import game\n"
+        "def f():\n"
+        "    asm.mov(absolute(game.t[0]), reg.a)\n"
+        "    asm.mov(absolute(game.t[6]), reg.a)\n"
+        "    asm.mov(absolute(game.g[2][1]), reg.a)\n"
+        "    asm.mov(absolute(game.g[1]), reg.a)\n"
+        "    asm.mov(absolute(game.h[3]), reg.a)\n"
+        "    asm.mov(absolute(game.t), reg.a)\n"
+    )}
+    trees:dict[str, Any] = folded_with(sources, {
+        "game.t": ("U8[7]", 7, "t"),
+        "game.g": ("U16[3][2]", 12, "g"),
+        "game.h": ("U16[]", 8, "h"),
+    })
+    found:list[Any] = operands(trees["apu.driver"])
+
+    assert [(item.name, item.addend) for item in found] == [
+        ("game.t", 0), ("game.t", 6), ("game.g", 10), ("game.g", 4),
+        ("game.h", 6), ("game.t", 0),
+    ]
+
+@pytest.mark.parametrize("written, length, message", [
+    ("U8[7]", 6, "is 7 bytes and the variable is 6"),
+    ("U16[]", 7, "no whole number of rows"),
+    ("U8[2][]", 4, "only the first length"),
+    ("U8[0]", 0, "at least one element"),
+    ("Nope[4]", 4, "no type of an array's element"),
+    ("Pad[4]", 4, "no type of an array's element"),
+    ("apu::chan::Voice[4]", 27, "is 28 bytes and the variable is 27"),
+    ("apu::chan::Nope[4]", 28, "is no struct"),
+])
+def test_a_map_array_that_cannot_be_is_refused(
+    written:str,
+    length:int,
+    message:str,
+) -> None:
+    """
+    Checks that a variable whose length is not its array's, whose element is
+    no type of one, or is a struct, is refused.
+    """
+    with pytest.raises(ValueError, match=message):
+        folded_with(
+            {"apu.chan": "PADDING = 2\n" + STRUCTS},
+            {"game.v": (written, length, "v")},
+        )
+
+def test_an_index_past_the_end_of_a_map_array_is_an_error() -> None:
+    """
+    Checks that the index error holds for a map variable as for any array.
+    """
+    with pytest.raises(IndexError, match="index 7 of game.t is out of range"):
+        folded_with(
+            {"apu.driver": (
+                "import game\n"
+                "def f():\n    asm.mov(absolute(game.t[7]), reg.a)\n"
+            )},
+            {"game.t": ("U8[7]", 7, "t")},
+        )
+
+def test_an_array_of_structs_gives_the_places_of_its_fields() -> None:
+    """
+    Checks that a map variable typed as an array of structs is indexed by
+    the struct's size, a field of an element adds the field's offset, and an
+    array field of an element is indexed in turn.
+    """
+    trees:dict[str, Any] = folded_with(
+        {
+            "apu.chan": TABLES,
+            "apu.driver": (
+                "import game\n"
+                "def f():\n"
+                "    asm.mov(absolute(game.ps[2].mode), reg.a)\n"
+                "    asm.mov(absolute(game.ps[1].force[2]), reg.a)\n"
+                "    asm.mov(absolute(game.ps[1].grid[1][2]), reg.a)\n"
+                "    asm.mov(absolute(game.ps[2]), reg.a)\n"
+                "    asm.mov(absolute(game.ps[0].last), reg.a)\n"
+                "    asm.mov(absolute(game.ps[1].grid[1]), reg.a)\n"
+            ),
+        },
+        {"game.ps": ("apu::chan::Physics[3]", 51, "ps")},
+    )
+    found:list[Any] = operands(trees["apu.driver"])
+
+    assert [(item.name, item.addend) for item in found] == [
+        ("game.ps", 34), ("game.ps", 20), ("game.ps", 31), ("game.ps", 34),
+        ("game.ps", 16), ("game.ps", 27),
+    ]
+
+@pytest.mark.parametrize("text, error, message", [
+    ("game.ps[3].mode", IndexError, "index 3 of game.ps is out of range"),
+    ("game.ps[0].force[3]", IndexError, "index 3 of game.ps is out of range"),
+    ("game.ps[0].nope", ValueError, "Physics has no field nope"),
+    ("game.ps[0].mode[0]", ValueError, "an index is where no array is"),
+    ("game.ps[0].mode.last", ValueError, "is where no struct is"),
+    ("game.t[0].mode", ValueError, "is where no struct is"),
+])
+def test_a_bad_field_or_index_of_an_array_of_structs_is_refused(
+    text:str,
+    error:type,
+    message:str,
+) -> None:
+    """
+    Checks the index error, a field the struct lacks, and an index or field
+    where there is no array or struct.
+    """
+    with pytest.raises(error, match=message):
+        folded_with(
+            {
+                "apu.chan": TABLES,
+                "apu.driver": (
+                    "import game\n"
+                    f"def f():\n    asm.mov(absolute({text}), reg.a)\n"
+                ),
+            },
+            {
+                "game.ps": ("apu::chan::Physics[3]", 51, "ps"),
+                "game.t": ("U8[4]", 4, "t"),
+            },
+        )
+
+HELD:str = (
+    "struct Voice:\n"
+    "    pitch:U16\n"
+    "    volume:U8\n"
+    "    table:U8[2]\n"
+    "struct Channel:\n"
+    "    mode:U8\n"
+    "    main:Voice\n"
+    "    backing:Voice[2]\n"
+    "    last:U8\n"
+)
+"""
+A struct that holds a struct once and in an array.
+"""
+
+def test_a_held_structs_fields_are_constants() -> None:
+    """
+    Checks that where a field of a held struct is, `Channel.main.volume`, is
+    a number where it is used, and an element of an array of them is reached
+    through the index and field.
+    """
+    trees:dict[str, Any] = folded({"apu.driver": (
+        HELD +
+        "def f():\n"
+        "    asm.mov(direct(Channel.main.volume), reg.a)\n"
+        "    asm.mov(direct(Channel.main.table[1]), reg.a)\n"
+        "    asm.mov(direct(Channel.SIZE), reg.a)\n"
+    )})
+
+    # mode 0; main 1 to 5 (pitch 1, volume 3, table 4 and 5);
+    # backing 6 to 15; last 16.
+    assert [item.value for item in operands(trees["apu.driver"])] == [
+        3, 5, 17,
+    ]
+
+def test_the_fields_of_a_held_struct_of_an_instance_are_places() -> None:
+    """
+    Checks that, in a map variable that is an instance, a held struct's
+    fields, its arrays and the elements of an array of structs are places.
+    """
+    trees:dict[str, Any] = folded_with(
+        {
+            "apu.chan": HELD,
+            "apu.driver": (
+                "import game\n"
+                "def f():\n"
+                "    asm.mov(absolute(game.c.main.pitch), reg.a)\n"
+                "    asm.mov(absolute(game.c.main.table[1]), reg.a)\n"
+                "    asm.mov(absolute(game.c.backing[1].volume), reg.a)\n"
+                "    asm.mov(absolute(game.c.backing[0].table[1]), reg.a)\n"
+                "    asm.mov(absolute(game.c.backing[1]), reg.a)\n"
+                "    asm.mov(absolute(game.c.last), reg.a)\n"
+            ),
+        },
+        {"game.c": ("apu::chan::Channel", 17, "c")},
+    )
+    found:list[Any] = operands(trees["apu.driver"])
+
+    # backing is at 6, each voice 5 bytes.
+    assert [(item.name, item.addend) for item in found] == [
+        ("game.c", 1), ("game.c", 5), ("game.c", 13), ("game.c", 10),
+        ("game.c", 11), ("game.c", 16),
+    ]
+
+@pytest.mark.parametrize("text, error, message", [
+    ("game.c.backing[2].volume", IndexError, "index 2 of game.c.backing"),
+    ("game.c.backing[0].table[2]", IndexError, "index 2 of game.c.backing"),
+    ("game.c.backing[0].nope", ValueError, "has no field nope"),
+    ("game.c.main[0]", ValueError, "no array known when building"),
+])
+def test_a_bad_element_of_a_held_struct_is_refused(
+    text:str,
+    error:type,
+    message:str,
+) -> None:
+    """
+    Checks the index error and the missing field for a held struct.
+    """
+    with pytest.raises(error, match=message):
+        folded_with(
+            {
+                "apu.chan": HELD,
+                "apu.driver": (
+                    "import game\n"
+                    f"def f():\n    asm.mov(absolute({text}), reg.a)\n"
+                ),
+            },
+            {"game.c": ("apu::chan::Channel", 17, "c")},
+        )
+
+VOICES:str = (
+    "struct Voice:\n"
+    "    pitch:U16\n"
+    "    volume:U8\n"
+    "    table:U8[2]\n"
+)
+"""
+A struct for another module to hold.
+"""
+
+CHANNELS:str = (
+    "from .voice import Voice\n"
+    "from . import voice\n"
+    "struct Channel:\n"
+    "    mode:U8\n"
+    "    main:Voice\n"
+    "    backing:voice.Voice[2]\n"
+    "    last:U8\n"
+)
+"""
+A struct that holds another module's struct, by the name it imported and by
+its module's.
+"""
+
+def test_a_struct_of_another_module_is_a_field() -> None:
+    """
+    Checks that a field may be of a struct of an imported module, by its own
+    name or through the module, and is laid out as a struct of the same
+    module is.
+    """
+    trees:dict[str, Any] = folded({
+        "apu.voice": VOICES,
+        "apu.chan": CHANNELS + (
+            "def f():\n"
+            "    asm.mov(direct(Channel.main.volume), reg.a)\n"
+            "    asm.mov(direct(Channel.main.table[1]), reg.a)\n"
+            "    asm.mov(direct(Channel.SIZE), reg.a)\n"
+        ),
+    })
+
+    # mode 0; main 1 to 5; backing 6 to 15; last 16.
+    assert [item.value for item in operands(trees["apu.chan"])] == [
+        3, 5, 17,
+    ]
+
+def test_the_fields_of_a_struct_of_another_module_are_places() -> None:
+    """
+    Checks that in a map variable that is an instance, the fields of a held
+    struct of another module, and the elements of an array of them, are
+    places.
+    """
+    trees:dict[str, Any] = folded_with(
+        {
+            "apu.voice": VOICES,
+            "apu.chan": CHANNELS,
+            "apu.driver": (
+                "import game\n"
+                "def f():\n"
+                "    asm.mov(absolute(game.c.main.pitch), reg.a)\n"
+                "    asm.mov(absolute(game.c.backing[1].volume), reg.a)\n"
+                "    asm.mov(absolute(game.c.backing[0].table[1]), reg.a)\n"
+            ),
+        },
+        {"game.c": ("apu::chan::Channel", 17, "c")},
+    )
+    found:list[Any] = operands(trees["apu.driver"])
+
+    assert [(item.name, item.addend) for item in found] == [
+        ("game.c", 1), ("game.c", 13), ("game.c", 10),
+    ]
+
+def test_a_struct_of_another_module_that_is_not_imported_is_refused() -> None:
+    """
+    Checks that a field of a struct that is not imported, or not there, is
+    refused with that said.
+    """
+    with pytest.raises(ValueError, match="not imported"):
+        folded({
+            "apu.voice": VOICES,
+            "apu.chan": "struct Channel:\n    main:voice.Voice\n",
+        })
+
+    with pytest.raises(ValueError, match="no struct of this module"):
+        folded({
+            "apu.voice": VOICES,
+            "apu.chan": (
+                "from .voice import Voice\n"
+                "struct Channel:\n    main:Nope\n"
+            ),
+        })
+
+def test_a_struct_of_another_module_may_hold_its_own_modules() -> None:
+    """
+    Checks that a struct of another module that holds a struct of its own
+    module is laid out, and a parent of its own module is too.
+    """
+    trees:dict[str, Any] = folded({
+        "apu.voice": (
+            "struct Wave:\n    shape:U8\n"
+            "struct Voice(Wave):\n    pitch:U16\n    inner:Wave\n"
+        ),
+        "apu.chan": (
+            "from .voice import Voice\n"
+            "struct Channel:\n    main:Voice\n    last:U8\n"
+            "def f():\n"
+            "    asm.mov(direct(Channel.main.inner.shape), reg.a)\n"
+            "    asm.mov(direct(Channel.SIZE), reg.a)\n"
+        ),
+    })
+
+    # Voice: shape 0, pitch 1 and 2, inner 3: 4 bytes; last 4.
+    assert [item.value for item in operands(trees["apu.chan"])] == [3, 5]
+
+CLASSES:str = (
+    "class Base:\n"
+    "    kind:U8\n"
+    "    wide:U16\n"
+    "class Other:\n"
+    "    wide:U16\n"
+    "    extra:U8\n"
+    "class Child(Base, Other):\n"
+    "    own:U8\n"
+)
+"""
+A class with two bases that both have a field called wide.
+"""
+
+def test_a_class_puts_its_later_bases_after_the_first() -> None:
+    """
+    Checks that the first base's offsets hold in a class, a later base is
+    placed after it, a name taken by an earlier base is written with the
+    later base's name in front, and the class's own fields come last.
+    """
+    trees:dict[str, Any] = folded({"apu.driver": (
+        CLASSES +
+        "def f():\n"
+        "    asm.mov(direct(Child.kind), reg.a)\n"
+        "    asm.mov(direct(Child.wide), reg.a)\n"
+        "    asm.mov(direct(Child.Other.wide), reg.a)\n"
+        "    asm.mov(direct(Child.extra), reg.a)\n"
+        "    asm.mov(direct(Child.own), reg.a)\n"
+        "    asm.mov(direct(Child.SIZE), reg.a)\n"
+        "    asm.mov(direct(Other.wide), reg.a)\n"
+    )})
+
+    # Base: kind 0, wide 1, 3 bytes. Other: wide 3, extra 5, 3 bytes. own 6.
+    assert [item.value for item in operands(trees["apu.driver"])] == [
+        0, 1, 3, 5, 6, 7, 0,
+    ]
+
+def test_a_struct_may_not_inherit_from_a_class() -> None:
+    """
+    Checks that a struct that inherits from a class is refused, and a class
+    may inherit from a struct.
+    """
+    with pytest.raises(ValueError, match="may not inherit from a class"):
+        folded({"apu.driver": (
+            "class Base:\n    kind:U8\n"
+            "struct Plain(Base):\n    more:U8\n"
+        )})
+
+    folded({"apu.driver": (
+        "struct Base:\n    kind:U8\n"
+        "class Child(Base):\n    more:U8\n"
+    )})
+
+def test_a_class_of_another_module_is_a_base() -> None:
+    """
+    Checks that a class may inherit from an imported module's class.
+    """
+    trees:dict[str, Any] = folded({
+        "apu.base": "class Base:\n    kind:U8\n    wide:U16\n",
+        "apu.driver": (
+            "from .base import Base\n"
+            "class Child(Base):\n    own:U8\n"
+            "def f():\n"
+            "    asm.mov(direct(Child.wide), reg.a)\n"
+            "    asm.mov(direct(Child.own), reg.a)\n"
+        ),
+    })
+
+    assert [item.value for item in operands(trees["apu.driver"])] == [1, 3]

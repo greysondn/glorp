@@ -128,7 +128,7 @@ def format_of(type_:str) -> str:
     """
     ret:str = "uint"
 
-    if (type_.startswith("s")):
+    if (type_.startswith("S")):
         ret = "int"
 
     return ret
@@ -515,7 +515,7 @@ def test_deep_expression_runs_out_of_nothing() -> None:
     for number in range(15):
         inner = f"(seen_u32 + ({number} ^ {inner}))"
 
-    code:bytes = built(lowered(f"def tried() -> u32:\n    return {inner}\n"))
+    code:bytes = built(lowered(f"def tried() -> U32:\n    return {inner}\n"))
     memory:dict[int, int] = dict.fromkeys(reachable(), 0)
     trace, _ = ran(code, [], memory, 1)
     expected:int = 0
@@ -531,7 +531,7 @@ def test_asm_load_is_waited_on_where_lowering_reads() -> None:
     A register asm loads last is safe to return straight after.
     """
     source:str = (
-        "def tried(given:u32) -> u32:\n" +
+        "def tried(given:U32) -> U32:\n" +
         "    asm.lw(reg.v0, offset(0, reg.a0))\n" +
         "    return given + seen_u32\n"
     )
@@ -543,19 +543,19 @@ def test_shift_past_the_width_is_as_if_one_by_one() -> None:
     A count MIPS would cut to five bits gives what the portable level says.
     """
     cases:tuple[tuple[str, int, int, int], ...] = (
-        ("u32", 0xFFFFFFFF, 32, 0),
-        ("u32", 0xFFFFFFFF, 0xFFFFFF21, 0),
-        ("s32", 0x80000000, 32, 0xFFFFFFFF),
-        ("s32", 0x7FFFFFFF, 33, 0),
-        ("s8", 0x80, 8, 0xFFFFFFFF),
-        ("u16", 0x8000, 16, 0),
-        ("u32", 0x80000000, 31, 1),
-        ("s32", 0x80000000, 0, 0x80000000),
+        ("U32", 0xFFFFFFFF, 32, 0),
+        ("U32", 0xFFFFFFFF, 0xFFFFFF21, 0),
+        ("S32", 0x80000000, 32, 0xFFFFFFFF),
+        ("S32", 0x7FFFFFFF, 33, 0),
+        ("S8", 0x80, 8, 0xFFFFFFFF),
+        ("U16", 0x8000, 16, 0),
+        ("U32", 0x80000000, 31, 1),
+        ("S32", 0x80000000, 0, 0x80000000),
     )
 
     for type_, value, count, expected in cases:
         code:bytes = built(lowered(
-            f"def tried(value:{type_}, count:u32) -> {type_}:\n" +
+            f"def tried(value:{type_}, count:U32) -> {type_}:\n" +
             "    return value >> count\n"
         ))
         memory:dict[int, int] = dict.fromkeys(reachable(), 0)

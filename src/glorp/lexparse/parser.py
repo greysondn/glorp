@@ -22,9 +22,14 @@ from .ast import (
     ASTFunctionDef,
     ASTIf,
     ASTInstruction,
+    ASTBranch,
+    ASTLoop,
+    ASTCompareBranch,
     ASTGoto,
     ASTLabel,
     ASTLabelReference,
+    ASTList,
+    ASTMember,
     ASTNode,
     ASTNumber,
     ASTOperand,
@@ -32,7 +37,9 @@ from .ast import (
     ASTReference,
     ASTRegister,
     ASTReturn,
+    ASTClass,
     ASTStruct,
+    ASTSubscript,
     ASTText,
     ENV_IF_WORD,
     INLINE_WORD,
@@ -40,8 +47,11 @@ from .ast import (
     PAD_TYPE,
     RESERVED_WORD,
     SIZE_WORD,
+    RECEIVER,
     STATIC_WORD,
     ASTUnaryOperation,
+    ACCESS_WORDS,
+    CONSTANT_WORD,
     ASTWhile,
     BINARY_BINDING,
     COMPARISONS,
@@ -58,7 +68,12 @@ from .ast import (
     TRUTHS,
     REGISTER_ROOT,
     SOURCE_WORD,
+    spelled_before,
     SPELLING,
+    POINTER_TYPE,
+    REFERENCE_MARK,
+    REFERENCE_WORD,
+    STAR_WORD,
     UNARY_BINDING,
 )
 from .token import (
@@ -91,6 +106,65 @@ BLOCK_ENDS:tuple[TokenType, ...] = (TokenType.DEDENT, TokenType.EOF)
 """
 What ends the statements of a block.
 """
+
+def _machine_condition(node:ASTNode) -> str|None:
+    """
+    Write an if's condition as a branch's, where it is one: a flag, a flag
+    that is not set, or two registers equal or not.
+
+    Args:
+        node: the condition
+
+    Returns:
+        its text, or None when it is no such condition
+    """
+    ret:str|None = None
+
+    def flag(part:ASTNode) -> str|None:
+        found:str|None = None
+
+        if (
+            (isinstance(part, ASTReference)) and
+            (part.name.startswith("flags.")) and
+            (part.addend == 0)
+        ):
+            found = part.name
+
+        return found
+
+    def register(part:ASTNode) -> str|None:
+        found:str|None = None
+
+        if (
+            (isinstance(part, ASTReference)) and
+            (part.name.startswith("reg.")) and
+            (part.addend == 0)
+        ):
+            found = part.name
+
+        return found
+
+    if (flag(node) is not None):
+        ret = flag(node)
+    elif (
+        (isinstance(node, ASTUnaryOperation)) and
+        (node.operator == Operator.NOT) and
+        (flag(node.operand) is not None)
+    ):
+        ret = f"not {flag(node.operand)}"
+    elif (
+        (isinstance(node, ASTBinaryOperation)) and
+        (node.operator in (Operator.EQUAL, Operator.NOT_EQUAL)) and
+        (register(node.left) is not None) and
+        (register(node.right) is not None)
+    ):
+        ret = (
+            f"{register(node.left)} {node.operator.value} " +
+            f"{register(node.right)}"
+        )
+
+    return ret
+
 
 class Parser:
     """
@@ -169,6 +243,8 @@ class Parser:
                 self._handle_decorated()
             elif (self.current_token.type == TokenType.STRUCT):
                 self._handle_struct()
+            elif (self.current_token.type == TokenType.CLASS):
+                self._handle_class()
             elif (self.current_token.type == TokenType.IMPORT):
                 self._handle_import()
             elif (self.current_token.type == TokenType.FROM):
@@ -292,6 +368,168 @@ class Parser:
 
         # Expecting it is what checks it and moves past it.
         self._expect(type_)
+
+        return ret
+
+    def _read_subscripts(self, base:ASTNode, worked_out:bool) -> ASTNode:
+        """
+        Read the indexes after a name, as [3] or [row][column].
+
+        Args:
+            base: the name
+            worked_out: whether each index is arithmetic worked out when
+                        building (an operand's), and not any expression
+
+        Returns:
+            the name, or the subscript of it
+        """
+        ret:ASTNode = base
+
+        while (self.current_token.type == TokenType.LBRACKET):
+            self._advance()
+
+            if (worked_out):
+                index:ASTNode = self._read_worked_out()
+            else:
+                index = self._read_expression()
+
+            self._expect(TokenType.RBRACKET)
+            ret = ASTSubscript(ret, index)
+
+            # A field of the element, then perhaps an index of that.
+            while (self.current_token.type == TokenType.DOT):
+                self._advance()
+                member:str = self._take(TokenType.IDENTIFIER).value
+
+                # A call of a method of the element.
+                if (
+                    (not worked_out) and
+                    (self.current_token.type == TokenType.LPAREN)
+                ):
+                    call:ASTFunctionCall = self._read_call([member])
+                    call.annotations[RECEIVER] = ret
+
+                    return call
+
+                ret = ASTMember(ret, member)
+
+        return ret
+
+    def _read_dims(self) -> list[ASTNode|None]:
+        """
+        Read the lengths that follow a type, as [3][4], or [] for one a list
+        gives.
+
+        Returns:
+            each length, outermost first, with None for one left empty; none
+            when no bracket follows
+        """
+        ret:list[ASTNode|None] = []
+
+        while (self.current_token.type == TokenType.LBRACKET):
+            self._advance()
+
+            if (self.current_token.type == TokenType.RBRACKET):
+                ret.append(None)
+            else:
+                ret.append(self._read_worked_out())
+
+            self._expect(TokenType.RBRACKET)
+
+        return ret
+
+    def _read_list(self, worked_out:bool=True) -> ASTList:
+        """
+        Read an array written out, as [1, 2, 3] or [[1, 2], [3, 4]].
+
+        Args:
+            worked_out: whether each element is arithmetic worked out when
+                        building (a constant's), and not any expression
+
+        Returns:
+            the list
+
+        Raises:
+            ValueError: when it is empty or an element is not a value
+        """
+        elements:list[ASTNode] = []
+
+        self._expect(TokenType.LBRACKET)
+
+        # A comma may trail, as in Python.
+        while (self.current_token.type != TokenType.RBRACKET):
+            if (self.current_token.type == TokenType.LBRACKET):
+                elements.append(self._read_list(worked_out))
+            elif (worked_out):
+                elements.append(self._read_worked_out())
+            else:
+                elements.append(self._read_expression())
+
+            if (self.current_token.type != TokenType.RBRACKET):
+                self._expect(TokenType.COMMA)
+
+        self._expect(TokenType.RBRACKET)
+        ret:ASTList = ASTList(elements)
+
+        return ret
+
+    def _take_type(self, arrays:bool=True, reference:bool=False) -> str:
+        """
+        Eat a type's name, and give it, with the lengths of an array after it
+        as [3][4], or [] for one a value gives.
+
+        Args:
+            arrays: whether lengths may follow (a struct's field reads its
+                    own)
+            reference: whether it may start with & (a parameter's type may,
+                       and is then a reference to the type after it)
+
+        Returns:
+            the name, as written
+
+        Raises:
+            ValueError: when it is a name that types had before they took a
+                        capital
+        """
+        prefix:str = ""
+
+        if ((reference) and (self.current_token.type == TokenType.AMPERSAND)):
+            self._advance()
+            prefix = REFERENCE_MARK
+
+        ret:str = self._take(TokenType.IDENTIFIER).value
+        found:str|None = spelled_before(ret)
+
+        if (found is not None):
+            raise ValueError(f"{ret} is no type, now written {found}")
+
+        # A type of another module is its module's name, a dot, and its own.
+        while (self.current_token.type == TokenType.DOT):
+            self._advance()
+            ret += "." + self._take(TokenType.IDENTIFIER).value
+
+        # A pointer says what it points at, in square brackets, as a name.
+        if (
+            (ret == POINTER_TYPE) and
+            (self.current_token.type == TokenType.LBRACKET) and
+            (self.source[self.position + 1].type == TokenType.IDENTIFIER)
+        ):
+            self._advance()
+            inner:str = self._take_type(False)
+            self._expect(TokenType.RBRACKET)
+            ret = f"{POINTER_TYPE}[{inner}]"
+
+        ret = prefix + ret
+
+        while ((arrays) and (self.current_token.type == TokenType.LBRACKET)):
+            self._advance()
+            count:str = ""
+
+            if (self.current_token.type == TokenType.NUMBER):
+                count = str(self._read_number().value)
+
+            self._expect(TokenType.RBRACKET)
+            ret += f"[{count}]"
 
         return ret
 
@@ -432,9 +670,12 @@ class Parser:
 
         return ret
 
-    def _handle_constant(self) -> None:
+    def _handle_constant(self, marked:bool=False) -> None:
         """
         Read a constant, as NAME = value or NAME:type = value.
+
+        Args:
+            marked: whether @constant() was written above it
 
         Raises:
             ValueError: when it is not shaped so, saying which line
@@ -448,16 +689,17 @@ class Parser:
 
             if (self.current_token.type == TokenType.COLON):
                 self._advance()
-                type_ = self._take(TokenType.IDENTIFIER).value
+                type_ = self._take_type()
 
             # A label means nothing in a constant, so a string is text.
             self._expect(TokenType.ASSIGN)
             self._strings_are_text = True
-            constant:ASTConstant = ASTConstant(
-                name,
-                self._read_worked_out(),
-                type_,
+            value:ASTNode = (
+                self._read_list()
+                if (self.current_token.type == TokenType.LBRACKET)
+                else self._read_worked_out()
             )
+            constant:ASTConstant = ASTConstant(name, value, type_, marked)
             self._strings_are_text = False
 
             if (self.current_token.type == TokenType.NEWLINE):
@@ -487,6 +729,7 @@ class Parser:
         inline:bool = False
         env_if:ASTNode|None = None
         size:ASTNode|None = None
+        marked:bool = False
         line:int = self.current_token.line
 
         while (self.current_token.type == TokenType.AT):
@@ -499,6 +742,10 @@ class Parser:
                 self._expect(TokenType.LPAREN)
                 env_if = self._read_expression()
                 self._expect(TokenType.RPAREN)
+            elif ((word == CONSTANT_WORD) and (not marked)):
+                self._expect(TokenType.LPAREN)
+                self._expect(TokenType.RPAREN)
+                marked = True
             elif ((word == SIZE_WORD) and (size is None)):
                 self._expect(TokenType.LPAREN)
                 size = self._read_worked_out()
@@ -507,20 +754,37 @@ class Parser:
                 raise ValueError(
                     f"@{word} at line {line} is no decorator, or is there " +
                     f"twice: they are @{INLINE_WORD}, " +
-                    f"@{ENV_IF_WORD}(condition) and @{SIZE_WORD}(bytes)"
+                    f"@{ENV_IF_WORD}(condition), @{SIZE_WORD}(bytes) and " +
+                    f"@{CONSTANT_WORD}()"
                 )
 
             self._expect(TokenType.NEWLINE)
             line = self.current_token.line
 
-        if (self.current_token.type == TokenType.STRUCT):
+        if (marked):
+            if ((inline) or (env_if is not None) or (size is not None)):
+                raise ValueError(
+                    f"@{CONSTANT_WORD}() goes alone: it is of an assignment"
+                )
+
+            if (not self._at_constant()):
+                raise ValueError(
+                    f"@{CONSTANT_WORD}() is of an assignment, found " +
+                    self._describe_current()
+                )
+
+            self._handle_constant(True)
+        elif (self.current_token.type in (TokenType.STRUCT, TokenType.CLASS)):
             if ((inline) or (env_if is not None)):
                 raise ValueError(
                     f"@{INLINE_WORD} and @{ENV_IF_WORD} are of a function, " +
                     f"not the struct at line {self.current_token.line}"
                 )
 
-            self._handle_struct(size)
+            if (self.current_token.type == TokenType.CLASS):
+                self._handle_class(size)
+            else:
+                self._handle_struct(size)
         elif (self.current_token.type == TokenType.DEF):
             if (size is not None):
                 raise ValueError(
@@ -584,6 +848,128 @@ class Parser:
 
         self._expect(TokenType.DEDENT, value=indent)
         self.ast.structs.append(struct)
+
+    def _handle_class(self, size:ASTNode|None=None) -> None:
+        """
+        Read a class, as class Name(A, B): and its indented fields, static
+        constants, methods and static functions, and add it to the tree,
+        among the structs.
+
+        Args:
+            size: the size its decorators say it comes to, or None
+
+        Raises:
+            ValueError: when it is not shaped as expected, saying which line
+        """
+        self._expect(TokenType.CLASS)
+        name_token:Token = self._take(TokenType.IDENTIFIER)
+        bases:list[str] = []
+
+        if (self.current_token.type == TokenType.LPAREN):
+            self._advance()
+            bases.append(self._take_type(False))
+
+            while (self.current_token.type == TokenType.COMMA):
+                self._advance()
+                bases.append(self._take_type(False))
+
+            self._expect(TokenType.RPAREN)
+
+        try:
+            cls:ASTClass = ASTClass(name_token.value, bases, size)
+        except ValueError as error:
+            raise ValueError(
+                f"{error} (in the class at line {name_token.line})"
+            ) from error
+
+        cls.annotations[LINE] = name_token.line
+        self._expect(TokenType.COLON)
+        self._expect(TokenType.NEWLINE)
+        indent:str = self._take(TokenType.INDENT).value
+
+        if (self.current_token.type == TokenType.DOC):
+            token:Token = self._take(TokenType.DOC)
+
+            try:
+                cls.set_doc(token.value[3:-3])
+            except ValueError as error:
+                raise ValueError(
+                    f"{error} (in the doc comment at line {token.line})"
+                ) from error
+
+            self._expect(TokenType.NEWLINE)
+
+        while (self.current_token.type not in BLOCK_ENDS):
+            if (self._method_ahead()):
+                self._read_method(cls)
+            else:
+                self._read_field(cls)
+
+        self._expect(TokenType.DEDENT, value=indent)
+        self.ast.structs.append(cls)
+
+    def _method_ahead(self) -> bool:
+        """
+        Say whether what is next in a class is a method: a def, maybe after
+        decorators.
+
+        Returns:
+            whether it is
+        """
+        index:int = self.position
+
+        while (
+            (index + 2 < len(self.source)) and
+            (self.source[index].type == TokenType.AT) and
+            (self.source[index + 1].type == TokenType.IDENTIFIER) and
+            (self.source[index + 2].type == TokenType.NEWLINE)
+        ):
+            index += 3
+
+        ret:bool = (
+            (index < len(self.source)) and
+            (self.source[index].type == TokenType.DEF)
+        )
+
+        return ret
+
+    def _read_method(self, cls:ASTClass) -> None:
+        """
+        Read a method, or a static function, of a class.
+
+        Args:
+            cls: the class it is of
+
+        Raises:
+            ValueError: when it is not shaped as expected, or is one the
+                        class cannot have
+        """
+        static:bool = False
+        line:int = self.current_token.line
+
+        while (self.current_token.type == TokenType.AT):
+            self._advance()
+            word:str = self._take(TokenType.IDENTIFIER).value
+
+            if ((word == STATIC_WORD) and (not static)):
+                static = True
+            else:
+                raise ValueError(
+                    f"@{word} at line {line} is no decorator of a method, " +
+                    f"or is there twice: it is @{STATIC_WORD}"
+                )
+
+            self._expect(TokenType.NEWLINE)
+            line = self.current_token.line
+
+        method:ASTFunctionDef = self._handle_def(attach=False)
+
+        try:
+            cls.add_method(method, static)
+        except ValueError as error:
+            raise ValueError(
+                f"{error} (in the method at line {line})"
+            ) from error
 
     def _read_field(self, struct:ASTStruct) -> None:
         """
@@ -655,7 +1041,7 @@ class Parser:
 
         name:str = self._take(TokenType.IDENTIFIER).value
         self._expect(TokenType.COLON)
-        type_:str = self._take(TokenType.IDENTIFIER).value
+        type_:str = self._take_type(False)
         length:ASTNode|None = None
         default:ASTNode|None = None
 
@@ -664,9 +1050,15 @@ class Parser:
             length = self._read_worked_out()
             self._expect(TokenType.RPAREN)
 
+        dims:list[ASTNode|None] = self._read_dims()
+
         if (self.current_token.type == TokenType.ASSIGN):
             self._advance()
-            default = self._read_worked_out()
+
+            if (self.current_token.type == TokenType.LBRACKET):
+                default = self._read_list()
+            else:
+                default = self._read_worked_out()
 
         try:
             field:ASTField = ASTField(
@@ -677,6 +1069,7 @@ class Parser:
                 pack_into,
                 offset,
                 reserved,
+                dims,
             )
             struct.add_field(field)
         except ValueError as error:
@@ -737,13 +1130,17 @@ class Parser:
 
             if (self.current_token.type == TokenType.COLON):
                 self._advance()
-                type_ = self._take(TokenType.IDENTIFIER).value
+                type_ = self._take_type()
 
             self._expect(TokenType.ASSIGN)
             self._strings_are_text = True
             constant:ASTConstant = ASTConstant(
                 name,
-                self._read_worked_out(),
+                (
+                    self._read_list()
+                    if (self.current_token.type == TokenType.LBRACKET)
+                    else self._read_worked_out()
+                ),
                 type_,
             )
             self._strings_are_text = False
@@ -762,13 +1159,19 @@ class Parser:
         self,
         inline:bool=False,
         env_if:ASTNode|None=None,
-    ) -> None:
+        attach:bool=True,
+    ) -> ASTFunctionDef:
         """
         Read a function definition and add it to the tree.
 
         Args:
             inline: whether its decorators say it is inline
             env_if: the condition its decorators say it is kept on, or None
+            attach: whether to add it to the tree; a method is read and
+                    given to its class instead
+
+        Returns:
+            the definition
 
         Raises:
             NotImplementedError: on a token the body cannot hold yet
@@ -788,7 +1191,7 @@ class Parser:
 
             if (self.current_token.type == TokenType.ARROW):
                 self._advance()
-                result = self._take(TokenType.IDENTIFIER).value
+                result = self._take_type()
 
             # The entry says which processor and namespace, if anything does.
             definition = ASTFunctionDef(
@@ -820,7 +1223,10 @@ class Parser:
         self._labels = set()
 
         # We finally built this node, so send it out.
-        self.ast.add_node(definition)
+        if (attach):
+            self.ast.add_node(definition)
+
+        return definition
 
     def _labels_ahead(self) -> set[str]:
         """
@@ -876,7 +1282,7 @@ class Parser:
 
             if (self.current_token.type == TokenType.COLON):
                 self._advance()
-                type_ = self._take(TokenType.IDENTIFIER).value
+                type_ = self._take_type(reference=True)
 
             ret.append(ASTParameter(name, type_))
 
@@ -963,6 +1369,7 @@ class Parser:
                 ret = self._read_compound(definition)
             case (
                 TokenType.IDENTIFIER |
+                TokenType.STAR |
                 TokenType.RETURN |
                 TokenType.PASS |
                 TokenType.LABEL |
@@ -1022,7 +1429,15 @@ class Parser:
 
         # Only the line's own errors get its line: a block's have theirs.
         try:
-            condition:ASTNode = self._read_expression()
+            registers:str|tuple[str, str, ASTNode]|None = None
+
+            registers = self._read_register_condition()
+
+            if (registers is not None):
+                # What is held is its text: it is no expression.
+                condition:ASTNode = ASTNumber(1)
+            else:
+                condition = self._read_expression()
 
             if (word.type == TokenType.WHILE):
                 ret = ASTWhile(condition)
@@ -1052,6 +1467,218 @@ class Parser:
                 pass
 
         self._blocks -= 1
+
+        if (isinstance(ret, ASTIf)):
+            ret = self._branch_of(ret, registers, word.line)
+        elif (isinstance(ret, ASTWhile)):
+            ret = self._loop_of(ret, registers)
+
+        return ret
+
+    def _loop_of(
+        self,
+        node:ASTWhile,
+        registers:str|tuple[str, str, ASTNode]|None,
+    ) -> ASTNode:
+        """
+        Make a loop of a while that is one: its condition is flags, two
+        registers or a register compared, and not an expression.
+
+        Args:
+            node: the while, its block read
+            registers: its condition where it is of a register, or None
+
+        Returns:
+            the loop, or the while as it was
+        """
+        ret:ASTNode = node
+        label:ASTLabelReference = ASTLabelReference(ASTLoop.TARGET)
+        test:ASTNode|None = None
+
+        if (isinstance(registers, tuple)):
+            test = ASTCompareBranch(*registers, label)
+        else:
+            condition:str|None = registers or _machine_condition(
+                node.condition,
+            )
+
+            if (condition is not None):
+                test = ASTBranch(condition, label)
+
+        if (test is not None):
+            ret = ASTLoop(test)
+            ret.annotations.update(node.annotations)
+
+            for statement in node.body:
+                ret.add_node(statement)
+
+        return ret
+
+    def _compare_branch_of(
+        self,
+        node:ASTIf,
+        compared:tuple[str, str, ASTNode],
+        line:int,
+    ) -> ASTNode:
+        """
+        Make a compare and branch of an if on a register and an operand.
+
+        Args:
+            node: the if
+            compared: the register, how it compares and the operand
+            line: the line it is on
+
+        Returns:
+            the compare and branch
+
+        Raises:
+            ValueError: when the if holds more than a goto
+        """
+        if (not (
+            (len(node.body) == 1) and
+            (isinstance(node.body[0], ASTGoto)) and
+            (len(node.otherwise) == 0)
+        )):
+            raise ValueError(
+                "A compare and branch holds only a goto, and has no else " +
+                f"(in the statement at line {line})"
+            )
+
+        ret:ASTNode = ASTCompareBranch(*compared, node.body[0].target)
+        ret.annotations.update(node.annotations)
+
+        return ret
+
+    def _read_register_condition(
+        self,
+    ) -> str|tuple[str, str, ASTNode]|None:
+        """
+        Read a condition of a register, if one is next: two registers
+        equal, `reg.a == reg.b`, or a register compared with an operand,
+        `reg.a >= imm8(5)`. Registers are not portable values, so it is not
+        read as an expression.
+
+        Returns:
+            the condition's text for two registers, the register, how it
+            compares and the operand for a compare, or None with nothing
+            read
+        """
+        ret:str|tuple[str, str, ASTNode]|None = None
+        start:int = self.position
+        words:list[str]|None = None
+
+        try:
+            if (
+                (self.current_token.type == TokenType.IDENTIFIER) and
+                (self.current_token.value == REGISTER_ROOT)
+            ):
+                words = self._read_dotted()
+        except ValueError:
+            words = None
+
+        if ((words is not None) and (len(words) == 2)):
+            sign:str = self.current_token.value
+
+            if (sign in ASTCompareBranch.OPERATORS):
+                self._advance()
+                other:list[str] = []
+
+                if (
+                    (self.current_token.type == TokenType.IDENTIFIER) and
+                    (self.current_token.value == REGISTER_ROOT) and
+                    (sign in ("==", "!="))
+                ):
+                    other = self._read_dotted()
+                    if (len(other) == 2):
+                        ret = (
+                            f"{REGISTER_ROOT}.{words[1]} {sign} " +
+                            f"{REGISTER_ROOT}.{other[1]}"
+                        )
+                elif (
+                    (self.current_token.type == TokenType.IDENTIFIER) and
+                    (self.current_token.value != REGISTER_ROOT)
+                ):
+                    ret = (words[1], sign, self._read_value())
+
+        if (ret is None):
+            self.position = start
+
+        return ret
+
+    def _branch_of(
+        self,
+        node:ASTIf,
+        registers:str|tuple[str, str, ASTNode]|None,
+        line:int,
+    ) -> ASTNode:
+        """
+        Make a branch or a compare and branch of an if that is one.
+
+        Args:
+            node: the if
+            registers: its condition where it is of a register, or None
+            line: the line it is on
+
+        Returns:
+            the branch, or the if as it was
+
+        Raises:
+            ValueError: when a condition of a register holds more than a goto
+        """
+        if (isinstance(registers, tuple)):
+            ret:ASTNode = self._compare_branch_of(node, registers, line)
+        else:
+            ret = self._flag_branch_of(node, registers, line)
+
+        return ret
+
+    def _flag_branch_of(
+        self,
+        node:ASTIf,
+        registers:str|None,
+        line:int,
+    ) -> ASTNode:
+        """
+        Make a branch of an if that is one: a condition of flags or
+        registers, holding only a goto, with nothing otherwise.
+
+        Args:
+            node: the if
+            registers: its condition's text where it is of registers, which
+                       can be nothing else, or None
+            line: the line it is on
+
+        Returns:
+            a branch, or the if as it was
+
+        Raises:
+            ValueError: when a condition of registers holds more than a goto
+        """
+        ret:ASTNode = node
+
+        condition:str|None = registers or _machine_condition(node.condition)
+
+        if (
+            (registers is not None) and
+            (not (
+                (len(node.body) == 1) and
+                (isinstance(node.body[0], ASTGoto)) and
+                (len(node.otherwise) == 0)
+            ))
+        ):
+            raise ValueError(
+                "A branch on registers holds only a goto, and has no " +
+                f"else (in the statement at line {line})"
+            )
+
+        if (
+            (condition is not None) and
+            (len(node.body) == 1) and
+            (isinstance(node.body[0], ASTGoto)) and
+            (len(node.otherwise) == 0)
+        ):
+            ret = ASTBranch(condition, node.body[0].target)
+            ret.annotations.update(node.annotations)
 
         return ret
 
@@ -1085,11 +1712,34 @@ class Parser:
                 ret = ASTGoto(ASTLabelReference(
                     self._take(TokenType.IDENTIFIER).value,
                 ))
+            case TokenType.STAR:
+                ret = self._read_starred_statement()
             case _:
                 ret = self._read_worded_statement(definition)
 
         # A statement ends its line.
         self._expect(TokenType.NEWLINE)
+
+        return ret
+
+    def _read_starred_statement(self) -> ASTAssignment:
+        """
+        Read an assignment to what a pointer points at, `*p = value`.
+
+        Returns:
+            the assignment
+
+        Raises:
+            ValueError: when it is no assignment
+        """
+        self._expect(TokenType.STAR)
+        target:ASTFunctionCall = ASTFunctionCall(
+            ASTReference(STAR_WORD),
+            [self._read_primary()],
+        )
+        self._expect(TokenType.ASSIGN)
+
+        ret:ASTAssignment = ASTAssignment(target, self._read_expression())
 
         return ret
 
@@ -1133,7 +1783,11 @@ class Parser:
 
         if (words[0] == ASM_ROOT):
             ret = self._read_instruction(words, definition)
-        elif (following in (TokenType.ASSIGN, TokenType.COLON)):
+        elif (following in (
+            TokenType.ASSIGN,
+            TokenType.COLON,
+            TokenType.LBRACKET,
+        )):
             ret = self._read_assignment(words)
         elif (words == [DATA_WORD]):
             ret = self._read_data()
@@ -1142,7 +1796,10 @@ class Parser:
 
         return ret
 
-    def _read_assignment(self, words:list[str]) -> ASTAssignment:
+    def _read_assignment(
+        self,
+        words:list[str],
+    ) -> ASTAssignment|ASTFunctionCall:
         """
         Read an assignment from after its target.
 
@@ -1150,22 +1807,29 @@ class Parser:
             words: the dotted words assigned to
 
         Returns:
-            the assignment
+            the assignment, or when it is a method of an element that is
+            called, the call
 
         Raises:
             ValueError: when it is misshapen
         """
         type_:str|None = None
+        target:ASTNode = ASTReference(".".join(words))
 
-        # A colon declares a local.
+        # A colon declares a local, and brackets give an element.
         if (self.current_token.type == TokenType.COLON):
             self._advance()
-            type_ = self._take(TokenType.IDENTIFIER).value
+            type_ = self._take_type()
+        elif (self.current_token.type == TokenType.LBRACKET):
+            target = self._read_subscripts(target, False)
+
+            if (isinstance(target, ASTFunctionCall)):
+                return target
 
         self._expect(TokenType.ASSIGN)
 
         ret:ASTAssignment = ASTAssignment(
-            ASTReference(".".join(words)),
+            target,
             self._read_expression(),
             type_,
         )
@@ -1235,7 +1899,10 @@ class Parser:
 
         # What follows is written values, or the one range. In a format of
         # text, a string is text, not a label.
-        self._strings_are_text = (format_ in TEXT_FORMATS)
+        # A capital makes the format a charset's name, whose text is bytes.
+        self._strings_are_text = (
+            (format_ in TEXT_FORMATS) or (format_[:1].isupper())
+        )
         values:list[ASTNode] = self._read_to_close()
         self._strings_are_text = False
         source:tuple[int, int]|None = None
@@ -1299,12 +1966,32 @@ class Parser:
                         no expression
         """
         # Check the name first, as a bad one is wrong whatever follows it.
-        reference:ASTReference = ASTFunctionCall(
-            ASTReference(".".join(words))
-        ).reference
+        name:str = ".".join(words)
+        found:str|None = spelled_before(name)
+
+        if (found is not None):
+            raise ValueError(f"{name} is now written {found}")
+
+        if (name == REFERENCE_WORD):
+            raise ValueError(f"{name!r} cannot be called: write & before a name")
+
+        reference:ASTReference = ASTReference(name)
         arguments:list[ASTNode] = []
+        type_:str|None = None
 
         self._expect(TokenType.LPAREN)
+
+        # A capital is a charset's name, and what is in its brackets is
+        # text to look up.
+        before:bool = self._strings_are_text
+        self._strings_are_text = (before or name[:1].isupper())
+
+        # A load or store says its type first, raw, then the rest.
+        if (name in ACCESS_WORDS):
+            type_ = self._take_type()
+
+            if (self.current_token.type != TokenType.RPAREN):
+                self._expect(TokenType.COMMA)
 
         # A comma may trail, as in Python.
         while (self.current_token.type != TokenType.RPAREN):
@@ -1313,8 +2000,9 @@ class Parser:
             if (self.current_token.type != TokenType.RPAREN):
                 self._expect(TokenType.COMMA)
 
+        self._strings_are_text = before
         self._expect(TokenType.RPAREN)
-        ret:ASTFunctionCall = ASTFunctionCall(reference, arguments)
+        ret:ASTFunctionCall = ASTFunctionCall(reference, arguments, type_)
 
         return ret
 
@@ -1404,7 +2092,32 @@ class Parser:
         token:Token = self.current_token
         operator:Operator|None = UNARY_OPERATOR.get(token.value)
 
-        if (operator is None):
+        if (token.type == TokenType.STAR):
+            # Before a value it is no operator: it points at it, or follows
+            # a pointer, as the type of what comes after says.
+            self._advance()
+            ret = ASTFunctionCall(
+                ASTReference(STAR_WORD),
+                [self._read_primary()],
+            )
+        elif (token.type == TokenType.AMPERSAND):
+            # Before a value it is no operator: it gives the variable itself.
+            self._advance()
+            operand:ASTNode
+
+            # What a pointer points at is a place, and is given by
+            # reference as any is.
+            if (self.current_token.type == TokenType.STAR):
+                self._advance()
+                operand = ASTFunctionCall(
+                    ASTReference(STAR_WORD),
+                    [self._read_primary()],
+                )
+            else:
+                operand = self._read_primary()
+
+            ret = ASTFunctionCall(ASTReference(REFERENCE_WORD), [operand])
+        elif (operator is None):
             ret = self._read_primary()
         elif (
             (token.type == TokenType.MINUS) and
@@ -1440,6 +2153,10 @@ class Parser:
                 ret = self._read_number()
             case TokenType.TRUE | TokenType.FALSE:
                 ret = self._read_truth()
+            case TokenType.STRING if (self._strings_are_text):
+                ret = ASTText(self._read_text())
+            case TokenType.LBRACKET:
+                ret = self._read_list(False)
             case TokenType.LPAREN:
                 self._advance()
                 ret = self._read_expression()
@@ -1450,7 +2167,10 @@ class Parser:
                 if (self.current_token.type == TokenType.LPAREN):
                     ret = self._read_call(words)
                 else:
-                    ret = ASTReference(".".join(words))
+                    ret = self._read_subscripts(
+                        ASTReference(".".join(words)),
+                        False,
+                    )
             case _:
                 raise ValueError(
                     f"Expected a value, found {self._describe_current()}"
@@ -1699,7 +2419,15 @@ class Parser:
                     f"An operand's kind is one word, not {'.'.join(words)}"
                 )
 
-            ret = self._read_worded(words[0])
+            # A capital is a charset's name, and what is in its brackets is
+            # text to look up.
+            before:bool = self._strings_are_text
+            self._strings_are_text = (before or words[0][:1].isupper())
+
+            try:
+                ret = self._read_worded(words[0])
+            finally:
+                self._strings_are_text = before
         elif (words[0] == REGISTER_ROOT):
             if (len(words) != 2):
                 raise ValueError(f"A register is {REGISTER_ROOT}.name")
@@ -1708,7 +2436,7 @@ class Parser:
         elif ((len(words) == 1) and (words[0] in self._labels)):
             ret = ASTLabelReference(words[0])
         else:
-            ret = ASTReference(".".join(words))
+            ret = self._read_subscripts(ASTReference(".".join(words)), True)
 
         return ret
 

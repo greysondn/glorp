@@ -438,7 +438,7 @@ The map keeps the format already in use. The parts glorp reads are:
 | `description` | what it is for (to be filled in; Archipelago needs it too) |
 | `values` | optional names for particular values |
 | `guards` | when it may be read or written |
-| `type` | the struct it is an instance of, as `module::Struct`. The length must be the struct's size, and `my_variable.field` in source is its address plus the field's offset |
+| `type` | the struct it is an instance of, as `module::Struct`. The length must be the struct's size, and `my_variable.field` in source is its address plus the field's offset. Or an array, `U8[7]`, `U16[3][2]` or `U16[]` (an integer, `Bool`, `Char` or fixed-point element, then its lengths; the first may be left out and is worked out from `length`): the lengths must make `length`, and `my_variable[3]` in source is its address plus 3 elements, an index past the end failing the build. An array of structs is `type: module::Struct[4]`: its length must be the lengths times the struct's size, and `my_variable[2].field` is the element's address plus the field's offset (an array field of it is indexed in turn, `my_variable[2].table[1]`) |
 
 `symbol` gives the name in source where the one worked out will not do
 (see design.md, "Names"). `versions` is how releases differ: what is under

@@ -13,6 +13,7 @@ from collections.abc import (
     Sequence,
 )
 from fractions import Fraction
+import math
 from typing import (
     Literal,
     NamedTuple,
@@ -23,11 +24,14 @@ from glorp.lexparse.ast import (
     ASTBinaryOperation,
     ASTDecimal,
     ASTField,
+    ASTList,
     ASTNode,
     ASTNumber,
     ASTReference,
+    ASTClass,
     ASTStruct,
     ASTUnaryOperation,
+    BOOL_TYPE,
     field_bytes,
     fixed_parts,
     Operator,
@@ -54,6 +58,15 @@ class Slot(NamedTuple):
         default: the value it starts as, or None for none
         doc: its doc comment, or None
         reserved: whether it is a pad that nothing may be packed into
+        dims: for an array, how many elements in each dimension, outermost
+              first; empty for a field that is not one. `size` is all of it,
+              and `type` is the element's
+        values: for an array that starts with values, each element's, in
+                order with the last dimension running fastest, else None
+        inner: for a field that is a struct, or an array of them, that
+               struct's fields (with its parents'), by their offsets from
+               the start of one of it; else None. `type` is its name and
+               `size` all of it
     """
 
     name:str
@@ -64,6 +77,9 @@ class Slot(NamedTuple):
     default:int|None
     doc:str|None
     reserved:bool
+    dims:tuple[int, ...] = ()
+    values:tuple[int, ...]|None = None
+    inner:"tuple[Slot, ...]|None" = None
 
 
 class StructLayout(NamedTuple):
@@ -297,6 +313,7 @@ class _State:
 def layouts(
     structs:Sequence[ASTStruct],
     constants:Mapping[str, int]|None=None,
+    foreign:Mapping[str, ASTStruct]|None=None,
 ) -> dict[str, StructLayout]:
     """
     Work out where everything is in each struct.
@@ -305,6 +322,9 @@ def layouts(
         structs: the structs, every parent among them
         constants: the value of each constant a length, size, offset or
                    value is worked out of, by name
+        foreign: the structs of other modules, each by its full name, which
+                 a field may be of; one is laid out only where a field is of
+                 it, and is then among the result under that name
 
     Returns:
         each struct's layout, by its name
@@ -317,7 +337,7 @@ def layouts(
                     a value does not fit its type, or the size a struct says
                     it is is not the size it comes to
     """
-    by_name:dict[str, ASTStruct] = {}
+    by_name:dict[str, ASTStruct] = dict(foreign or {})
     built:dict[str, tuple[_State, ASTStruct]] = {}
     ret:dict[str, StructLayout] = {}
 
@@ -348,10 +368,37 @@ def offsets(layout:StructLayout) -> dict[str, int]:
     """
     ret:dict[str, int] = {}
 
-    for field in layout.fields:
-        ret[f"{layout.name}.{field.name}"] = field.offset
+    _name_fields(ret, layout.name, 0, layout.fields)
 
     return ret
+
+
+def _name_fields(
+    into:dict[str, int],
+    prefix:str,
+    base:int,
+    fields:Sequence[Slot],
+) -> None:
+    """
+    Name where each field is, and each field of a field that is a struct.
+
+    Args:
+        into: the names so far, which this adds to
+        prefix: what each name starts with
+        base: where the struct these are of starts
+        fields: the fields
+    """
+    for field in fields:
+        into[f"{prefix}.{field.name}"] = base + field.offset
+
+        # A struct held once is named all the way down; in an array, by index.
+        if ((field.inner is not None) and (len(field.dims) == 0)):
+            _name_fields(
+                into,
+                f"{prefix}.{field.name}",
+                base + field.offset,
+                field.inner,
+            )
 
 
 def initial(
@@ -371,15 +418,52 @@ def initial(
     """
     ret:bytearray = bytearray(layout.size)
 
-    for field in layout.fields:
-        if (field.default is not None):
-            held:int = field.default % (1 << (8 * field.size))
-            ret[field.offset:field.offset + field.size] = held.to_bytes(
+    _write_fields(ret, 0, layout.fields, byteorder)
+
+    return bytes(ret)
+
+
+def _write_fields(
+    ret:bytearray,
+    base:int,
+    fields:Sequence[Slot],
+    byteorder:Literal["little", "big"],
+) -> None:
+    """
+    Write the bytes a struct's fields start as.
+
+    Args:
+        ret: the bytes, which this writes into
+        base: where the struct starts
+        fields: its fields
+        byteorder: "little" or "big", for fields of more than a byte
+    """
+    for field in fields:
+        if (field.inner is not None):
+            count:int = math.prod(field.dims)
+            each_struct:int = field.size // count
+
+            for number in range(count):
+                _write_fields(
+                    ret,
+                    base + field.offset + (number * each_struct),
+                    field.inner,
+                    byteorder,
+                )
+        elif (field.values is not None):
+            each:int = field.size // len(field.values)
+
+            for number, value in enumerate(field.values):
+                at:int = base + field.offset + (number * each)
+                held:int = value % (1 << (8 * each))
+                ret[at:at + each] = held.to_bytes(each, byteorder)
+        elif (field.default is not None):
+            start:int = base + field.offset
+            held = field.default % (1 << (8 * field.size))
+            ret[start:start + field.size] = held.to_bytes(
                 field.size,
                 byteorder,
             )
-
-    return bytes(ret)
 
 
 def _build(
@@ -417,23 +501,37 @@ def _build(
                 f"{name} is its own ancestor: {' > '.join([*chain, name])}"
             )
 
-        if (struct.parent is not None):
-            if (struct.parent not in by_name):
+        for number, base in enumerate(struct.bases):
+            if (base not in by_name):
                 raise ValueError(
-                    f"{name} is a child of {struct.parent}, which is no " +
-                    "struct"
+                    f"{name} is a child of {base}, which is no struct"
                 )
 
-            ret = _build(
-                struct.parent,
+            if (
+                (isinstance(by_name[base], ASTClass)) and
+                (not isinstance(struct, ASTClass))
+            ):
+                raise ValueError(
+                    f"{name} is a struct and {base} is a class: a struct " +
+                    "may not inherit from a class, make it a class"
+                )
+
+            held:_State = _build(
+                base,
                 by_name,
                 built,
                 constants,
                 [*chain, name],
-            ).copy()
+            )
+
+            if (number == 0):
+                # Its offsets hold, so it is taken as it is.
+                ret = held.copy()
+            else:
+                _place_base(ret, base, held)
 
         for field in struct.fields:
-            _add(ret, struct, field, constants)
+            _add(ret, struct, field, constants, by_name, built, chain)
 
         built[name] = (ret, struct)
         _check_size(ret, struct, constants)
@@ -441,11 +539,58 @@ def _build(
     return ret
 
 
+def _place_base(state:_State, name:str, held:_State) -> None:
+    """
+    Put a later base of a class after what is there, as it is built: its
+    fields and pads move on by the size so far. A name that is already taken
+    is written with the base's name in front, as `Other.pitch`, so the first
+    base's is the one the plain name means.
+
+    Args:
+        state: the class so far, which this adds to
+        name: the base
+        held: the base as it is built
+    """
+    shift:int = state.size
+
+    for slot in held.fields:
+        written:str = slot.name
+
+        if (state.has(written)):
+            written = f"{name}.{written}"
+
+        state.fields.append(slot._replace(
+            name=written,
+            offset=slot.offset + shift,
+        ))
+
+    for pad_name, pad in held.pads.items():
+        written = pad_name
+
+        if (state.has(written)):
+            written = f"{name}.{written}"
+
+        moved:_Pad = _Pad(
+            written,
+            pad.owner,
+            pad.offset + shift,
+            pad.length,
+            pad.reserved,
+        )
+        moved.taken = [(start + shift, size) for start, size in pad.taken]
+        state.pads[written] = moved
+
+    state.size += held.size
+
+
 def _add(
     state:_State,
     struct:ASTStruct,
     field:ASTField,
     constants:Mapping[str, int],
+    by_name:Mapping[str, ASTStruct],
+    built:dict[str, tuple[_State, ASTStruct]],
+    chain:list[str],
 ) -> None:
     """
     Add a field to a struct as it is built.
@@ -455,6 +600,9 @@ def _add(
         struct: the struct the field is of
         field: the field
         constants: the constants a value is worked out of
+        by_name: every struct
+        built: the structs built so far
+        chain: the structs being built, for one that holds itself
 
     Raises:
         ValueError: as `layouts` says
@@ -470,7 +618,24 @@ def _add(
         _add_pad(state, struct, field, constants, who)
     else:
         size:int = field_bytes(field.type) or 1
-        default:int|None = _default(field, constants, who)
+        default:int|None = None
+        dims:tuple[int, ...] = ()
+        values:tuple[int, ...]|None = None
+        inner:tuple[Slot, ...]|None = None
+
+        if (field_bytes(field.type) is None):
+            inside:_State = _inner(
+                struct, field, constants, by_name, built, chain, who,
+            )
+            size = inside.size
+            inner = tuple(inside.fields)
+
+        if (len(field.dims) > 0):
+            dims, values = _array(field, constants, who)
+            size *= math.prod(dims)
+        else:
+            default = _default(field, constants, who)
+
         offset:int = state.size
 
         if (field.pack_into is None):
@@ -487,7 +652,56 @@ def _add(
             default,
             field.doc,
             False,
+            dims,
+            values,
+            inner,
         ))
+
+
+def _inner(
+    struct:ASTStruct,
+    field:ASTField,
+    constants:Mapping[str, int],
+    by_name:Mapping[str, ASTStruct],
+    built:dict[str, tuple[_State, ASTStruct]],
+    chain:list[str],
+    who:str,
+) -> _State:
+    """
+    Build the struct that a field is of.
+
+    Args:
+        struct: the struct the field is of
+        field: the field
+        constants: the constants a value is worked out of
+        by_name: every struct
+        built: the structs built so far
+        chain: the structs being built
+        who: the field's name, for an error
+
+    Returns:
+        the struct as it is built
+
+    Raises:
+        ValueError: when there is no such struct, or it holds the struct it
+                    is a field of, however far down
+    """
+    if (field.type not in by_name):
+        raise ValueError(
+            f"{who} is a {field.type}, which is no struct of this module"
+        )
+
+    if ((field.type == struct.name) or (field.type in chain)):
+        raise ValueError(
+            f"{who} holds a {field.type}, which holds it: " +
+            " > ".join([*chain, struct.name, field.type])
+        )
+
+    ret:_State = _build(
+        field.type, by_name, built, constants, [*chain, struct.name],
+    )
+
+    return ret
 
 
 def _add_pad(
@@ -599,30 +813,167 @@ def _default(
         ValueError: when it does not fit the type
     """
     ret:int|None = None
-    parts:tuple[str, int]|None = fixed_parts(field.type)
 
     if (field.default is not None):
-        if ((parts is not None) and (isinstance(field.default, ASTDecimal))):
-            exact:Fraction = field.default.value * (1 << parts[1])
-
-            if (exact.denominator != 1):
-                raise ValueError(
-                    f"{who} is {field.default.value}, which {field.type} " +
-                    "cannot hold exactly"
-                )
-
-            ret = int(exact)
-        else:
-            ret = _number(field.default, constants, who)
-
-        held:str = field.type
-
-        if (parts is not None):
-            held = parts[0]
-
-        _check_fits(ret, held, who)
+        ret = _value(field.type, field.default, constants, who)
 
     return ret
+
+
+def _value(
+    type_:str,
+    node:ASTNode,
+    constants:Mapping[str, int],
+    who:str,
+) -> int:
+    """
+    Work out one value of a type, as the whole number its bytes hold.
+
+    Args:
+        type_: the type, an element's for an array
+        node: what it is worked out of
+        constants: the constants it is worked out of
+        who: what has it, for an error
+
+    Returns:
+        the number
+
+    Raises:
+        ValueError: when it does not fit the type
+    """
+    parts:tuple[str, int]|None = fixed_parts(type_)
+    ret:int = 0
+
+    if ((parts is not None) and (isinstance(node, ASTDecimal))):
+        exact:Fraction = node.value * (1 << parts[1])
+
+        if (exact.denominator != 1):
+            raise ValueError(
+                f"{who} is {node.value}, which {type_} cannot hold exactly"
+            )
+
+        ret = int(exact)
+    else:
+        ret = _number(node, constants, who)
+
+    held:str = type_
+
+    if (parts is not None):
+        held = parts[0]
+
+    _check_fits(ret, held, who)
+
+    return ret
+
+
+def _array(
+    field:ASTField,
+    constants:Mapping[str, int],
+    who:str,
+) -> tuple[tuple[int, ...], tuple[int, ...]|None]:
+    """
+    Work out an array field's lengths and the values it starts as.
+
+    Args:
+        field: the field, with lengths
+        constants: the constants they and the values are worked out of
+        who: the field's name, for an error
+
+    Returns:
+        how many elements in each dimension, outermost first, and each
+        element's value in order (the last dimension running fastest), or None
+        for none
+
+    Raises:
+        ValueError: when a length is below one, a list has more or fewer
+                    elements than the length says (an index error), a value
+                    is a list where a number goes or the reverse, or a value
+                    does not fit the type
+    """
+    counts:list[int|None] = []
+
+    for dim in field.dims:
+        if (dim is None):
+            counts.append(None)
+        else:
+            count:int = _number(dim, constants, who)
+
+            if (count < 1):
+                raise ValueError(
+                    f"{who} has {count} elements: an array has at least one"
+                )
+
+            counts.append(count)
+
+    values:list[int] = []
+
+    if (isinstance(field.default, ASTList)):
+        _flatten(
+            field.default, counts, 0, field.type, constants, who, values,
+        )
+    elif (field.default is not None):
+        number:int = _value(field.type, field.default, constants, who)
+        values = [number] * math.prod(count or 0 for count in counts)
+
+    shape:tuple[int, ...] = tuple(count or 0 for count in counts)
+    ret:tuple[tuple[int, ...], tuple[int, ...]|None] = (
+        shape,
+        tuple(values) if (field.default is not None) else None,
+    )
+
+    return ret
+
+
+def _flatten(
+    node:ASTList,
+    counts:list[int|None],
+    depth:int,
+    type_:str,
+    constants:Mapping[str, int],
+    who:str,
+    into:list[int],
+) -> None:
+    """
+    Check a list against the lengths it is for, and add its values in order.
+
+    Args:
+        node: the list
+        counts: how many elements each dimension has; a first one that is
+                None is set to what the list has
+        depth: which dimension the list is
+        type_: the element's type
+        constants: the constants the values are worked out of
+        who: what has the list, for an error
+        into: the values so far, added to
+
+    Raises:
+        ValueError: as `_array` says
+    """
+    wanted:int|None = counts[depth]
+
+    if (wanted is None):
+        counts[depth] = len(node.elements)
+    elif (wanted != len(node.elements)):
+        raise ValueError(
+            f"{who} has {len(node.elements)} elements written and a length " +
+            f"of {wanted}: there is no padding and no zero fill"
+        )
+
+    inner:bool = (depth + 1 < len(counts))
+
+    for element in node.elements:
+        if (inner != isinstance(element, ASTList)):
+            raise ValueError(
+                f"{who} is {len(counts)} dimensions, and a list is written " +
+                "to a different depth"
+            )
+
+        if (isinstance(element, ASTList)):
+            _flatten(
+                element, counts, depth + 1, type_, constants, who, into,
+            )
+        else:
+            into.append(_value(type_, element, constants, who))
 
 
 def _check_fits(value:int, type_:str, who:str) -> None:
@@ -641,11 +992,11 @@ def _check_fits(value:int, type_:str, who:str) -> None:
     lowest:int = 0
     highest:int = (1 << bits) - 1
 
-    if (type_.startswith("s")):
+    if (type_.startswith("S")):
         lowest = -(1 << (bits - 1))
         highest = (1 << (bits - 1)) - 1
 
-    if (type_ == "bool"):
+    if (type_ == BOOL_TYPE):
         highest = 1
 
     if ((value < lowest) or (value > highest)):

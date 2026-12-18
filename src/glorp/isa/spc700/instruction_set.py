@@ -54,6 +54,7 @@ from glorp.isa.spc700.table import (
     Definition,
     Flow,
 )
+from glorp import branches
 from glorp.isa.base import reaches_short
 from glorp.lexparse.ast import (
     ASTFunctionDef,
@@ -217,7 +218,7 @@ class InstructionSet:
         self.alignment:int = 1
         self.longest:int = LONGEST
         self.byte_order:str = "little"
-        self.pointer_type:str = "u16"
+        self.pointer_type:str = "U16"
         self.places:dict[str, tuple[int, ...]] = dict(PLACES)
         self._by_shape:dict[Shape, Definition] = {}
 
@@ -330,6 +331,18 @@ class InstructionSet:
 
         return ret
 
+    COMPARE_BORROWS:bool = False
+    """
+    Whether the carry after a compare says the register was the smaller (as
+    on the Game Boy), and not the larger or equal.
+    """
+
+    LONG_BRANCHES:bool = True
+    """
+    Whether a branch out of reach is made of the opposite branch over a long
+    jump. Where it is not, it has no such reach to run out of.
+    """
+
     def goto(self, label:str, distance:int|None) -> ASTInstruction:
         """
         Give the instruction a goto is: the short relative jump where it
@@ -355,6 +368,96 @@ class InstructionSet:
             mnemonic,
             [ASTOperand(kind, [ASTLabelReference(label)])],
         )
+
+        return ret
+
+    def branch(self, condition:str, label:str) -> ASTInstruction:
+        """
+        Give the instruction a branch is: the relative branch that reads the
+        condition's flag. It has the one form, so a label out of its reach
+        is an error when the instruction is encoded.
+
+        Args:
+            condition: what it tests, as `flags.zero` or `not flags.carry`
+            label: where it goes
+
+        Returns:
+            the instruction
+
+        Raises:
+            ValueError: when no branch reads that
+        """
+        ret:ASTInstruction = branches.relative_branch(
+            self.name,
+            condition,
+            label,
+        )
+
+        return ret
+
+    def branch_of(self, node:ASTInstruction) -> tuple[str, str]|None:
+        """
+        Read an instruction as a branch.
+
+        Args:
+            node: the instruction
+
+        Returns:
+            its condition and label, or None when it is no branch to a label
+        """
+        ret:tuple[str, str]|None = branches.relative_condition(node)
+
+        return ret
+
+    def compare(self, register:str, operand:ASTOperand) -> ASTInstruction:
+        """
+        Give the instruction that compares a register with an operand.
+
+        Args:
+            register: a, x or y
+            operand: what it is compared with
+
+        Returns:
+            the instruction
+
+        Raises:
+            ValueError: when it is no register of this processor
+        """
+        if (register not in branches.COMPARES):
+            raise ValueError(f"{self.name} compares a, x or y, not {register}")
+
+        ret:ASTInstruction = ASTInstruction(
+            self.name,
+            "cmp",
+            [ASTRegister(register), operand],
+        )
+
+        return ret
+
+    def compared(
+        self,
+        node:ASTInstruction,
+    ) -> tuple[str, ASTOperand]|None:
+        """
+        Read an instruction as a compare of a register with an operand.
+
+        Args:
+            node: the instruction
+
+        Returns:
+            the register and what it is compared with, or None
+        """
+        ret:tuple[str, ASTOperand]|None = None
+        operands:list = node.operands
+
+        if (
+            (node.mnemonic == "cmp") and
+            (len(operands) == 2) and
+            (isinstance(operands[0], ASTRegister)) and
+            (operands[0].name in branches.COMPARES) and
+            (isinstance(operands[1], ASTOperand))
+        ):
+            ret = (operands[0].name, operands[1])
 
         return ret
 

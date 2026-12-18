@@ -50,6 +50,77 @@ The annotation that says a number is a typed constant's, and its type. The
 field it goes in is checked against the type, not only the value.
 """
 
+ARRAY_PLACE:str = "array_place"
+"""
+The annotation that says a subscript is an element of one of the map's arrays,
+and where: a tuple of the array's start (a name with an addend that is every
+index known when building), the element's type, and the (index, bytes) of each
+index that is only known at run time.
+"""
+
+UNTRACEABLE:str = "untraceable"
+"""
+The annotation that says a call of a method cannot be told which method it
+runs, as it is of a class passed in: what to say if it is then called.
+"""
+
+PLACE_STRUCT:str = "place_struct"
+"""
+The annotation that says a place (marked with ARRAY_PLACE) is a whole struct,
+given by reference: the struct's full name.
+"""
+
+ARRAY_ROW:str = "array_row"
+"""
+The annotation that says an element of one of the map's arrays (marked with
+ARRAY_PLACE) is a row, with fewer indexes than lengths: the lengths that are
+left, as a tuple.
+"""
+
+ARRAY_WHOLE:str = "array_whole"
+"""
+The annotation that says a name is a whole array of the map, as an argument:
+a tuple of the array's start, the element's type and each length.
+"""
+
+PASSED_AS:str = "passed_as"
+"""
+The annotation that checking puts on the address it writes for what is given
+to a function: ("reference" or "value", what), where what is ("array",
+element, lengths) or ("scalar", type).
+"""
+
+REFERENCE_MARK:str = "&"
+"""
+What is written before a reference's type, and before the name given to it.
+"""
+
+REFERENCE_WORD:str = "reference_of"
+"""
+The name of the call that `&name` at a call site is in the tree: the variable
+itself, given to a parameter whose type is a reference. A name that cannot be
+called by hand.
+"""
+
+STAR_WORD:str = "star_of"
+"""
+The name of the call that `*x` is in the tree: on a value, a pointer to it;
+on a pointer, the value it points at, a place that may be written to. Which
+it is depends on the type of what follows, which checking finds. A name that
+cannot be called by hand.
+"""
+
+STAR_MARK:str = "*"
+"""
+What is written before a value to point at it, or before a pointer to reach
+what it points at.
+"""
+
+POINTER_TYPE:str = "Pointer"
+"""
+The type of a pointer, written Pointer[U8] with the type it points at.
+"""
+
 ASM_ROOT:str = "asm"
 """
 The word instructions are written under.
@@ -64,6 +135,12 @@ ENV_ROOT:str = "env"
 """
 What a setting of the build's execution environment is named under, as
 env.debug: the project's settings, with the values a build is given.
+"""
+
+CONSTANT_WORD:str = "constant"
+"""
+The decorator that marks a top level assignment as a constant, so that the
+build checks it is one.
 """
 
 INLINE_WORD:str = "inline"
@@ -105,10 +182,36 @@ The type of bytes that hold nothing yet, as Pad(1): a field of a struct that
 a child may put its own fields in.
 """
 
+RECEIVER:str = "receiver"
+"""
+The annotation that says a call is of a method of an element or a field of
+an array of classes, as `voices[2].reset()`: the element, as the node that
+names it. The call's own name is the method's.
+"""
+
+SELF_NAME:str = "self"
+"""
+What a method's first parameter is called, as a rule.
+"""
+
+SUPER_NAME:str = "Super"
+"""
+The reserved name of the class after the current one, in the order of the
+instance's actual type: `Super.foo(self)`.
+"""
+
 STRUCT_NAME:re.Pattern[str] = re.compile(r"[A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*")
 """
 How a struct is named: a capital first, at least one lower case letter so
 that it is no constant's name, and no underscore.
+"""
+
+QUALIFIED_STRUCT_NAME:re.Pattern[str] = re.compile(
+    r"([a-z_][a-z0-9_]*\.)*" + STRUCT_NAME.pattern
+)
+"""
+How a struct is named where it may be of another module, as Python names it:
+the module's name, a dot, and the struct's (`audio.Voice`).
 """
 
 FIELD_NAME:re.Pattern[str] = re.compile(r"[a-z][a-z0-9_]*")
@@ -163,22 +266,43 @@ The word for the same place seen through another bank, as
 mirror(name, 0x00).
 """
 
-INTEGER_TYPES:tuple[str, ...] = ("u8", "s8", "u16", "s16", "u32", "s32")
+INTEGER_TYPES:tuple[str, ...] = ("U8", "S8", "U16", "S16", "U32", "S32")
 """
 The portable level's types: signed or not, and how many bits.
 """
 
-CHAR_TYPE:str = "char"
+LOAD_WORD:str = "load"
+"""
+The call that reads at a computed address, as load(U16, address).
+"""
+
+STORE_WORD:str = "store"
+"""
+The call that writes at a computed address, as store(U16, address, value).
+"""
+
+POINTER_WORD:str = "to_pointer"
+"""
+The call that makes a pointer of an address, as to_pointer(U8, address): the
+type pointed at is said, as the address does not say it.
+"""
+
+ACCESS_WORDS:tuple[str, ...] = (LOAD_WORD, STORE_WORD, POINTER_WORD)
+"""
+The calls that take a type as their first argument.
+"""
+
+CHAR_TYPE:str = "Char"
 """
 The type of one character of text.
 """
 
-TEXT_TYPES:tuple[str, ...] = ("str", CHAR_TYPE)
+TEXT_TYPES:tuple[str, ...] = ("Str", CHAR_TYPE)
 """
 The types of text: a string, and a string of one character.
 """
 
-BOOL_TYPE:str = "bool"
+BOOL_TYPE:str = "Bool"
 """
 The type of true or false.
 """
@@ -188,10 +312,22 @@ CONSTANT_TYPES:tuple[str, ...] = (*INTEGER_TYPES, BOOL_TYPE, *TEXT_TYPES)
 The types a constant may say it is.
 """
 
-FIXED_TYPE:re.Pattern[str] = re.compile(r"([us])(8|16|32)f([1-9][0-9]*)")
+FIXED_TYPE:re.Pattern[str] = re.compile(r"([US])(8|16|32)F([1-9][0-9]*)")
 """
-How a fixed-point type is spelled: signed or not, its width, then "f" and
-how many of its bits are fraction, as u16f8.
+How a fixed-point type is spelled: signed or not, its width, then "F" and
+how many of its bits are fraction, as U16F8.
+"""
+
+OLD_TYPES:tuple[str, ...] = (
+    "u8", "s8", "u16", "s16", "u32", "s32", "bool", "str", "char",
+)
+"""
+How the types were spelled before they took a capital.
+"""
+
+OLD_FIXED:re.Pattern[str] = re.compile(r"[us](8|16|32)f[1-9][0-9]*")
+"""
+How a fixed-point type was spelled before it took capitals.
 """
 
 TRUTHS:dict[str, int] = {"True": 1, "False": 0}
@@ -492,6 +628,156 @@ class ASTReference(ASTNode):
             raise ValueError(f"A name cannot start with {pieces[0]!r}")
 
 
+class ASTList(ASTNode):
+    """
+    The elements of an array written out, as [0, 1, 2, 3]. An element may be
+    a list too, for an array of arrays.
+    """
+
+    MEANING:tuple[str, ...] = ("elements",)
+    """
+    A list is its elements, in order.
+    """
+
+    def __init__(self, elements:list[ASTNode]) -> None:
+        """
+        Make a list.
+
+        Args:
+            elements: what is in it, in order: expressions, or lists
+
+        Raises:
+            TypeError: when an element is no expression
+            ValueError: when it is empty
+        """
+        super().__init__()
+
+        if (len(elements) == 0):
+            raise ValueError("A list has at least one element")
+
+        for element in elements:
+            # What is worked out when building may name a place and add to it.
+            if (not _is_worked_out(element)):
+                _check_expression(element)
+
+        self.elements:list[ASTNode] = list(elements)
+
+
+class ASTSubscript(ASTNode):
+    """
+    One element of an array: a name or another subscript, and an index in
+    brackets, as `table[3]` or `grid[row][column]`.
+    """
+
+    MEANING:tuple[str, ...] = ("base", "index")
+    """
+    A subscript is what it is of and which element.
+    """
+
+    def __init__(self, base:ASTNode, index:ASTNode) -> None:
+        """
+        Make a subscript.
+
+        Args:
+            base: the array: a name, or a subscript of an array of arrays
+            index: which element, from 0
+
+        Raises:
+            TypeError: when the base is neither, or the index is no
+                       expression
+            ValueError: when it would nest too deep
+        """
+        super().__init__()
+
+        if (not isinstance(base, (ASTReference, ASTSubscript, ASTMember))):
+            raise TypeError(
+                f"{type(base).__name__} is no array: only a name is " +
+                "subscripted"
+            )
+
+        if (isinstance(base, ASTReference)):
+            _check_name_only(base)
+
+        # What is worked out when building may name a place and add to it.
+        if (not _is_worked_out(index)):
+            _check_expression(index)
+
+        self.base:ASTNode = base
+        self.index:ASTNode = index
+        self.depth:int = _depth_over([index]) + 1
+
+    @property
+    def name(self) -> str:
+        """
+        The name of the array, under all its subscripts.
+
+        Returns:
+            the name
+        """
+        root:ASTNode = self.base
+
+        while (isinstance(root, (ASTSubscript, ASTMember))):
+            root = root.base
+
+        ret:str = root.name
+
+        return ret
+
+
+class ASTMember(ASTNode):
+    """
+    A field of an element of an array of structs, as `channels[2].duty`.
+    """
+
+    MEANING:tuple[str, ...] = ("base", "member")
+    """
+    A member is what it is of and the field's name.
+    """
+
+    def __init__(self, base:ASTNode, member:str) -> None:
+        """
+        Make a member.
+
+        Args:
+            base: the element: a subscript, or another member
+            member: the field's name
+
+        Raises:
+            TypeError: when the base is neither
+            ValueError: when the field's name could not be one
+        """
+        super().__init__()
+
+        if (not isinstance(base, (ASTSubscript, ASTMember))):
+            raise TypeError(
+                f"{type(base).__name__} has no fields written like that: " +
+                "only an element of an array of structs does"
+            )
+
+        _check_name(member, "a field")
+
+        self.base:ASTNode = base
+        self.member:str = member
+        self.depth:int = _depth_over([base]) + 1
+
+    @property
+    def name(self) -> str:
+        """
+        The name of the array, under all its indexes and fields.
+
+        Returns:
+            the name
+        """
+        root:ASTNode = self.base
+
+        while (isinstance(root, (ASTSubscript, ASTMember))):
+            root = root.base
+
+        ret:str = root.name
+
+        return ret
+
+
 class ASTLabelReference(ASTReference):
     """
     A use of one of the function's own labels, written as its name.
@@ -577,15 +863,17 @@ class ASTFunctionCall(ASTNode):
     name too (see docs/intermediate-language.md).
     """
 
-    MEANING:tuple[str, ...] = ("reference", "arguments")
+    MEANING:tuple[str, ...] = ("reference", "arguments", "type")
     """
-    A call is what it calls and what with.
+    A call is what it calls and what with, and the type a load or store is
+    of.
     """
 
     def __init__(
         self,
         reference:ASTReference,
         arguments:Optional[list[ASTNode]]=None,
+        type_:str|None=None,
     ) -> None:
         """
         Make a call.
@@ -593,6 +881,8 @@ class ASTFunctionCall(ASTNode):
         Args:
             reference: what is called
             arguments: the expressions given, in order
+            type_: for a load or a store, the type it is of, which is written
+                   as the call's first argument and is no expression
 
         Raises:
             TypeError: when an argument is no expression
@@ -617,12 +907,45 @@ class ASTFunctionCall(ASTNode):
         if (arguments is not None):
             given.extend(arguments)
 
+        is_access:bool = (reference.name in ACCESS_WORDS)
+
+        if ((is_access) and (type_ is None)):
+            raise ValueError(
+                f"{reference.name} is given a type first, as " +
+                f"{reference.name}(U16, address)"
+            )
+
+        if ((not is_access) and (type_ is not None)):
+            raise ValueError(
+                f"{reference.name} is given no type: only " +
+                f"{', '.join(ACCESS_WORDS)} are"
+            )
+
+        if (
+            (type_ is not None) and
+            (type_ not in INTEGER_TYPES) and
+            (not _is_pointee(type_, reference.name == POINTER_WORD))
+        ):
+            raise ValueError(
+                f"{type_!r} is no type to {reference.name}. They are " +
+                ", ".join(INTEGER_TYPES)
+            )
+
         self.reference:ASTReference = reference
         self.arguments:list[ASTNode] = given
-        self.depth:int = _depth_over(given)
+        self.type:str|None = type_
+
+        # A charset's name called on one text is looked up when building.
+        is_lookup:bool = (
+            (reference.name[:1].isupper()) and
+            (len(given) == 1) and
+            (isinstance(given[0], ASTText))
+        )
+        self.depth:int = 1 if (is_lookup) else _depth_over(given)
 
         for argument in given:
-            _check_expression(argument)
+            if (not is_lookup):
+                _check_expression(argument)
 
     @property
     def name(self) -> str:
@@ -781,7 +1104,7 @@ class ASTAssignment(ASTNode):
 
     def __init__(
         self,
-        target:ASTReference,
+        target:ASTReference|ASTSubscript|ASTMember,
         value:ASTNode,
         type_:Optional[str]=None,
     ) -> None:
@@ -800,7 +1123,20 @@ class ASTAssignment(ASTNode):
         """
         super().__init__()
 
-        _check_plain(target)
+        if (isinstance(target, (ASTSubscript, ASTMember, ASTFunctionCall))):
+            if (type_ is not None):
+                raise ValueError("An element is not declared: it has no type")
+
+            if (
+                (isinstance(target, ASTFunctionCall)) and
+                (target.name != STAR_WORD)
+            ):
+                raise TypeError("A call is not a place to put a value")
+
+            _check_expression(target)
+        else:
+            _check_plain(target)
+
         _check_expression(value)
 
         if (type_ is not None):
@@ -815,7 +1151,7 @@ class ASTAssignment(ASTNode):
 
             _check_local(target.name)
 
-        self.target:ASTReference = target
+        self.target:ASTReference|ASTSubscript|ASTMember = target
         self.type:str|None = type_
         self.value:ASTNode = value
 
@@ -875,7 +1211,12 @@ class ASTParameter(ASTNode):
         _check_local(name)
 
         if (type_ is not None):
-            _check_type(type_)
+            # A reference is a parameter's type and no other's. A struct is
+            # one of its own, which the portable level takes by reference.
+            held:str = type_.removeprefix(REFERENCE_MARK)
+
+            if ((not is_struct_type(held)) or (pointer_to(held) is not None)):
+                _check_type(held)
 
         self.name:str = name
         self.type:str|None = type_
@@ -933,6 +1274,132 @@ class ASTLabel(ASTNode):
         # It is written as a name after the word label.
         _check_name(name, "a label")
         self.name:str = name
+
+
+class ASTBranch(ASTNode):
+    """
+    A jump to a label of the function when a condition holds, as one
+    instruction of the processor: `if flags.zero: goto done`.
+
+    It is at the machine level: layout turns it into the processor's own
+    branch for that condition, and the decoder writes one for each branch it
+    reads. The condition is only what the instruction tests, as a flag or
+    two registers; which instruction set that flag is not said.
+    """
+
+    MEANING:tuple[str, ...] = ("condition", "target")
+    """
+    A branch is its condition and the label it goes to.
+    """
+
+    SHAPES:tuple[re.Pattern[str], ...] = (
+        re.compile(r"(not )?flags\.[a-z_]+"),
+        re.compile(r"reg\.[a-z0-9_]+ (==|!=) reg\.[a-z0-9_]+"),
+    )
+    """
+    What a condition is written as: a flag set or clear, or two registers
+    equal or not.
+    """
+
+    def __init__(self, condition:str, target:ASTNode) -> None:
+        """
+        Make a branch.
+
+        Args:
+            condition: what it tests, as `flags.zero`, `not flags.carry` or
+                       `reg.t1 == reg.zero`
+            target: the label, as a reference to it
+
+        Raises:
+            TypeError: when the target is not a reference to a label
+            ValueError: when the condition is not written so
+        """
+        super().__init__()
+
+        if (not isinstance(target, ASTLabelReference)):
+            raise TypeError(
+                f"A branch goes to a label, not a {type(target).__name__}"
+            )
+
+        if (not any(shape.fullmatch(condition) for shape in self.SHAPES)):
+            raise ValueError(
+                f"{condition!r} is no condition of a branch: it is a flag " +
+                "(flags.zero, not flags.carry) or two registers " +
+                "(reg.a == reg.b)"
+            )
+
+        self.condition:str = condition
+        self.target:ASTLabelReference = target
+
+
+class ASTCompareBranch(ASTNode):
+    """
+    A jump to a label of the function when a register compares so with an
+    operand, as two instructions of the processor: its compare, then the
+    branch that reads what the compare set. `if reg.a >= imm8(5): goto top`.
+
+    It is at the machine level. The relations are unsigned, which is what the
+    carry says after a compare: ==, !=, < and >=, and > and <= made of them.
+    Layout gives the compare and the branch; the decoder writes one where a compare is directly
+    followed by a branch on what it sets, so nothing between could change it.
+    """
+
+    MEANING:tuple[str, ...] = ("register", "operator", "operand", "target")
+    """
+    A compare and branch is the register, how it compares, what it is
+    compared with and the label it goes to.
+    """
+
+    OPERATORS:tuple[str, ...] = ("==", "!=", "<", ">=", ">", "<=")
+    """
+    How a register may compare. A compare decides the first four with one
+    branch; layout makes the last two of them, which are not the processor's.
+    """
+
+    def __init__(
+        self,
+        register:str,
+        operator:str,
+        operand:ASTNode,
+        target:ASTNode,
+    ) -> None:
+        """
+        Make a compare and branch.
+
+        Args:
+            register: the register, as `a`
+            operator: ==, !=, < or >=
+            operand: what it is compared with, an operand
+            target: the label, as a reference to it
+
+        Raises:
+            TypeError: when the operand is not an operand, or the target not
+                       a reference to a label
+            ValueError: when the operator is not one of those
+        """
+        super().__init__()
+
+        if (not isinstance(operand, ASTOperand)):
+            raise TypeError(
+                f"A register is compared with an operand, not a " +
+                type(operand).__name__
+            )
+
+        if (not isinstance(target, ASTLabelReference)):
+            raise TypeError(
+                f"A branch goes to a label, not a {type(target).__name__}"
+            )
+
+        if (operator not in self.OPERATORS):
+            raise ValueError(
+                f"{operator!r} is no way to compare: " +
+                ", ".join(self.OPERATORS)
+            )
+
+        self.register:str = register
+        self.operator:str = operator
+        self.operand:ASTNode = operand
+        self.target:ASTLabelReference = target
 
 
 class ASTGoto(ASTNode):
@@ -1034,7 +1501,8 @@ class ASTData(ASTNode):
         # and text only to data that has an encoding.
         for value in written:
             is_text:bool = (
-                (isinstance(value, ASTText)) and (format_ in TEXT_FORMATS)
+                (isinstance(value, ASTText)) and
+                ((format_ in TEXT_FORMATS) or (format_[:1].isupper()))
             )
 
             if ((not _is_worked_out(value)) and (not is_text)):
@@ -1168,6 +1636,49 @@ class ASTWhile(ASTNodeWithBody):
         """
         _check_statement(node)
         super().add_node(node)
+
+
+class ASTLoop(ASTWhile):
+    """
+    A loop at the machine level: its block is done again for as long as a
+    test of flags, registers or a compare holds.
+    `while reg.a < imm8(5):`, with machine statements in it.
+
+    Layout writes it as the test at the top, branching out when it does not
+    hold, then the block, then a jump back. The decoder writes one where a
+    function has exactly that shape and nothing else uses the loop's labels.
+    """
+
+    MEANING:tuple[str, ...] = ("test", "body")
+    """
+    A loop is its test and the block.
+    """
+
+    TARGET:str = "loop"
+    """
+    The label the test is made with, which it has no use for.
+    """
+
+    def __init__(self, test:ASTNode) -> None:
+        """
+        Make one with an empty block.
+
+        Args:
+            test: a branch or a compare and branch, whose condition is what
+                  must hold to go round; its label is not used
+
+        Raises:
+            TypeError: when it is neither
+        """
+        super().__init__(ASTNumber(1))
+
+        if (not isinstance(test, (ASTBranch, ASTCompareBranch))):
+            raise TypeError(
+                "A loop is tested by a branch or a compare and branch, not " +
+                f"a {type(test).__name__}"
+            )
+
+        self.test:ASTNode = test
 
 
 class ASTFunctionDef(ASTNodeWithBody):
@@ -1398,7 +1909,8 @@ class ASTConstant(ASTNode):
 
     MEANING:tuple[str, ...] = ("name", "type", "value")
     """
-    A constant is its name, its type if it says one, and its value.
+    A constant is its name, its type if it says one, and its value. Whether
+    it is marked @constant() changes what is checked, not what it is.
     """
 
     def __init__(
@@ -1406,6 +1918,7 @@ class ASTConstant(ASTNode):
         name:str,
         value:ASTNode,
         type_:Optional[str]=None,
+        marked:bool=False,
     ) -> None:
         """
         Make a constant.
@@ -1415,6 +1928,8 @@ class ASTConstant(ASTNode):
             value: what it is worked out of: numbers and other constants,
                    or text
             type_: its type, or None to take the type of where it is used
+            marked: whether it is written @constant(), which says the author
+                    means it to be one, so that it is refused if it is not
 
         Raises:
             TypeError: when the value is not arithmetic on numbers and names
@@ -1422,6 +1937,12 @@ class ASTConstant(ASTNode):
                         one, or a name in the value is a label's or a part
         """
         super().__init__()
+
+        if ((marked) and (CONSTANT_NAME.fullmatch(name) is None)):
+            raise ValueError(
+                f"{name} is marked @{CONSTANT_WORD}(), and a constant's " +
+                "name is in all upper case"
+            )
 
         if (CONSTANT_NAME.fullmatch(name) is None):
             raise ValueError(
@@ -1441,12 +1962,13 @@ class ASTConstant(ASTNode):
         if ((type_ is not None) and (not is_constant_type(type_))):
             raise ValueError(
                 f"{type_!r} is no type of constant. They are " +
-                ", ".join(CONSTANT_TYPES) + ", and fixed point, as u16f8"
+                ", ".join(CONSTANT_TYPES) + ", and fixed point, as U16F8"
             )
 
         self.name:str = name
         self.value:ASTNode = value
         self.type:str|None = type_
+        self.marked:bool = marked
 
 
 class ASTField(ASTNode):
@@ -1462,6 +1984,7 @@ class ASTField(ASTNode):
         "pack_into",
         "offset",
         "reserved",
+        "dims",
     )
     """
     A field is its name, type, the length of a pad, its starting value, the
@@ -1478,6 +2001,7 @@ class ASTField(ASTNode):
         pack_into:str|None=None,
         offset:ASTNode|None=None,
         reserved:bool=False,
+        dims:Optional[list[ASTNode|None]]=None,
     ) -> None:
         """
         Make a field.
@@ -1493,6 +2017,10 @@ class ASTField(ASTNode):
                        the struct it is a child of
             offset: how many bytes into that pad, or None for its start
             reserved: whether nothing may be packed into the pad
+            dims: for an array, how many elements in each dimension, the
+                  first being the outermost (`U8[3][4]` is 3, 4), each worked
+                  out when building, or None for a first one a list gives;
+                  none for a field that is not an array
 
         Raises:
             ValueError: when the name is not lower case, the type is not one
@@ -1508,11 +2036,17 @@ class ASTField(ASTNode):
                 f"{name!r} is no field name: they are lower case"
             )
 
-        if (field_bytes(type_) is None):
+        if ((field_bytes(type_) is None) and (not is_struct_type(type_))):
             raise ValueError(
                 f"{type_!r} is no type of field. They are " +
                 ", ".join((*INTEGER_TYPES, BOOL_TYPE, CHAR_TYPE)) +
-                f", fixed point as u16f8, and {PAD_TYPE}(bytes)"
+                f", fixed point as U16F8, {PAD_TYPE}(bytes), and a struct"
+            )
+
+        if ((is_struct_type(type_)) and (default is not None)):
+            raise ValueError(
+                f"{name} is a {type_}, which takes no value of its own: " +
+                "its fields have theirs"
             )
 
         is_pad:bool = (type_ == PAD_TYPE)
@@ -1541,7 +2075,11 @@ class ASTField(ASTNode):
                 f"{name} has an offset but no pad to be in"
             )
 
-        for value in (length, default, offset):
+        counts:list[ASTNode|None] = list(dims or [])
+
+        _check_dims(name, type_, counts, default)
+
+        for value in (length, default, offset, *counts):
             if ((value is not None) and (not _is_worked_out(value))):
                 raise ValueError(
                     f"{name}: a length, value or offset is worked out of " +
@@ -1558,6 +2096,7 @@ class ASTField(ASTNode):
         self.pack_into:str|None = pack_into
         self.offset:ASTNode|None = offset
         self.reserved:bool = reserved
+        self.dims:list[ASTNode|None] = counts
         self.doc:str|None = None
 
     def set_doc(self, text:str|None) -> None:
@@ -1630,6 +2169,7 @@ class ASTStruct(ASTNode):
 
         self.name:str = name
         self.parent:str|None = parent
+        self.bases:list[str] = [] if (parent is None) else [parent]
         self.size:ASTNode|None = size
         self.fields:list[ASTField] = []
         self.statics:list[ASTConstant] = []
@@ -1681,6 +2221,133 @@ class ASTStruct(ASTNode):
 
         if (text is not None):
             self.doc = cleaned_doc(text)
+
+
+class ASTClass(ASTStruct):
+    """
+    A class: a struct that may have methods. It may inherit from several
+    structs and classes, the first being the one whose offsets hold in it.
+    A struct may not inherit from a class.
+    """
+
+    MEANING:tuple[str, ...] = (
+        "name",
+        "bases",
+        "size",
+        "fields",
+        "statics",
+        "methods",
+        "static_functions",
+    )
+    """
+    A class is its name, its bases in order, the size it says it is, its
+    fields, statics, methods and static functions. Its doc comment is not
+    part of what it means.
+    """
+
+    def __init__(
+        self,
+        name:str,
+        bases:Optional[list[str]]=None,
+        size:ASTNode|None=None,
+    ) -> None:
+        """
+        Make a class with no fields or methods yet.
+
+        Args:
+            name: its name, a capital first
+            bases: the names of what it inherits from, in order
+            size: the size its decorators say it comes to, or None
+
+        Raises:
+            ValueError: when a name is not a struct's, a base is there twice
+                        or is the class itself, or the size is not worked out
+        """
+        given:list[str] = list(bases or [])
+
+        super().__init__(name, given[0] if (given) else None, size)
+
+        for each in given:
+            if (QUALIFIED_STRUCT_NAME.fullmatch(each) is None):
+                raise ValueError(
+                    f"{each!r} is no class name: a capital first, some " +
+                    "lower case, and no underscore"
+                )
+
+            if (each == name):
+                raise ValueError(f"{name} is its own parent")
+
+        if (len(set(given)) != len(given)):
+            raise ValueError(f"{name} inherits from a class twice")
+
+        self.bases = given
+        self.methods:list[ASTFunctionDef] = []
+        self.static_functions:list[ASTFunctionDef] = []
+
+    def add_method(self, method:ASTFunctionDef, static:bool) -> None:
+        """
+        Add a method, or a static function, to the class.
+
+        Args:
+            method: the function; a method's first parameter is the
+                    instance's name, `self` as a rule
+            static: whether it belongs to the class itself, with no instance
+
+        Raises:
+            ValueError: when the class has a method, static function, field
+                        or static constant of that name, a method takes
+                        nothing to be the instance, or a static function's
+                        first parameter is called self
+        """
+        for have in [*self.methods, *self.static_functions]:
+            if (have.name == method.name):
+                raise ValueError(f"{self.name} has {method.name} twice")
+
+        if (any(field.name == method.name for field in self.fields)):
+            raise ValueError(
+                f"{self.name} has a field and a method called {method.name}"
+            )
+
+        if ((not static) and (len(method.parameters) == 0)):
+            raise ValueError(
+                f"{self.name}.{method.name} is a method, so its first " +
+                "parameter is the instance, written self: a function of the " +
+                f"class itself is marked @{STATIC_WORD}"
+            )
+
+        if (
+            (static) and
+            (len(method.parameters) > 0) and
+            (method.parameters[0].name == SELF_NAME)
+        ):
+            raise ValueError(
+                f"{self.name}.{method.name} is @{STATIC_WORD}, so it has no " +
+                f"{SELF_NAME}"
+            )
+
+        if (static):
+            self.static_functions.append(method)
+        else:
+            self.methods.append(method)
+
+    def add_field(self, field:ASTField) -> None:
+        """
+        Add a field to the end of the class.
+
+        Args:
+            field: the field
+
+        Raises:
+            ValueError: when the class has a field or method of that name
+        """
+        for have in [*self.methods, *self.static_functions]:
+            if (have.name == field.name):
+                raise ValueError(
+                    f"{self.name} has a field and a method called " +
+                    field.name
+                )
+
+        super().add_field(field)
 
 
 class AST(ASTNodeWithBody):
@@ -1850,6 +2517,10 @@ def operands_of(node:ASTNode) -> list[ASTNode]:
             ret = [node.left, node.right]
         case ASTFunctionCall():
             ret = node.arguments
+        case ASTSubscript():
+            ret = [node.base, node.index]
+        case ASTMember():
+            ret = [node.base]
         case _:
             ret = []
 
@@ -1887,6 +2558,8 @@ def _check_statement(node:ASTNode) -> None:
         node,
         (
             ASTAssignment,
+            ASTBranch,
+            ASTCompareBranch,
             ASTData,
             ASTFunctionCall,
             ASTGoto,
@@ -1898,6 +2571,23 @@ def _check_statement(node:ASTNode) -> None:
         ),
     )):
         raise TypeError(f"{type(node).__name__} is not a statement")
+
+def _check_name_only(reference:ASTReference) -> None:
+    """
+    Refuse a label, or a name with a part, as an array.
+
+    Args:
+        reference: the name
+
+    Raises:
+        ValueError: when it is a label, has a part or an addend
+    """
+    if (
+        (isinstance(reference, ASTLabelReference)) or
+        (reference.addend != 0) or
+        (reference.part != Part.ALL)
+    ):
+        raise ValueError(f"{reference.name!r} is no array's name")
 
 def _check_plain(reference:ASTNode) -> None:
     """
@@ -1935,6 +2625,13 @@ def _check_expression(node:ASTNode) -> None:
 
     # A call checked its own arguments when it was made.
     match node:
+        case ASTList():
+            for element in node.elements:
+                _check_expression(element)
+        case ASTSubscript():
+            _check_expression(node.index)
+        case ASTMember():
+            _check_expression(node.base)
         case ASTReference():
             _check_plain(node)
         case ASTUnaryOperation():
@@ -1964,17 +2661,28 @@ def _check_term(node:ASTNode) -> None:
             f"\"{node.text}\" is text: there is no arithmetic on text"
         )
 
-    if (not isinstance(
+    # A charset's name called on text is a number once it is looked up.
+    is_lookup:bool = (
+        (isinstance(node, ASTOperand)) and
+        (node.kind[:1].isupper()) and
+        (len(node.values) == 1) and
+        (isinstance(node.values[0], ASTText))
+    )
+
+    if ((not is_lookup) and (not isinstance(
         node,
         (
             ASTBinaryOperation,
             ASTDecimal,
             ASTFunctionCall,
+            ASTList,
             ASTNumber,
+            ASTMember,
             ASTReference,
+            ASTSubscript,
             ASTUnaryOperation,
         ),
-    )):
+    ))):
         raise TypeError(f"{type(node).__name__} is not a portable value")
 
 def _depth_over(children:list[ASTNode]) -> int:
@@ -1998,7 +2706,13 @@ def _depth_over(children:list[ASTNode]) -> int:
 
         if (isinstance(
             child,
-            (ASTBinaryOperation, ASTFunctionCall, ASTUnaryOperation),
+            (
+                ASTBinaryOperation,
+                ASTFunctionCall,
+                ASTMember,
+                ASTSubscript,
+                ASTUnaryOperation,
+            ),
         )):
             deepest = max(deepest, child.depth)
 
@@ -2012,9 +2726,181 @@ def _depth_over(children:list[ASTNode]) -> int:
 
     return ret
 
+def spelled_before(word:str) -> str|None:
+    """
+    Say what a word that was a type's name, or a call by a type's name, is
+    now written as.
+
+    Args:
+        word: a name as written
+
+    Returns:
+        what to write instead, or None when the word is not one that was
+    """
+    ret:str|None = None
+    start:str = ""
+    rest:str = word
+
+    for start in (f"{LOAD_WORD}_", f"{STORE_WORD}_"):
+        if (word.startswith(start)):
+            rest = word.removeprefix(start)
+
+    if (rest != word):
+        if ((rest in OLD_TYPES) or (OLD_FIXED.fullmatch(rest) is not None)):
+            kind:str = word.removesuffix(f"_{rest}")
+            ret = f"{kind}({_capital(rest)}, ...)"
+    elif ((word in OLD_TYPES) or (OLD_FIXED.fullmatch(word) is not None)):
+        ret = _capital(word)
+
+    return ret
+
+def _capital(word:str) -> str:
+    """
+    Spell an old type name as it is now.
+
+    Args:
+        word: the old name, as u16, u16f8 or bool
+
+    Returns:
+        the new one, as U16, U16F8 or Bool
+    """
+    ret:str = word[:1].upper() + word[1:].replace("f", "F")
+
+    return ret
+
+ARRAY_TYPE:re.Pattern[str] = re.compile(r"([^\[\]]+)((?:\[[0-9]*\])+)")
+"""
+How an array's type is spelled: an element's type, then each length in
+brackets, outermost first, as U8[3][4], or empty for one a value gives, as U8[].
+"""
+
+class ArrayIndexError(ValueError, IndexError):
+    """
+    An index past the end of an array, found when building.
+    """
+
+
+def check_index(name:str, index:int, length:int) -> None:
+    """
+    Refuse an index outside an array.
+
+    Args:
+        name: the array, for the message
+        index: the index
+        length: how many elements the array has
+
+    Raises:
+        ArrayIndexError: when it is below zero or at or past the length
+    """
+    if ((index < 0) or (index >= length)):
+        raise ArrayIndexError(
+            f"index {index} of {name} is out of range: it has {length} " +
+            f"elements, from 0 to {length - 1}"
+        )
+
+def reference_to(type_:str) -> str|None:
+    """
+    Take the type that a reference type refers to.
+
+    Args:
+        type_: a type's name, as written
+
+    Returns:
+        what it refers to (`U8[4]` of `&U8[4]`), or None when it is no
+        reference's type
+    """
+    ret:str|None = None
+
+    if (type_.startswith(REFERENCE_MARK)):
+        ret = type_[len(REFERENCE_MARK):]
+
+    return ret
+
+def array_parts(type_:str) -> tuple[str, tuple[int|None, ...]]|None:
+    """
+    Take an array's type apart.
+
+    Args:
+        type_: a type's name
+
+    Returns:
+        the element's type and each length, outermost first (None for one
+        left empty), or None when it is no array's type
+    """
+    ret:tuple[str, tuple[int|None, ...]]|None = None
+    found:re.Match[str]|None = ARRAY_TYPE.fullmatch(type_)
+
+    if (found is not None):
+        counts:list[int|None] = [
+            int(count) if (count != "") else None
+            for count in re.findall(r"\[([0-9]*)\]", found.group(2))
+        ]
+        ret = (found.group(1), tuple(counts))
+
+    return ret
+
+def _check_array_lengths(type_:str, counts:tuple[int|None, ...]) -> None:
+    """
+    Refuse the lengths of an array's type that cannot be.
+
+    Args:
+        type_: the type, for the message
+        counts: each length, outermost first
+
+    Raises:
+        ValueError: when one is below one, or one is left empty but the first
+    """
+    if (any(count is None for count in counts[1:])):
+        raise ValueError(
+            f"{type_!r}: only the first length may be left out"
+        )
+
+    if (any((count is not None) and (count < 1) for count in counts)):
+        raise ValueError(f"{type_!r}: an array has at least one element")
+
+def pointer_to(type_:str) -> str|None:
+    """
+    Take the type that a pointer type points at.
+
+    Args:
+        type_: a type's name, as written
+
+    Returns:
+        what it points at (`U8` of `Pointer[U8]`), or None when it is no
+        pointer's type
+    """
+    ret:str|None = None
+    head:str = f"{POINTER_TYPE}["
+
+    if ((type_.startswith(head)) and (type_.endswith("]"))):
+        ret = type_[len(head):-1]
+
+    return ret
+
+def _is_pointee(name:str, may_be_struct:bool=True) -> bool:
+    """
+    Say whether a type can be pointed at: an integer, a bool, a char, a
+    fixed point number or a struct, and no pointer or array.
+
+    Args:
+        name: the type
+        may_be_struct: whether a struct will do
+
+    Returns:
+        whether it can be
+    """
+    ret:bool = (
+        (name in INTEGER_TYPES) or
+        (name in (BOOL_TYPE, CHAR_TYPE)) or
+        (fixed_parts(name) is not None) or
+        ((may_be_struct) and (is_struct_type(name)))
+    )
+
+    return ret
+
 def _check_type(name:str) -> None:
     """
-    Refuse what is not one of the portable types.
+    Refuse what is not one of the portable types, or an array of one.
 
     Args:
         name: the type's name
@@ -2022,7 +2908,37 @@ def _check_type(name:str) -> None:
     Raises:
         ValueError: when it is not one
     """
-    if (name not in INTEGER_TYPES):
+    pointee:str|None = pointer_to(name)
+
+    if (pointee is not None):
+        if (pointer_to(pointee) is not None):
+            raise ValueError(
+                f"{name!r}: a pointer to a pointer is not in the language " +
+                "yet"
+            )
+
+        if (not _is_pointee(pointee)):
+            raise ValueError(
+                f"{name!r}: a pointer points at an integer, a bool, a char, " +
+                "a fixed point number or a struct"
+            )
+
+        return
+
+    parts:tuple[str, tuple[int|None, ...]]|None = array_parts(name)
+    held:bool = False
+
+    if (parts is not None):
+        _check_array_lengths(name, parts[1])
+        name = parts[0]
+
+        # An array of these is one of the integers that hold them.
+        held = (
+            (name in (BOOL_TYPE, CHAR_TYPE)) or
+            (fixed_parts(name) is not None)
+        )
+
+    if ((name not in INTEGER_TYPES) and (not held)):
         raise ValueError(
             f"{name!r} is no type. They are {', '.join(INTEGER_TYPES)}"
         )
@@ -2042,6 +2958,7 @@ def _check_local(name:str) -> None:
         DATA_WORD,
         LABEL_WORD,
         REGISTER_ROOT,
+        *ACCESS_WORDS,
         *INTEGER_TYPES,
     )):
         raise ValueError(f"{name!r} cannot be a local's name")
@@ -2109,11 +3026,19 @@ def _is_machine_level(node:ASTNode) -> bool:
         node: the statement
 
     Returns:
-        True for an instruction, label, goto or data
+        True for an instruction, label, goto, branch or data
     """
     ret:bool = isinstance(
         node,
-        (ASTInstruction, ASTLabel, ASTGoto, ASTData),
+        (
+            ASTInstruction,
+            ASTLabel,
+            ASTGoto,
+            ASTBranch,
+            ASTCompareBranch,
+            ASTLoop,
+            ASTData,
+        ),
     )
 
     return ret
@@ -2227,7 +3152,9 @@ def _is_value(node:ASTNode) -> bool:
             ASTDecimal,
             ASTRegister,
             ASTReference,
+            ASTMember,
             ASTOperand,
+            ASTSubscript,
             ASTText,
         ),
     )
@@ -2237,6 +3164,46 @@ def _is_value(node:ASTNode) -> bool:
         ret = _is_worked_out(node)
 
     return ret
+
+def _check_dims(
+    name:str,
+    type_:str,
+    dims:list[ASTNode|None],
+    default:ASTNode|None,
+) -> None:
+    """
+    Refuse an array field that cannot be one.
+
+    Args:
+        name: the field's name, for the message
+        type_: the element's type
+        dims: how many elements in each dimension, outermost first
+        default: the value the field starts as, or None
+
+    Raises:
+        ValueError: when a Pad is an array, a length is left out anywhere but
+                    first or with no list to give it, or a list is given to
+                    what is no array
+    """
+    if (len(dims) == 0):
+        if (isinstance(default, ASTList)):
+            raise ValueError(f"{name} is no array, so it takes no list")
+
+        return
+
+    if (type_ == PAD_TYPE):
+        raise ValueError(f"{name} is a {PAD_TYPE}, which is no array's element")
+
+    if (any(count is None for count in dims[1:])):
+        raise ValueError(
+            f"{name}: only the first length may be left out, and a list " +
+            "gives it"
+        )
+
+    if ((dims[0] is None) and (not isinstance(default, ASTList))):
+        raise ValueError(
+            f"{name} has no length, and no list to give it one"
+        )
 
 def _is_worked_out(node:ASTNode) -> bool:
     """
@@ -2251,6 +3218,12 @@ def _is_worked_out(node:ASTNode) -> bool:
     ret:bool = isinstance(node, (ASTNumber, ASTDecimal, ASTReference))
 
     match node:
+        case ASTSubscript():
+            ret = _is_worked_out(node.index)
+        case ASTMember():
+            ret = _is_worked_out(node.base)
+        case ASTList():
+            ret = all(_is_worked_out(element) for element in node.elements)
         case ASTUnaryOperation() if (node.operator in WORKED_OUT_UNARY):
             ret = _is_worked_out(node.operand)
         case ASTBinaryOperation() if (node.operator in ARITHMETIC):
@@ -2310,6 +3283,26 @@ def field_bytes(type_:str) -> int|None:
 
     return ret
 
+def is_struct_type(type_:str) -> bool:
+    """
+    Say whether a type's name could be a struct's: written as one, and none
+    of the language's own types.
+
+    Args:
+        type_: the type's name
+
+    Returns:
+        True when it could be, which says nothing of whether there is one
+    """
+    ret:bool = (
+        (QUALIFIED_STRUCT_NAME.fullmatch(type_) is not None) and
+        (type_ not in CONSTANT_TYPES) and
+        (type_ != PAD_TYPE) and
+        (fixed_parts(type_) is None)
+    )
+
+    return ret
+
 def is_constant_type(type_:str) -> bool:
     """
     Say whether a constant may be of a type.
@@ -2320,6 +3313,11 @@ def is_constant_type(type_:str) -> bool:
     Returns:
         True when it is one of the constant types or a fixed-point type
     """
+    parts:tuple[str, tuple[int|None, ...]]|None = array_parts(type_)
+
+    if (parts is not None):
+        type_ = parts[0]
+
     ret:bool = (
         (type_ in CONSTANT_TYPES) or (fixed_parts(type_) is not None)
     )
@@ -2338,6 +3336,13 @@ def _check_constant_terms(name:str, node:ASTNode) -> None:
         ValueError: when there is one
     """
     match node:
+        case ASTSubscript():
+            _check_constant_terms(name, node.index)
+        case ASTMember():
+            _check_constant_terms(name, node.base)
+        case ASTList():
+            for element in node.elements:
+                _check_constant_terms(name, element)
         case ASTReference():
             if (
                 (isinstance(node, ASTLabelReference)) or

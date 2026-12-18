@@ -16,6 +16,10 @@ from .ast import (
     ASTImport,
     ASTBinaryOperation,
     ASTConstant,
+    ASTList,
+    ASTMember,
+    ASTSubscript,
+    CONSTANT_WORD,
     ASTDecimal,
     ASTData,
     ASTField,
@@ -23,8 +27,11 @@ from .ast import (
     ASTFunctionDef,
     ASTIf,
     ASTInstruction,
+    ASTBranch,
+    ASTCompareBranch,
     ASTGoto,
     ASTLabel,
+    ASTLoop,
     ASTLabelReference,
     ASTNode,
     ASTNumber,
@@ -32,6 +39,7 @@ from .ast import (
     ASTReference,
     ASTRegister,
     ASTReturn,
+    ASTClass,
     ASTStruct,
     ASTText,
     ASTUnaryOperation,
@@ -51,10 +59,15 @@ from .ast import (
     INLINE_WORD,
     PACK_INTO_WORD,
     RESERVED_WORD,
+    RECEIVER,
     STATIC_WORD,
     SIZE_WORD,
     SPELLING,
     TRUTHS,
+    REFERENCE_MARK,
+    REFERENCE_WORD,
+    STAR_MARK,
+    STAR_WORD,
     UNARY_BINDING,
 )
 
@@ -146,6 +159,9 @@ class Printer:
 
         ret:str = f"{name} = {self._worked_out(node.value, 0)}"
 
+        if (node.marked):
+            ret = f"@{CONSTANT_WORD}()\n{ret}"
+
         return ret
 
     def _import(self, node:ASTImport) -> str:
@@ -194,6 +210,8 @@ class Printer:
         match node:
             case ASTIf():
                 ret = f"if {self._expression(node.condition)}:"
+            case ASTLoop():
+                ret = f"while {self._test(node.test)}:"
             case ASTWhile():
                 ret = f"while {self._expression(node.condition)}:"
             case _:
@@ -219,10 +237,17 @@ class Printer:
                 f"@{SIZE_WORD}({self._worked_out(struct.size, 0)})"
             )
 
-        if (struct.parent is not None):
+        keyword:str = "struct"
+
+        if (isinstance(struct, ASTClass)):
+            keyword = "class"
+
+            if (len(struct.bases) > 0):
+                name = f"{name}({', '.join(struct.bases)})"
+        elif (struct.parent is not None):
             name = f"{name}({struct.parent})"
 
-        lines.append(f"struct {name}:")
+        lines.append(f"{keyword} {name}:")
 
         if (struct.doc is not None):
             lines.extend(self._doc(struct.doc, INDENT))
@@ -234,8 +259,34 @@ class Printer:
             lines.append(f"{INDENT}@{STATIC_WORD}")
             lines.append(f"{INDENT}{self._constant(static)}")
 
+        if (isinstance(struct, ASTClass)):
+            for function in struct.static_functions:
+                lines.append(f"{INDENT}@{STATIC_WORD}")
+                lines.extend(self._indented(self._function(function)))
+
+            for function in struct.methods:
+                lines.extend(self._indented(self._function(function)))
+
         # A struct with nothing in it has only its doc comment.
         ret:str = "\n".join(lines) + "\n"
+
+        return ret
+
+    @staticmethod
+    def _indented(text:str) -> list[str]:
+        """
+        Put a function's lines inside a class.
+
+        Args:
+            text: the lines of a function, each with its line break
+
+        Returns:
+            them, each one more level in, without line breaks
+        """
+        ret:list[str] = [
+            f"{INDENT}{line}" if (line != "") else ""
+            for line in text.rstrip("\n").split("\n")
+        ]
 
         return ret
 
@@ -266,6 +317,9 @@ class Printer:
 
         if (field.length is not None):
             type_ += f"({self._worked_out(field.length, 0)})"
+
+        for count in field.dims:
+            type_ += f"[{'' if count is None else self._worked_out(count, 0)}]"
 
         line:str = f"{INDENT}{field.name}:{type_}"
 
@@ -385,6 +439,25 @@ class Printer:
             match statement:
                 case ASTIf():
                     ret.extend(self._if(statement, indent, "if"))
+                case ASTCompareBranch():
+                    ret.append(
+                        f"{indent}if {REGISTER_ROOT}.{statement.register} " +
+                        f"{statement.operator} " +
+                        f"{self._values([statement.operand])}:"
+                    )
+                    ret.append(
+                        f"{indent}{INDENT}{GOTO_WORD} " +
+                        statement.target.name
+                    )
+                case ASTBranch():
+                    ret.append(f"{indent}if {statement.condition}:")
+                    ret.append(
+                        f"{indent}{INDENT}{GOTO_WORD} " +
+                        statement.target.name
+                    )
+                case ASTLoop():
+                    ret.append(f"{indent}while {self._test(statement.test)}:")
+                    ret.extend(self._block(statement.body, indent + INDENT))
                 case ASTWhile():
                     ret.append(
                         f"{indent}while " +
@@ -485,7 +558,7 @@ class Printer:
             case ASTFunctionCall():
                 ret = self._call(node)
             case ASTAssignment():
-                target:str = node.target.name
+                target:str = self._expression(node.target)
 
                 if (node.type is not None):
                     target = f"{target}:{node.type}"
@@ -513,11 +586,28 @@ class Printer:
         """
         texts:list[str] = []
 
+        if (node.name == REFERENCE_WORD):
+            return f"{REFERENCE_MARK}{self._expression(node.arguments[0])}"
+
+        if (node.name == STAR_WORD):
+            inner:str = self._expression(node.arguments[0], ATOM_BINDING)
+
+            return f"{STAR_MARK}{inner}"
+
+        # A load or a store says its type first, as it is, not as a value.
+        if (node.type is not None):
+            texts.append(node.type)
+
         # Each argument is in brackets of its own already.
         for argument in node.arguments:
             texts.append(self._expression(argument))
 
-        ret:str = f"{node.name}({', '.join(texts)})"
+        name:str = node.name
+
+        if (RECEIVER in node.annotations):
+            name = f"{self._expression(node.annotations[RECEIVER])}.{name}"
+
+        ret:str = f"{name}({', '.join(texts)})"
 
         return ret
 
@@ -539,6 +629,20 @@ class Printer:
         binding:int = ATOM_BINDING
 
         match node:
+            case ASTList():
+                ret = "[" + ", ".join(
+                    self._expression(element) for element in node.elements
+                ) + "]"
+            case ASTSubscript():
+                ret = (
+                    f"{self._expression(node.base, ATOM_BINDING)}" +
+                    f"[{self._expression(node.index)}]"
+                )
+            case ASTMember():
+                ret = (
+                    f"{self._expression(node.base, ATOM_BINDING)}." +
+                    f"{node.member}"
+                )
             case ASTNumber():
                 ret = self._number(node, node.value)
             case ASTReference():
@@ -623,6 +727,26 @@ class Printer:
 
         return ret
 
+    def _test(self, node:ASTNode) -> str:
+        """
+        Print what a branch or a loop tests.
+
+        Args:
+            node: a branch or a compare and branch
+
+        Returns:
+            the condition, as it follows `if` or `while`
+        """
+        if (isinstance(node, ASTCompareBranch)):
+            ret:str = (
+                f"{REGISTER_ROOT}.{node.register} {node.operator} " +
+                self._values([node.operand])
+            )
+        else:
+            ret = node.condition
+
+        return ret
+
     def _values(self, values:list[ASTNode]) -> str:
         """
         Print values with commas between.
@@ -668,7 +792,7 @@ class Printer:
                 ret = self._reference(node)
             case ASTOperand():
                 ret = self._operand(node)
-            case ASTUnaryOperation() | ASTBinaryOperation():
+            case ASTUnaryOperation() | ASTBinaryOperation() | ASTSubscript() | ASTMember():
                 ret = self._worked_out(node, 0)
             case ASTDecimal():
                 ret = self._decimal(node)
@@ -695,6 +819,20 @@ class Printer:
         binding:int = ATOM_BINDING
 
         match node:
+            case ASTList():
+                ret = "[" + ", ".join(
+                    self._worked_out(element, 0) for element in node.elements
+                ) + "]"
+            case ASTSubscript():
+                ret = (
+                    f"{self._worked_out(node.base, ATOM_BINDING)}" +
+                    f"[{self._worked_out(node.index, 0)}]"
+                )
+            case ASTMember():
+                ret = (
+                    f"{self._worked_out(node.base, ATOM_BINDING)}." +
+                    f"{node.member}"
+                )
             case ASTUnaryOperation():
                 binding = UNARY_BINDING[node.operator]
                 ret = (

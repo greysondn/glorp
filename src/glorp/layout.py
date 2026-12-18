@@ -8,6 +8,7 @@ assembler".
 
 import bisect
 import collections
+import copy
 import functools
 from collections.abc import (
     Collection,
@@ -22,10 +23,13 @@ from typing import (
 )
 
 from glorp import (
+    branches,
     constants,
     flow,
     names,
 )
+from glorp.isa.base import reaches_short
+from glorp.lexparse.ast import statements_in
 from glorp.address import (
     Address,
     AddressRange,
@@ -40,9 +44,12 @@ from glorp.contract import (
 from glorp.lexparse.ast import (
     ASTData,
     ASTFunctionDef,
+    ASTBranch,
+    ASTCompareBranch,
     ASTGoto,
     ASTInstruction,
     ASTLabel,
+    ASTLoop,
     ASTLabelReference,
     ASTNode,
     ASTNumber,
@@ -51,6 +58,12 @@ from glorp.lexparse.ast import (
     Part,
     TEXT_FORMATS,
 )
+
+BYTE_MAX:int = 0xFF
+"""
+The largest number a byte holds, which a constant made one more must stay
+within.
+"""
 
 BYTES_FORMAT:str = "bytes"
 """
@@ -819,10 +832,11 @@ def expand_gotos(
     name:str,
 ) -> list[ASTNode]:
     """
-    Turn each goto into the processor's jump: the short one where its label
-    is near enough, and else the one that reaches anywhere.
+    Turn each goto and branch into the processor's own instructions: the
+    short jump where the label is near enough, and else the one that
+    reaches anywhere (for a branch, its opposite over a long jump).
 
-    Every goto starts short. One that cannot reach is made long, and then
+    Every one starts short. One that cannot reach is made long, and then
     the others are looked at again, as that moved things. A long one never
     goes back, so it ends.
 
@@ -833,25 +847,34 @@ def expand_gotos(
         name: the function's name, for a message
 
     Returns:
-        the statements with no goto in them, or the same list if there was
-        none
+        the statements with no goto or branch in them, or the same list if
+        there was none
 
     Raises:
-        ValueError: when a goto goes to a label the function has not
+        ValueError: when one goes to a label the function has not
     """
-    gotos:list[int] = []
+    ret:list[ASTNode] = _compared(_looped(body), instruction_set)
+    body = ret
+    jumpers:list[int] = [
+        number for number, node in enumerate(body)
+        if (isinstance(node, (ASTGoto, ASTBranch)))
+    ]
+    names:set[str] = {
+        node.name for node in body if (isinstance(node, ASTLabel))
+    }
 
-    for number, node in enumerate(body):
-        if (isinstance(node, ASTGoto)):
-            gotos.append(number)
+    for number in jumpers:
+        label:str = body[number].target.name
 
-    ret:list[ASTNode] = body
+        if (label not in names):
+            raise ValueError(f"{name} goes to {label}, which it has not")
+
     long:set[int] = set()
-    changed:bool = (len(gotos) > 0)
+    changed:bool = (len(jumpers) > 0)
 
     while (changed):
         changed = False
-        ret = _jumps_for(body, instruction_set, long)
+        ret, where = _jumps_for(body, instruction_set, long, names)
         states:list[Any] = reaching_states(ret, instruction_set, entered)
         starts:list[int] = []
         labels:dict[str, int] = {}
@@ -865,26 +888,251 @@ def expand_gotos(
 
             here += length_of(node, state, instruction_set, name)
 
-        for number in gotos:
-            label:str = body[number].target.name
+        for number in jumpers:
+            if (number in long):
+                continue
 
-            if (label not in labels):
-                raise ValueError(f"{name} goes to {label}, which it has not")
+            node = body[number]
+            at:int = where[number]
+            short:ASTInstruction = _short_jump(node, instruction_set)
 
-            if (number not in long):
-                short:ASTInstruction = instruction_set.goto(label, 0)
-                ends:int = starts[number] + instruction_set.length(
-                    short,
-                    states[number],
-                )
+            if (short is None):
+                continue
+
+            ends:int = starts[at] + instruction_set.length(
+                short,
+                states[at],
+            )
+            distance:int = labels[node.target.name] - ends
+
+            if (isinstance(node, ASTGoto)):
                 wanted:ASTInstruction = instruction_set.goto(
-                    label,
-                    labels[label] - ends,
+                    node.target.name,
+                    distance,
                 )
+                is_long:bool = (wanted.mnemonic != short.mnemonic)
+            else:
+                is_long = (not reaches_short(distance))
 
-                if (wanted.mnemonic != short.mnemonic):
-                    long.add(number)
-                    changed = True
+            if (is_long):
+                long.add(number)
+                changed = True
+
+    return ret
+
+
+def _looped(body:list[ASTNode]) -> list[ASTNode]:
+    """
+    Write each loop as its test at the top, which goes out when it does not
+    hold, the block, a jump back, and the label that is out.
+
+    Args:
+        body: the statements
+
+    Returns:
+        the statements with no loop in them, or the same list if there was
+        none
+    """
+    ret:list[ASTNode] = body
+
+    if (any(isinstance(node, ASTLoop) for node in statements_in(body))):
+        taken:set[str] = {
+            node.name for node in statements_in(body)
+            if (isinstance(node, ASTLabel))
+        }
+        ret = _unrolled(body, taken, [0])
+
+    return ret
+
+
+def _unrolled(
+    body:list[ASTNode],
+    taken:set[str],
+    counter:list[int],
+) -> list[ASTNode]:
+    """
+    Flatten the loops in a block, the ones inside them first.
+
+    Args:
+        body: the statements
+        taken: the labels there are, which the ones made keep clear of
+        counter: how many loops have been made, in a list to be shared
+
+    Returns:
+        the statements with no loop in them
+    """
+    ret:list[ASTNode] = []
+
+    for node in body:
+        if (not isinstance(node, ASTLoop)):
+            ret.append(node)
+            continue
+
+        counter[0] += 1
+        top:str = f"loop_{counter[0]}"
+        end:str = f"loop_{counter[0]}_end"
+
+        while ((top in taken) or (end in taken)):
+            top += "_"
+            end += "_"
+
+        taken.update((top, end))
+        label:ASTLabelReference = ASTLabelReference(end)
+        test:ASTNode = node.test
+
+        # It goes out when the test does not hold.
+        if (isinstance(test, ASTCompareBranch)):
+            leave:ASTNode = ASTCompareBranch(
+                test.register,
+                branches.COMPARE_INVERSE[test.operator],
+                copy.deepcopy(test.operand),
+                label,
+            )
+        else:
+            leave = ASTBranch(branches.inverse_of(test.condition), label)
+
+        leave.annotations.update(test.annotations)
+        first:ASTLabel = ASTLabel(top)
+        first.annotations.update(node.annotations)
+        ret.append(first)
+        ret.append(leave)
+        ret.extend(_unrolled(node.body, taken, counter))
+        ret.append(ASTGoto(ASTLabelReference(top)))
+        ret.append(ASTLabel(end))
+
+    return ret
+
+
+def _short_jump(
+    node:ASTNode,
+    instruction_set:Reader,
+) -> ASTInstruction|None:
+    """
+    Give the short form of a goto or branch.
+
+    Args:
+        node: a goto or a branch
+        instruction_set: the processor
+
+    Returns:
+        the instruction, or None where it has no long form to move to
+    """
+    ret:ASTInstruction|None = None
+
+    if (isinstance(node, ASTGoto)):
+        ret = instruction_set.goto(node.target.name, 0)
+    elif (instruction_set.LONG_BRANCHES):
+        ret = instruction_set.branch(node.condition, node.target.name)
+
+    return ret
+
+
+def _compared(body:list[ASTNode], instruction_set:Reader) -> list[ASTNode]:
+    """
+    Write each compare and branch as the compare and the branch that reads
+    what it sets.
+
+    Args:
+        body: the statements
+        instruction_set: their processor
+
+    Returns:
+        the statements, or the same list if there was none
+    """
+    ret:list[ASTNode] = body
+
+    if (any(isinstance(node, ASTCompareBranch) for node in body)):
+        ret = []
+        taken:set[str] = {
+            node.name for node in body if (isinstance(node, ASTLabel))
+        }
+
+        for number, node in enumerate(body):
+            if (isinstance(node, ASTCompareBranch)):
+                ret.extend(_compare_and_branches(
+                    node,
+                    instruction_set,
+                    f"compare_skip_{number}",
+                    taken,
+                ))
+            else:
+                ret.append(node)
+
+    return ret
+
+
+def _compare_and_branches(
+    node:ASTCompareBranch,
+    instruction_set:Reader,
+    skip:str,
+    taken:set[str],
+) -> list[ASTNode]:
+    """
+    Write one compare and branch as its compare and the branches after it.
+
+    The processor has branches for the four relations a compare decides.
+    For the other two there is no swapping of the sides, as the compare has
+    the register on the left only. A constant is made one more, so that
+    `reg.a > 5` is `reg.a >= 6` and `reg.a <= 5` is `reg.a < 6`, one branch.
+    Anything else is the compare with two branches: `>` is not equal and
+    larger or equal, `<=` is smaller or equal.
+
+    Args:
+        node: the compare and branch
+        instruction_set: the processor
+        skip: the start of the name of the label made, if one is
+        taken: the labels there are
+
+    Returns:
+        the compare, then its branches, and a label where one jumps over
+        another
+    """
+    operator:str = node.operator
+    operand:ASTNode = copy.deepcopy(node.operand)
+    borrows:bool = instruction_set.COMPARE_BORROWS
+    wanted:list[str] = []
+    steps:list[str] = []
+
+    if (operator in (">", "<=")):
+        written:list[ASTNode] = operand.values
+
+        # One more fits whichever width the register is, so nothing is lost.
+        if (
+            (len(written) == 1) and
+            (isinstance(written[0], ASTNumber)) and
+            (0 <= written[0].value < BYTE_MAX)
+        ):
+            written[0] = ASTNumber(written[0].value + 1)
+            operator = ">=" if (operator == ">") else "<"
+
+    if (operator == ">"):
+        while (skip in taken):
+            skip += "_"
+
+        steps = [
+            branches.flag_of("==", borrows),
+            branches.flag_of(">=", borrows),
+        ]
+        wanted = [skip, node.target.name]
+    elif (operator == "<="):
+        steps = [
+            branches.flag_of("<", borrows),
+            branches.flag_of("==", borrows),
+        ]
+        wanted = [node.target.name, node.target.name]
+    else:
+        steps = [branches.flag_of(operator, borrows)]
+        wanted = [node.target.name]
+
+    compare:ASTInstruction = instruction_set.compare(node.register, operand)
+    compare.annotations.update(node.annotations)
+    ret:list[ASTNode] = [compare]
+
+    for flag, label in zip(steps, wanted):
+        ret.append(ASTBranch(flag, ASTLabelReference(label)))
+
+    if (operator == ">"):
+        ret.append(ASTLabel(skip))
 
     return ret
 
@@ -893,37 +1141,61 @@ def _jumps_for(
     body:list[ASTNode],
     instruction_set:Reader,
     long:set[int],
-) -> list[ASTNode]:
+    names:set[str],
+) -> tuple[list[ASTNode], list[int]]:
     """
-    Put a jump in place of each goto.
+    Put the processor's instructions in place of each goto and branch.
 
     Args:
         body: the statements
         instruction_set: their processor
-        long: which gotos, by place in the body, are the long jump
+        long: which, by place in the body, are the long form
+        names: the labels there are, which the ones made keep clear of
 
     Returns:
-        the statements, a new list
+        the statements, a new list, and where each of the body's is in it
     """
     ret:list[ASTNode] = []
+    where:list[int] = []
 
     for number, node in enumerate(body):
+        where.append(len(ret))
+
         if (isinstance(node, ASTGoto)):
-            distance:int|None = 0
-
-            if (number in long):
-                distance = None
-
+            distance:int|None = None if (number in long) else 0
             jump:ASTInstruction = instruction_set.goto(
                 node.target.name,
                 distance,
             )
             jump.annotations.update(node.annotations)
             ret.append(jump)
+        elif (isinstance(node, ASTBranch)):
+            if (number in long):
+                # The opposite branch steps over a jump that reaches.
+                skip:str = f"branch_skip_{number}"
+
+                while (skip in names):
+                    skip += "_"
+
+                over:ASTInstruction = instruction_set.branch(
+                    branches.inverse_of(node.condition),
+                    skip,
+                )
+                over.annotations.update(node.annotations)
+                ret.append(over)
+                ret.append(instruction_set.goto(node.target.name, None))
+                ret.append(ASTLabel(skip))
+            else:
+                branch:ASTInstruction = instruction_set.branch(
+                    node.condition,
+                    node.target.name,
+                )
+                branch.annotations.update(node.annotations)
+                ret.append(branch)
         else:
             ret.append(node)
 
-    return ret
+    return ret, where
 
 
 def reaching_states(

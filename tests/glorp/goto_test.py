@@ -404,15 +404,12 @@ def test_the_decoder_lifts_a_long_jump_only_where_it_must_be_long() -> None:
 
 def test_the_decoder_leaves_what_goto_would_not_give_back() -> None:
     """
-    Checks that an absolute jmp on the 65816, and a branch on a condition,
-    stay as they are.
+    Checks that an absolute jmp on the 65816 stays as it is. (A branch on a
+    condition is lifted as a branch: see branch_test.)
     """
     jump:bytes = bytes.fromhex("4c0480eaea")
-    branch:bytes = bytes.fromhex("d001eaea")
 
     assert ("goto" not in decoded_text(jump, snes_isa(), SNES_START))
-    assert ("goto" not in decoded_text(branch, snes_isa(), SNES_START))
-    assert ("asm.bne" in decoded_text(branch, snes_isa(), SNES_START))
 
 
 def test_the_decoder_lifts_a_jump_on_the_spc700_and_it_goes_round() -> None:

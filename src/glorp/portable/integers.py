@@ -8,12 +8,12 @@ docs/intermediate-language.md, "The portable level, first version".
 from glorp import values
 from glorp.lexparse.ast import INTEGER_TYPES
 
-SIGNED:str = "s"
+SIGNED:str = "S"
 """
 How the name of a signed type starts.
 """
 
-UNSIGNED:str = "u"
+UNSIGNED:str = "U"
 """
 How the name of an unsigned type starts.
 """

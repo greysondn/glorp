@@ -2,6 +2,7 @@
 MIPS I as the middle of the program sees it (see glorp.contract).
 """
 
+import re
 from collections.abc import (
     Collection,
     Mapping,
@@ -43,6 +44,8 @@ from glorp.lexparse.ast import (
     ASTFunctionDef,
     ASTInstruction,
     ASTLabelReference,
+    ASTNode,
+    ASTRegister,
     Part,
 )
 from glorp.portable.checker import Checked
@@ -57,7 +60,7 @@ BYTE_ORDERS:tuple[str, ...] = ("little", "big")
 The ends a word can start from. The PlayStation's is little.
 """
 
-POINTER_TYPE:str = "u32"
+POINTER_TYPE:str = "U32"
 """
 The portable type that holds an address.
 """
@@ -152,6 +155,18 @@ class InstructionSet:
 
         return ret
 
+    COMPARE_BORROWS:bool = False
+    """
+    Whether the carry after a compare says the register was the smaller (as
+    on the Game Boy), and not the larger or equal.
+    """
+
+    LONG_BRANCHES:bool = False
+    """
+    Whether a branch out of reach is made of the opposite branch over a long
+    jump. Where it is not, it has no such reach to run out of.
+    """
+
     def goto(self, label:str, distance:int|None) -> ASTInstruction:
         """
         Give the instruction a goto is. MIPS I has the one jump that reaches
@@ -172,6 +187,100 @@ class InstructionSet:
         )
 
         return ret
+
+    def branch(self, condition:str, label:str) -> ASTInstruction:
+        """
+        Give the instruction a branch is: beq or bne on two registers. Like
+        any jump it has a delay slot, which is the statement after it.
+
+        Args:
+            condition: what it tests, as `reg.t1 == reg.zero`
+            label: where it goes
+
+        Returns:
+            the instruction
+
+        Raises:
+            ValueError: when it is a flag, which MIPS I has none of
+        """
+        found:re.Match[str]|None = re.fullmatch(
+            r"reg\.(\S+) (==|!=) reg\.(\S+)",
+            condition,
+        )
+
+        if (found is None):
+            raise ValueError(
+                f"{self.name} has no flags: a branch compares two " +
+                f"registers, as reg.a0 == reg.zero, not {condition!r}"
+            )
+
+        ret:ASTInstruction = ASTInstruction(
+            self.name,
+            "beq" if (found.group(2) == "==") else "bne",
+            [
+                ASTRegister(found.group(1)),
+                ASTRegister(found.group(3)),
+                ASTLabelReference(label),
+            ],
+        )
+
+        return ret
+
+    def branch_of(self, node:ASTInstruction) -> tuple[str, str]|None:
+        """
+        Read an instruction as a branch.
+
+        Args:
+            node: the instruction
+
+        Returns:
+            its condition and label, or None when it is no beq or bne of two
+            registers to a label
+        """
+        ret:tuple[str, str]|None = None
+        operands:list = node.operands
+
+        if (
+            (node.mnemonic in ("beq", "bne")) and
+            (len(operands) == 3) and
+            (isinstance(operands[0], ASTRegister)) and
+            (isinstance(operands[1], ASTRegister)) and
+            (isinstance(operands[2], ASTLabelReference)) and
+            (operands[2].addend == 0)
+        ):
+            sign:str = "==" if (node.mnemonic == "beq") else "!="
+            ret = (
+                f"reg.{operands[0].name} {sign} reg.{operands[1].name}",
+                operands[2].name,
+            )
+
+        return ret
+
+    def compare(self, register:str, operand:ASTNode) -> ASTInstruction:
+        """
+        Refuse a compare: MIPS I branches on two registers' being equal, so
+        what a branch compares is written in the branch.
+
+        Args:
+            register: a register
+            operand: what it is compared with
+
+        Raises:
+            ValueError: always
+        """
+        raise ValueError(f"{self.name} has no compare apart from its branch")
+
+    def compared(self, node:ASTInstruction) -> None:
+        """
+        Read an instruction as a compare, which none is.
+
+        Args:
+            node: the instruction
+
+        Returns:
+            None
+        """
+        return None
 
     def following(self, node:ASTInstruction) -> tuple[bool, list[str]]:
         """

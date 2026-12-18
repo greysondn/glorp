@@ -9,7 +9,7 @@ from . import lowering_test
 
 def refused(
     lines:list[str],
-    head:str="def tried(a:u32, b:u8) -> u32:",
+    head:str="def tried(a:U32, b:U8) -> U32:",
 ) -> str:
     """
     Lower a body that has to be refused.
@@ -38,25 +38,25 @@ def refused(
 @pytest.mark.parametrize("lines, reason", [
     (["return b"], "nothing converts by itself"),
     (["return a + b"], "nothing converts by itself"),
-    (["c:u8 = 256", "return a"], "does not fit in u8"),
-    (["c:u8 = u8(300)", "return a"], "does not fit in u8"),
-    (["c:s8 = 128", "return a"], "does not fit in s8"),
+    (["c:U8 = 256", "return a"], "does not fit in U8"),
+    (["c:U8 = U8(300)", "return a"], "does not fit in U8"),
+    (["c:S8 = 128", "return a"], "does not fit in S8"),
     (["return a << 32"], "shifts by 0 to 31"),
-    (["return a << s8(1)"], "A count has no sign"),
+    (["return a << S8(1)"], "A count has no sign"),
     (["if a < b:", "    pass", "return a"], "nothing converts by itself"),
     (["return a < a"], "makes a condition"),
     (["if a:", "    return a", "return a"], "A condition is"),
     (["if 1 < 2:", "    return a", "return a"], "no type to compare as"),
-    (["c:u32 = c", "return a"], "may not have a value yet"),
+    (["c:U32 = c", "return a"], "may not have a value yet"),
     (
-        ["if a == 0:", "    c:u32 = 1", "return c"],
+        ["if a == 0:", "    c:U32 = 1", "return c"],
         "may not have a value yet",
     ),
     (
-        ["while a == 0:", "    c:u32 = 1", "    return c", "return c"],
+        ["while a == 0:", "    c:U32 = 1", "    return c", "return c"],
         "may not have a value yet",
     ),
-    (["seen_u8:u8 = 1", "a:u8 = 2", "return a"], "cannot be u8 as well"),
+    (["seen_u8:U8 = 1", "a:U8 = 2", "return a"], "cannot be U8 as well"),
     (["pass"], "can end without a return"),
     (["if a == 0:", "    return a"], "can end without a return"),
     (["return"], "has to give back"),
@@ -66,11 +66,11 @@ def refused(
     (["return a()"], "is a local, and cannot be called"),
     (["return none_given(a)"], "takes 0 and is given 1"),
     (["gives_none(1, 2)", "return gives_none(1, 2)"], "gives nothing back"),
-    (["u32(a)", "return a"], "does nothing"),
+    (["U32(a)", "return a"], "does nothing"),
     (["return address_of(a)"], "may be only in a register"),
     (["return address_of(missing)"], "is not bound"),
-    (["return load_u32(b)"], "nothing converts by itself"),
-    (["return load_u32(0x80100002)"], "aligned"),
+    (["return load(U32, b)"], "nothing converts by itself"),
+    (["return load(U32, 0x80100002)"], "aligned"),
 ])
 def test_rule_is_refused(lines:list[str], reason:str) -> None:
     """
@@ -116,7 +116,7 @@ def test_error_says_the_line() -> None:
     """
     An error in a body says which of its lines.
     """
-    assert "main.tried, line 3:" in refused(["c:u32 = a", "return b"])
+    assert "main.tried, line 3:" in refused(["c:U32 = a", "return b"])
 
 def test_parameter_needs_a_type() -> None:
     """
@@ -129,5 +129,32 @@ def test_local_covers_the_map_for_all_of_the_body() -> None:
     A declared name never means the variable, not even above where it is.
     """
     assert "may not have a value yet" in refused(
-        ["c:u8 = seen_u8", "seen_u8:u8 = 1", "return a"],
+        ["c:U8 = seen_u8", "seen_u8:U8 = 1", "return a"],
     )
+
+@pytest.mark.parametrize("lines", [
+    ["a = [1, 2]", "return 1"],
+])
+def test_an_array_in_portable_code_is_refused_for_now(
+    lines:list[str],
+) -> None:
+    """
+    Checks that arrays are read but refused, with the reason, until the
+    compilers lower them.
+    """
+    assert ("not lowered by either compiler yet" in refused(lines))
+
+@pytest.mark.parametrize("lines", [
+    ["return a + b"],
+])
+def test_a_subscript_that_is_not_known_when_building_is_refused_for_now(
+    lines:list[str],
+) -> None:
+    """
+    Checks that an element with an index only known at run time is read but
+    refused by the portable level until the compilers lower it.
+    """
+    assert ("not lowered by either compiler yet" in refused(
+        ["t[b] = 1", *lines],
+        "def tried(a:U32, b:U8) -> U32:",
+    ))

@@ -29,7 +29,7 @@ class TokenType(Enum):
     BREAK = "break"
     # forbidden
     CASE = "case"
-    # forbidden
+    # used
     CLASS = "class"
     # forbidden
     CONTINUE = "continue"
@@ -100,6 +100,8 @@ class TokenType(Enum):
     IDENTIFIER = "identifier"
     LPAREN = "("
     RPAREN = ")"
+    LBRACKET = "["
+    RBRACKET = "]"
     COLON = ":"
     COMMA = ","
     DOT = "."
@@ -119,6 +121,7 @@ class TokenType(Enum):
     GREATER = ">"
     GREATER_EQUAL = ">="
     AMPERSAND = "&"
+    STAR = "*"
     BAR = "|"
     CARET = "^"
     TILDE = "~"

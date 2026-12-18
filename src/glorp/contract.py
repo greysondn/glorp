@@ -183,6 +183,68 @@ class Reader(Protocol):
         """
         ...
 
+    def branch(self, condition:str, label:str) -> ASTInstruction:
+        """
+        Give the one instruction that jumps to a label of the same function
+        when a condition holds, as `flags.zero`, `not flags.carry` or
+        `reg.a == reg.b`. It has one form: the branch the processor has for
+        that condition.
+
+        Args:
+            condition: what it tests
+            label: where it goes
+
+        Returns:
+            the instruction
+
+        Raises:
+            ValueError: when the processor has no branch on that
+        """
+        ...
+
+    def branch_of(self, node:ASTInstruction) -> tuple[str, str]|None:
+        """
+        Read an instruction as a branch, the inverse of `branch`.
+
+        Args:
+            node: the instruction
+
+        Returns:
+            its condition and label, or None when it is no branch to a label
+        """
+        ...
+
+    def compare(self, register:str, operand:Any) -> ASTInstruction:
+        """
+        Give the one instruction that compares a register with an operand,
+        setting the flags a branch then reads: the carry, which for an
+        unsigned compare says larger or equal (or smaller, where
+        `COMPARE_BORROWS`), and the zero.
+
+        Args:
+            register: the register, a, x or y
+            operand: what it is compared with, an operand
+
+        Returns:
+            the instruction
+
+        Raises:
+            ValueError: when it has no such compare
+        """
+        ...
+
+    def compared(self, node:ASTInstruction) -> tuple[str, Any]|None:
+        """
+        Read an instruction as a compare, the inverse of `compare`.
+
+        Args:
+            node: the instruction
+
+        Returns:
+            the register and what it is compared with, or None
+        """
+        ...
+
     def assumed(self, facts:Mapping[str, Any]) -> ASTInstruction:
         """
         Write down a person's word for the state at a place, as text.

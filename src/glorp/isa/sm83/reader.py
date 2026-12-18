@@ -46,6 +46,7 @@ from typing import (
     Optional,
 )
 
+from glorp import branches
 from glorp.address import (
     BANK_SEPARATOR,
     Address,
@@ -495,6 +496,18 @@ class Reader:
 
         return ret
 
+    COMPARE_BORROWS:bool = True
+    """
+    Whether the carry after a compare says the register was the smaller (as
+    on the Game Boy), and not the larger or equal.
+    """
+
+    LONG_BRANCHES:bool = True
+    """
+    Whether a branch out of reach is made of the opposite branch over a long
+    jump. Where it is not, it has no such reach to run out of.
+    """
+
     def goto(self, label:str, distance:int|None) -> ASTInstruction:
         """
         Give the instruction a goto is: the short relative jump where it
@@ -520,6 +533,126 @@ class Reader:
             mnemonic,
             [ASTOperand(kind, [ASTLabelReference(label)])],
         )
+
+        return ret
+
+    def branch(self, condition:str, label:str) -> ASTInstruction:
+        """
+        Give the instruction a branch is: jr on the condition's flag, whose
+        only form is the short one.
+
+        Args:
+            condition: what it tests, as `flags.zero` or `not flags.carry`
+            label: where it goes
+
+        Returns:
+            the instruction
+
+        Raises:
+            ValueError: when no jump reads that
+        """
+        words:list[str] = [
+            word for word, read in branches.BY_WORD.items()
+            if (read == condition)
+        ]
+
+        if (len(words) == 0):
+            raise ValueError(
+                f"{self.name} has no branch on {condition!r}: it has " +
+                ", ".join(f"{read!r}" for read in branches.BY_WORD.values())
+            )
+
+        ret:ASTInstruction = ASTInstruction(
+            self.name,
+            "jr",
+            [
+                ASTOperand(words[0], []),
+                ASTOperand("relative", [ASTLabelReference(label)]),
+            ],
+        )
+
+        return ret
+
+    def branch_of(self, node:ASTInstruction) -> tuple[str, str]|None:
+        """
+        Read an instruction as a branch.
+
+        Args:
+            node: the instruction
+
+        Returns:
+            its condition and label, or None when it is no jr on a flag to
+            a label
+        """
+        ret:tuple[str, str]|None = None
+        operands:list = node.operands
+
+        if (
+            (node.mnemonic == "jr") and
+            (len(operands) == 2) and
+            (all(isinstance(each, ASTOperand) for each in operands)) and
+            (operands[0].kind in branches.BY_WORD) and
+            (operands[1].kind == "relative") and
+            (len(operands[1].values) == 1) and
+            (isinstance(operands[1].values[0], ASTLabelReference)) and
+            (operands[1].values[0].addend == 0)
+        ):
+            ret = (
+                branches.BY_WORD[operands[0].kind],
+                operands[1].values[0].name,
+            )
+
+        return ret
+
+    def compare(self, register:str, operand:ASTOperand) -> ASTInstruction:
+        """
+        Give the instruction that compares a register with an operand: cp,
+        which has only the accumulator.
+
+        Args:
+            register: a
+            operand: what it is compared with
+
+        Returns:
+            the instruction
+
+        Raises:
+            ValueError: when the register is not a
+        """
+        if (register != "a"):
+            raise ValueError(f"{self.name} compares a, not {register}")
+
+        ret:ASTInstruction = ASTInstruction(
+            self.name,
+            "cp",
+            [ASTRegister("a"), operand],
+        )
+
+        return ret
+
+    def compared(
+        self,
+        node:ASTInstruction,
+    ) -> tuple[str, ASTOperand]|None:
+        """
+        Read an instruction as a compare of a with an operand.
+
+        Args:
+            node: the instruction
+
+        Returns:
+            the register and what it is compared with, or None
+        """
+        ret:tuple[str, ASTOperand]|None = None
+
+        if (
+            (node.mnemonic == "cp") and
+            (len(node.operands) == 2) and
+            (isinstance(node.operands[0], ASTRegister)) and
+            (node.operands[0].name == "a") and
+            (isinstance(node.operands[1], ASTOperand))
+        ):
+            ret = ("a", node.operands[1])
 
         return ret
 

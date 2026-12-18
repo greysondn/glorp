@@ -10,18 +10,33 @@ how far past it. See docs/intermediate-language.md, "Constants, types and
 choices made when building".
 """
 
+import copy
+import math
 import operator
 from fractions import Fraction
 from collections.abc import (
     Callable,
     Mapping,
+    Sequence,
 )
+from typing import Any
 
 from glorp.diagnostic import (
     Diagnostic,
     Level,
 )
 from glorp.lexparse.ast import (
+    ARRAY_PLACE,
+    ARRAY_ROW,
+    ARRAY_WHOLE,
+    ArrayIndexError,
+    is_struct_type,
+    PLACE_STRUCT,
+    pointer_to,
+    REFERENCE_MARK,
+    REFERENCE_WORD,
+    STAR_WORD,
+    statements_in,
     CONSTANT_TYPE,
     AST,
     ASTAssignment,
@@ -31,19 +46,28 @@ from glorp.lexparse.ast import (
     ASTDecimal,
     ASTFunctionCall,
     ASTIf,
+    ASTField,
+    ASTStruct,
     ASTInstruction,
+    ASTList,
+    ASTMember,
     ASTNode,
     ASTNumber,
     ASTOperand,
     ASTReference,
     ASTReturn,
+    ASTSubscript,
     ASTText,
     ASTUnaryOperation,
     ASTWhile,
     BOOL_TYPE,
     TEXT_FORMATS,
+    array_parts,
+    check_index as _check_index,
+    field_bytes,
     fixed_parts,
     Operator,
+    PAD_TYPE,
     Part,
 )
 from glorp.portable import integers
@@ -73,17 +97,33 @@ WORKED_OUT:dict[Operator, Callable[[int, int], int]] = {
 How each operator of arithmetic in an operand is worked out.
 """
 
-BYTE_TYPE:str = "u8"
+BYTE_TYPE:str = "U8"
 """
 The type of one byte: what a bool or a char is where it is used.
 """
 
-STR_TYPE:str = "str"
+STR_TYPE:str = "Str"
 """
 The type of text of any length, and of text a constant does not type.
 """
 
-CHAR_TYPE:str = "char"
+CHAR_TYPE:str = "Char"
+
+CHARS_STATIC:str = "CHARS"
+"""
+The static of a charset class that is its characters, in one text.
+"""
+
+CODES_STATIC:str = "CODES"
+"""
+The static of a charset class that is the byte of each character, in order.
+When it is not there each character's byte is its place.
+"""
+
+CHARSET_DATA_FORMAT:str = "bytes"
+"""
+What the data of a charset is once its text is bytes.
+"""
 """
 The type of text of one character, which is its byte where a number goes.
 """
@@ -127,7 +167,37 @@ def fold(
     for tree in trees.values():
         for function in tree.body:
             known.function = function.name
+
+            # A struct that is taken by reference is reached like an
+            # instance in the map, through the address that is passed.
+            taken:dict[str, str] = {
+                parameter.name: parameter.type.removeprefix(REFERENCE_MARK)
+                for parameter in function.parameters
+                if (
+                    (parameter.type is not None) and
+                    (parameter.type.startswith(REFERENCE_MARK)) and
+                    (is_struct_type(parameter.type[len(REFERENCE_MARK):]))
+                )
+            }
+            pointed:dict[str, str] = {}
+
+            # A pointer to a struct is reached the same way.
+            for parameter in function.parameters:
+                inner:str|None = pointer_to(parameter.type or "")
+
+                if ((inner is not None) and (is_struct_type(inner))):
+                    pointed[parameter.name] = inner
+
+            for each in statements_in(function.body):
+                if ((isinstance(each, ASTAssignment)) and (each.type)):
+                    inner = pointer_to(each.type)
+
+                    if ((inner is not None) and (is_struct_type(inner))):
+                        pointed[each.target.name] = inner
+
+            known.take(taken, pointed)
             known.put_in(function.body)
+            known.take({})
 
     ret:list[Diagnostic] = known.warnings
 
@@ -176,6 +246,52 @@ def _full_name(module:str, name:str) -> str:
         the two with a dot
     """
     ret:str = f"{module}.{name}"
+
+    return ret
+
+
+def _qualified(
+    module:str,
+    structs:list[ASTStruct],
+) -> dict[str, ASTStruct]:
+    """
+    Make each struct of a module as another module reaches it: named in
+    full, with its parent and the structs it holds, which are the module's
+    own, in full as well.
+
+    Args:
+        module: the module
+        structs: its structs
+
+    Returns:
+        copies, by their full names
+    """
+    own:set[str] = {struct.name for struct in structs}
+    ret:dict[str, ASTStruct] = {}
+
+    for struct in structs:
+        made:ASTStruct = copy.copy(struct)
+        made.name = _full_name(module, struct.name)
+
+        if (struct.parent in own):
+            made.parent = _full_name(module, struct.parent)
+
+        made.bases = [
+            _full_name(module, base) if (base in own) else base
+            for base in struct.bases
+        ]
+
+        made.fields = []
+
+        for field in struct.fields:
+            held:ASTField = copy.copy(field)
+
+            if (field.type in own):
+                held.type = _full_name(module, field.type)
+
+            made.fields.append(held)
+
+        ret[made.name] = made
 
     return ret
 
@@ -266,11 +382,23 @@ class _Known:
                         long as its struct
         """
         self._instances:dict[str, str] = {}
+        self._taken:list[str] = []
+        self._pointer_names:set[str] = set()
         self._defined:dict[str, ASTConstant] = {}
         self._derived:set[str] = set()
         self._values:dict[str, ASTNumber|ASTText] = {}
+        self._tables:dict[
+            str, tuple[tuple[int, ...], tuple[int, ...], str]
+        ] = {}
+        self._shapes:dict[str, tuple[int|str, tuple[int, ...]]] = {}
+        self._map_arrays:dict[str, tuple[int|str, tuple[int, ...]]] = {}
+        self._map_types:dict[str, str] = {}
+        self._shape_types:dict[str, str] = {}
+        self._field_types:dict[str, str] = {}
+        self._holders:dict[str, str] = {}
         self._exact:dict[str, Fraction] = {}
         self._working_out:bool = False
+        self._charsets:dict[str, dict[str, int]] = {}
         self._places:Mapping[str, Mapping[str, tuple[int, ...]]] = places
         self.function:str = ""
         self.warnings:list[Diagnostic] = []
@@ -339,6 +467,15 @@ class _Known:
                         variable
         """
         for symbol, (written, length, where) in instances.items():
+            counted:tuple[str, tuple[int|None, ...]]|None = array_parts(
+                written,
+            )
+
+            if (counted is not None):
+                self._add_map_array(symbol, counted, length, where)
+
+                continue
+
             struct:str = written.replace(NAMESPACE_MARK, ".")
             size:ASTNumber|ASTText|None = self._values.get(
                 _full_name(struct, SIZE_NAME)
@@ -358,6 +495,89 @@ class _Known:
 
             self._instances[symbol] = struct
 
+    def _add_map_array(
+        self,
+        symbol:str,
+        counted:tuple[str, tuple[int|None, ...]],
+        length:int,
+        where:str,
+    ) -> None:
+        """
+        Note that one of the map's variables is an array, as `type: U8[7]`.
+
+        Args:
+            symbol: the variable's full name in source
+            counted: its element's type, and each length (a first one may
+                     be left out, and is worked out from the variable's
+                     length)
+            length: how many bytes the variable is
+            where: where it was written, for an error
+
+        Raises:
+            ValueError: when the element is not one a field may be or a
+                        struct, or the lengths do not make the variable's
+                        length
+        """
+        element, dims = counted
+        size:int|None = field_bytes(element)
+        kept:int|str = 0
+
+        if (NAMESPACE_MARK in element):
+            struct:str = element.replace(NAMESPACE_MARK, ".")
+            held:ASTNumber|ASTText|None = self._values.get(
+                _full_name(struct, SIZE_NAME)
+            )
+
+            if ((struct not in self._struct_names) or (held is None)):
+                raise ValueError(
+                    f"{where}: the element {element} is no struct: write " +
+                    "the module, two colons and the struct's name"
+                )
+
+            size = held.value
+            kept = struct
+        elif ((size is None) or (element == PAD_TYPE)):
+            raise ValueError(
+                f"{where}: {element!r} is no type of an array's element"
+            )
+        else:
+            kept = size
+
+        counts:list[int|None] = list(dims)
+
+        if (any(count is None for count in counts[1:])):
+            raise ValueError(
+                f"{where}: only the first length may be left out"
+            )
+
+        if (any((count is not None) and (count < 1) for count in counts)):
+            raise ValueError(f"{where}: an array has at least one element")
+
+        row:int = size * math.prod(count or 0 for count in counts[1:])
+
+        if (counts[0] is None):
+            if (length % row != 0):
+                raise ValueError(
+                    f"{where}: the variable is {length} bytes, which is no " +
+                    f"whole number of rows of {row}"
+                )
+
+            counts[0] = length // row
+
+        whole:int = row * (counts[0] or 0)
+
+        if (whole != length):
+            raise ValueError(
+                f"{where}: {element} with those lengths is {whole} bytes " +
+                f"and the variable is {length}"
+            )
+
+        self._map_arrays[symbol] = (
+            kept,
+            tuple(count or 0 for count in counts),
+        )
+        self._map_types[symbol] = element
+
     def _instance_field(self, name:str) -> tuple[str, int]|None:
         """
         Say whether a name is a field of an instance, `game.voice.duty`.
@@ -369,14 +589,36 @@ class _Known:
             the instance's own name and where the field is in it, or None
         """
         ret:tuple[str, int]|None = None
-        instance, _, field = name.rpartition(".")
 
-        if (instance in self._instances):
+        for instance, field in self._splits(name):
             key:str = _full_name(self._instances[instance], field)
 
             if (key in self._derived):
                 found:ASTNumber|ASTText = self._values[key]
                 ret = (instance, found.value)
+
+        return ret
+
+    def _splits(self, name:str) -> list[tuple[str, str]]:
+        """
+        Split a name where its front is a map variable that is an instance
+        of a struct, so the rest is a field of it, or a field of a field.
+
+        Args:
+            name: the full name
+
+        Returns:
+            each instance and the field's path after it, shortest instance
+            last; none when no front of it is an instance
+        """
+        ret:list[tuple[str, str]] = []
+        parts:list[str] = name.split(".")
+
+        for count in range(len(parts) - 1, 0, -1):
+            front:str = ".".join(parts[:count])
+
+            if (front in self._instances):
+                ret.append((front, ".".join(parts[count:])))
 
         return ret
 
@@ -403,6 +645,45 @@ class _Known:
 
         return ret
 
+    def _note_shapes(
+        self,
+        module:str,
+        prefix:str,
+        fields:Sequence[Any],
+    ) -> None:
+        """
+        Note each array among a struct's fields, and among the fields of
+        each struct it holds once.
+
+        Args:
+            module: the module the struct is in
+            prefix: the struct's name, and the fields down to these
+            fields: the fields (see `structs.Slot`)
+        """
+        for slot in fields:
+            name:str = f"{prefix}.{slot.name}"
+            self._field_types[_full_name(module, name)] = slot.type
+
+            if ((slot.inner is not None) and (len(slot.dims) == 0)):
+                self._holders[_full_name(module, name)] = (
+                    slot.type if (slot.type in self._struct_names)
+                    else _full_name(module, slot.type)
+                )
+
+            if (len(slot.dims) > 0):
+                element:int|str = slot.size // math.prod(slot.dims)
+
+                if (slot.inner is not None):
+                    element = (
+                        slot.type if (slot.type in self._struct_names)
+                        else _full_name(module, slot.type)
+                    )
+
+                self._shapes[_full_name(module, name)] = (element, slot.dims)
+                self._shape_types[_full_name(module, name)] = slot.type
+            elif (slot.inner is not None):
+                self._note_shapes(module, name, slot.inner)
+
     def _add_structs(self, trees:Mapping[str, AST]) -> None:
         """
         Make a constant of where each field of each struct is, `Channel.duty`,
@@ -417,10 +698,16 @@ class _Known:
         """
         import glorp.structs as structs  # noqa: PLC0415
 
+        qualified:dict[str, dict[str, ASTStruct]] = {
+            module: _qualified(module, tree.structs)
+            for module, tree in trees.items()
+        }
+
         for module, tree in trees.items():
             if (len(tree.structs) == 0):
                 continue
 
+            tree_names:set[str] = {struct.name for struct in tree.structs}
             given:dict[str, int] = {
                 name: value.value for name, value in self._values.items()
                 if (isinstance(value, ASTNumber))
@@ -428,14 +715,29 @@ class _Known:
 
             try:
                 laid:dict[str, structs.StructLayout] = structs.layouts(
-                    tree.structs, given,
+                    tree.structs,
+                    given,
+                    {
+                        name: struct
+                        for other, found in qualified.items()
+                        if (other != module)
+                        for name, struct in found.items()
+                    },
                 )
             except ValueError as error:
                 raise ValueError(f"{module}: {error}") from error
 
             for layout in laid.values():
+                # A struct of another module is that module's to name.
+                if (layout.name not in tree_names):
+                    continue
+
                 made:dict[str, int] = structs.offsets(layout)
                 made[f"{layout.name}.{SIZE_NAME}"] = layout.size
+
+                self._note_shapes(
+                    module, f"{layout.name}", layout.fields,
+                )
 
                 for name, value in made.items():
                     full:str = _full_name(module, name)
@@ -478,7 +780,11 @@ class _Known:
 
         while (len(ready) > 0):
             name:str = ready.pop()
-            self._values[name] = self._work_out(name)
+
+            if (self._is_table(name)):
+                self._tables[name] = self._work_out_table(name)
+            else:
+                self._values[name] = self._work_out(name)
 
             for waiting in needed_by.get(name, []):
                 waiting_on[waiting].discard(name)
@@ -486,7 +792,9 @@ class _Known:
                 if (len(waiting_on[waiting]) == 0):
                     ready.append(waiting)
 
-        stuck:list[str] = sorted(set(self._defined) - set(self._values))
+        stuck:list[str] = sorted(
+            set(self._defined) - set(self._values) - set(self._tables)
+        )
 
         if (len(stuck) > 0):
             raise ValueError(
@@ -508,32 +816,189 @@ class _Known:
             ValueError: when it does not fit its type
         """
         constant:ASTConstant = self._defined[name]
+        ret:ASTNumber|ASTText = self._scalar(
+            name,
+            constant.value,
+            constant.type,
+        )
 
+        return ret
+
+    def _scalar(
+        self,
+        name:str,
+        value:ASTNode,
+        type_:str|None,
+    ) -> ASTNumber|ASTText:
+        """
+        Work out one value of a type, whose names are all worked out.
+
+        Args:
+            name: what has it, for an error
+            value: what it is worked out of
+            type_: the type it says, or None
+
+        Returns:
+            its number or text, with its type
+
+        Raises:
+            ValueError: when it does not fit its type
+        """
         # Other constants are their exact values here, not their bits.
         self._working_out = True
-        worked:ASTNode = self._arithmetic(constant.value)
+        worked:ASTNode = self._arithmetic(value)
         self._working_out = False
         ret:ASTNumber|ASTText|None = None
         fixed:tuple[str, int]|None = None
 
-        if (constant.type is not None):
-            fixed = fixed_parts(constant.type)
+        if (type_ is not None):
+            fixed = fixed_parts(type_)
 
         # Every name in it is a constant, so it is a number or text.
         if (isinstance(worked, ASTText)):
-            ret = _text_of(name, worked.text, constant.type)
+            ret = _text_of(name, worked.text, type_)
         elif (fixed is not None):
             self._exact[name] = Fraction(worked.value)
-            ret = _fixed_of(name, worked.value, constant.type, fixed)
+            ret = _fixed_of(name, worked.value, type_, fixed)
         elif (isinstance(worked, ASTDecimal)):
             raise ValueError(
                 f"{name} is {worked.value}, which has a fraction: give it " +
-                "a fixed-point type, as u16f8"
+                "a fixed-point type, as U16F8"
             )
         else:
-            ret = _number_of(name, worked.value, constant.type)
+            ret = _number_of(name, worked.value, type_)
 
         return ret
+
+    def _is_table(self, name:str) -> bool:
+        """
+        Say whether a constant is an array.
+
+        Args:
+            name: its full name
+
+        Returns:
+            True when its type is an array's or its value is a list
+        """
+        constant:ASTConstant = self._defined[name]
+        ret:bool = (
+            (isinstance(constant.value, ASTList)) or
+            ((constant.type is not None) and
+             (array_parts(constant.type) is not None))
+        )
+
+        return ret
+
+    def _work_out_table(
+        self,
+        name:str,
+    ) -> tuple[tuple[int, ...], tuple[int, ...], str]:
+        """
+        Work out an array constant, whose names are all worked out.
+
+        Args:
+            name: its full name
+
+        Returns:
+            how many elements in each dimension, outermost first, every
+            element's number, the last dimension running fastest, and the
+            element's type
+
+        Raises:
+            ValueError: when it has no type, a length is wrong, a list is at
+                        the wrong depth, a fill has no length, or an element
+                        does not fit its type or is text
+        """
+        constant:ASTConstant = self._defined[name]
+        parts:tuple[str, tuple[int|None, ...]]|None = None
+
+        if (constant.type is not None):
+            parts = array_parts(constant.type)
+
+        if (parts is None):
+            raise ValueError(
+                f"{name} is a list or an array, and the type of its elements " +
+                "could not be inferred, please declare it, as " +
+                f"{name}:U8[n] = ..."
+            )
+
+        element:str = parts[0]
+        counts:list[int|None] = list(parts[1])
+        values:list[int] = []
+
+        if (isinstance(constant.value, ASTList)):
+            self._flatten(name, constant.value, counts, 0, element, values)
+        elif (counts[0] is None):
+            raise ValueError(
+                f"{name} is a fill with no length: it has to be known in advance"
+            )
+        else:
+            number:ASTNumber|ASTText = self._scalar(
+                name, constant.value, element,
+            )
+
+            if (isinstance(number, ASTText)):
+                raise ValueError(f"{name} is text, which is no array's fill")
+
+            values = [number.value] * math.prod(count or 0 for count in counts)
+
+        shape:tuple[int, ...] = tuple(count or 0 for count in counts)
+
+        return (shape, tuple(values), element)
+
+    def _flatten(
+        self,
+        name:str,
+        node:ASTList,
+        counts:list[int|None],
+        depth:int,
+        element:str,
+        into:list[int],
+    ) -> None:
+        """
+        Check a list against the lengths of its type, and add its numbers.
+
+        Args:
+            name: the constant, for an error
+            node: the list
+            counts: each length; a first that is None is set to the list's
+            depth: which dimension this list is
+            element: the element's type
+            into: the numbers so far
+
+        Raises:
+            ValueError: as `_work_out_table` says
+        """
+        wanted:int|None = counts[depth]
+
+        if (wanted is None):
+            counts[depth] = len(node.elements)
+        elif (wanted != len(node.elements)):
+            raise ValueError(
+                f"{name} has {len(node.elements)} elements written and a " +
+                f"length of {wanted}: there is no padding and no zero fill"
+            )
+
+        inner:bool = (depth + 1 < len(counts))
+
+        for place, item in enumerate(node.elements):
+            if (inner != isinstance(item, ASTList)):
+                raise ValueError(
+                    f"{name} is {len(counts)} dimensions, and a list is " +
+                    "written to a different depth"
+                )
+
+            if (isinstance(item, ASTList)):
+                self._flatten(name, item, counts, depth + 1, element, into)
+            else:
+                number:ASTNumber|ASTText = self._scalar(
+                    f"{name}[{place}]", item, element,
+                )
+
+                if (isinstance(number, ASTText)):
+                    raise ValueError(f"{name} holds text, which is no element")
+
+                into.append(number.value)
 
     def unused(self) -> list[str]:
         """
@@ -565,6 +1030,12 @@ class _Known:
                         self._machine(value, statement.isa)
                         for value in statement.operands
                     ]
+                case ASTData() if (self._charset(statement.format) is not None):
+                    statement.values = self._encoded(
+                        statement.format,
+                        statement.values,
+                    )
+                    statement.format = CHARSET_DATA_FORMAT
                 case ASTData():
                     statement.values = [
                         self._datum(value, statement.format)
@@ -572,6 +1043,18 @@ class _Known:
                     ]
                 case ASTAssignment():
                     self._refuse_target(statement.target)
+
+                    if (
+                        (self._is_place(statement.target)) or
+                        (
+                            (isinstance(statement.target, ASTReference)) and
+                            (self._portable_array(statement.target.name)
+                             is not None)
+                        ) or
+                        (isinstance(statement.target, ASTFunctionCall))
+                    ):
+                        statement.target = self._portable(statement.target)
+
                     statement.value = self._portable(statement.value)
                 case ASTReturn() if (statement.value is not None):
                     statement.value = self._portable(statement.value)
@@ -636,6 +1119,184 @@ class _Known:
 
             node.values = worked
             ret = node
+
+        return ret
+
+    def _charset(self, name:str) -> dict[str, int]|None:
+        """
+        Find a charset: a struct or class whose statics `CHARS` (text) and,
+        when the codes are not the characters' places, `CODES` (a list of
+        numbers, as many as the characters) say each character's byte.
+
+        Args:
+            name: the class's name, as written
+
+        Returns:
+            each character and its code, or None when the name is no
+            charset
+
+        Raises:
+            ValueError: when two classes of that name are charsets, or the
+                        statics are not written plainly or do not agree
+        """
+        found:list[str] = sorted(
+            full for full in self._defined
+            if (
+                (
+                    (full == f"{name}.{CHARS_STATIC}") or
+                    (full.endswith(f".{name}.{CHARS_STATIC}"))
+                ) and
+                (isinstance(self._defined[full].value, ASTText))
+            )
+        )
+        here:str = self.function.rpartition(".")[0]
+        near:list[str] = [
+            full for full in found if (full == f"{here}.{name}.{CHARS_STATIC}")
+        ]
+        ret:dict[str, int]|None = None
+
+        if ((len(near) == 0) and (len(found) > 1)):
+            raise ValueError(
+                f"{name} is a charset in more than one module: " +
+                f"{', '.join(found)}"
+            )
+
+        if (len(found) > 0):
+            full:str = (near or found)[0]
+
+            if (full not in self._charsets):
+                self._charsets[full] = self._charset_of(full)
+
+            ret = self._charsets[full]
+
+        return ret
+
+    def _charset_of(self, chars_name:str) -> dict[str, int]:
+        """
+        Read a charset's statics.
+
+        Args:
+            chars_name: the full name of its `CHARS`
+
+        Returns:
+            each character and its code
+
+        Raises:
+            ValueError: when the codes are not a list of as many bytes as
+                        there are characters, or a character is twice
+        """
+        chars:str = self._defined[chars_name].value.text
+        codes_name:str = chars_name[:-len(CHARS_STATIC)] + CODES_STATIC
+        codes:list[int] = list(range(len(chars)))
+
+        if (codes_name in self._defined):
+            value:ASTNode = self._defined[codes_name].value
+
+            if (
+                (not isinstance(value, ASTList)) or
+                (not all(
+                    isinstance(element, ASTNumber)
+                    for element in value.elements
+                ))
+            ):
+                raise ValueError(
+                    f"{codes_name} is written as a list of numbers"
+                )
+
+            codes = [element.value for element in value.elements]
+
+        if (len(codes) != len(chars)):
+            raise ValueError(
+                f"{codes_name} has {len(codes)} codes for {len(chars)} " +
+                "characters"
+            )
+
+        if (len(set(chars)) != len(chars)):
+            raise ValueError(f"{chars_name} has a character twice")
+
+        for code in codes:
+            if (not integers.fits(code, BYTE_TYPE)):
+                raise ValueError(f"{codes_name} has {code}, which is no byte")
+
+        ret:dict[str, int] = dict(zip(chars, codes))
+
+        return ret
+
+    def _character(self, name:str, text:str) -> ASTNumber:
+        """
+        Make the code of one character in a charset.
+
+        Args:
+            name: the charset's name
+            text: the character
+
+        Returns:
+            its code, a byte
+
+        Raises:
+            ValueError: when it is not one character, or is not in the
+                        charset
+        """
+        if (len(text) != 1):
+            raise ValueError(
+                f"{name}(\"{text}\") is {len(text)} characters: one is a " +
+                "number, and text of more is written as data"
+            )
+
+        ret:ASTNumber = _typed(self._code(name, text), BYTE_TYPE)
+
+        return ret
+
+    def _code(self, name:str, character:str) -> int:
+        """
+        Look a character up in a charset.
+
+        Args:
+            name: the charset's name
+            character: the character
+
+        Returns:
+            its code
+
+        Raises:
+            ValueError: when the charset has none
+        """
+        codes:dict[str, int] = self._charset(name)
+
+        if (character not in codes):
+            raise ValueError(
+                f"\"{character}\" is not in the charset {name}: it cannot " +
+                "be resolved"
+            )
+
+        return codes[character]
+
+    def _encoded(self, name:str, values:list[ASTNode]) -> list[ASTNode]:
+        """
+        Write data of a charset as its bytes.
+
+        Args:
+            name: the charset's name, which is the data's format
+            values: text and numbers
+
+        Returns:
+            a byte for each character, the numbers as they were
+
+        Raises:
+            ValueError: when a character is not in the charset
+        """
+        ret:list[ASTNode] = []
+
+        for value in values:
+            worked:ASTNode = self._arithmetic(value)
+
+            if (isinstance(worked, ASTText)):
+                ret.extend(
+                    _typed(self._code(name, character), BYTE_TYPE)
+                    for character in worked.text
+                )
+            else:
+                ret.append(_as_number(worked))
 
         return ret
 
@@ -706,6 +1367,33 @@ class _Known:
         ret:ASTNode = node
 
         match node:
+            case ASTSubscript() if (node.name in self._tables):
+                ret = _as_number(self._subscripted(node))
+            case ASTReference() if (
+                self._portable_array(node.name) is not None
+            ):
+                start, element, dims, type_ = self._portable_array(node.name)
+
+                if (isinstance(element, str)):
+                    raise ValueError(
+                        f"{node.name}: portable code cannot read a struct " +
+                        "as an element, only a number"
+                    )
+
+                self._used.add(start.name)
+                node.annotations[ARRAY_WHOLE] = (start, type_, dims)
+            case ASTReference() | ASTSubscript() | ASTMember() if (
+                self._is_place(node)
+            ):
+                self._place_path(node)
+            case ASTSubscript():
+                node.index = self._portable(node.index)
+            case ASTMember():
+                pass
+            case ASTList():
+                node.elements = [
+                    self._portable(element) for element in node.elements
+                ]
             case ASTReference() if (self._instance_field(node.name)):
                 raise ValueError(
                     f"{node.name} is a field of a struct's instance, which " +
@@ -713,11 +1401,22 @@ class _Known:
                 )
             case ASTReference() if (self.is_constant(node.name)):
                 ret = _as_number(self._constant(node))
+            case ASTFunctionCall() if (
+                (len(node.arguments) == 1) and
+                (isinstance(node.arguments[0], ASTText)) and
+                (self._charset(node.name) is not None)
+            ):
+                ret = self._character(node.name, node.arguments[0].text)
             case ASTUnaryOperation():
                 node.operand = self._portable(node.operand)
             case ASTBinaryOperation():
                 node.left = self._portable(node.left)
                 node.right = self._portable(node.right)
+            case ASTFunctionCall() if (
+                (node.name in (REFERENCE_WORD, STAR_WORD)) and
+                (self._is_given_place(node.arguments[0]))
+            ):
+                self._place_path(node.arguments[0], True)
             case ASTFunctionCall():
                 self._refuse_target(node.reference)
                 node.arguments = [
@@ -727,6 +1426,279 @@ class _Known:
                 pass
 
         return ret
+
+    def take(
+        self,
+        taken:Mapping[str, str],
+        pointed:Mapping[str, str]|None=None,
+    ) -> None:
+        """
+        Set which parameters of the function being worked on are structs
+        taken by reference, and which names are pointers to a struct.
+
+        Args:
+            taken: each one's name and its struct's full name
+            pointed: each pointer's name and the struct's full name; its
+                     fields are places, and the pointer is no struct
+        """
+        for name in self._taken:
+            del self._instances[name]
+
+        self._taken = [*taken, *(pointed or {})]
+        self._pointer_names = set(pointed or {})
+        self._instances.update(taken)
+        self._instances.update(pointed or {})
+
+    def _is_given_place(self, node:ASTNode) -> bool:
+        """
+        Say whether what `&` is written before is a place in the map, or a
+        struct that is passed in: an element or field, or a struct itself.
+
+        Args:
+            node: what follows `&`
+
+        Returns:
+            whether it is
+        """
+        ret:bool = self._is_place(node)
+
+        if ((not ret) and (isinstance(node, ASTReference))):
+            start:tuple|None = self._path_start(node.name)
+            ret = ((start is not None) and (start[1][0] == "struct"))
+
+        return ret
+
+    def _portable_array(
+        self,
+        name:str,
+    ) -> tuple[ASTReference, int|str, tuple[int, ...], str]|None:
+        """
+        Say whether a name is an array that portable code reads and writes
+        in place: one of the map's, or an array field of an instance of a
+        struct in the map (`game.voice.table`).
+
+        Args:
+            name: the full name
+
+        Returns:
+            where it starts (the map variable and how far past it), what an
+            element is (its bytes, or a struct's name), its lengths and its
+            element's type; or None
+        """
+        ret:tuple[ASTReference, int|str, tuple[int, ...], str]|None = None
+
+        if (name in self._map_arrays):
+            element, dims = self._map_arrays[name]
+            ret = (
+                ASTReference(name, 0),
+                element,
+                dims,
+                self._map_types[name],
+            )
+        else:
+            for instance, field in self._splits(name):
+                key:str = _full_name(self._instances[instance], field)
+
+                if (key in self._shapes):
+                    element, dims = self._shapes[key]
+                    ret = (
+                        ASTReference(instance, self._values[key].value),
+                        element,
+                        dims,
+                        self._shape_types.get(key, ""),
+                    )
+
+        return ret
+
+    def _held(self, type_:str) -> str:
+        """
+        Say which integer type holds a type's bytes: a bool and a char are
+        one byte, and a fixed point number is its integer's.
+
+        Args:
+            type_: the type
+
+        Returns:
+            the integer type, or the type itself when it is none of those
+        """
+        ret:str = type_
+        parts:tuple[str, int]|None = fixed_parts(type_)
+
+        if (parts is not None):
+            ret = parts[0]
+        elif (type_ in (BOOL_TYPE, CHAR_TYPE)):
+            ret = BYTE_TYPE
+
+        return ret
+
+    def _path_start(self, name:str) -> tuple[ASTReference, tuple]|None:
+        """
+        Say whether a name starts a place that portable code reads and
+        writes in place, and where, and what is there.
+
+        Args:
+            name: the full name
+
+        Returns:
+            where it starts (the map variable and how far past it) and its
+            shape: ("array", element, lengths, type), ("struct", name) or
+            ("leaf", type); or None
+        """
+        ret:tuple[ASTReference, tuple]|None = None
+        array:tuple|None = self._portable_array(name)
+
+        if ((name in self._instances) and (name not in self._pointer_names)):
+            ret = (ASTReference(name, 0), ("struct", self._instances[name]))
+        elif (array is not None):
+            origin, element, dims, type_ = array
+            ret = (origin, ("array", element, dims, type_))
+        else:
+            for instance, field in self._splits(name):
+                key:str = _full_name(self._instances[instance], field)
+
+                if (key in self._derived):
+                    origin = ASTReference(instance, self._values[key].value)
+
+                    if (key in self._holders):
+                        ret = (origin, ("struct", self._holders[key]))
+                    else:
+                        ret = (
+                            origin,
+                            ("leaf", self._field_types.get(key, "")),
+                        )
+
+        return ret
+
+    def _is_place(self, node:ASTNode) -> bool:
+        """
+        Say whether a node is a place in the map for portable code: a
+        field of an instance, an element of an array of the map or of a
+        struct, a field of an element, or a row of an array.
+
+        Args:
+            node: the node
+
+        Returns:
+            whether it is
+        """
+        ret:bool = False
+        base:ASTNode = node
+
+        while (isinstance(base, (ASTSubscript, ASTMember))):
+            base = base.base
+
+        if (isinstance(base, ASTReference)):
+            start:tuple|None = self._path_start(base.name)
+
+            ret = (
+                (start is not None) and
+                ((base is not node) or (start[1][0] == "leaf"))
+            )
+
+        return ret
+
+    def _place_path(self, node:ASTNode, struct_ok:bool=False) -> None:
+        """
+        Note where a place in the map is, for the portable level to load or
+        store it: the variable it is in, moved on by each index and field
+        known when building, and each index that is not with its step in
+        bytes. An index known when building is checked here. A place that is
+        an array (a row, or a struct's array field) is marked as one, with
+        the lengths that are left.
+
+        Args:
+            node: the place, changed where it stands
+            struct_ok: whether the place may be a struct, which is then
+                       marked, as it is when it is given by reference
+
+        Raises:
+            ArrayIndexError: when an index known now is past the end
+            ValueError: when an index is where no array is, a field where
+                        no struct is, or the place is a struct or an array
+                        of structs
+        """
+        steps:list[ASTNode] = []
+        base:ASTNode = node
+
+        while (isinstance(base, (ASTSubscript, ASTMember))):
+            steps.insert(0, base)
+            base = base.base
+
+        name:str = base.name
+        origin, shape = self._path_start(name)
+        delta:int = origin.addend
+        terms:list[tuple[ASTNode, int]] = []
+
+        for step in steps:
+            if (isinstance(step, ASTSubscript)):
+                if (shape[0] != "array"):
+                    raise ValueError(f"{name}: an index is where no array is")
+
+                _, element, dims, type_ = shape
+                step.index = self._portable(step.index)
+                stride:int = self._size_of(element) * math.prod(dims[1:])
+
+                if (isinstance(step.index, ASTNumber)):
+                    _check_index(name, step.index.value, dims[0])
+                    delta += step.index.value * stride
+                else:
+                    terms.append((step.index, stride))
+
+                if (len(dims) > 1):
+                    shape = ("array", element, dims[1:], type_)
+                elif (isinstance(element, str)):
+                    shape = ("struct", element)
+                else:
+                    shape = ("leaf", type_)
+            else:
+                if (shape[0] != "struct"):
+                    raise ValueError(
+                        f"{name}: .{step.member} is where no struct is"
+                    )
+
+                key:str = _full_name(shape[1], step.member)
+
+                if (key not in self._derived):
+                    raise ValueError(f"{shape[1]} has no field {step.member}")
+
+                delta += self._values[key].value
+
+                if (key in self._shapes):
+                    shape = (
+                        "array",
+                        *self._shapes[key],
+                        self._shape_types.get(key, ""),
+                    )
+                elif (key in self._holders):
+                    shape = ("struct", self._holders[key])
+                else:
+                    shape = ("leaf", self._field_types.get(key, ""))
+
+        if ((shape[0] == "struct") and (struct_ok)):
+            node.annotations[PLACE_STRUCT] = shape[1]
+            shape = ("leaf", "U8")
+
+        if (shape[0] == "struct"):
+            raise ValueError(
+                f"{name} here is a struct, which portable code cannot " +
+                "read as a whole: name a field of it, or give it by " +
+                f"reference with {REFERENCE_MARK}"
+            )
+
+        if ((shape[0] == "array") and (isinstance(shape[1], str))):
+            raise ValueError(
+                f"{name}: portable code cannot read a struct as an " +
+                "element, only a number"
+            )
+
+        node.annotations[ARRAY_PLACE] = (
+            ASTReference(origin.name, delta),
+            self._held(shape[-1]),
+            terms,
+        )
+
+        if (shape[0] == "array"):
+            node.annotations[ARRAY_ROW] = tuple(shape[2])
 
     def _constant(self, node:ASTReference) -> ASTNumber|ASTText:
         """
@@ -748,9 +1720,16 @@ class _Known:
                 "is a number with no parts: work it out with & and >>"
             )
 
+        self._used.add(node.name)
+
+        if (node.name in self._tables):
+            raise ValueError(
+                f"{node.name} is an array, so it is no number: write which " +
+                f"element, as {node.name}[0]"
+            )
+
         found:ASTNumber|ASTText = self._values[node.name]
         ret:ASTNumber|ASTText|None = None
-        self._used.add(node.name)
 
         if ((self._working_out) and (node.name in self._exact)):
             ret = ASTDecimal(self._exact[node.name] + node.addend)
@@ -762,6 +1741,284 @@ class _Known:
             ret.annotations[CONSTANT_TYPE] = found.annotations[CONSTANT_TYPE]
         else:
             ret = _typed(found.value + node.addend, _type_of(found))
+
+        return ret
+
+    def _subscripted(self, node:ASTNode) -> ASTNode:
+        """
+        Work out an element of an array that is known when building, or a
+        field of one: of an array constant, a number; of an array in the
+        map or a field of a struct, a name and how far past it.
+
+        Args:
+            node: the subscript or member, of a name, indexes and fields
+                  worked out when building
+
+        Returns:
+            a number, or a name with its addend
+
+        Raises:
+            ArrayIndexError: when an index is past the end, or below zero
+            ValueError: when an index is not worked out when building, the
+                        name is no array known when building, there are more
+                        indexes than lengths, or a field is not the struct's
+        """
+        steps:list[tuple[str, ASTNode|str]] = []
+        base:ASTNode = node
+
+        while (isinstance(base, (ASTSubscript, ASTMember))):
+            if (isinstance(base, ASTSubscript)):
+                steps.insert(0, ("index", base.index))
+            else:
+                steps.insert(0, ("member", base.member))
+
+            base = base.base
+
+        name:str = base.name
+
+        if (name in self._tables):
+            self._used.add(name)
+            ret:ASTNode = self._element_of(
+                name,
+                [self._index_of(name, item) for kind, item in steps
+                 if (kind == "index")],
+                any(kind == "member" for kind, _ in steps),
+            )
+        else:
+            found:tuple[ASTNode, tuple] | None = self._start(name)
+
+            if (found is None):
+                raise ValueError(
+                    f"{name} is no array known when building: only an array " +
+                    "constant, an array in the map and an array field of a " +
+                    "struct are"
+                )
+
+            ret = self._follow(name, found, steps)
+
+        return ret
+
+    def _index_of(self, name:str, index:ASTNode|str) -> int:
+        """
+        Work out an index.
+
+        Args:
+            name: the array, for an error
+            index: the index, worked out when building
+
+        Returns:
+            the number
+
+        Raises:
+            ValueError: when it is not a number when building
+        """
+        worked:ASTNode = self._arithmetic(index)
+
+        if (not isinstance(worked, ASTNumber)):
+            raise ValueError(
+                f"An index of {name} is not worked out when building: " +
+                "write a number, or a constant"
+            )
+
+        return worked.value
+
+    def _start(self, name:str) -> tuple[ASTNode, tuple]|None:
+        """
+        Say where an array that is not a constant starts, and what it is.
+
+        Args:
+            name: the full name
+
+        Returns:
+            its place (a name with an addend, or a number) and its shape,
+            ("array", element, lengths) with an element that is its bytes or
+            a struct's name; or None when it is not one known when building
+        """
+        ret:tuple[ASTNode, tuple]|None = None
+
+        if (name in self._map_arrays):
+            element, dims = self._map_arrays[name]
+            ret = (ASTReference(name, 0), ("array", element, dims))
+        else:
+            field:tuple[ASTNode, int, tuple[int, ...]]|None = (
+                self._array_field(name)
+            )
+
+            if (field is not None):
+                ret = (field[0], ("array", field[1], field[2]))
+
+        return ret
+
+    def _size_of(self, element:int|str) -> int:
+        """
+        Say how many bytes an element is.
+
+        Args:
+            element: its bytes, or the name of its struct
+
+        Returns:
+            the bytes
+        """
+        ret:int = 0
+
+        if (isinstance(element, int)):
+            ret = element
+        else:
+            ret = self._values[_full_name(element, SIZE_NAME)].value
+
+        return ret
+
+    def _follow(
+        self,
+        name:str,
+        start:tuple[ASTNode, tuple],
+        steps:list[tuple[str, ASTNode|str]],
+    ) -> ASTNode:
+        """
+        Go along indexes and fields from where an array starts.
+
+        Args:
+            name: the array's name, for an error
+            start: where it is and its shape (see `_start`)
+            steps: each index, or field's name, in the order written
+
+        Returns:
+            where the last one is: a name with an addend, or a number
+
+        Raises:
+            ArrayIndexError: when an index is past the end
+            ValueError: when an index is where there is no array, or a field
+                        where there is no struct, or the struct has none
+                        of that name
+        """
+        place, shape = start
+        delta:int = 0
+
+        for kind, item in steps:
+            if (kind == "index"):
+                if (shape[0] != "array"):
+                    raise ValueError(f"{name}: an index is where no array is")
+
+                _, element, dims = shape
+                number:int = self._index_of(name, item)
+
+                _check_index(name, number, dims[0])
+                stride:int = self._size_of(element) * math.prod(dims[1:])
+                delta += number * stride
+
+                if (len(dims) > 1):
+                    shape = ("array", element, dims[1:])
+                elif (isinstance(element, str)):
+                    shape = ("struct", element)
+                else:
+                    shape = ("leaf",)
+            else:
+                if (shape[0] != "struct"):
+                    raise ValueError(
+                        f"{name}: .{item} is where no struct is"
+                    )
+
+                key:str = _full_name(shape[1], item)
+
+                if (key not in self._derived):
+                    raise ValueError(f"{shape[1]} has no field {item}")
+
+                delta += self._values[key].value
+
+                if (key in self._shapes):
+                    size, dims = self._shapes[key]
+                    shape = ("array", size, dims)
+                else:
+                    shape = ("leaf",)
+
+        if (isinstance(place, ASTReference)):
+            ret:ASTNode = ASTReference(place.name, place.addend + delta)
+        else:
+            ret = _typed(place.value + delta, _type_of(place))
+
+        return ret
+
+    def _element_of(
+        self,
+        name:str,
+        numbers:list[int],
+        has_fields:bool=False,
+    ) -> ASTNumber:
+        """
+        Say which number an array constant has at an index.
+
+        Args:
+            name: the constant's full name
+            numbers: an index for each dimension
+            has_fields: whether a field was asked for as well
+
+        Returns:
+            the element, with its type
+
+        Raises:
+            ArrayIndexError: when an index is past the end
+            ValueError: when there are not as many indexes as lengths, or a
+                        field is asked of a number
+        """
+        shape, values, element = self._tables[name]
+
+        if (has_fields):
+            raise ValueError(f"{name} is an array of numbers, with no fields")
+
+        if (len(numbers) != len(shape)):
+            raise ValueError(
+                f"{name} has {len(shape)} dimensions and is given " +
+                f"{len(numbers)} indexes: an element is one number"
+            )
+
+        place:int = 0
+
+        for index, length in zip(numbers, shape):
+            _check_index(name, index, length)
+            place = (place * length) + index
+
+        held:str = element
+        parts:tuple[str, int]|None = fixed_parts(element)
+
+        if (parts is not None):
+            held = parts[0]
+        elif (element == BOOL_TYPE):
+            held = BYTE_TYPE
+
+        ret:ASTNumber = _typed(values[place], held)
+
+        return ret
+
+    def _array_field(
+        self,
+        name:str,
+    ) -> tuple[ASTNode, int|str, tuple[int, ...]]|None:
+        """
+        Say whether a name is an array field of a struct: of an instance,
+        `game.voice.table` (or of a struct it holds, `game.voice.main.table`),
+        or of the struct, `Voice.table`.
+
+        Args:
+            name: the full name
+
+        Returns:
+            where its first element is (a name and how far past it, or a
+            number), what an element is (its bytes, or the full name of its
+            struct), and its lengths; or None
+        """
+        ret:tuple[ASTNode, int|str, tuple[int, ...]]|None = None
+
+        for instance, field in self._splits(name):
+            key:str = _full_name(self._instances[instance], field)
+
+            if (key in self._shapes):
+                element, dims = self._shapes[key]
+                at:int = self._values[key].value
+                ret = (ASTReference(instance, at), element, dims)
+
+        if ((ret is None) and (name in self._shapes)):
+            element, dims = self._shapes[name]
+            ret = (_typed(self._values[name].value, None), element, dims)
 
         return ret
 
@@ -782,6 +2039,8 @@ class _Known:
         ret:ASTNode = node
 
         match node:
+            case ASTSubscript() | ASTMember():
+                ret = self._subscripted(node)
             case ASTReference() if (self._instance_field(node.name)):
                 instance, offset = self._instance_field(node.name)
                 node.name = instance
@@ -789,6 +2048,12 @@ class _Known:
                 ret = node
             case ASTReference() if (self.is_constant(node.name)):
                 ret = self._constant(node)
+            case ASTOperand() if (
+                (len(node.values) == 1) and
+                (isinstance(node.values[0], ASTText)) and
+                (self._charset(node.kind) is not None)
+            ):
+                ret = self._character(node.kind, node.values[0].text)
             case ASTUnaryOperation():
                 operand:ASTNode = self._arithmetic(node.operand)
 
@@ -1098,7 +2363,7 @@ def _number_of(name:str, value:int, type_:str|None) -> ASTNumber:
         kept = BYTE_TYPE
 
         if (value not in (0, 1)):
-            raise ValueError(f"{name} is {value}, which is no bool")
+            raise ValueError(f"{name} is {value}, which is no Bool")
 
     if ((kept is not None) and (not integers.fits(value, kept))):
         raise ValueError(f"{name} is {value}, which is no {kept}")
@@ -1116,7 +2381,7 @@ def _as_number(node:ASTNode) -> ASTNode:
         node: a value, worked out
 
     Returns:
-        it, or a char's byte, which is a u8
+        it, or a char's byte, which is a U8
 
     Raises:
         ValueError: when it is text of more than one character, a char that
@@ -1127,7 +2392,7 @@ def _as_number(node:ASTNode) -> ASTNode:
     if (isinstance(node, ASTDecimal)):
         raise ValueError(
             f"{node.value} has a fraction, so it is written as a constant " +
-            "of a fixed-point type, as u16f8"
+            "of a fixed-point type, as U16F8"
         )
 
     if (isinstance(node, ASTText)):
@@ -1198,6 +2463,14 @@ def _names_in(node:ASTNode) -> list[str]:
     ret:list[str] = []
 
     match node:
+        case ASTList():
+            for element in node.elements:
+                ret.extend(_names_in(element))
+        case ASTSubscript():
+            ret.extend(_names_in(node.base))
+            ret.extend(_names_in(node.index))
+        case ASTMember():
+            ret.extend(_names_in(node.base))
         case ASTReference():
             ret.append(node.name)
         case ASTUnaryOperation():

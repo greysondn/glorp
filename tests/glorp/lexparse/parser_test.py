@@ -579,7 +579,7 @@ def test_constants_are_read_and_printed() -> None:
     """
     source:str = (
         "import a\n\n"
-        "TICK:u8 = 0x10\n"
+        "TICK:U8 = 0x10\n"
         "MASK = ~TICK & 0xFF\n"
         "NEXT = a.BASE + 1\n\n"
         "def f():\n"
@@ -590,7 +590,7 @@ def test_constants_are_read_and_printed() -> None:
     assert ([constant.name for constant in tree.constants] == [
         "TICK", "MASK", "NEXT",
     ])
-    assert (tree.constants[0].type == "u8")
+    assert (tree.constants[0].type == "U8")
     assert (lexparse.Printer().print_tree(tree) == source)
 
 @pytest.mark.parametrize("text, message", [
@@ -642,3 +642,191 @@ def test_misshapen_decorators_are_refused(text:str, message:str) -> None:
     """
     with pytest.raises(ValueError, match=message):
         parse(text)
+
+@pytest.mark.parametrize("source, fix", [
+    ("def f(a:u8):\n    pass\n", "U8"),
+    ("def f() -> s16:\n    return 1\n", "S16"),
+    ("def f():\n    a:u32 = 1\n", "U32"),
+    ("A:u16f8 = 1\n", "U16F8"),
+    ("A:str = \"x\"\n", "Str"),
+    ("A:char = \"x\"\n", "Char"),
+    ("A:bool = True\n", "Bool"),
+    ("struct Box:\n    a:u8\n", "U8"),
+    ("def f(a:U8):\n    return u8(a)\n", "U8"),
+    ("def f(a:U16):\n    return load_u16(a)\n", "load(U16, ...)"),
+    ("def f(a:U16):\n    store_s8(a, 1)\n", "store(S8, ...)"),
+])
+def test_a_lower_case_type_is_refused_and_says_the_new_spelling(
+    source:str,
+    fix:str,
+) -> None:
+    """
+    Checks that the spelling types had before they took a capital fails at
+    once, and says what to write.
+    """
+    with pytest.raises(ValueError, match=f"written .*{fix[:3]}"):
+        parse(source)
+
+def test_load_and_store_take_their_type_first_and_print_it_back() -> None:
+    """
+    Checks that load and store name a type as their first argument, which
+    is kept apart from the arguments, and that it prints as written.
+    """
+    tree:ast.AST = parse(
+        "def f(a:U32) -> U16:\n"
+        "    store(U8, a, 1)\n"
+        "    return load(U16, a)\n"
+    )
+    function:ast.ASTFunctionDef = tree.body[0]
+    store:ast.ASTFunctionCall = function.body[0]
+
+    assert (store.type == "U8")
+    assert (len(store.arguments) == 2)
+
+    with pytest.raises(ValueError, match="no type to load"):
+        parse("def f(a:U32):\n    return load(Pad, a)\n")
+
+    with pytest.raises(ValueError, match="U16"):
+        parse("def f(a:U32):\n    return load(a)\n")
+
+def test_constant_marker_is_kept_printed_and_changes_no_meaning() -> None:
+    """
+    Checks that @constant() is read, kept on the constant, printed back, and
+    not part of what the constant means.
+    """
+    marked:ast.AST = parse("@constant()\nTICK:U8 = 4\n")
+    plain:ast.AST = parse("TICK:U8 = 4\n")
+
+    assert (marked.constants[0].marked)
+    assert (not plain.constants[0].marked)
+    assert (marked.meaning() == plain.meaning())
+    assert (lexparse.Printer().print_tree(marked).startswith(
+        "@constant()\nTICK:U8 = 4\n"
+    ))
+
+@pytest.mark.parametrize("source, message", [
+    ("@constant()\ntick:U8 = 4\n", "all upper case"),
+    ("@constant()\ndef f():\n    pass\n", "of an assignment"),
+    ("@constant()\n@inline\nTICK = 1\n", "goes alone"),
+    ("@constant()\n@constant()\nTICK = 1\n", "no decorator"),
+])
+def test_a_marked_constant_that_is_not_one_is_refused(
+    source:str,
+    message:str,
+) -> None:
+    """
+    Checks that @constant() refuses what is no constant, and is of nothing
+    else.
+    """
+    with pytest.raises(ValueError, match=message):
+        parse(source)
+
+def test_arrays_are_read_and_printed_wherever_a_type_is() -> None:
+    """
+    Checks that parameters, results, locals and constants take an array's
+    type and a list or a fill, and print as they were written.
+    """
+    text:str = (
+        "@constant()\n"
+        "TABLE:U8[3] = [1, 2, 3]\n"
+        "\n"
+        "def f(a:U8[4], n:U16) -> U8[2]:\n"
+        "    local:U8[2][2] = [[1, 2], [n, 4]]\n"
+        "    fill:U8[] = 0\n"
+        "    return [1, n + 1]\n"
+    )
+    tree:ast.AST = parse(text)
+
+    assert (lexparse.Printer().print_tree(tree) == text)
+    assert (ast.array_parts("U8[2][2]") == ("U8", (2, 2)))
+    assert (ast.array_parts("U8[]") == ("U8", (None,)))
+    assert (ast.array_parts("U8") is None)
+    assert (tree.body[0].parameters[0].type == "U8[4]")
+    assert (isinstance(tree.body[0].body[0].value, ast.ASTList))
+
+@pytest.mark.parametrize("source, message", [
+    ("def f(a:U8[2][]):\n    pass\n", "only the first length"),
+    ("def f(a:U8[0]):\n    pass\n", "at least one element"),
+    ("def f(a:u8[2]):\n    pass\n", "now written U8"),
+    ("def f(a:U8[2):\n    pass\n", "still open"),
+    ("X = []\n", "at least one element"),
+])
+def test_a_bad_array_type_or_list_is_refused(
+    source:str,
+    message:str,
+) -> None:
+    """
+    Checks the lengths and spellings an array's type may not have.
+    """
+    with pytest.raises((ValueError, SyntaxError), match=message):
+        parse(source)
+
+def test_subscripts_are_read_and_printed_in_every_place() -> None:
+    """
+    Checks that an element is read in an expression, as a target, and in an
+    operand, nested for arrays of arrays, and prints as it was written.
+    """
+    text:str = (
+        "def f(a:U8[4], n:U16) -> U8:\n"
+        "    a[n + 1] = a[0] + 2\n"
+        "    g[2][n] = 5\n"
+        "    asm.mov(reg.a, game.physics.max_left[n + 1])\n"
+        "    return a[a[1]]\n"
+    )
+    tree:ast.AST = Parser().parse(
+        Lexer().tokenize(text), namespace="main", main_isa="w65816",
+    )
+
+    assert (lexparse.Printer().print_tree(tree) == text)
+
+    target:ast.ASTNode = tree.body[0].body[1].target
+
+    assert (isinstance(target, ast.ASTSubscript))
+    assert (target.name == "g")
+    assert (isinstance(target.base, ast.ASTSubscript))
+
+@pytest.mark.parametrize("source, message", [
+    ("def f():\n    x:U8[2][0] = 1\n", "at least one element"),
+    ("def f(a:U8):\n    a[1]:U8 = 1\n", "Expected symbol"),
+    ("def f(a:U8):\n    return a[]\n", "Expected a value"),
+    ("def f(a:U8):\n    return a[1\n", "still open"),
+    ("def f(a:U8):\n    return (a)[1]\n", "Expected"),
+])
+def test_a_bad_subscript_is_refused(source:str, message:str) -> None:
+    """
+    Checks that an empty or unclosed index, an element declared and an
+    element of what is no name are refused.
+    """
+    with pytest.raises((ValueError, SyntaxError), match=message):
+        parse(source)
+
+def test_a_field_of_an_element_is_read_and_printed() -> None:
+    """
+    Checks that a field after an index is read in an expression, as a target
+    and in an operand, may be indexed in turn, and prints as written.
+    """
+    text:str = (
+        "def f(n:U16) -> U8:\n"
+        "    channels[2].duty = channels[n].table[1].low + 1\n"
+        "    asm.mov(reg.a, game.channels[n + 1].duty)\n"
+        "    return channels[0].duty\n"
+    )
+    tree:ast.AST = Parser().parse(
+        Lexer().tokenize(text), namespace="main", main_isa="w65816",
+    )
+
+    assert (lexparse.Printer().print_tree(tree) == text)
+
+    target:ast.ASTNode = tree.body[0].body[0].target
+
+    assert (isinstance(target, ast.ASTMember))
+    assert (target.member == "duty")
+    assert (target.name == "channels")
+
+def test_a_field_is_only_of_an_element() -> None:
+    """
+    Checks that a dot after a bare name is still part of the name, and a
+    member of anything but an element is not made.
+    """
+    with pytest.raises(TypeError, match="no fields written like that"):
+        ast.ASTMember(ast.ASTReference("game"), "duty")

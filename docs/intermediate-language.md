@@ -80,6 +80,9 @@ Machine level:
 | operand | a bare number, register or reference; or a kind (addressing mode or field role), a width if stated, and the values it is made of |
 | label | a name local to its function |
 | goto | a label of its function: an unconditional jump to it |
+| branch | a condition (a flag, or two registers) and a label: a jump to it when the condition holds, one instruction |
+| compare and branch | a register, how it compares (`==` `!=` `<` `>=` `>` `<=`, unsigned), an operand and a label: the processor's compare, then the branch on what it set |
+| loop | a branch or compare and branch as its test, and a block of machine statements done while it holds |
 | data | format and length of the whole run, plus user-written values or a source range |
 
 Both levels:
@@ -399,15 +402,15 @@ Look again if a second translation target becomes real.
 **Decided, and built for MIPS I.** Only enough to write a replacement body,
 and to prove the toolchain on MIPS I and then the 65816:
 
-- integers of stated width: `u8`, `s8`, `u16`, `s16`, `u32`, `s32`. They
+- integers of stated width: `U8`, `S8`, `U16`, `S16`, `U32`, `S32`. They
   wrap. A processor with no lowering for a width refuses it, by name;
-- locals state their type when first assigned (`count:u16 = 0`), and a bare
+- locals state their type when first assigned (`count:U16 = 0`), and a bare
   literal takes the type of what it is used with, or is an error;
 - no implicit widening, and no mixing of signed and unsigned. A conversion
-  is a call named for the type (`u16(x)`);
+  is a call named for the type (`U16(x)`);
 - named variables from the map, read and written with their stated width;
 - memory at a computed address only through named calls that state the
-  width (`load_u16(address)`, `store_u16(address, value)`);
+  width (`load(U16, address)`, `store(U16, address, value)`);
 - arguments and one result, placed by the convention;
 - calls, assignment, add, subtract, bitwise, shifts, compare, `if`, `elif`,
   `else`, `while`, `return` and `pass`;
@@ -415,16 +418,29 @@ and to prove the toolchain on MIPS I and then the 65816:
   conditions, short-circuiting as in Python;
 - no recursion and no re-entry from an interrupt, so locals can have fixed
   slots where the stack is poor;
-- no heap, floats, strings, closures or classes, and no `for`, `break` or
-  `continue`;
+- no heap, floats, closures, and no `for`, `break` or `continue`. Strings
+  are only looked up in a charset (`Text("A")`, a byte); classes, structs,
+  arrays and pointers (`Pointer[T]`) are in, as `language-todo.md` says;
 - multiply and divide are calls to named functions, so their cost shows.
 
-The object-oriented face in design.md is outside this version: the lexer
-forbids `class`, so that wish needs a decision of its own.
+Classes (each method a function of its own, placed in free space where no
+patch binds it), arrays, pointers and charsets are described in
+`language-todo.md`, sections 3 and 4 and "Arrays: the meaning".
+
+**Branches and loops at the machine level** (built 2026-12-18) are written
+`if flags.zero: goto done`, `if reg.a >= imm8(5): goto done` and `while
+reg.a < imm8(5):`. They are lowered by layout (`layout.expand_gotos`: loops
+first, then compares, then the jumps, a branch out of reach becoming its
+opposite over a long jump) and lifted by the decoder (`decoder.lift_jumps`: a
+branch, a compare and the branch directly after it, then a loop of exactly the
+lowered shape). Each processor says its branches through `branch` and
+`branch_of`, and its compares through `compare` and `compared`
+(contract.py). `language-todo.md`, "goto and conditionals", has the rules and
+the limits.
 
 ```python
-def add_gems(amount:u8) -> u32:
-    total:u32 = gems + u32(amount)
+def add_gems(amount:U8) -> U32:
+    total:U32 = gems + U32(amount)
     if total > 9999:
         total = 9999
     gems = total
@@ -446,9 +462,8 @@ def add_gems(amount:u8) -> u32:
   computed one of the width or more gives what shifting one bit at a time
   would (0, or all sign), whatever the processor does.
 - **`address_of(name)`** gives an address, in the processor's pointer type
-  (`u32` on MIPS I).
-- **The level's own words** (the types, `address_of`, `load_` and `store_`
-  with a type) cannot also be names in the map that a body sees. Give the
+  (`U32` on MIPS I).
+- **The level's own words** (the types, `address_of`, `load` and `store`) cannot also be names in the map that a body sees. Give the
   map's a `symbol`.
 - **Every read or write that is written is one access**, left to right,
   never folded, dropped or reordered, as any may be hardware.
@@ -508,7 +523,7 @@ def add_gems(amount:u8) -> u32:
   below the stack pointer.
 - **32 bits are two accesses,** low first, as the processor has no wider.
   An interrupt can fall between them.
-- **`address_of(name)`** is a `u32`, as no portable type is three bytes.
+- **`address_of(name)`** is a `U32`, as no portable type is three bytes.
 
 ## Constants, types and choices made when building
 
@@ -516,11 +531,11 @@ def add_gems(amount:u8) -> u32:
 macros and conditionals did, so that `snesai`'s loader stub and sound
 drivers can be written in the intermediate form. Constants are built (in
 `glorp/constants.py`), and `@inline` and `@env_if` (in `glorp/inline.py`).
-Of the types table, `bool`, `str` and `char` are built, and fixed point
+Of the types table, `Bool`, `Str` and `Char` are built, and fixed point
 for constants.
 
 - **A constant** is an assignment at the top level of a file, and its name
-  is in upper case: `TICK = 0x10`, or typed, `TICK:u8 = 0x10`. glorp
+  is in upper case: `TICK = 0x10`, or typed, `TICK:U8 = 0x10`. glorp
   enforces the case. A top-level assignment in lower case is an error that
   says storage belongs in the map. A constant is defined once, may be used
   before it is defined, and may not refer to itself through others.
@@ -540,9 +555,9 @@ for constants.
   code has its constants put in as typed numbers, and its arithmetic is
   left to wrap at run time.
 - **A typed constant is checked where it is defined and where it is used.**
-  `TICK:u8 = 0x1FF` is an error. In portable code it is its type, and a
-  conversion is written (`u16(TICK)`). At the machine level its type has to
-  fit the field it goes in, so `imm8(TICK)` of a `u16` is an error even
+  `TICK:U8 = 0x1FF` is an error. In portable code it is its type, and a
+  conversion is written (`U16(TICK)`). At the machine level its type has to
+  fit the field it goes in, so `imm8(TICK)` of a `U16` is an error even
   when the value fits. The 65816, the SPC700 and data check this; MIPS I
   does not yet. An untyped constant is as a bare literal is: it takes
   the type of what it is used with, and only its value is checked.
@@ -600,8 +615,8 @@ and a name of another module is reached only through an import:
   body shares its full name any more.
 - A module's name comes from its path, so the parser is given it, as it is
   given the main processor.
-- A module may not take one of the language's own words (`u16`,
-  `load_u16`, `address_of` and the rest) as a name, by a function or an
+- A module may not take one of the language's own words (`U16`,
+  `load`, `store`, `address_of` and the rest) as a name, by a function or an
   import, as a call of it could mean either. `as` gives it another.
 - After imports are read, every reference is written as its full name
   (`glorp.modules`), so nothing later knows of imports. A decoded function
@@ -609,22 +624,28 @@ and a name of another module is reached only through an import:
 
 ### Types
 
+Every type name starts with a capital (decided 2026-12-18), so that a type
+used raw reads as a type and not as a function. The lower case spellings
+(`u8`, `bool`, `u16f8`, `load_u16`, `store_u16`) are refused by the parser,
+and the error says what to write. `load` and `store` take their type as the
+first argument, raw: `load(U16, address)`, `store(U16, address, value)`.
+
 | Type | Is | When |
 |---|---|---|
-| `u8`, `s8`, `u16`, `s16`, `u32`, `s32` | integers of stated width | built |
-| `bool` | true or false: `True`, `False`; one byte, 0 or 1, where it is kept | built for constants: `True` and `False` are 1 and 0 anywhere, as in Python |
-| `str` | text. Where it is written into data it says its encoding, ASCII when not said; a terminator is written, never added | built for constants: it goes only in data of a text format. An untyped constant of text is a `str` |
-| `char` | a `str` of one character, whose byte is its encoding's | built for constants: a `u8` where a number goes |
+| `U8`, `S8`, `U16`, `S16`, `U32`, `S32` | integers of stated width | built |
+| `Bool` | true or false: `True`, `False`; one byte, 0 or 1, where it is kept | built for constants: `True` and `False` are 1 and 0 anywhere, as in Python |
+| `Str` | text. Where it is written into data it says its encoding, ASCII when not said; a terminator is written, never added | built for constants: it goes only in data of a text format. An untyped constant of text is a `Str` |
+| `Char` | a `Str` of one character, whose byte is its encoding's | built for constants: a `U8` where a number goes |
 | fixed point | a stated width and a stated count of fraction bits | built for constants: where used, a constant is its bits, a number of the type it is held in |
-| `f32`, `f64` | for working out constants only: no target has floating point at run time, and a conversion to an integer or fixed type is written | when needed |
+| `F32`, `F64` | for working out constants only: no target has floating point at run time, and a conversion to an integer or fixed type is written | when needed |
 
 A fixed-point type is written as its width and its fraction bits:
-`u16f8` is unsigned, 16 bits, of which 8 are fraction (**decided** by the
+`U16F8` is unsigned, 16 bits, of which 8 are fraction (**decided** by the
 author, 2026-12-16, and built). A literal (`1.5`) has to be
 exact in its type, or be converted with the rounding said (rounding is not
 built). A number with a fraction is written only in a constant, which needs
 a fixed-point type; it has `+` and `-`, and other constants are their exact
-values in it. `RATE:u16f8 = 1.5` is `0x180` where it is used. Adding, subtracting and comparing two of one type are the
+values in it. `RATE:U16F8 = 1.5` is `0x180` where it is used. Adding, subtracting and comparing two of one type are the
 integer instructions. Another type is a written conversion. Multiplying and
 dividing are named calls, as for integers.
 
@@ -634,7 +655,7 @@ A struct is a module-level definition, `struct Name:` or `struct Name(Parent):`,
 with an optional doc comment first and then fields, `name:type` with an
 optional `= value` and an optional doc comment right after. Fields go in the
 order written, each after the one before, and the struct is the sum of their
-sizes. A field's type is an integer, `bool`, `char` or fixed-point type, or
+sizes. A field's type is an integer, `Bool`, `Char` or fixed-point type, or
 `Pad(bytes)`: bytes that hold nothing, which a child may put its own fields
 in.
 

@@ -106,6 +106,7 @@ class Lowering:
             by_symbol,
             self._callable_names(symbols),
             instruction_set.byte_order,
+            instruction_set.pointer_type,
         )
 
         for replacement in replacements:

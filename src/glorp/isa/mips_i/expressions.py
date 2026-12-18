@@ -42,12 +42,12 @@ How wide a register is.
 """
 
 LOADS:dict[str, str] = {
-    "u8":  "lbu",
-    "s8":  "lb",
-    "u16": "lhu",
-    "s16": "lh",
-    "u32": "lw",
-    "s32": "lw",
+    "U8":  "lbu",
+    "S8":  "lb",
+    "U16": "lhu",
+    "S16": "lh",
+    "U32": "lw",
+    "S32": "lw",
 }
 """
 What loads each type.
@@ -734,6 +734,14 @@ class Expressions:
                 named:ASTReference = node.arguments[0]
                 self._out.op("lui", ret, emitter.carried_high(named))
                 self._out.op("addiu", ret, ret, emitter.low(named))
+            case Kind.LOCAL_ADDRESS:
+                ret = self._destination(into)
+                self._out.op(
+                    "addiu",
+                    ret,
+                    STACK,
+                    self._frame.arrays[node.arguments[0].name],
+                )
             case _:
                 raise TypeError("A store is not a value")
 

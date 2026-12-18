@@ -22,6 +22,7 @@ from glorp.lexparse.ast import (
     AST,
     ASTAssignment,
     ASTConstant,
+    ASTFunctionCall,
     ENV_ROOT,
     ASTFunctionDef,
     ASTImport,
@@ -29,7 +30,16 @@ from glorp.lexparse.ast import (
     ASTLabelReference,
     ASTNode,
     ASTReference,
+    ASTClass,
     ASTStruct,
+    SUPER_NAME,
+    expression_nodes,
+    expressions_of,
+    is_struct_type,
+    pointer_to,
+    POINTER_TYPE,
+    REFERENCE_MARK,
+    statements_in,
 )
 
 SEPARATOR:str = "."
@@ -280,7 +290,54 @@ class _Bindings:
         for parameter in function.parameters:
             own.add(parameter.name)
 
+            # A struct that is taken is written in full, as a field of
+            # another module's is.
+            if (parameter.type is not None):
+                parameter.type = self._type_in_full(parameter.type)
+
+        if (function.result is not None):
+            function.result = self._type_in_full(function.result)
+
+        for node in statements_in(function.body):
+            if (
+                (isinstance(node, ASTAssignment)) and
+                (node.type is not None)
+            ):
+                node.type = self._type_in_full(node.type)
+
+            for root in expressions_of(node):
+                for part in expression_nodes(root):
+                    if (
+                        (isinstance(part, ASTFunctionCall)) and
+                        (part.type is not None) and
+                        (is_struct_type(part.type))
+                    ):
+                        part.type = self._full(part.type)
+
         _walk(function, own, self._full)
+
+    def _type_in_full(self, type_:str) -> str:
+        """
+        Write the struct a type names in full: a struct taken by reference,
+        or pointed at.
+
+        Args:
+            type_: the type as written
+
+        Returns:
+            it, with the struct's name in full
+        """
+        ret:str = type_
+        mark:str = REFERENCE_MARK if (type_.startswith(REFERENCE_MARK)) else ""
+        held:str = type_.removeprefix(REFERENCE_MARK)
+        pointee:str|None = pointer_to(held)
+
+        if (pointee is not None):
+            ret = f"{mark}{POINTER_TYPE}[{self._type_in_full(pointee)}]"
+        elif (is_struct_type(held)):
+            ret = mark + self._full(held)
+
+        return ret
 
     def shadowed(self, function:ASTFunctionDef) -> list[Diagnostic]:
         """
@@ -330,7 +387,49 @@ class _Bindings:
             ValueError: when it names another module's name that is not
                         imported
         """
-        _walk(struct, {ENV_ROOT}, self._full)
+        if (isinstance(struct, ASTClass)):
+            # A method has its own names, which `self` is the first of.
+            _walk(
+                [struct.size, struct.fields, struct.statics],
+                {ENV_ROOT},
+                self._full,
+            )
+
+            for function in [*struct.methods, *struct.static_functions]:
+                self.rewrite(function)
+
+            struct.bases = [self._qualified(base) for base in struct.bases]
+            struct.parent = struct.bases[0] if (struct.bases) else None
+        else:
+            _walk(struct, {ENV_ROOT}, self._full)
+
+        # A field of a struct of another module is written in full; one of
+        # this module's own stays as it is, as the module lays them out.
+        for field in struct.fields:
+            if (is_struct_type(field.type)):
+                full:str = self._full(field.type)
+
+                if (full.rpartition(SEPARATOR)[0] != self._module):
+                    field.type = full
+
+    def _qualified(self, name:str) -> str:
+        """
+        Write a base's name as another module's in full, and as it is when
+        it is this module's own.
+
+        Args:
+            name: the name as written
+
+        Returns:
+            the name
+        """
+        full:str = self._full(name)
+        ret:str = name
+
+        if (full.rpartition(SEPARATOR)[0] != self._module):
+            ret = full
+
+        return ret
 
     def rewrite_constant(self, constant:ASTConstant) -> None:
         """
@@ -376,7 +475,9 @@ class _Bindings:
         rest:list[str] = parts[1:]
         ret:str = name
 
-        if (head in self._names):
+        if (head == SUPER_NAME):
+            ret = name
+        elif (head in self._names):
             self._used.add(head)
             ret = SEPARATOR.join([self._names[head]] + rest)
         elif (self._imported_whole(name)):

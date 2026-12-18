@@ -67,20 +67,30 @@ class Frame:
     One body's slots, as lowering hands them out.
     """
 
-    def __init__(self, named_locals:Mapping[str, str]) -> None:
+    def __init__(
+        self,
+        named_locals:Mapping[str, str],
+        arrays:Mapping[str, int]|None=None,
+    ) -> None:
         """
         Give every local a home.
 
         Args:
             named_locals: each local's type by its name, parameters' too
+            arrays: how many bytes each local array is, which has slots in
+                    a row, so that one address reaches all of it
         """
         self.homes:dict[str, Value] = {}
+        self.arrays:dict[str, int] = {}
         self._size:int = 0
         self._temps:list[Value] = []
         self._free:dict[int, list[Value]] = {}
 
         for name, type_ in named_locals.items():
             self.homes[name] = self.reserve(words_in(type_))
+
+        for name, size in (arrays or {}).items():
+            self.arrays[name] = self.reserve(-(-size // WORD_BYTES))[0]
 
     @property
     def size(self) -> int:
