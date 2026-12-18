@@ -154,6 +154,7 @@ def resolve(
     trees:Mapping[str, AST],
     namespaces:Collection[str],
     reserved:Collection[str]=(),
+    instances:Collection[str]=(),
 ) -> list[Diagnostic]:
     """
     Write every reference in every module as its full name.
@@ -162,6 +163,8 @@ def resolve(
         trees: each module's text, read, by its full name
         namespaces: the map's namespaces, as source writes them
         reserved: the language's own words, which a module may not take
+        instances: the map's variables that are instances of a struct and
+                   have no namespace, as `pulse1` in `pulse1.duty`
 
     Returns:
         from "all", a warning of each import nothing uses
@@ -188,6 +191,7 @@ def resolve(
             trees,
             places,
             frozenset(reserved),
+            frozenset(instances),
         )
 
         for constant in tree.constants:
@@ -220,6 +224,7 @@ class _Bindings:
         trees:Mapping[str, AST],
         places:set[str],
         reserved:frozenset[str],
+        instances:frozenset[str]=frozenset(),
     ) -> None:
         """
         Work out a module's names, from its constants, functions and imports.
@@ -230,6 +235,7 @@ class _Bindings:
             trees: every module's
             places: every module and namespace of the map
             reserved: the language's own words, which it may not take
+            instances: the map's instances of structs with no namespace
 
         Raises:
             ValueError: when an import names what is not there, or two
@@ -237,6 +243,7 @@ class _Bindings:
         """
         self._module:str = module
         self._reserved:frozenset[str] = reserved
+        self._instances:frozenset[str] = instances
         self._names:dict[str, str] = {}
         self._modules:set[str] = set()
         self._imported:list[str] = []
@@ -328,6 +335,8 @@ class _Bindings:
             self._used.add(head)
             ret = SEPARATOR.join([self._names[head]] + rest)
         elif (self._imported_whole(name)):
+            ret = name
+        elif (head in self._instances):
             ret = name
         elif (len(rest) > 0):
             raise ValueError(

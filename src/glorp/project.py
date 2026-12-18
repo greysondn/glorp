@@ -1151,6 +1151,7 @@ class Project:
             trees,
             self.namespaces(),
             (*checker.OWN_WORDS, ENV_ROOT),
+            set(self._instances()),
         ))
         self.env_read, dropped = inline.expand(trees, self.settings)
         self._diagnostics.extend(dropped)

@@ -265,3 +265,23 @@ def test_modules_that_cannot_be_found_are_refused(
             "usa",
             {glorp.image.checksum(data): data},
         )
+
+def test_a_field_of_an_instance_with_no_namespace_is_left_as_it_is() -> None:
+    """
+    Checks that `pulse1.duty`, where `pulse1` is a map variable that is an
+    instance of a struct, is not taken for a module's name, and that it is
+    refused when the map says nothing of it.
+    """
+    source:str = (
+        "def f():\n"
+        "    asm.mov(absolute(pulse1.duty), reg.a)\n"
+    )
+    trees:dict[str, Any] = read({"m": source})
+
+    glorp.modules.resolve(trees, set(), (), {"pulse1"})
+
+    assert names_in(trees["m"]) == ["pulse1.duty"]
+
+    with pytest.raises(ValueError, match="not imported"):
+        glorp.modules.resolve(read({"m": source}), set())
+
