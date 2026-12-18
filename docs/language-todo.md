@@ -316,7 +316,6 @@ where they differ.
 
 **Open, to be worked out.**
 
-- The exact spelling of the calling-convention decorator (see below).
 - `docs/intermediate-language.md` says the lexer forbids `class`; that line
   changes when this is built.
 - `docs/design.md` ("Wanted: an object-oriented face on the new code") says
@@ -327,11 +326,15 @@ where they differ.
 
 **Decided.**
 
-- **Calling convention.** Where `self` and the arguments live is per platform,
-  and in fringe cases per application. The platform's backend gives the
-  default; the project's map or a decorator on the class or method can
-  override it. A child inherits its parent's. A method bound to an existing
-  translated routine takes that routine's own convention.
+- **Calling convention (settled 2026-12-18; this replaces the first version
+  of this bullet).** The compiler has unilateral authority over our own code:
+  it picks where `self` and the arguments live and makes every caller agree,
+  so nothing is declared. For code we do not own, the map says how to call
+  it, as one fact on that routine's entry (per binary). The compiler resolves
+  a mixed call transparently, with an adapter at a boundary only if the two
+  conventions differ and it cannot simply use the hook's. A child inherits its
+  parent's; a method bound to an existing translated routine takes that
+  routine's. **Not checked:** whether the map has a place for this today.
 - **An override cannot change the convention, the parameters or their types.**
   Only the code differs.
 - **`Super` is a reserved class name.** `Super.foo(self, ...)` calls the
