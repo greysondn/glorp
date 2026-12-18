@@ -302,6 +302,9 @@ functions:
   the second in slot 40 plus the first's), `gb_flush_sprites` sends it,
   and the map entries are always priority 1 so that a sprite behind the
   background is priority 2.
+  The border is hidden by `gb_setup_border` (`glorp.gbc.border`, step
+  12h): window 1 inverted over BG1 and the sprites, 48 to 207 across, and
+  channel 1's HDMA makes it empty above line 41 and below line 185.
   `Reader.leaves` tells liveness that a conditional return or a jump to a
   place that is no label of the function may leave it.
 - A translated NES program runs on the SNES with what
