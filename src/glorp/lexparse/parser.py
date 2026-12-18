@@ -22,6 +22,7 @@ from .ast import (
     ASTFunctionDef,
     ASTIf,
     ASTInstruction,
+    ASTBranch,
     ASTGoto,
     ASTLabel,
     ASTLabelReference,
@@ -103,6 +104,65 @@ BLOCK_ENDS:tuple[TokenType, ...] = (TokenType.DEDENT, TokenType.EOF)
 """
 What ends the statements of a block.
 """
+
+def _machine_condition(node:ASTNode) -> str|None:
+    """
+    Write an if's condition as a branch's, where it is one: a flag, a flag
+    that is not set, or two registers equal or not.
+
+    Args:
+        node: the condition
+
+    Returns:
+        its text, or None when it is no such condition
+    """
+    ret:str|None = None
+
+    def flag(part:ASTNode) -> str|None:
+        found:str|None = None
+
+        if (
+            (isinstance(part, ASTReference)) and
+            (part.name.startswith("flags.")) and
+            (part.addend == 0)
+        ):
+            found = part.name
+
+        return found
+
+    def register(part:ASTNode) -> str|None:
+        found:str|None = None
+
+        if (
+            (isinstance(part, ASTReference)) and
+            (part.name.startswith("reg.")) and
+            (part.addend == 0)
+        ):
+            found = part.name
+
+        return found
+
+    if (flag(node) is not None):
+        ret = flag(node)
+    elif (
+        (isinstance(node, ASTUnaryOperation)) and
+        (node.operator == Operator.NOT) and
+        (flag(node.operand) is not None)
+    ):
+        ret = f"not {flag(node.operand)}"
+    elif (
+        (isinstance(node, ASTBinaryOperation)) and
+        (node.operator in (Operator.EQUAL, Operator.NOT_EQUAL)) and
+        (register(node.left) is not None) and
+        (register(node.right) is not None)
+    ):
+        ret = (
+            f"{register(node.left)} {node.operator.value} " +
+            f"{register(node.right)}"
+        )
+
+    return ret
+
 
 class Parser:
     """
@@ -1367,7 +1427,16 @@ class Parser:
 
         # Only the line's own errors get its line: a block's have theirs.
         try:
-            condition:ASTNode = self._read_expression()
+            registers:str|None = None
+
+            if (word.type == TokenType.IF):
+                registers = self._read_register_condition()
+
+            if (registers is not None):
+                # What is held is its text: it is no expression.
+                condition:ASTNode = ASTNumber(1)
+            else:
+                condition = self._read_expression()
 
             if (word.type == TokenType.WHILE):
                 ret = ASTWhile(condition)
@@ -1397,6 +1466,104 @@ class Parser:
                 pass
 
         self._blocks -= 1
+
+        if (isinstance(ret, ASTIf)):
+            ret = self._branch_of(ret, registers, word.line)
+
+        return ret
+
+    def _read_register_condition(self) -> str|None:
+        """
+        Read a condition of two registers, `reg.a == reg.b`, if one is next.
+        Registers are not portable values, so it is not read as an
+        expression.
+
+        Returns:
+            the condition's text, or None with nothing read
+        """
+        ret:str|None = None
+        start:int = self.position
+        words:list[str]|None = None
+
+        try:
+            if (
+                (self.current_token.type == TokenType.IDENTIFIER) and
+                (self.current_token.value == REGISTER_ROOT)
+            ):
+                words = self._read_dotted()
+        except ValueError:
+            words = None
+
+        if ((words is not None) and (len(words) == 2)):
+            sign:str = self.current_token.value
+
+            if (sign in ("==", "!=")):
+                self._advance()
+                other:list[str] = []
+
+                if (
+                    (self.current_token.type == TokenType.IDENTIFIER) and
+                    (self.current_token.value == REGISTER_ROOT)
+                ):
+                    other = self._read_dotted()
+
+                if (len(other) == 2):
+                    ret = (
+                        f"{REGISTER_ROOT}.{words[1]} {sign} " +
+                        f"{REGISTER_ROOT}.{other[1]}"
+                    )
+
+        if (ret is None):
+            self.position = start
+
+        return ret
+
+    def _branch_of(
+        self,
+        node:ASTIf,
+        registers:str|None,
+        line:int,
+    ) -> ASTNode:
+        """
+        Make a branch of an if that is one: a condition of flags or
+        registers, holding only a goto, with nothing otherwise.
+
+        Args:
+            node: the if
+            registers: its condition's text where it is of registers, which
+                       can be nothing else, or None
+            line: the line it is on
+
+        Returns:
+            a branch, or the if as it was
+
+        Raises:
+            ValueError: when a condition of registers holds more than a goto
+        """
+        ret:ASTNode = node
+        condition:str|None = registers or _machine_condition(node.condition)
+
+        if (
+            (registers is not None) and
+            (not (
+                (len(node.body) == 1) and
+                (isinstance(node.body[0], ASTGoto)) and
+                (len(node.otherwise) == 0)
+            ))
+        ):
+            raise ValueError(
+                "A branch on registers holds only a goto, and has no " +
+                f"else (in the statement at line {line})"
+            )
+
+        if (
+            (condition is not None) and
+            (len(node.body) == 1) and
+            (isinstance(node.body[0], ASTGoto)) and
+            (len(node.otherwise) == 0)
+        ):
+            ret = ASTBranch(condition, node.body[0].target)
+            ret.annotations.update(node.annotations)
 
         return ret
 

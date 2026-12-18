@@ -40,6 +40,7 @@ from glorp.contract import (
 from glorp.lexparse.ast import (
     ASTData,
     ASTFunctionDef,
+    ASTBranch,
     ASTGoto,
     ASTInstruction,
     ASTLabel,
@@ -848,6 +849,20 @@ def expand_gotos(
     ret:list[ASTNode] = body
     long:set[int] = set()
     changed:bool = (len(gotos) > 0)
+    names:set[str] = {
+        node.name for node in body if (isinstance(node, ASTLabel))
+    }
+
+    # A branch is the one instruction, short or not, so it has no length to
+    # settle, only a label to find.
+    for node in body:
+        if ((isinstance(node, ASTBranch)) and (node.target.name not in names)):
+            raise ValueError(
+                f"{name} goes to {node.target.name}, which it has not"
+            )
+
+    if ((not changed) and (any(isinstance(n, ASTBranch) for n in body))):
+        ret = _jumps_for(body, instruction_set, long)
 
     while (changed):
         changed = False
@@ -920,6 +935,13 @@ def _jumps_for(
             )
             jump.annotations.update(node.annotations)
             ret.append(jump)
+        elif (isinstance(node, ASTBranch)):
+            branch:ASTInstruction = instruction_set.branch(
+                node.condition,
+                node.target.name,
+            )
+            branch.annotations.update(node.annotations)
+            ret.append(branch)
         else:
             ret.append(node)
 

@@ -27,6 +27,7 @@ from .ast import (
     ASTFunctionDef,
     ASTIf,
     ASTInstruction,
+    ASTBranch,
     ASTGoto,
     ASTLabel,
     ASTLabelReference,
@@ -434,6 +435,12 @@ class Printer:
             match statement:
                 case ASTIf():
                     ret.extend(self._if(statement, indent, "if"))
+                case ASTBranch():
+                    ret.append(f"{indent}if {statement.condition}:")
+                    ret.append(
+                        f"{indent}{INDENT}{GOTO_WORD} " +
+                        statement.target.name
+                    )
                 case ASTWhile():
                     ret.append(
                         f"{indent}while " +

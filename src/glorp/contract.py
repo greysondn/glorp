@@ -183,6 +183,37 @@ class Reader(Protocol):
         """
         ...
 
+    def branch(self, condition:str, label:str) -> ASTInstruction:
+        """
+        Give the one instruction that jumps to a label of the same function
+        when a condition holds, as `flags.zero`, `not flags.carry` or
+        `reg.a == reg.b`. It has one form: the branch the processor has for
+        that condition.
+
+        Args:
+            condition: what it tests
+            label: where it goes
+
+        Returns:
+            the instruction
+
+        Raises:
+            ValueError: when the processor has no branch on that
+        """
+        ...
+
+    def branch_of(self, node:ASTInstruction) -> tuple[str, str]|None:
+        """
+        Read an instruction as a branch, the inverse of `branch`.
+
+        Args:
+            node: the instruction
+
+        Returns:
+            its condition and label, or None when it is no branch to a label
+        """
+        ...
+
     def assumed(self, facts:Mapping[str, Any]) -> ASTInstruction:
         """
         Write down a person's word for the state at a place, as text.

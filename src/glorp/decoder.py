@@ -26,6 +26,7 @@ from glorp.contract import (
 from glorp.lexparse.ast import (
     ASTData,
     ASTFunctionDef,
+    ASTBranch,
     ASTGoto,
     ASTInstruction,
     ASTLabel,
@@ -543,8 +544,20 @@ def _lifted(
     """
     ret:ASTNode = node
     label:str|None = _label_of(node)
+    branch:tuple[str, str]|None = None
 
-    if ((label is not None) and (label in labels)):
+    if (isinstance(node, ASTInstruction)):
+        branch = instruction_set.branch_of(node)
+
+    # A branch is the one instruction layout would give back, so it is lifted
+    # wherever it goes to a label of the function.
+    if ((branch is not None) and (branch[1] in labels)):
+        wanted_branch:ASTInstruction = instruction_set.branch(*branch)
+
+        if (_same(node, wanted_branch)):
+            ret = ASTBranch(branch[0], ASTLabelReference(branch[1]))
+            ret.annotations.update(node.annotations)
+    elif ((label is not None) and (label in labels)):
         # A goto is measured from the end of its short form.
         short:ASTInstruction = instruction_set.goto(label, 0)
         ends:int = address.offset + instruction_set.length(

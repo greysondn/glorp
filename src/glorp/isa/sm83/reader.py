@@ -46,6 +46,7 @@ from typing import (
     Optional,
 )
 
+from glorp import branches
 from glorp.address import (
     BANK_SEPARATOR,
     Address,
@@ -520,6 +521,74 @@ class Reader:
             mnemonic,
             [ASTOperand(kind, [ASTLabelReference(label)])],
         )
+
+        return ret
+
+    def branch(self, condition:str, label:str) -> ASTInstruction:
+        """
+        Give the instruction a branch is: jr on the condition's flag, whose
+        only form is the short one.
+
+        Args:
+            condition: what it tests, as `flags.zero` or `not flags.carry`
+            label: where it goes
+
+        Returns:
+            the instruction
+
+        Raises:
+            ValueError: when no jump reads that
+        """
+        words:list[str] = [
+            word for word, read in branches.BY_WORD.items()
+            if (read == condition)
+        ]
+
+        if (len(words) == 0):
+            raise ValueError(
+                f"{self.name} has no branch on {condition!r}: it has " +
+                ", ".join(f"{read!r}" for read in branches.BY_WORD.values())
+            )
+
+        ret:ASTInstruction = ASTInstruction(
+            self.name,
+            "jr",
+            [
+                ASTOperand(words[0], []),
+                ASTOperand("relative", [ASTLabelReference(label)]),
+            ],
+        )
+
+        return ret
+
+    def branch_of(self, node:ASTInstruction) -> tuple[str, str]|None:
+        """
+        Read an instruction as a branch.
+
+        Args:
+            node: the instruction
+
+        Returns:
+            its condition and label, or None when it is no jr on a flag to
+            a label
+        """
+        ret:tuple[str, str]|None = None
+        operands:list = node.operands
+
+        if (
+            (node.mnemonic == "jr") and
+            (len(operands) == 2) and
+            (all(isinstance(each, ASTOperand) for each in operands)) and
+            (operands[0].kind in branches.BY_WORD) and
+            (operands[1].kind == "relative") and
+            (len(operands[1].values) == 1) and
+            (isinstance(operands[1].values[0], ASTLabelReference)) and
+            (operands[1].values[0].addend == 0)
+        ):
+            ret = (
+                branches.BY_WORD[operands[0].kind],
+                operands[1].values[0].name,
+            )
 
         return ret
 

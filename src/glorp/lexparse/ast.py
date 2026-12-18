@@ -1276,6 +1276,62 @@ class ASTLabel(ASTNode):
         self.name:str = name
 
 
+class ASTBranch(ASTNode):
+    """
+    A jump to a label of the function when a condition holds, as one
+    instruction of the processor: `if flags.zero: goto done`.
+
+    It is at the machine level: layout turns it into the processor's own
+    branch for that condition, and the decoder writes one for each branch it
+    reads. The condition is only what the instruction tests, as a flag or
+    two registers; which instruction set that flag is not said.
+    """
+
+    MEANING:tuple[str, ...] = ("condition", "target")
+    """
+    A branch is its condition and the label it goes to.
+    """
+
+    SHAPES:tuple[re.Pattern[str], ...] = (
+        re.compile(r"(not )?flags\.[a-z_]+"),
+        re.compile(r"reg\.[a-z0-9_]+ (==|!=) reg\.[a-z0-9_]+"),
+    )
+    """
+    What a condition is written as: a flag set or clear, or two registers
+    equal or not.
+    """
+
+    def __init__(self, condition:str, target:ASTNode) -> None:
+        """
+        Make a branch.
+
+        Args:
+            condition: what it tests, as `flags.zero`, `not flags.carry` or
+                       `reg.t1 == reg.zero`
+            target: the label, as a reference to it
+
+        Raises:
+            TypeError: when the target is not a reference to a label
+            ValueError: when the condition is not written so
+        """
+        super().__init__()
+
+        if (not isinstance(target, ASTLabelReference)):
+            raise TypeError(
+                f"A branch goes to a label, not a {type(target).__name__}"
+            )
+
+        if (not any(shape.fullmatch(condition) for shape in self.SHAPES)):
+            raise ValueError(
+                f"{condition!r} is no condition of a branch: it is a flag " +
+                "(flags.zero, not flags.carry) or two registers " +
+                "(reg.a == reg.b)"
+            )
+
+        self.condition:str = condition
+        self.target:ASTLabelReference = target
+
+
 class ASTGoto(ASTNode):
     """
     An unconditional jump to a label of the function, whichever instruction
@@ -2389,6 +2445,7 @@ def _check_statement(node:ASTNode) -> None:
         node,
         (
             ASTAssignment,
+            ASTBranch,
             ASTData,
             ASTFunctionCall,
             ASTGoto,
@@ -2855,11 +2912,11 @@ def _is_machine_level(node:ASTNode) -> bool:
         node: the statement
 
     Returns:
-        True for an instruction, label, goto or data
+        True for an instruction, label, goto, branch or data
     """
     ret:bool = isinstance(
         node,
-        (ASTInstruction, ASTLabel, ASTGoto, ASTData),
+        (ASTInstruction, ASTLabel, ASTGoto, ASTBranch, ASTData),
     )
 
     return ret

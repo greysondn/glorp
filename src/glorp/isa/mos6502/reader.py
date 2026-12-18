@@ -32,6 +32,7 @@ from glorp.contract import (
     Read,
     Refer,
 )
+from glorp import branches
 from glorp.isa.base import Operation
 from glorp.isa.mos6502 import table
 from glorp.isa.w65816 import (
@@ -158,6 +159,44 @@ class Reader:
             "jmp",
             [ASTOperand("absolute", [ASTLabelReference(label)])],
         )
+
+        return ret
+
+    def branch(self, condition:str, label:str) -> ASTInstruction:
+        """
+        Give the instruction a branch is: the relative branch that reads the
+        condition's flag. It has the one form, so a label out of its reach
+        is an error when the instruction is encoded.
+
+        Args:
+            condition: what it tests, as `flags.zero` or `not flags.carry`
+            label: where it goes
+
+        Returns:
+            the instruction
+
+        Raises:
+            ValueError: when no branch reads that
+        """
+        ret:ASTInstruction = branches.relative_branch(
+            self.name,
+            condition,
+            label,
+        )
+
+        return ret
+
+    def branch_of(self, node:ASTInstruction) -> tuple[str, str]|None:
+        """
+        Read an instruction as a branch.
+
+        Args:
+            node: the instruction
+
+        Returns:
+            its condition and label, or None when it is no branch to a label
+        """
+        ret:tuple[str, str]|None = branches.relative_condition(node)
 
         return ret
 

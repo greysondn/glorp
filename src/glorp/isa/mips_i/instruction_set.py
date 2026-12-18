@@ -2,6 +2,7 @@
 MIPS I as the middle of the program sees it (see glorp.contract).
 """
 
+import re
 from collections.abc import (
     Collection,
     Mapping,
@@ -43,6 +44,7 @@ from glorp.lexparse.ast import (
     ASTFunctionDef,
     ASTInstruction,
     ASTLabelReference,
+    ASTRegister,
     Part,
 )
 from glorp.portable.checker import Checked
@@ -170,6 +172,74 @@ class InstructionSet:
             "j",
             [ASTLabelReference(label)],
         )
+
+        return ret
+
+    def branch(self, condition:str, label:str) -> ASTInstruction:
+        """
+        Give the instruction a branch is: beq or bne on two registers. Like
+        any jump it has a delay slot, which is the statement after it.
+
+        Args:
+            condition: what it tests, as `reg.t1 == reg.zero`
+            label: where it goes
+
+        Returns:
+            the instruction
+
+        Raises:
+            ValueError: when it is a flag, which MIPS I has none of
+        """
+        found:re.Match[str]|None = re.fullmatch(
+            r"reg\.(\S+) (==|!=) reg\.(\S+)",
+            condition,
+        )
+
+        if (found is None):
+            raise ValueError(
+                f"{self.name} has no flags: a branch compares two " +
+                f"registers, as reg.a0 == reg.zero, not {condition!r}"
+            )
+
+        ret:ASTInstruction = ASTInstruction(
+            self.name,
+            "beq" if (found.group(2) == "==") else "bne",
+            [
+                ASTRegister(found.group(1)),
+                ASTRegister(found.group(3)),
+                ASTLabelReference(label),
+            ],
+        )
+
+        return ret
+
+    def branch_of(self, node:ASTInstruction) -> tuple[str, str]|None:
+        """
+        Read an instruction as a branch.
+
+        Args:
+            node: the instruction
+
+        Returns:
+            its condition and label, or None when it is no beq or bne of two
+            registers to a label
+        """
+        ret:tuple[str, str]|None = None
+        operands:list = node.operands
+
+        if (
+            (node.mnemonic in ("beq", "bne")) and
+            (len(operands) == 3) and
+            (isinstance(operands[0], ASTRegister)) and
+            (isinstance(operands[1], ASTRegister)) and
+            (isinstance(operands[2], ASTLabelReference)) and
+            (operands[2].addend == 0)
+        ):
+            sign:str = "==" if (node.mnemonic == "beq") else "!="
+            ret = (
+                f"reg.{operands[0].name} {sign} reg.{operands[1].name}",
+                operands[2].name,
+            )
 
         return ret
 

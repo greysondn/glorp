@@ -21,7 +21,7 @@ Each has no section of its own yet unless it says so. The author's ranking:
 | arrays | **Built 2026-12-18 (see "Arrays: the meaning" and the lowering notes under it)**: in a struct, in the map, as locals, passed by value and by `&`, rows, elements, struct fields. Left: array results, arrays that are not integers, a struct from another module as a field | |
 | `label` | **Built 2026-12-18**: a keyword; `label wait`, no quotes, an identifier in its function, hiding another name is a warning (see intermediate-language.md); also allowed among portable statements, 2026-12-18, at the top of a body only | lowest hanging fruit |
 | `goto` | **Built 2026-12-18**: an unconditional jump to a label, and nothing else; lowered to each processor's short or long jump, lifted by the decoder (see "goto and conditionals" below and intermediate-language.md); also allowed among portable statements, 2026-12-18 | |
-| proper conditionals | lifted from and lowered to the machine's branches (lift / lower); needs an analysis, first of the two (see "goto and conditionals" below) | |
+| proper conditionals | **First step built 2026-12-18**: a branch is `if <condition>: goto label`, lowered to and lifted from each processor's own branch, the condition being what the instruction tests (see "Conditionals: the first step" below). Left: conditions that say what set the flag (the analysis), long branches, loops | |
 | literals | **Built 2026-12-18** (a charset class; see "Charsets" under "Arrays, declarations, literals"). Left: `credits:Text[] = "CREDITS"` as a typed declaration, and a charset call on a whole text outside data | highest value |
 
 Every item above needs its meaning written down (what it is, what it lowers
@@ -936,6 +936,31 @@ in, the fall into it and each goto to it, found by going round until a goto
 back changes nothing more. Not done: a label inside a block (needs the
 assigned-state to be worked out for a jump into it); the short `bra` for a
 portable goto (it uses the long form).
+
+**Conditionals: the first step (built 2026-12-18).** The author chose "a
+machine-level if, all branches", with no analysis. A branch is its own node,
+`ASTBranch(condition, target)`, written `if flags.zero: goto done`, and it is
+one instruction: layout gives the processor's branch for the condition,
+and `decoder.lift_jumps` writes one for every branch to a label of the
+function, so a decoded function reads and rebuilds the same bytes. A condition
+is what the instruction tests and nothing about what set it: a flag
+(`flags.carry`, `flags.zero`, `flags.negative`, `flags.overflow`, written
+`not flags.zero` when clear) on the 65816, 6502, SPC700 and Game Boy (`jr` on
+Z or C), or two registers (`reg.t1 == reg.zero`, `!=`) on MIPS I, whose slot is
+the next statement, as for `goto`. An `if` whose condition is one of these
+and which holds only a `goto` and no `else` is a branch; registers are no
+portable values, so `if reg.a == reg.b:` that holds more is refused. The
+processors take it through `branch(condition, label)` and `branch_of(node)`
+(contract.py). **Limits:** a branch is the short relative form only (a label
+out of reach fails in the encoder, as a hand-written `bne` does); a condition
+a processor has no branch for (`flags.overflow` on the Game Boy, a flag on MIPS)
+is refused when laying out; the 6502 and Game Boy readers only decode, so
+their round trip is tested as text; the SPC700's `cbne`, `dbnz` and bit
+branches, the 65816's `bra`, and the Game Boy's conditional `jp`, `call` and
+`ret` are left as instructions. **Not done, and the real work:** lifting a
+comparison (`if a == b` from `cmp` then `beq`), which needs the analysis of
+what sets the flag and whether anything between could change it; long
+branches (an inverted branch over a long jump); loops after that.
 
 **Proposed, not agreed: the smallest first step of conditionals.** A
 conditional goto written `if <comparison>: goto label` already lowers today,
