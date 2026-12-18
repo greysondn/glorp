@@ -688,3 +688,35 @@ def test_load_and_store_take_their_type_first_and_print_it_back() -> None:
 
     with pytest.raises(ValueError, match="U16"):
         parse("def f(a:U32):\n    return load(a)\n")
+
+def test_constant_marker_is_kept_printed_and_changes_no_meaning() -> None:
+    """
+    Checks that @constant() is read, kept on the constant, printed back, and
+    not part of what the constant means.
+    """
+    marked:ast.AST = parse("@constant()\nTICK:U8 = 4\n")
+    plain:ast.AST = parse("TICK:U8 = 4\n")
+
+    assert (marked.constants[0].marked)
+    assert (not plain.constants[0].marked)
+    assert (marked.meaning() == plain.meaning())
+    assert (lexparse.Printer().print_tree(marked).startswith(
+        "@constant()\nTICK:U8 = 4\n"
+    ))
+
+@pytest.mark.parametrize("source, message", [
+    ("@constant()\ntick:U8 = 4\n", "all upper case"),
+    ("@constant()\ndef f():\n    pass\n", "of an assignment"),
+    ("@constant()\n@inline\nTICK = 1\n", "goes alone"),
+    ("@constant()\n@constant()\nTICK = 1\n", "no decorator"),
+])
+def test_a_marked_constant_that_is_not_one_is_refused(
+    source:str,
+    message:str,
+) -> None:
+    """
+    Checks that @constant() refuses what is no constant, and is of nothing
+    else.
+    """
+    with pytest.raises(ValueError, match=message):
+        parse(source)

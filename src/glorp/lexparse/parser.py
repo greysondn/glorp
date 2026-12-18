@@ -43,6 +43,7 @@ from .ast import (
     STATIC_WORD,
     ASTUnaryOperation,
     ACCESS_WORDS,
+    CONSTANT_WORD,
     ASTWhile,
     BINARY_BINDING,
     COMPARISONS,
@@ -453,9 +454,12 @@ class Parser:
 
         return ret
 
-    def _handle_constant(self) -> None:
+    def _handle_constant(self, marked:bool=False) -> None:
         """
         Read a constant, as NAME = value or NAME:type = value.
+
+        Args:
+            marked: whether @constant() was written above it
 
         Raises:
             ValueError: when it is not shaped so, saying which line
@@ -478,6 +482,7 @@ class Parser:
                 name,
                 self._read_worked_out(),
                 type_,
+                marked,
             )
             self._strings_are_text = False
 
@@ -508,6 +513,7 @@ class Parser:
         inline:bool = False
         env_if:ASTNode|None = None
         size:ASTNode|None = None
+        marked:bool = False
         line:int = self.current_token.line
 
         while (self.current_token.type == TokenType.AT):
@@ -520,6 +526,10 @@ class Parser:
                 self._expect(TokenType.LPAREN)
                 env_if = self._read_expression()
                 self._expect(TokenType.RPAREN)
+            elif ((word == CONSTANT_WORD) and (not marked)):
+                self._expect(TokenType.LPAREN)
+                self._expect(TokenType.RPAREN)
+                marked = True
             elif ((word == SIZE_WORD) and (size is None)):
                 self._expect(TokenType.LPAREN)
                 size = self._read_worked_out()
@@ -528,13 +538,27 @@ class Parser:
                 raise ValueError(
                     f"@{word} at line {line} is no decorator, or is there " +
                     f"twice: they are @{INLINE_WORD}, " +
-                    f"@{ENV_IF_WORD}(condition) and @{SIZE_WORD}(bytes)"
+                    f"@{ENV_IF_WORD}(condition), @{SIZE_WORD}(bytes) and " +
+                    f"@{CONSTANT_WORD}()"
                 )
 
             self._expect(TokenType.NEWLINE)
             line = self.current_token.line
 
-        if (self.current_token.type == TokenType.STRUCT):
+        if (marked):
+            if ((inline) or (env_if is not None) or (size is not None)):
+                raise ValueError(
+                    f"@{CONSTANT_WORD}() goes alone: it is of an assignment"
+                )
+
+            if (not self._at_constant()):
+                raise ValueError(
+                    f"@{CONSTANT_WORD}() is of an assignment, found " +
+                    self._describe_current()
+                )
+
+            self._handle_constant(True)
+        elif (self.current_token.type == TokenType.STRUCT):
             if ((inline) or (env_if is not None)):
                 raise ValueError(
                     f"@{INLINE_WORD} and @{ENV_IF_WORD} are of a function, " +

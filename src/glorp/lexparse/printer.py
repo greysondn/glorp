@@ -16,6 +16,7 @@ from .ast import (
     ASTImport,
     ASTBinaryOperation,
     ASTConstant,
+    CONSTANT_WORD,
     ASTDecimal,
     ASTData,
     ASTField,
@@ -145,6 +146,9 @@ class Printer:
             name = f"{name}:{node.type}"
 
         ret:str = f"{name} = {self._worked_out(node.value, 0)}"
+
+        if (node.marked):
+            ret = f"@{CONSTANT_WORD}()\n{ret}"
 
         return ret
 

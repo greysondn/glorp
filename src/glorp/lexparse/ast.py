@@ -66,6 +66,12 @@ What a setting of the build's execution environment is named under, as
 env.debug: the project's settings, with the values a build is given.
 """
 
+CONSTANT_WORD:str = "constant"
+"""
+The decorator that marks a top level assignment as a constant, so that the
+build checks it is one.
+"""
+
 INLINE_WORD:str = "inline"
 """
 The decorator of a function laid out where it is called.
@@ -1450,7 +1456,8 @@ class ASTConstant(ASTNode):
 
     MEANING:tuple[str, ...] = ("name", "type", "value")
     """
-    A constant is its name, its type if it says one, and its value.
+    A constant is its name, its type if it says one, and its value. Whether
+    it is marked @constant() changes what is checked, not what it is.
     """
 
     def __init__(
@@ -1458,6 +1465,7 @@ class ASTConstant(ASTNode):
         name:str,
         value:ASTNode,
         type_:Optional[str]=None,
+        marked:bool=False,
     ) -> None:
         """
         Make a constant.
@@ -1467,6 +1475,8 @@ class ASTConstant(ASTNode):
             value: what it is worked out of: numbers and other constants,
                    or text
             type_: its type, or None to take the type of where it is used
+            marked: whether it is written @constant(), which says the author
+                    means it to be one, so that it is refused if it is not
 
         Raises:
             TypeError: when the value is not arithmetic on numbers and names
@@ -1474,6 +1484,12 @@ class ASTConstant(ASTNode):
                         one, or a name in the value is a label's or a part
         """
         super().__init__()
+
+        if ((marked) and (CONSTANT_NAME.fullmatch(name) is None)):
+            raise ValueError(
+                f"{name} is marked @{CONSTANT_WORD}(), and a constant's " +
+                "name is in all upper case"
+            )
 
         if (CONSTANT_NAME.fullmatch(name) is None):
             raise ValueError(
@@ -1499,6 +1515,7 @@ class ASTConstant(ASTNode):
         self.name:str = name
         self.value:ASTNode = value
         self.type:str|None = type_
+        self.marked:bool = marked
 
 
 class ASTField(ASTNode):

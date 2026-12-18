@@ -67,12 +67,21 @@ spelling stops being a type and says what it is now.
 and the checker with "now written ...". `load` and `store` keep their type on
 the call (`ASTFunctionCall.type`), apart from the arguments, so the compilers
 read the same arguments as before, and the printer writes it back first. The
-type name is checked as an integer type there. `F32`/`F64` are not types in the
-code (nothing used them). **Not built:** `@constant()`. Every upper case module
-constant is already checked for its name, a value known when building, and no
-assignment, with or without it, so a decorator that only turns those checks on
-would do nothing yet; it needs the "constants are marked, not guessed" ruling
-(see "Arrays, declarations, literals") to mean anything. Waiting on the author.
+type name is checked as an integer type there. `F32`/`F64` are not types in
+the code (nothing used them).
+
+**`@constant()` built (2026-12-18).** The author's ruling: an upper case name
+is only a convention, and `@constant()` is the explicit marker that opts in to
+compile time checking that the thing really is a constant. It goes alone on the
+line above a top level assignment, `@constant()` then `TICK:U8 = 4`, and is
+kept on the node (`ASTConstant.marked`) and printed back. It is not part of
+`meaning()`. A marked constant is refused if its name is not all upper case, or
+(as every constant is when building) if its value cannot be worked out, or it
+is assigned to. **Not done:** "without it nothing is checked". Today an
+unmarked top level assignment is still a constant, and still has to be upper
+case, because there is nothing else it could be until variables are declared in
+source ("Arrays, declarations, literals"). When they are, the unmarked ones
+become variables and the checks above apply to the marked ones alone.
 
 **The todo.** A smaller job than it looks, as the language is young: no
 `.glorp` file in the repo names a type yet.
