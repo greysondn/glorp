@@ -374,11 +374,14 @@ where they differ.
   looks and not Python's run-time meaning; the errors should say so where
   the two differ.
 
+- **Fields (decided, 2026-12-18):** the first data parent keeps today's rule
+  (its offsets hold in the child). A later data parent is placed after it,
+  and converting a child to that parent adds the parent's offset to the
+  address, at build time. A method is never rewritten for an offset: the
+  call passes the parent part's address.
+
 **Proposed, not yet ruled.**
 
-- Fields: the first data parent keeps today's rule (its offsets hold in the
-  child). A later data parent is placed after it, and converting a child to
-  that parent adds the parent's offset to the address at build time.
 - A diamond whose shared ancestor has fields is refused at first. A diamond
   of methods only is allowed.
 
@@ -431,6 +434,17 @@ compiler is expected to do as much at build time as it can, and whatever it
 cannot is left to run on the game console. What templates and macros exist
 for is already a design constant here. "Clever redefinitions" are not done
 yet and will probably come.
+
+**Ranges and annotation words (the author, 2026-12-18).**
+
+- The vocabulary is emergent. If an annotation can apply on every platform,
+  use cross-platform words; if it belongs to one platform, use that platform's
+  words. Nobody can list them in advance; they are named as they are hit.
+- A range is declared in the map as an annotated array of a declared size,
+  which gives the range. A variable (or whatever needs a place) then says by
+  annotation what it needs there. **Waits on arrays.**
+- **A string's charset goes on a type** (a class that owns it), not in the
+  map.
 
 **To do (not started):** look at what glorp already knows about each platform
 before designing the platform map.
