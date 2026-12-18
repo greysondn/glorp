@@ -34,6 +34,7 @@ from glorp.lexparse.ast import (
     ASTIf,
     ASTInstruction,
     ASTList,
+    ASTMember,
     ASTNode,
     ASTNumber,
     ASTOperand,
@@ -279,7 +280,7 @@ class _Known:
             str, tuple[tuple[int, ...], tuple[int, ...], str]
         ] = {}
         self._shapes:dict[str, tuple[int, tuple[int, ...]]] = {}
-        self._map_arrays:dict[str, tuple[int, tuple[int, ...]]] = {}
+        self._map_arrays:dict[str, tuple[int|str, tuple[int, ...]]] = {}
         self._exact:dict[str, Fraction] = {}
         self._working_out:bool = False
         self._places:Mapping[str, Mapping[str, tuple[int, ...]]] = places
@@ -397,24 +398,34 @@ class _Known:
             where: where it was written, for an error
 
         Raises:
-            ValueError: when the element is not one a field may be, is a
-                        struct (arrays of structs are not built), or the
-                        lengths do not make the variable's length
+            ValueError: when the element is not one a field may be or a
+                        struct, or the lengths do not make the variable's
+                        length
         """
         element, dims = counted
         size:int|None = field_bytes(element)
+        kept:int|str = 0
 
-        if ((size is None) or (element == PAD_TYPE)):
-            if (NAMESPACE_MARK in element):
+        if (NAMESPACE_MARK in element):
+            struct:str = element.replace(NAMESPACE_MARK, ".")
+            held:ASTNumber|ASTText|None = self._values.get(
+                _full_name(struct, SIZE_NAME)
+            )
+
+            if ((struct not in self._struct_names) or (held is None)):
                 raise ValueError(
-                    f"{where}: an array of structs, {element}, is not built " +
-                    "yet: an array's element is an integer, a Bool, a Char " +
-                    "or a fixed-point type"
+                    f"{where}: the element {element} is no struct: write " +
+                    "the module, two colons and the struct's name"
                 )
 
+            size = held.value
+            kept = struct
+        elif ((size is None) or (element == PAD_TYPE)):
             raise ValueError(
                 f"{where}: {element!r} is no type of an array's element"
             )
+        else:
+            kept = size
 
         counts:list[int|None] = list(dims)
 
@@ -446,7 +457,7 @@ class _Known:
             )
 
         self._map_arrays[symbol] = (
-            size,
+            kept,
             tuple(count or 0 for count in counts),
         )
 
@@ -975,6 +986,8 @@ class _Known:
                 ret = _as_number(self._subscripted(node))
             case ASTSubscript():
                 node.index = self._portable(node.index)
+            case ASTMember():
+                pass
             case ASTReference() if (self._instance_field(node.name)):
                 raise ValueError(
                     f"{node.name} is a field of a struct's instance, which " +
@@ -1041,15 +1054,15 @@ class _Known:
 
         return ret
 
-    def _subscripted(self, node:ASTSubscript) -> ASTNode:
+    def _subscripted(self, node:ASTNode) -> ASTNode:
         """
-        Work out an element of an array that is known when building: of an
-        array constant, a number; of an array field of a struct, a name and
-        how far past it.
+        Work out an element of an array that is known when building, or a
+        field of one: of an array constant, a number; of an array in the
+        map or a field of a struct, a name and how far past it.
 
         Args:
-            node: the subscript, of a name and indexes worked out when
-                  building
+            node: the subscript or member, of a name, indexes and fields
+                  worked out when building
 
         Returns:
             a number, or a name with its addend
@@ -1057,65 +1070,210 @@ class _Known:
         Raises:
             ArrayIndexError: when an index is past the end, or below zero
             ValueError: when an index is not worked out when building, the
-                        name is no array known when building, or there are
-                        more indexes than lengths
+                        name is no array known when building, there are more
+                        indexes than lengths, or a field is not the struct's
         """
-        indexes:list[ASTNode] = []
+        steps:list[tuple[str, ASTNode|str]] = []
         base:ASTNode = node
 
-        while (isinstance(base, ASTSubscript)):
-            indexes.insert(0, base.index)
+        while (isinstance(base, (ASTSubscript, ASTMember))):
+            if (isinstance(base, ASTSubscript)):
+                steps.insert(0, ("index", base.index))
+            else:
+                steps.insert(0, ("member", base.member))
+
             base = base.base
 
         name:str = base.name
-        numbers:list[int] = []
-
-        for index in indexes:
-            worked:ASTNode = self._arithmetic(index)
-
-            if (not isinstance(worked, ASTNumber)):
-                raise ValueError(
-                    f"An index of {name} is not worked out when building: " +
-                    "write a number, or a constant"
-                )
-
-            numbers.append(worked.value)
 
         if (name in self._tables):
             self._used.add(name)
-            ret:ASTNode = self._element_of(name, numbers)
-        else:
-            found:tuple[ASTNode, int, tuple[int, ...]]|None = (
-                self._array_field(name)
+            ret:ASTNode = self._element_of(
+                name,
+                [self._index_of(name, item) for kind, item in steps
+                 if (kind == "index")],
+                any(kind == "member" for kind, _ in steps),
             )
+        else:
+            found:tuple[ASTNode, tuple] | None = self._start(name)
 
             if (found is None):
                 raise ValueError(
                     f"{name} is no array known when building: only an array " +
-                    "constant and an array field of a struct are"
+                    "constant, an array in the map and an array field of a " +
+                    "struct are"
                 )
 
-            place, size, dims = found
-            ret = _past(name, place, size, dims, numbers)
+            ret = self._follow(name, found, steps)
 
         return ret
 
-    def _element_of(self, name:str, numbers:list[int]) -> ASTNumber:
+    def _index_of(self, name:str, index:ASTNode|str) -> int:
+        """
+        Work out an index.
+
+        Args:
+            name: the array, for an error
+            index: the index, worked out when building
+
+        Returns:
+            the number
+
+        Raises:
+            ValueError: when it is not a number when building
+        """
+        worked:ASTNode = self._arithmetic(index)
+
+        if (not isinstance(worked, ASTNumber)):
+            raise ValueError(
+                f"An index of {name} is not worked out when building: " +
+                "write a number, or a constant"
+            )
+
+        return worked.value
+
+    def _start(self, name:str) -> tuple[ASTNode, tuple]|None:
+        """
+        Say where an array that is not a constant starts, and what it is.
+
+        Args:
+            name: the full name
+
+        Returns:
+            its place (a name with an addend, or a number) and its shape,
+            ("array", element, lengths) with an element that is its bytes or
+            a struct's name; or None when it is not one known when building
+        """
+        ret:tuple[ASTNode, tuple]|None = None
+
+        if (name in self._map_arrays):
+            element, dims = self._map_arrays[name]
+            ret = (ASTReference(name, 0), ("array", element, dims))
+        else:
+            field:tuple[ASTNode, int, tuple[int, ...]]|None = (
+                self._array_field(name)
+            )
+
+            if (field is not None):
+                ret = (field[0], ("array", field[1], field[2]))
+
+        return ret
+
+    def _size_of(self, element:int|str) -> int:
+        """
+        Say how many bytes an element is.
+
+        Args:
+            element: its bytes, or the name of its struct
+
+        Returns:
+            the bytes
+        """
+        ret:int = 0
+
+        if (isinstance(element, int)):
+            ret = element
+        else:
+            ret = self._values[_full_name(element, SIZE_NAME)].value
+
+        return ret
+
+    def _follow(
+        self,
+        name:str,
+        start:tuple[ASTNode, tuple],
+        steps:list[tuple[str, ASTNode|str]],
+    ) -> ASTNode:
+        """
+        Go along indexes and fields from where an array starts.
+
+        Args:
+            name: the array's name, for an error
+            start: where it is and its shape (see `_start`)
+            steps: each index, or field's name, in the order written
+
+        Returns:
+            where the last one is: a name with an addend, or a number
+
+        Raises:
+            ArrayIndexError: when an index is past the end
+            ValueError: when an index is where there is no array, or a field
+                        where there is no struct, or the struct has none
+                        of that name
+        """
+        place, shape = start
+        delta:int = 0
+
+        for kind, item in steps:
+            if (kind == "index"):
+                if (shape[0] != "array"):
+                    raise ValueError(f"{name}: an index is where no array is")
+
+                _, element, dims = shape
+                number:int = self._index_of(name, item)
+
+                _check_index(name, number, dims[0])
+                stride:int = self._size_of(element) * math.prod(dims[1:])
+                delta += number * stride
+
+                if (len(dims) > 1):
+                    shape = ("array", element, dims[1:])
+                elif (isinstance(element, str)):
+                    shape = ("struct", element)
+                else:
+                    shape = ("leaf",)
+            else:
+                if (shape[0] != "struct"):
+                    raise ValueError(
+                        f"{name}: .{item} is where no struct is"
+                    )
+
+                key:str = _full_name(shape[1], item)
+
+                if (key not in self._derived):
+                    raise ValueError(f"{shape[1]} has no field {item}")
+
+                delta += self._values[key].value
+
+                if (key in self._shapes):
+                    size, dims = self._shapes[key]
+                    shape = ("array", size, dims)
+                else:
+                    shape = ("leaf",)
+
+        if (isinstance(place, ASTReference)):
+            ret:ASTNode = ASTReference(place.name, place.addend + delta)
+        else:
+            ret = _typed(place.value + delta, _type_of(place))
+
+        return ret
+
+    def _element_of(
+        self,
+        name:str,
+        numbers:list[int],
+        has_fields:bool=False,
+    ) -> ASTNumber:
         """
         Say which number an array constant has at an index.
 
         Args:
             name: the constant's full name
             numbers: an index for each dimension
+            has_fields: whether a field was asked for as well
 
         Returns:
             the element, with its type
 
         Raises:
             ArrayIndexError: when an index is past the end
-            ValueError: when there are not as many indexes as lengths
+            ValueError: when there are not as many indexes as lengths, or a
+                        field is asked of a number
         """
         shape, values, element = self._tables[name]
+
+        if (has_fields):
+            raise ValueError(f"{name} is an array of numbers, with no fields")
 
         if (len(numbers) != len(shape)):
             raise ValueError(
@@ -1159,10 +1317,7 @@ class _Known:
         ret:tuple[ASTNode, int, tuple[int, ...]]|None = None
         instance, _, field = name.rpartition(".")
 
-        if (name in self._map_arrays):
-            size, dims = self._map_arrays[name]
-            ret = (ASTReference(name, 0), size, dims)
-        elif (instance in self._instances):
+        if (instance in self._instances):
             key:str = _full_name(self._instances[instance], field)
 
             if (key in self._shapes):
@@ -1192,7 +1347,7 @@ class _Known:
         ret:ASTNode = node
 
         match node:
-            case ASTSubscript():
+            case ASTSubscript() | ASTMember():
                 ret = self._subscripted(node)
             case ASTReference() if (self._instance_field(node.name)):
                 instance, offset = self._instance_field(node.name)
@@ -1256,55 +1411,6 @@ def _check_index(name:str, index:int, length:int) -> None:
             f"index {index} of {name} is out of range: it has {length} " +
             f"elements, from 0 to {length - 1}"
         )
-
-
-def _past(
-    name:str,
-    place:ASTNode,
-    size:int,
-    dims:tuple[int, ...],
-    numbers:list[int],
-) -> ASTNode:
-    """
-    Make the place of an element of an array field: the place of the first
-    element, and how far past it.
-
-    Args:
-        name: the array, for an error
-        place: where the first element is: a name with an addend, or a number
-        size: how many bytes an element is
-        dims: the lengths, outermost first
-        numbers: an index for each dimension, or fewer, for a row
-
-    Returns:
-        the same kind as `place`, moved
-
-    Raises:
-        ArrayIndexError: when an index is past the end
-        ValueError: when there are more indexes than lengths
-    """
-    if (len(numbers) > len(dims)):
-        raise ValueError(
-            f"{name} has {len(dims)} dimensions and is given {len(numbers)} " +
-            "indexes"
-        )
-
-    stride:int = size * math.prod(dims)
-    delta:int = 0
-
-    for index, length in zip(numbers, dims):
-        _check_index(name, index, length)
-        stride //= length
-        delta += index * stride
-
-    ret:ASTNode = place
-
-    if (isinstance(place, ASTReference)):
-        ret = ASTReference(place.name, place.addend + delta)
-    else:
-        ret = _typed(place.value + delta, _type_of(place))
-
-    return ret
 
 
 def _unary(operator_:Operator, value:int) -> int:
@@ -1690,6 +1796,8 @@ def _names_in(node:ASTNode) -> list[str]:
         case ASTSubscript():
             ret.extend(_names_in(node.base))
             ret.extend(_names_in(node.index))
+        case ASTMember():
+            ret.extend(_names_in(node.base))
         case ASTReference():
             ret.append(node.name)
         case ASTUnaryOperation():

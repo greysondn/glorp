@@ -17,6 +17,7 @@ from .ast import (
     ASTBinaryOperation,
     ASTConstant,
     ASTList,
+    ASTMember,
     ASTSubscript,
     CONSTANT_WORD,
     ASTDecimal,
@@ -561,6 +562,11 @@ class Printer:
                     f"{self._expression(node.base, ATOM_BINDING)}" +
                     f"[{self._expression(node.index)}]"
                 )
+            case ASTMember():
+                ret = (
+                    f"{self._expression(node.base, ATOM_BINDING)}." +
+                    f"{node.member}"
+                )
             case ASTNumber():
                 ret = self._number(node, node.value)
             case ASTReference():
@@ -690,7 +696,7 @@ class Printer:
                 ret = self._reference(node)
             case ASTOperand():
                 ret = self._operand(node)
-            case ASTUnaryOperation() | ASTBinaryOperation() | ASTSubscript():
+            case ASTUnaryOperation() | ASTBinaryOperation() | ASTSubscript() | ASTMember():
                 ret = self._worked_out(node, 0)
             case ASTDecimal():
                 ret = self._decimal(node)
@@ -725,6 +731,11 @@ class Printer:
                 ret = (
                     f"{self._worked_out(node.base, ATOM_BINDING)}" +
                     f"[{self._worked_out(node.index, 0)}]"
+                )
+            case ASTMember():
+                ret = (
+                    f"{self._worked_out(node.base, ATOM_BINDING)}." +
+                    f"{node.member}"
                 )
             case ASTUnaryOperation():
                 binding = UNARY_BINDING[node.operator]

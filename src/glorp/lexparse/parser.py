@@ -26,6 +26,7 @@ from .ast import (
     ASTLabel,
     ASTLabelReference,
     ASTList,
+    ASTMember,
     ASTNode,
     ASTNumber,
     ASTOperand,
@@ -324,6 +325,11 @@ class Parser:
 
             self._expect(TokenType.RBRACKET)
             ret = ASTSubscript(ret, index)
+
+            # A field of the element, then perhaps an index of that.
+            while (self.current_token.type == TokenType.DOT):
+                self._advance()
+                ret = ASTMember(ret, self._take(TokenType.IDENTIFIER).value)
 
         return ret
 

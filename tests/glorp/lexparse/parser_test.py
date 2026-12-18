@@ -799,3 +799,34 @@ def test_a_bad_subscript_is_refused(source:str, message:str) -> None:
     """
     with pytest.raises((ValueError, SyntaxError), match=message):
         parse(source)
+
+def test_a_field_of_an_element_is_read_and_printed() -> None:
+    """
+    Checks that a field after an index is read in an expression, as a target
+    and in an operand, may be indexed in turn, and prints as written.
+    """
+    text:str = (
+        "def f(n:U16) -> U8:\n"
+        "    channels[2].duty = channels[n].table[1].low + 1\n"
+        "    asm.mov(reg.a, game.channels[n + 1].duty)\n"
+        "    return channels[0].duty\n"
+    )
+    tree:ast.AST = Parser().parse(
+        Lexer().tokenize(text), namespace="main", main_isa="w65816",
+    )
+
+    assert (lexparse.Printer().print_tree(tree) == text)
+
+    target:ast.ASTNode = tree.body[0].body[0].target
+
+    assert (isinstance(target, ast.ASTMember))
+    assert (target.member == "duty")
+    assert (target.name == "channels")
+
+def test_a_field_is_only_of_an_element() -> None:
+    """
+    Checks that a dot after a bare name is still part of the name, and a
+    member of anything but an element is not made.
+    """
+    with pytest.raises(TypeError, match="no fields written like that"):
+        ast.ASTMember(ast.ASTReference("game"), "duty")

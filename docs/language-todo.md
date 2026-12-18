@@ -646,9 +646,19 @@ or `U16[]` in the map (see data-formats.md). The element is an integer, `Bool`,
 `Char` or fixed point; the lengths must make the variable's `length`, the first
 may be left out and is worked out from it; and `game.table[3]` in source is the
 variable's address plus 3 elements, with the same index error. Tested from a real
-map file. Not built: an array of structs (`type: driver::Channel[4]`, which
-also needs a field read after an index, `game.channels[2].duty`), those
-lowerings, `copy`, passing by reference and inference.
+map file.
+
+**Arrays of structs (2026-12-18):** `type: driver::Voice[3]` in the map. Its
+length must be the lengths times the struct's size (the first length may be
+left out). A field after an index is read, `voices[2].volume`, and may be
+followed by an index of an array field, `voices[1].table[0]` (the tree has
+`ASTMember`, in expressions, as a target and in operands). When building, an
+element is the variable's address plus index times the struct's size, and a
+field adds its offset; an index past the end is the same index error. A field
+the struct lacks, an index where no array is and a field where no struct is are
+each refused with that said. Tested from real files. Not built: an array of
+structs as a field of another struct (a field of another struct's type is not
+built at all), those lowerings, `copy`, passing by reference and inference.
 
 **Order of building.** 1: the type, the literal and the subscript in the
 language (lexer, tree, parser, printer), array fields in structs (layout,

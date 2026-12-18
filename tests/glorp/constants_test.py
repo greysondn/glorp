@@ -788,7 +788,8 @@ def test_a_map_variable_may_say_it_is_an_array() -> None:
     ("U8[0]", 0, "at least one element"),
     ("Nope[4]", 4, "no type of an array's element"),
     ("Pad[4]", 4, "no type of an array's element"),
-    ("apu::chan::Voice[4]", 28, "array of structs"),
+    ("apu::chan::Voice[4]", 27, "is 28 bytes and the variable is 27"),
+    ("apu::chan::Nope[4]", 28, "is no struct"),
 ])
 def test_a_map_array_that_cannot_be_is_refused(
     written:str,
@@ -816,4 +817,65 @@ def test_an_index_past_the_end_of_a_map_array_is_an_error() -> None:
                 "def f():\n    asm.mov(absolute(game.t[7]), reg.a)\n"
             )},
             {"game.t": ("U8[7]", 7, "t")},
+        )
+
+def test_an_array_of_structs_gives_the_places_of_its_fields() -> None:
+    """
+    Checks that a map variable typed as an array of structs is indexed by
+    the struct's size, a field of an element adds the field's offset, and an
+    array field of an element is indexed in turn.
+    """
+    trees:dict[str, Any] = folded_with(
+        {
+            "apu.chan": TABLES,
+            "apu.driver": (
+                "import game\n"
+                "def f():\n"
+                "    asm.mov(absolute(game.ps[2].mode), reg.a)\n"
+                "    asm.mov(absolute(game.ps[1].force[2]), reg.a)\n"
+                "    asm.mov(absolute(game.ps[1].grid[1][2]), reg.a)\n"
+                "    asm.mov(absolute(game.ps[2]), reg.a)\n"
+                "    asm.mov(absolute(game.ps[0].last), reg.a)\n"
+                "    asm.mov(absolute(game.ps[1].grid[1]), reg.a)\n"
+            ),
+        },
+        {"game.ps": ("apu::chan::Physics[3]", 51, "ps")},
+    )
+    found:list[Any] = operands(trees["apu.driver"])
+
+    assert [(item.name, item.addend) for item in found] == [
+        ("game.ps", 34), ("game.ps", 20), ("game.ps", 31), ("game.ps", 34),
+        ("game.ps", 16), ("game.ps", 27),
+    ]
+
+@pytest.mark.parametrize("text, error, message", [
+    ("game.ps[3].mode", IndexError, "index 3 of game.ps is out of range"),
+    ("game.ps[0].force[3]", IndexError, "index 3 of game.ps is out of range"),
+    ("game.ps[0].nope", ValueError, "Physics has no field nope"),
+    ("game.ps[0].mode[0]", ValueError, "an index is where no array is"),
+    ("game.ps[0].mode.last", ValueError, "is where no struct is"),
+    ("game.t[0].mode", ValueError, "is where no struct is"),
+])
+def test_a_bad_field_or_index_of_an_array_of_structs_is_refused(
+    text:str,
+    error:type,
+    message:str,
+) -> None:
+    """
+    Checks the index error, a field the struct lacks, and an index or field
+    where there is no array or struct.
+    """
+    with pytest.raises(error, match=message):
+        folded_with(
+            {
+                "apu.chan": TABLES,
+                "apu.driver": (
+                    "import game\n"
+                    f"def f():\n    asm.mov(absolute({text}), reg.a)\n"
+                ),
+            },
+            {
+                "game.ps": ("apu::chan::Physics[3]", 51, "ps"),
+                "game.t": ("U8[4]", 4, "t"),
+            },
         )

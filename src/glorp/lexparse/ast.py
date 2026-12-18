@@ -586,7 +586,7 @@ class ASTSubscript(ASTNode):
         """
         super().__init__()
 
-        if (not isinstance(base, (ASTReference, ASTSubscript))):
+        if (not isinstance(base, (ASTReference, ASTSubscript, ASTMember))):
             raise TypeError(
                 f"{type(base).__name__} is no array: only a name is " +
                 "subscripted"
@@ -613,7 +613,61 @@ class ASTSubscript(ASTNode):
         """
         root:ASTNode = self.base
 
-        while (isinstance(root, ASTSubscript)):
+        while (isinstance(root, (ASTSubscript, ASTMember))):
+            root = root.base
+
+        ret:str = root.name
+
+        return ret
+
+
+class ASTMember(ASTNode):
+    """
+    A field of an element of an array of structs, as `channels[2].duty`.
+    """
+
+    MEANING:tuple[str, ...] = ("base", "member")
+    """
+    A member is what it is of and the field's name.
+    """
+
+    def __init__(self, base:ASTNode, member:str) -> None:
+        """
+        Make a member.
+
+        Args:
+            base: the element: a subscript, or another member
+            member: the field's name
+
+        Raises:
+            TypeError: when the base is neither
+            ValueError: when the field's name could not be one
+        """
+        super().__init__()
+
+        if (not isinstance(base, (ASTSubscript, ASTMember))):
+            raise TypeError(
+                f"{type(base).__name__} has no fields written like that: " +
+                "only an element of an array of structs does"
+            )
+
+        _check_name(member, "a field")
+
+        self.base:ASTNode = base
+        self.member:str = member
+        self.depth:int = _depth_over([base]) + 1
+
+    @property
+    def name(self) -> str:
+        """
+        The name of the array, under all its indexes and fields.
+
+        Returns:
+            the name
+        """
+        root:ASTNode = self.base
+
+        while (isinstance(root, (ASTSubscript, ASTMember))):
             root = root.base
 
         ret:str = root.name
@@ -935,7 +989,7 @@ class ASTAssignment(ASTNode):
 
     def __init__(
         self,
-        target:ASTReference|ASTSubscript,
+        target:ASTReference|ASTSubscript|ASTMember,
         value:ASTNode,
         type_:Optional[str]=None,
     ) -> None:
@@ -954,7 +1008,7 @@ class ASTAssignment(ASTNode):
         """
         super().__init__()
 
-        if (isinstance(target, ASTSubscript)):
+        if (isinstance(target, (ASTSubscript, ASTMember))):
             if (type_ is not None):
                 raise ValueError("An element is not declared: it has no type")
 
@@ -976,7 +1030,7 @@ class ASTAssignment(ASTNode):
 
             _check_local(target.name)
 
-        self.target:ASTReference|ASTSubscript = target
+        self.target:ASTReference|ASTSubscript|ASTMember = target
         self.type:str|None = type_
         self.value:ASTNode = value
 
@@ -2035,6 +2089,8 @@ def operands_of(node:ASTNode) -> list[ASTNode]:
             ret = node.arguments
         case ASTSubscript():
             ret = [node.base, node.index]
+        case ASTMember():
+            ret = [node.base]
         case _:
             ret = []
 
@@ -2142,6 +2198,8 @@ def _check_expression(node:ASTNode) -> None:
                 _check_expression(element)
         case ASTSubscript():
             _check_expression(node.index)
+        case ASTMember():
+            _check_expression(node.base)
         case ASTReference():
             _check_plain(node)
         case ASTUnaryOperation():
@@ -2179,6 +2237,7 @@ def _check_term(node:ASTNode) -> None:
             ASTFunctionCall,
             ASTList,
             ASTNumber,
+            ASTMember,
             ASTReference,
             ASTSubscript,
             ASTUnaryOperation,
@@ -2210,6 +2269,7 @@ def _depth_over(children:list[ASTNode]) -> int:
             (
                 ASTBinaryOperation,
                 ASTFunctionCall,
+                ASTMember,
                 ASTSubscript,
                 ASTUnaryOperation,
             ),
@@ -2538,6 +2598,7 @@ def _is_value(node:ASTNode) -> bool:
             ASTDecimal,
             ASTRegister,
             ASTReference,
+            ASTMember,
             ASTOperand,
             ASTSubscript,
             ASTText,
@@ -2605,6 +2666,8 @@ def _is_worked_out(node:ASTNode) -> bool:
     match node:
         case ASTSubscript():
             ret = _is_worked_out(node.index)
+        case ASTMember():
+            ret = _is_worked_out(node.base)
         case ASTList():
             ret = all(_is_worked_out(element) for element in node.elements)
         case ASTUnaryOperation() if (node.operator in WORKED_OUT_UNARY):
@@ -2701,6 +2764,8 @@ def _check_constant_terms(name:str, node:ASTNode) -> None:
     match node:
         case ASTSubscript():
             _check_constant_terms(name, node.index)
+        case ASTMember():
+            _check_constant_terms(name, node.base)
         case ASTList():
             for element in node.elements:
                 _check_constant_terms(name, element)

@@ -28,6 +28,7 @@ from glorp.lexparse.ast import (
     ASTLabelReference,
     ASTNode,
     ASTList,
+    ASTMember,
     ASTNumber,
     ASTOperand,
     ASTReference,
@@ -314,12 +315,12 @@ class Checker:
                 if (isinstance(node.value, ASTList)):
                     found = node.target.name
 
-                if (isinstance(node.target, ASTSubscript)):
+                if (isinstance(node.target, (ASTSubscript, ASTMember))):
                     found = f"{node.target.name}[...]"
 
             for expression in expressions_of(node):
                 for part in expression_nodes(expression):
-                    if (isinstance(part, ASTSubscript)):
+                    if (isinstance(part, (ASTSubscript, ASTMember))):
                         found = f"{part.name}[...]"
 
         for type_ in types:
