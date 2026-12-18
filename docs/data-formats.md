@@ -289,6 +289,10 @@ functions:
   number is the low byte; the high byte is 0, or with tiles numbered from
   0x8800 (the byte at 7E:0830 is 1) is 1 for a number below 0x80, which
   are tiles 0x100 and up at 0x9000.
+  The picture's registers are `glorp.gbc.picture` (step 12e): kept at
+  7E:0860 and up, and `gb_apply_picture` sets the SNES's from them in the
+  vertical blank. The 160 by 144 picture is in the middle of the 256 by
+  224, unscaled: BG1's scroll is SCX less 48 and SCY less 40.
   `Reader.leaves` tells liveness that a conditional return or a jump to a
   place that is no label of the function may leave it.
 - A translated NES program runs on the SNES with what
