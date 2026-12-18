@@ -289,6 +289,7 @@ class _Known:
         self._shapes:dict[str, tuple[int|str, tuple[int, ...]]] = {}
         self._map_arrays:dict[str, tuple[int|str, tuple[int, ...]]] = {}
         self._map_types:dict[str, str] = {}
+        self._shape_types:dict[str, str] = {}
         self._exact:dict[str, Fraction] = {}
         self._working_out:bool = False
         self._places:Mapping[str, Mapping[str, tuple[int, ...]]] = places
@@ -562,6 +563,7 @@ class _Known:
                     element = _full_name(module, slot.type)
 
                 self._shapes[_full_name(module, name)] = (element, slot.dims)
+                self._shape_types[_full_name(module, name)] = slot.type
             elif (slot.inner is not None):
                 self._note_shapes(module, name, slot.inner)
 
@@ -904,7 +906,11 @@ class _Known:
 
                     if (
                         (self._is_element(statement.target)) or
-                        (statement.target.name in self._map_arrays)
+                        (
+                            (isinstance(statement.target, ASTReference)) and
+                            (self._portable_array(statement.target.name)
+                             is not None)
+                        )
                     ):
                         statement.target = self._portable(statement.target)
 
@@ -1044,13 +1050,19 @@ class _Known:
         match node:
             case ASTSubscript() if (node.name in self._tables):
                 ret = _as_number(self._subscripted(node))
-            case ASTReference() if (node.name in self._map_arrays):
-                self._used.add(node.name)
-                node.annotations[ARRAY_WHOLE] = (
-                    ASTReference(node.name, 0),
-                    self._map_types[node.name],
-                    self._map_arrays[node.name][1],
-                )
+            case ASTReference() if (
+                self._portable_array(node.name) is not None
+            ):
+                start, element, dims, type_ = self._portable_array(node.name)
+
+                if (isinstance(element, str)):
+                    raise ValueError(
+                        f"{node.name}: portable code cannot read a struct " +
+                        "as an element, only a number"
+                    )
+
+                self._used.add(start.name)
+                node.annotations[ARRAY_WHOLE] = (start, type_, dims)
             case ASTSubscript() if (self._is_element(node, True)):
                 self._place_element(node)
             case ASTSubscript():
@@ -1106,17 +1118,60 @@ class _Known:
                 count += 1
                 base = base.base
 
+            found:tuple|None = None
+
+            if (isinstance(base, ASTReference)):
+                found = self._portable_array(base.name)
+
             ret = (
-                (isinstance(base, ASTReference)) and
-                (base.name in self._map_arrays) and
+                (found is not None) and
                 (
-                    (len(self._map_arrays[base.name][1]) == count) or
-                    (
-                        (rows) and
-                        (len(self._map_arrays[base.name][1]) > count)
-                    )
+                    (len(found[2]) == count) or
+                    ((rows) and (len(found[2]) > count))
                 )
             )
+
+        return ret
+
+    def _portable_array(
+        self,
+        name:str,
+    ) -> tuple[ASTReference, int|str, tuple[int, ...], str]|None:
+        """
+        Say whether a name is an array that portable code reads and writes
+        in place: one of the map's, or an array field of an instance of a
+        struct in the map (`game.voice.table`).
+
+        Args:
+            name: the full name
+
+        Returns:
+            where it starts (the map variable and how far past it), what an
+            element is (its bytes, or a struct's name), its lengths and its
+            element's type; or None
+        """
+        ret:tuple[ASTReference, int|str, tuple[int, ...], str]|None = None
+
+        if (name in self._map_arrays):
+            element, dims = self._map_arrays[name]
+            ret = (
+                ASTReference(name, 0),
+                element,
+                dims,
+                self._map_types[name],
+            )
+        else:
+            for instance, field in self._splits(name):
+                key:str = _full_name(self._instances[instance], field)
+
+                if (key in self._shapes):
+                    element, dims = self._shapes[key]
+                    ret = (
+                        ASTReference(instance, self._values[key].value),
+                        element,
+                        dims,
+                        self._shape_types.get(key, ""),
+                    )
 
         return ret
 
@@ -1142,9 +1197,8 @@ class _Known:
             base = base.base
 
         name:str = base.name
-        element, dims = self._map_arrays[name]
-        type_:str = self._map_types[name]
-        delta:int = 0
+        origin, element, dims, type_ = self._portable_array(name)
+        delta:int = origin.addend
         terms:list[tuple[ASTNode, int]] = []
 
         if (isinstance(element, str)):
@@ -1164,7 +1218,7 @@ class _Known:
                 terms.append((each.index, stride))
 
         node.annotations[ARRAY_PLACE] = (
-            ASTReference(name, delta),
+            ASTReference(origin.name, delta),
             type_,
             terms,
         )

@@ -1108,9 +1108,12 @@ class Checker:
         elif (ARRAY_WHOLE in node.annotations):
             start, element, dims = node.annotations[ARRAY_WHOLE]
             ret = (
-                ASTFunctionCall(
-                    ASTReference(ADDRESS_OF),
-                    [ASTReference(start.name)],
+                self._offset(
+                    ASTFunctionCall(
+                        ASTReference(ADDRESS_OF),
+                        [ASTReference(start.name)],
+                    ),
+                    start.addend,
                 ),
                 (element, dims),
             )

@@ -143,6 +143,7 @@ def ran(game:bytes, registers:dict[int, int]) -> mips_trace.Trace:
 
     trace.poke(made_up.LOAD, game)
     trace.poke(0x80100300, bytes(range(10, 18)))
+    trace.poke(0x80100320, bytes(range(40, 56)))
     trace.poke(
         0x80100310,
         b"".join(number.to_bytes(2, "little") for number in range(100, 106)),
@@ -868,3 +869,148 @@ def test_a_map_array_is_refused_a_list_of_the_wrong_length(
 
     with pytest.raises((ValueError, LookupError), match="a list of 2"):
         project_test.opened(tmp_path, "patch.yaml")
+
+PHYSICS:str = (
+    "struct Phys:\n" +
+    "    mode:U8\n" +
+    "    force:U8[3]\n" +
+    "    grid:U16[2][3]\n\n"
+)
+"""
+A struct with arrays in it, held by a variable in the map.
+"""
+
+def built_with_struct(
+    folder:pathlib.Path,
+    bodies:str,
+    helper:bool=False,
+) -> bytes:
+    """
+    Apply `it` over the second function, with a variable in the map that is
+    an instance of a struct with arrays.
+
+    Args:
+        folder: a folder
+        bodies: the bodies, after the struct
+        helper: whether `put` is applied over the first function too
+
+    Returns:
+        the game's bytes after its header
+    """
+    folder.mkdir(exist_ok=True)
+
+    game:pathlib.Path = written(folder, bodies=PHYSICS + bodies)
+
+    with_tables(folder)
+
+    path:pathlib.Path = folder / "game.yaml"
+
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            "variables:\n",
+            "variables:\n    -   {name: phys, address: 0x100320, " +
+            "length: 16, type: 'better::Phys'}\n",
+            1,
+        ),
+        encoding="utf-8",
+    )
+
+    project:pathlib.Path = made_up.patch_file(
+        folder,
+        "patch.yaml",
+        (
+            "    - {name: put, what: 'main::first', to: 'better::put'}\n"
+            if (helper) else ""
+        ) +
+        "    - {name: it, what: 'main::second', to: 'better::it'}\n",
+    )
+    out:pathlib.Path = folder / "out"
+
+    assert cli_test.run("apply", project, "--game", game, "--out", out) == 0
+
+    ret:bytes = cli_test.patched(out)
+
+    return ret
+
+@pytest.mark.parametrize("source, registers, expected", [
+    ("def it(i:U32) -> U32:\n    return U32(phys.force[i])\n", {4: 2}, 43),
+    ("def it(i:U32) -> U32:\n    return U32(phys.force[1])\n", {4: 0}, 42),
+    ("def it(i:U32, j:U32) -> U32:\n    return U32(phys.grid[i][j])\n",
+     {4: 1, 5: 1},
+     int.from_bytes(bytes([44 + 8, 44 + 9]), "little")),
+])
+def test_an_element_of_a_struct_field_array_is_read(
+    tmp_path:pathlib.Path,
+    source:str,
+    registers:dict[int, int],
+    expected:int,
+) -> None:
+    """
+    Checks that an element of an array field of a struct in the map is read,
+    at an index known when building and one known when running.
+    """
+    trace:mips_trace.Trace = ran(
+        built_with_struct(tmp_path, source),
+        registers,
+    )
+
+    assert trace.registers[2] == expected
+
+@pytest.mark.parametrize("source, expected", [
+    ("def it(i:U32):\n    phys.force[i] = 99\n",
+     bytes([40, 41, 42, 99])),
+    ("def it(i:U32):\n    phys.force = 7\n",
+     bytes([40, 7, 7, 7])),
+    ("def it(i:U32):\n    phys.force = [1, 2, 3]\n",
+     bytes([40, 1, 2, 3])),
+])
+def test_a_struct_field_array_is_written(
+    tmp_path:pathlib.Path,
+    source:str,
+    expected:bytes,
+) -> None:
+    """
+    Checks that an element, a fill and a list are written to a struct's
+    array field, and nothing past it.
+    """
+    trace:mips_trace.Trace = ran(
+        built_with_struct(tmp_path, source),
+        {4: 2},
+    )
+
+    assert trace.peek(0x80100320, 4) == expected
+    assert trace.peek(0x80100324, 4) == bytes(range(44, 48))
+
+@pytest.mark.parametrize("source, expected", [
+    # By reference, the field itself is changed.
+    ("def put(a:&U8[3], v:U8):\n    a[1] = v\n\n" +
+     "def it():\n    put(&phys.force, 9)\n",
+     bytes([40, 41, 9, 43])),
+    # A row of the field's grid, by reference.
+    ("def put(r:&U16[3], v:U16):\n    r[0] = v\n\n" +
+     "def it():\n    put(&phys.grid[1], 7)\n",
+     None),
+    # By value, a copy is changed and the field is not.
+    ("def put(a:U8[3], v:U8):\n    a[1] = v\n\n" +
+     "def it():\n    put(phys.force, 9)\n",
+     bytes([40, 41, 42, 43])),
+])
+def test_a_struct_field_array_is_given_to_a_function(
+    tmp_path:pathlib.Path,
+    source:str,
+    expected:bytes|None,
+) -> None:
+    """
+    Checks that an array field, and a row of one, is given by reference as
+    itself, and by value as a copy.
+    """
+    trace:mips_trace.Trace = ran(
+        built_with_struct(tmp_path, source, helper=True),
+        {},
+    )
+
+    if (expected is None):
+        assert trace.peek(0x80100320 + 4 + 6, 2) == (7).to_bytes(2, "little")
+        assert trace.peek(0x80100320 + 4, 2) == bytes([44, 45])
+    else:
+        assert trace.peek(0x80100320, 4) == expected
