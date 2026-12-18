@@ -282,6 +282,9 @@ functions:
   Video RAM is `glorp.gbc.vram` (step 12b): a copy at 0x7E:8000 to 9FFF
   that `gb_write_vram` stores to and marks the 256 byte page of in the
   bytes at 0x7E:0840, and `gb_read_vram` reads.
+  `gb_flush_tiles` (`glorp.gbc.flush`, step 12c) runs in the vertical
+  blank and DMAs each marked page of tile data, as it is, to the SNES's
+  video RAM at word 128 times the page's number, and clears the mark.
   `Reader.leaves` tells liveness that a conditional return or a jump to a
   place that is no label of the function may leave it.
 - A translated NES program runs on the SNES with what
