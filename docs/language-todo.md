@@ -1,9 +1,10 @@
 # The language: what is wanted next
 
-Written 2026-12-17 from the author's list. Nothing here is built. Where the
-author has ruled, it says **Decided**; the rest is **Proposed** or **Open**,
-in the words the other pages use (see `docs/intermediate-language.md`, "The
-portable level, first version", which still says there are no classes).
+Written 2026-12-17 from the author's list, and kept up to date as it was
+built (2026-12-18): the running list below says what each item came to, and
+the sections say how. Where the author has ruled, it says **Decided**; the
+rest is **Proposed** or **Open**, in the words the other pages use (see
+`docs/intermediate-language.md`, "The portable level, first version").
 
 The order below is the suggested order of work, not the order the author gave
 (which is the numbers). 1 before 2, because 2 reads what 1 keeps; 3 before 4,
@@ -17,15 +18,27 @@ Each has no section of its own yet unless it says so. The author's ranking:
 
 | Item | Notes | Ranking |
 |---|---|---|
-| classes | section 4; their own keyword, methods with a written `self`, multiple inheritance in Python's order; built (2026-12-18) as inlining, see "Built" in section 4 | |
+| classes | **Built 2026-12-18** (section 4): their own keyword, methods with a written `self`, multiple inheritance in Python's order; a method is a function of its own for each (type, definer, method), placed in free space where no patch binds it; works in portable code and across modules; structs are taken by `&` reference. Left: see "Not built" in section 4 | |
+| pointers | **Built 2026-12-18** (see "Pointers: what is built" under "Arrays: the meaning"): `Pointer[T]`, `*` on a value and on a pointer, `to_pointer(T, address)`, stepping by the pointee's size. Left: pointers in struct fields and the map, pointer to pointer, `p[i]`, `p - q` | |
 | arrays | **Built 2026-12-18 (see "Arrays: the meaning" and the lowering notes under it)**: in a struct, in the map, as locals, passed by value and by `&`, rows, elements, struct fields. Left: array results, arrays that are not integers, a struct from another module as a field | |
 | `label` | **Built 2026-12-18**: a keyword; `label wait`, no quotes, an identifier in its function, hiding another name is a warning (see intermediate-language.md); also allowed among portable statements, 2026-12-18, at the top of a body only | lowest hanging fruit |
 | `goto` | **Built 2026-12-18**: an unconditional jump to a label, and nothing else; lowered to each processor's short or long jump, lifted by the decoder (see "goto and conditionals" below and intermediate-language.md); also allowed among portable statements, 2026-12-18 | |
 | proper conditionals | **Built 2026-12-18**: a branch is `if <condition>: goto label`, and a compare and branch is `if reg.a >= imm8(5): goto label`; both lowered to and lifted from each processor's own instructions; a branch out of reach is made long (see "Conditionals: the first step" and "Conditionals: compare and long" below). `while` loops built too (see "Conditionals: while" below). Left: other loop shapes, and a compare that is not directly before its branch | |
 | literals | **Built 2026-12-18** (a charset class; see "Charsets" under "Arrays, declarations, literals"). Left: `credits:Text[] = "CREDITS"` as a typed declaration, and a charset call on a whole text outside data | highest value |
 
-Every item above needs its meaning written down (what it is, what it lowers
-to, what the printer writes) before it is built; none has been.
+Every item above is built, each with its meaning written down in the section
+it points to, and with its limits stated there. What remains is in the
+"Left" and "Not built" of each, and the open questions below.
+
+**For the author to review:** the spellings and rulings I made while
+building, which were marked "not decided" or not discussed: `Pointer[T]`,
+`to_pointer(T, a)` (not `pointer`, a name in use) and stepping by element
+size; the charset class (`CHARS` and `CODES` statics, a capitalised data
+format naming it, `Text("A")` as the lookup); the branch condition spellings
+(`flags.zero`, `not flags.carry`, `reg.a == reg.b`, `reg.a >= imm8(5)`),
+unsigned compares only, `>` and `<=` made by a constant one more or two
+branches; and the machine-level `while` as a top-tested loop. Each is in its
+section, and each is cheap to change now.
 
 ## 0. Types start with a capital
 

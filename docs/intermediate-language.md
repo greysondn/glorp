@@ -80,6 +80,9 @@ Machine level:
 | operand | a bare number, register or reference; or a kind (addressing mode or field role), a width if stated, and the values it is made of |
 | label | a name local to its function |
 | goto | a label of its function: an unconditional jump to it |
+| branch | a condition (a flag, or two registers) and a label: a jump to it when the condition holds, one instruction |
+| compare and branch | a register, how it compares (`==` `!=` `<` `>=` `>` `<=`, unsigned), an operand and a label: the processor's compare, then the branch on what it set |
+| loop | a branch or compare and branch as its test, and a block of machine statements done while it holds |
 | data | format and length of the whole run, plus user-written values or a source range |
 
 Both levels:
@@ -415,12 +418,25 @@ and to prove the toolchain on MIPS I and then the 65816:
   conditions, short-circuiting as in Python;
 - no recursion and no re-entry from an interrupt, so locals can have fixed
   slots where the stack is poor;
-- no heap, floats, strings, closures or classes, and no `for`, `break` or
-  `continue`;
+- no heap, floats, closures, and no `for`, `break` or `continue`. Strings
+  are only looked up in a charset (`Text("A")`, a byte); classes, structs,
+  arrays and pointers (`Pointer[T]`) are in, as `language-todo.md` says;
 - multiply and divide are calls to named functions, so their cost shows.
 
-Classes (methods laid out where they are called) are described in
-`language-todo.md`, section 4.
+Classes (each method a function of its own, placed in free space where no
+patch binds it), arrays, pointers and charsets are described in
+`language-todo.md`, sections 3 and 4 and "Arrays: the meaning".
+
+**Branches and loops at the machine level** (built 2026-12-18) are written
+`if flags.zero: goto done`, `if reg.a >= imm8(5): goto done` and `while
+reg.a < imm8(5):`. They are lowered by layout (`layout.expand_gotos`: loops
+first, then compares, then the jumps, a branch out of reach becoming its
+opposite over a long jump) and lifted by the decoder (`decoder.lift_jumps`: a
+branch, a compare and the branch directly after it, then a loop of exactly the
+lowered shape). Each processor says its branches through `branch` and
+`branch_of`, and its compares through `compare` and `compared`
+(contract.py). `language-todo.md`, "goto and conditionals", has the rules and
+the limits.
 
 ```python
 def add_gems(amount:U8) -> U32:
