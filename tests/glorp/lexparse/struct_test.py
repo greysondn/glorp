@@ -1,0 +1,392 @@
+"""
+Tests for structs in the language: how they lex, parse and print, and how
+the tree keeps them.
+
+Every name and word is invented.
+"""
+
+import pytest
+
+from ... import context
+
+glorp = context.glorp
+lexparse = glorp.lexparse
+
+ast = lexparse.ast
+Lexer = lexparse.lexer.Lexer
+TokenType = lexparse.token.TokenType
+
+QUOTES:str = "\"\"\""
+"""
+Three quotes, which the tests' own text cannot hold without a backslash.
+"""
+
+
+def parse(source:str) -> ast.AST:
+    """
+    Lex and parse source whose functions are for the MIPS I.
+
+    Args:
+        source: the program text
+
+    Returns:
+        the tree
+    """
+    ret:ast.AST = lexparse.Parser().parse(
+        Lexer().tokenize(source),
+        namespace="main",
+        main_isa="mips_i",
+    )
+
+    return ret
+
+
+def printed(tree:ast.AST) -> str:
+    """
+    Print a tree.
+
+    Args:
+        tree: the tree
+
+    Returns:
+        its text
+    """
+    ret:str = lexparse.Printer().print_tree(tree)
+
+    return ret
+
+
+def lines(*rows:str) -> str:
+    """
+    Join rows into text, each with its line break.
+
+    Args:
+        rows: the lines
+
+    Returns:
+        the text
+    """
+    ret:str = "".join(f"{row}\n" for row in rows)
+
+    return ret
+
+
+SOURCE:str = lines(
+    "@size(8)",
+    "struct Gizmo:",
+    f"    {QUOTES}",
+    "    A made up gizmo.",
+    f"    {QUOTES}",
+    "    spin:u8 = 3",
+    f"    {QUOTES}",
+    "    How fast.",
+    f"    {QUOTES}",
+    "    wobble:u16f8 = 0x100",
+    "    spare:Pad(2)",
+    "    @reserved",
+    "    gap:Pad(3)",
+    "",
+    "struct Widget(Gizmo):",
+    "    @pack_into(spare, 1)",
+    "    tick:u8",
+    "    @pack_into(spare)",
+    "    tock:u8",
+    "    extra:s16 = -2",
+)
+"""
+A struct with a doc comment, a pad that is reserved, and a child that packs.
+"""
+
+
+def test_struct_is_a_word_of_its_own() -> None:
+    """
+    The lexer makes it a token, not an identifier.
+    """
+    tokens:list[lexparse.token.Token] = Lexer().tokenize("struct A:\n")
+
+    assert (tokens[0].type == TokenType.STRUCT)
+    assert (tokens[0].value == "struct")
+
+
+def test_a_struct_reads_with_its_fields_and_docs() -> None:
+    """
+    The name, the size it says, each field's type and value, and the doc
+    comments of the struct and of a field.
+    """
+    tree:ast.AST = parse(SOURCE)
+    gizmo:ast.ASTStruct = tree.structs[0]
+    spin:ast.ASTField = gizmo.fields[0]
+
+    assert ([each.name for each in tree.structs] == ["Gizmo", "Widget"])
+    assert (isinstance(gizmo.size, ast.ASTNumber))
+    assert (gizmo.size.value == 8)
+    assert (gizmo.doc == "A made up gizmo.")
+    assert ([each.name for each in gizmo.fields] == [
+        "spin", "wobble", "spare", "gap",
+    ])
+    assert (spin.type == "u8")
+    assert (spin.doc == "How fast.")
+    assert (isinstance(spin.default, ast.ASTNumber))
+    assert (spin.default.value == 3)
+    assert (gizmo.fields[1].doc is None)
+
+
+def test_a_pad_has_a_length_and_may_be_reserved() -> None:
+    """
+    Pad(n) is a type with a length of its own, and @reserved is of the
+    field after it.
+    """
+    gizmo:ast.ASTStruct = parse(SOURCE).structs[0]
+    spare:ast.ASTField = gizmo.fields[2]
+    gap:ast.ASTField = gizmo.fields[3]
+
+    assert (spare.type == "Pad")
+    assert (isinstance(spare.length, ast.ASTNumber))
+    assert (spare.length.value == 2)
+    assert (not spare.reserved)
+    assert (gap.reserved)
+
+
+def test_a_child_names_its_parent_and_packs_fields() -> None:
+    """
+    pack_into says the pad, and optionally how far into it.
+    """
+    widget:ast.ASTStruct = parse(SOURCE).structs[1]
+    tick:ast.ASTField = widget.fields[0]
+    tock:ast.ASTField = widget.fields[1]
+
+    assert (widget.parent == "Gizmo")
+    assert (widget.size is None)
+    assert (tick.pack_into == "spare")
+    assert (isinstance(tick.offset, ast.ASTNumber))
+    assert (tick.offset.value == 1)
+    assert (tock.pack_into == "spare")
+    assert (tock.offset is None)
+    assert (widget.fields[2].pack_into is None)
+
+
+def test_a_struct_prints_and_reads_back_the_same() -> None:
+    """
+    Printing is the one layout; reading it back means the same, and
+    printing that gives the same text.
+    """
+    tree:ast.AST = parse(SOURCE)
+    text:str = printed(tree)
+    again:ast.AST = parse(text)
+
+    assert (again.meaning() == tree.meaning())
+    assert (printed(again) == text)
+    assert (text == SOURCE)
+
+
+def test_a_struct_prints_between_the_constants_and_the_functions() -> None:
+    """
+    One blank line goes between each part.
+    """
+    source:str = lines(
+        "TOTAL = 2",
+        "",
+        "struct Box:",
+        "    side:u8",
+        "",
+        "def a():",
+        "    asm.jr(reg.ra)",
+    )
+
+    assert (printed(parse(source)) == source)
+
+
+def test_a_doc_comment_alone_is_a_struct_with_no_fields() -> None:
+    """
+    It has a doc and nothing else, and prints so.
+    """
+    source:str = lines(
+        "struct Empty:",
+        f"    {QUOTES}",
+        "    Nothing yet.",
+        f"    {QUOTES}",
+    )
+    tree:ast.AST = parse(source)
+
+    assert (tree.structs[0].fields == [])
+    assert (printed(tree) == source)
+
+
+def test_a_doc_comment_is_not_part_of_what_a_struct_means() -> None:
+    """
+    Two structs that differ in docs alone mean the same.
+    """
+    with_doc:ast.AST = parse(lines(
+        "struct Box:",
+        f"    {QUOTES}",
+        "    A box.",
+        f"    {QUOTES}",
+        "    side:u8",
+        f"    {QUOTES}",
+        "    One side.",
+        f"    {QUOTES}",
+    ))
+    without:ast.AST = parse(lines("struct Box:", "    side:u8"))
+
+    assert (with_doc.meaning() == without.meaning())
+
+
+def test_a_length_value_and_offset_are_worked_out() -> None:
+    """
+    Each may be arithmetic or a constant's name.
+    """
+    tree:ast.AST = parse(lines(
+        "struct Box:",
+        "    a:Pad(WIDTH << 1)",
+        "struct Crate(Box):",
+        "    @pack_into(a, WIDTH + 1)",
+        "    b:u8 = LOW | 4",
+    ))
+    crate:ast.ASTStruct = tree.structs[1]
+
+    assert (isinstance(tree.structs[0].fields[0].length, ast.ASTNode))
+    assert (isinstance(crate.fields[0].offset, ast.ASTNode))
+    assert (printed(tree) == lines(
+        "struct Box:",
+        "    a:Pad(WIDTH << 1)",
+        "",
+        "struct Crate(Box):",
+        "    @pack_into(a, WIDTH + 1)",
+        "    b:u8 = LOW | 4",
+    ))
+
+
+def test_a_module_doc_may_not_come_after_a_struct() -> None:
+    """
+    A struct is something, so the module's doc comment is too late.
+    """
+    source:str = lines(
+        "struct Box:",
+        "    side:u8",
+        f"{QUOTES}",
+        "Late.",
+        f"{QUOTES}",
+    )
+
+    with pytest.raises(ValueError, match="first thing"):
+        parse(source)
+
+
+@pytest.mark.parametrize(
+    "source, message",
+    [
+        (["struct box:", "    a:u8"], "no struct name"),
+        (["struct BOX:", "    a:u8"], "no struct name"),
+        (["struct Box_A:", "    a:u8"], "no struct name"),
+        (["struct Box(Box):", "    a:u8"], "its own parent"),
+        (["struct Box:", "    A:u8"], "no field name"),
+        (["struct Box:", "    a:float"], "no type of field"),
+        (["struct Box:", "    a:str"], "no type of field"),
+        (["struct Box:", "    a:u8", "    a:u8"], "twice"),
+        (["struct Box:", "    a:Pad"], "Expected symbol of type .LPAREN"),
+        (["struct Box:", "    a:Pad()"], "RPAREN|number"),
+        (["struct Box:", "    a:Pad(2) = 1"], "holds no value"),
+        (["struct Box:", "    a:u8(2)"], "Expected symbol of type .NEWLINE"),
+        (["struct Box:", "    @reserved", "    a:u8"], "only a Pad"),
+        (
+            ["struct Box:", "    @pack_into(x)", "    a:Pad(1)"],
+            "is not packed",
+        ),
+        (
+            [
+                "struct Box:",
+                "    @pack_into(x)",
+                "    @pack_into(y)",
+                "    a:u8",
+            ],
+            "no decorator of a field",
+        ),
+        (
+            ["struct Box:", "    @inline", "    a:u8"],
+            "no decorator of a field",
+        ),
+        (
+            ["struct Box:", "    @reserved", "    @reserved", "    a:Pad(1)"],
+            "no decorator of a field",
+        ),
+        (["@inline", "struct Box:", "    a:u8"], "of a function"),
+        (["@size(1)", "def a():", "    asm.jr(reg.ra)"], "of a struct"),
+        (["@size(1)", "@size(2)", "struct Box:", "    a:u8"], "twice"),
+        (["struct Box:", "    a:u8", "    pass"], "Expected symbol"),
+        (["struct Box:", "    a:u8 = 1 + \"x\""], "as a label"),
+        (
+            [
+                "struct Box:",
+                "    a:u8",
+                f"    {QUOTES}",
+                "    One.",
+                f"    {QUOTES}",
+                f"    {QUOTES}",
+                "    Two.",
+                f"    {QUOTES}",
+            ],
+            "first thing in a struct",
+        ),
+        (["struct Box:"], "Expected symbol of type .INDENT"),
+    ],
+)
+def test_a_struct_that_is_not_shaped_so_is_refused(
+    source:list[str],
+    message:str,
+) -> None:
+    """
+    Each says what is wrong.
+
+    Args:
+        source: the lines
+        message: part of what the error says
+    """
+    with pytest.raises(ValueError, match=message):
+        parse(lines(*source))
+
+
+def test_an_error_in_a_field_says_its_line() -> None:
+    """
+    The line is of the field, not the struct.
+    """
+    source:str = lines("struct Box:", "    a:u8", "    b:float")
+
+    with pytest.raises(ValueError, match="line 3"):
+        parse(source)
+
+
+def test_a_field_that_is_built_wrongly_is_refused() -> None:
+    """
+    The text cannot say these, but a tree built by hand could.
+    """
+    length:ast.ASTNumber = ast.ASTNumber(2)
+
+    with pytest.raises(ValueError, match="has a length"):
+        ast.ASTField("a", "Pad")
+
+    with pytest.raises(ValueError, match="has no length"):
+        ast.ASTField("a", "u8", length=length)
+
+    with pytest.raises(ValueError, match="no pad to be in"):
+        ast.ASTField("a", "u8", offset=length)
+
+    with pytest.raises(ValueError, match="no type of field"):
+        ast.ASTField("a", "str")
+
+    assert (ast.ASTField("a", "Pad", length=length).length is length)
+
+
+def test_how_many_bytes_a_type_takes() -> None:
+    """
+    Integers by their bits, fixed point by the integer that holds it, bool
+    and char by one, and what is no type of field by none.
+    """
+    assert (ast.field_bytes("u8") == 1)
+    assert (ast.field_bytes("s16") == 2)
+    assert (ast.field_bytes("u32") == 4)
+    assert (ast.field_bytes("u32f8") == 4)
+    assert (ast.field_bytes("s16f4") == 2)
+    assert (ast.field_bytes("bool") == 1)
+    assert (ast.field_bytes("char") == 1)
+    assert (ast.field_bytes("str") is None)
+    assert (ast.field_bytes("u16f17") is None)

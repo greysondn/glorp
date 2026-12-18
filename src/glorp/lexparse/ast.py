@@ -77,6 +77,39 @@ The decorator of a function kept only when a condition on the environment
 holds.
 """
 
+SIZE_WORD:str = "size"
+"""
+The decorator of a struct that says how many bytes it is, to be checked.
+"""
+
+PACK_INTO_WORD:str = "pack_into"
+"""
+The decorator of a field that puts it in a pad of the struct it is a child
+of, as pack_into(spare) or pack_into(spare, 1).
+"""
+
+RESERVED_WORD:str = "reserved"
+"""
+The decorator of a pad that nothing may be packed into.
+"""
+
+PAD_TYPE:str = "Pad"
+"""
+The type of bytes that hold nothing yet, as Pad(1): a field of a struct that
+a child may put its own fields in.
+"""
+
+STRUCT_NAME:re.Pattern[str] = re.compile(r"[A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*")
+"""
+How a struct is named: a capital first, at least one lower case letter so
+that it is no constant's name, and no underscore.
+"""
+
+FIELD_NAME:re.Pattern[str] = re.compile(r"[a-z][a-z0-9_]*")
+"""
+How a field is named: lower case, as a variable is.
+"""
+
 LABEL_WORD:str = "label"
 """
 The word a label is written with.
@@ -124,7 +157,12 @@ INTEGER_TYPES:tuple[str, ...] = ("u8", "s8", "u16", "s16", "u32", "s32")
 The portable level's types: signed or not, and how many bits.
 """
 
-TEXT_TYPES:tuple[str, ...] = ("str", "char")
+CHAR_TYPE:str = "char"
+"""
+The type of one character of text.
+"""
+
+TEXT_TYPES:tuple[str, ...] = ("str", CHAR_TYPE)
 """
 The types of text: a string, and a string of one character.
 """
@@ -1365,14 +1403,231 @@ class ASTConstant(ASTNode):
         self.type:str|None = type_
 
 
+class ASTField(ASTNode):
+    """
+    A field of a struct: a name, a type, and where it is meant to go.
+    """
+
+    MEANING:tuple[str, ...] = (
+        "name",
+        "type",
+        "length",
+        "default",
+        "pack_into",
+        "offset",
+        "reserved",
+    )
+    """
+    A field is its name, type, the length of a pad, its starting value, the
+    pad it is packed into and how far in, and whether it is reserved. Its
+    doc comment is not part of what it means.
+    """
+
+    def __init__(
+        self,
+        name:str,
+        type_:str,
+        default:ASTNode|None=None,
+        length:ASTNode|None=None,
+        pack_into:str|None=None,
+        offset:ASTNode|None=None,
+        reserved:bool=False,
+    ) -> None:
+        """
+        Make a field.
+
+        Args:
+            name: its name, in lower case
+            type_: an integer, bool, char or fixed-point type, or Pad
+            default: the value it starts as, worked out when building, or
+                     None for none
+            length: how many bytes of Pad, worked out when building; only
+                    a Pad has one
+            pack_into: the name of the pad it goes in, or None to go after
+                       the struct it is a child of
+            offset: how many bytes into that pad, or None for its start
+            reserved: whether nothing may be packed into the pad
+
+        Raises:
+            ValueError: when the name is not lower case, the type is not one
+                        a field may be, a Pad has no length or a value, a
+                        field has a length, an offset is without a pad to
+                        go in, a pad is itself packed or a field reserved,
+                        or a value is not worked out
+        """
+        super().__init__()
+
+        if (FIELD_NAME.fullmatch(name) is None):
+            raise ValueError(
+                f"{name!r} is no field name: they are lower case"
+            )
+
+        if (field_bytes(type_) is None):
+            raise ValueError(
+                f"{type_!r} is no type of field. They are " +
+                ", ".join((*INTEGER_TYPES, BOOL_TYPE, CHAR_TYPE)) +
+                f", fixed point as u16f8, and {PAD_TYPE}(bytes)"
+            )
+
+        is_pad:bool = (type_ == PAD_TYPE)
+
+        if ((is_pad) and (length is None)):
+            raise ValueError(f"{name} is a {PAD_TYPE}, so it has a length")
+
+        if ((not is_pad) and (length is not None)):
+            raise ValueError(
+                f"{name} is {type_}, which has no length: only {PAD_TYPE} has"
+            )
+
+        if ((is_pad) and (default is not None)):
+            raise ValueError(f"{name} is a {PAD_TYPE}, which holds no value")
+
+        if ((is_pad) and (pack_into is not None)):
+            raise ValueError(f"{name} is a {PAD_TYPE}, which is not packed")
+
+        if ((reserved) and (not is_pad)):
+            raise ValueError(
+                f"{name} is {type_}: only a {PAD_TYPE} is @{RESERVED_WORD}"
+            )
+
+        if ((offset is not None) and (pack_into is None)):
+            raise ValueError(
+                f"{name} has an offset but no pad to be in"
+            )
+
+        for value in (length, default, offset):
+            if ((value is not None) and (not _is_worked_out(value))):
+                raise ValueError(
+                    f"{name}: a length, value or offset is worked out of " +
+                    "numbers and constants"
+                )
+
+            if (value is not None):
+                _check_constant_terms(name, value)
+
+        self.name:str = name
+        self.type:str = type_
+        self.default:ASTNode|None = default
+        self.length:ASTNode|None = length
+        self.pack_into:str|None = pack_into
+        self.offset:ASTNode|None = offset
+        self.reserved:bool = reserved
+        self.doc:str|None = None
+
+    def set_doc(self, text:str|None) -> None:
+        """
+        Say what the field is, in a doc comment.
+
+        Args:
+            text: the doc comment's text, or None for none
+
+        Raises:
+            ValueError: when it would not read back, as `cleaned_doc` says
+        """
+        self.doc = None
+
+        if (text is not None):
+            self.doc = cleaned_doc(text)
+
+
+class ASTStruct(ASTNode):
+    """
+    A struct: fields in the order written, each after the one before. It
+    may be a child of another, which comes first.
+    """
+
+    MEANING:tuple[str, ...] = ("name", "parent", "size", "fields")
+    """
+    A struct is its name, its parent, the size it says it is and its fields.
+    Its doc comment is not part of what it means.
+    """
+
+    def __init__(
+        self,
+        name:str,
+        parent:str|None=None,
+        size:ASTNode|None=None,
+    ) -> None:
+        """
+        Make a struct with no fields yet.
+
+        Args:
+            name: its name, a capital first
+            parent: the name of the struct it is a child of, or None
+            size: how many bytes it must come to, worked out when building,
+                  or None to say nothing
+
+        Raises:
+            ValueError: when a name is not a struct's, it is its own
+                        parent, or the size is not worked out
+        """
+        super().__init__()
+
+        for each in (name, parent):
+            if ((each is not None) and (STRUCT_NAME.fullmatch(each) is None)):
+                raise ValueError(
+                    f"{each!r} is no struct name: a capital first, some " +
+                    "lower case, and no underscore"
+                )
+
+        if (name == parent):
+            raise ValueError(f"{name} is its own parent")
+
+        if ((size is not None) and (not _is_worked_out(size))):
+            raise ValueError(
+                f"{name}: the size is worked out of numbers and constants"
+            )
+
+        if (size is not None):
+            _check_constant_terms(name, size)
+
+        self.name:str = name
+        self.parent:str|None = parent
+        self.size:ASTNode|None = size
+        self.fields:list[ASTField] = []
+        self.doc:str|None = None
+
+    def add_field(self, field:ASTField) -> None:
+        """
+        Add a field to the end of the struct.
+
+        Args:
+            field: the field
+
+        Raises:
+            ValueError: when the struct has a field of that name
+        """
+        for have in self.fields:
+            if (have.name == field.name):
+                raise ValueError(f"{self.name} has {field.name} twice")
+
+        self.fields.append(field)
+
+    def set_doc(self, text:str|None) -> None:
+        """
+        Say what the struct is, in a doc comment.
+
+        Args:
+            text: the doc comment's text, or None for none
+
+        Raises:
+            ValueError: when it would not read back, as `cleaned_doc` says
+        """
+        self.doc = None
+
+        if (text is not None):
+            self.doc = cleaned_doc(text)
+
+
 class AST(ASTNodeWithBody):
     """
     The root of a syntax tree: a module, which holds imports and functions.
     """
 
-    MEANING:tuple[str, ...] = ("imports", "constants", "body")
+    MEANING:tuple[str, ...] = ("imports", "constants", "structs", "body")
     """
-    A module is what it imports, its constants and its functions, in order.
+    A module is what it imports, its constants, structs and its functions, in
+    order.
     """
 
     def __init__(self) -> None:
@@ -1383,6 +1638,7 @@ class AST(ASTNodeWithBody):
 
         self.imports:list[ASTImport] = []
         self.constants:list[ASTConstant] = []
+        self.structs:list[ASTStruct] = []
         self.doc:str|None = None
 
     def set_doc(self, text:str|None) -> None:
@@ -1956,6 +2212,33 @@ def fixed_parts(type_:str) -> tuple[str, int]|None:
 
         if (fraction <= int(found.group(2))):
             ret = (f"{found.group(1)}{found.group(2)}", fraction)
+
+    return ret
+
+def field_bytes(type_:str) -> int|None:
+    """
+    Say how many bytes a field of a type takes.
+
+    Args:
+        type_: the type's name
+
+    Returns:
+        its bytes, 1 for a Pad (which is as long as it says), or None when
+        no field may be of it
+    """
+    ret:int|None = None
+    held:str = type_
+    parts:tuple[str, int]|None = fixed_parts(type_)
+
+    if (parts is not None):
+        held = parts[0]
+
+    if (held in INTEGER_TYPES):
+        ret = int(held[1:]) // 8
+    elif ((held == BOOL_TYPE) or (held == CHAR_TYPE)):
+        ret = 1
+    elif (held == PAD_TYPE):
+        ret = 1
 
     return ret
 

@@ -23,6 +23,7 @@ from . import (
     nes,
     psx,
     snes,
+    structs,
     values,
 )
 
@@ -49,5 +50,6 @@ __all__ = [
     "nes",
     "psx",
     "snes",
+    "structs",
     "values",
 ]

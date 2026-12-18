@@ -90,6 +90,10 @@ class TokenType(Enum):
     # forbidden
     YIELD = "yield"
 
+    # Words glorp has and Python has not.
+    # used
+    STRUCT = "struct"
+
     # Types proper. These are still Python's.
     IDENTIFIER = "identifier"
     LPAREN = "("

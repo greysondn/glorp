@@ -18,6 +18,7 @@ from .ast import (
     ASTConstant,
     ASTDecimal,
     ASTData,
+    ASTField,
     ASTFunctionCall,
     ASTFunctionDef,
     ASTIf,
@@ -30,6 +31,7 @@ from .ast import (
     ASTReference,
     ASTRegister,
     ASTReturn,
+    ASTStruct,
     ASTText,
     ASTUnaryOperation,
     ASTWhile,
@@ -45,6 +47,9 @@ from .ast import (
     SOURCE_WORD,
     ENV_IF_WORD,
     INLINE_WORD,
+    PACK_INTO_WORD,
+    RESERVED_WORD,
+    SIZE_WORD,
     SPELLING,
     TRUTHS,
     UNARY_BINDING,
@@ -95,12 +100,16 @@ class Printer:
 
         imports:str = ""
         constants:str = ""
+        structs:list[str] = []
 
         for imported in tree.imports:
             imports += f"{self._import(imported)}\n"
 
         for constant in tree.constants:
             constants += f"{self._constant(constant)}\n"
+
+        for struct in tree.structs:
+            structs.append(self._struct(struct))
 
         # Each function is a run of whole lines.
         for function in tree.body:
@@ -111,6 +120,7 @@ class Printer:
             if (section != ""):
                 sections.append(section)
 
+        sections.extend(structs)
         sections.extend(functions)
         ret:str = "\n".join(sections)
 
@@ -185,6 +195,80 @@ class Printer:
                 ret = f"while {self._expression(node.condition)}:"
             case _:
                 ret = self._statement(node)
+
+        return ret
+
+    def _struct(self, struct:ASTStruct) -> str:
+        """
+        Print one struct.
+
+        Args:
+            struct: the struct
+
+        Returns:
+            its lines, each with its line break
+        """
+        lines:list[str] = self._comments(struct, "")
+        name:str = struct.name
+
+        if (struct.size is not None):
+            lines.append(
+                f"@{SIZE_WORD}({self._worked_out(struct.size, 0)})"
+            )
+
+        if (struct.parent is not None):
+            name = f"{name}({struct.parent})"
+
+        lines.append(f"struct {name}:")
+
+        if (struct.doc is not None):
+            lines.extend(self._doc(struct.doc, INDENT))
+
+        for field in struct.fields:
+            lines.extend(self._field(field))
+
+        # A struct with nothing in it has only its doc comment.
+        ret:str = "\n".join(lines) + "\n"
+
+        return ret
+
+    def _field(self, field:ASTField) -> list[str]:
+        """
+        Print one field, its decorators and its doc comment.
+
+        Args:
+            field: the field
+
+        Returns:
+            its lines, without line breaks
+        """
+        ret:list[str] = []
+
+        if (field.pack_into is not None):
+            where:str = field.pack_into
+
+            if (field.offset is not None):
+                where += f", {self._worked_out(field.offset, 0)}"
+
+            ret.append(f"{INDENT}@{PACK_INTO_WORD}({where})")
+
+        if (field.reserved):
+            ret.append(f"{INDENT}@{RESERVED_WORD}")
+
+        type_:str = field.type
+
+        if (field.length is not None):
+            type_ += f"({self._worked_out(field.length, 0)})"
+
+        line:str = f"{INDENT}{field.name}:{type_}"
+
+        if (field.default is not None):
+            line += f" = {self._worked_out(field.default, 0)}"
+
+        ret.append(line)
+
+        if (field.doc is not None):
+            ret.extend(self._doc(field.doc, INDENT))
 
         return ret
 

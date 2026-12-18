@@ -588,6 +588,28 @@ values in it. `RATE:u16f8 = 1.5` is `0x180` where it is used. Adding, subtractin
 integer instructions. Another type is a written conversion. Multiplying and
 dividing are named calls, as for integers.
 
+### Structs
+
+A struct is a module-level definition, `struct Name:` or `struct Name(Parent):`,
+with an optional doc comment first and then fields, `name:type` with an
+optional `= value` and an optional doc comment right after. Fields go in the
+order written, each after the one before, and the struct is the sum of their
+sizes. A field's type is an integer, `bool`, `char` or fixed-point type, or
+`Pad(bytes)`: bytes that hold nothing, which a child may put its own fields
+in.
+
+- A child starts after the whole of its parent and appends its fields.
+- `@pack_into(pad)` on a field puts it in a pad of a parent, in the first
+  free stretch it fits; `@pack_into(pad, offset)` puts it that many bytes in
+  from where the pad was written. The size never changes. What is left of a
+  pad stays a pad of the same name.
+- `@reserved` on a `Pad` stops anything being packed into it.
+- `@size(bytes)` on a struct is checked, never set.
+- A length, offset, size or value is worked out of numbers and constants.
+
+Built in `lexparse` (the tree, text and printer) and `glorp.structs` (the
+layout); see `language-todo.md`, section 3, for what is not built.
+
 ## The verifier
 
 Run between passes. Each rule is an error that names the node and its origin.

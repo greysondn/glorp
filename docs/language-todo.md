@@ -135,7 +135,35 @@ The format is not chosen.
   from the machine, or stated); arrays of structs; bit fields; whether a
   struct is checked against the map's lengths.
 
-### Iterated form (the author, 2026-12-18; not built)
+### Built (2026-12-18)
+
+The language reads, prints and lays out structs as written below, with the
+types spelled as the language has them today (`u8`, not `U8`: the capital
+change, section 0, is not built, and when it is, structs change with it).
+`struct` is a word of its own. Decorators: `@size(n)` on a struct,
+`@pack_into(pad)` or `@pack_into(pad, offset)` and `@reserved` on a field.
+Parsed into `ASTStruct` and `ASTField` (`AST.structs`), printed in one
+layout after the constants, and laid out by `glorp.structs`:
+`layouts(structs, constants)` gives each struct's size, fields and free pad
+pieces; `offsets(layout)` names `Channel.duty`; `initial(layout, order)` makes
+the bytes it starts as.
+
+Rules as built: an offset is measured from where the pad was written, not
+from what is left of it; with no offset a field goes in the first free stretch
+of the pad it fits; what is left stays a pad of the same name, perhaps in
+several pieces; a struct packs only into its parents' pads, never its own;
+every name in a struct and its parents is different; a pad is at least one
+byte; a default is checked against the type's range; `@size` is checked,
+not set.
+
+**Not built yet:** `Channel.duty` as a constant in text (`direct(P1 +
+Channel.duty)`), which needs dotted constants in name resolution; a map
+variable's `type: driver::Channel` and its length check (the two-phase
+load); fields of another struct's type, arrays and bit fields; structs
+across modules (`layouts` takes the list it is given, so imports need the
+caller to gather them); a default of text.
+
+### Iterated form (the author, 2026-12-18)
 
 ```
 struct Channel:

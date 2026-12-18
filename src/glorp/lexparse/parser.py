@@ -16,6 +16,7 @@ from .ast import (
     ASTBinaryOperation,
     ASTConstant,
     ASTDecimal,
+    ASTField,
     ASTData,
     ASTFunctionCall,
     ASTFunctionDef,
@@ -30,9 +31,14 @@ from .ast import (
     ASTReference,
     ASTRegister,
     ASTReturn,
+    ASTStruct,
     ASTText,
     ENV_IF_WORD,
     INLINE_WORD,
+    PACK_INTO_WORD,
+    PAD_TYPE,
+    RESERVED_WORD,
+    SIZE_WORD,
     ASTUnaryOperation,
     ASTWhile,
     BINARY_BINDING,
@@ -158,6 +164,8 @@ class Parser:
                 self._handle_def()
             elif (self.current_token.type == TokenType.AT):
                 self._handle_decorated()
+            elif (self.current_token.type == TokenType.STRUCT):
+                self._handle_struct()
             elif (self.current_token.type == TokenType.IMPORT):
                 self._handle_import()
             elif (self.current_token.type == TokenType.FROM):
@@ -298,6 +306,7 @@ class Parser:
             (self.ast.doc is None) and
             (len(self.ast.imports) == 0) and
             (len(self.ast.constants) == 0) and
+            (len(self.ast.structs) == 0) and
             (len(self.ast.body) == 0)
         )
 
@@ -468,11 +477,13 @@ class Parser:
         of.
 
         Raises:
-            ValueError: when one is not @inline or @env_if(condition), is
-                        there twice, or no definition follows
+            ValueError: when one is not @inline, @env_if(condition) or
+                        @size(bytes), is there twice, is not of what follows,
+                        or nothing follows
         """
         inline:bool = False
         env_if:ASTNode|None = None
+        size:ASTNode|None = None
         line:int = self.current_token.line
 
         while (self.current_token.type == TokenType.AT):
@@ -485,23 +496,185 @@ class Parser:
                 self._expect(TokenType.LPAREN)
                 env_if = self._read_expression()
                 self._expect(TokenType.RPAREN)
+            elif ((word == SIZE_WORD) and (size is None)):
+                self._expect(TokenType.LPAREN)
+                size = self._read_worked_out()
+                self._expect(TokenType.RPAREN)
             else:
                 raise ValueError(
                     f"@{word} at line {line} is no decorator, or is there " +
-                    f"twice: they are @{INLINE_WORD} and " +
-                    f"@{ENV_IF_WORD}(condition)"
+                    f"twice: they are @{INLINE_WORD}, " +
+                    f"@{ENV_IF_WORD}(condition) and @{SIZE_WORD}(bytes)"
                 )
 
             self._expect(TokenType.NEWLINE)
             line = self.current_token.line
 
-        if (self.current_token.type != TokenType.DEF):
+        if (self.current_token.type == TokenType.STRUCT):
+            if ((inline) or (env_if is not None)):
+                raise ValueError(
+                    f"@{INLINE_WORD} and @{ENV_IF_WORD} are of a function, " +
+                    f"not the struct at line {self.current_token.line}"
+                )
+
+            self._handle_struct(size)
+        elif (self.current_token.type == TokenType.DEF):
+            if (size is not None):
+                raise ValueError(
+                    f"@{SIZE_WORD} is of a struct, not the function at " +
+                    f"line {self.current_token.line}"
+                )
+
+            self._handle_def(inline, env_if)
+        else:
             raise ValueError(
                 "A decorator is of a definition, found " +
                 self._describe_current()
             )
 
-        self._handle_def(inline, env_if)
+    def _handle_struct(self, size:ASTNode|None=None) -> None:
+        """
+        Read a struct, as struct Name(Parent): and its indented fields, and
+        add it to the tree.
+
+        Args:
+            size: the size its decorators say it comes to, or None
+
+        Raises:
+            ValueError: when it is not shaped as expected, saying which line
+        """
+        self._expect(TokenType.STRUCT)
+        name_token:Token = self._take(TokenType.IDENTIFIER)
+        parent:str|None = None
+
+        if (self.current_token.type == TokenType.LPAREN):
+            self._advance()
+            parent = self._take(TokenType.IDENTIFIER).value
+            self._expect(TokenType.RPAREN)
+
+        try:
+            struct:ASTStruct = ASTStruct(name_token.value, parent, size)
+        except ValueError as error:
+            raise ValueError(
+                f"{error} (in the struct at line {name_token.line})"
+            ) from error
+
+        struct.annotations[LINE] = name_token.line
+        self._expect(TokenType.COLON)
+        self._expect(TokenType.NEWLINE)
+        indent:str = self._take(TokenType.INDENT).value
+
+        if (self.current_token.type == TokenType.DOC):
+            token:Token = self._take(TokenType.DOC)
+
+            try:
+                struct.set_doc(token.value[3:-3])
+            except ValueError as error:
+                raise ValueError(
+                    f"{error} (in the doc comment at line {token.line})"
+                ) from error
+
+            self._expect(TokenType.NEWLINE)
+
+        while (self.current_token.type not in BLOCK_ENDS):
+            self._read_field(struct)
+
+        self._expect(TokenType.DEDENT, value=indent)
+        self.ast.structs.append(struct)
+
+    def _read_field(self, struct:ASTStruct) -> None:
+        """
+        Read a field of a struct, with the decorators before it and the doc
+        comment after it, and add it.
+
+        Args:
+            struct: the struct it is a field of
+
+        Raises:
+            ValueError: when it is not shaped as expected, saying which line
+        """
+        pack_into:str|None = None
+        offset:ASTNode|None = None
+        reserved:bool = False
+        line:int = self.current_token.line
+
+        while (self.current_token.type == TokenType.AT):
+            self._advance()
+            word:str = self._take(TokenType.IDENTIFIER).value
+
+            if ((word == PACK_INTO_WORD) and (pack_into is None)):
+                self._expect(TokenType.LPAREN)
+                pack_into = self._take(TokenType.IDENTIFIER).value
+
+                if (self.current_token.type == TokenType.COMMA):
+                    self._advance()
+                    offset = self._read_worked_out()
+
+                self._expect(TokenType.RPAREN)
+            elif ((word == RESERVED_WORD) and (not reserved)):
+                reserved = True
+            else:
+                raise ValueError(
+                    f"@{word} at line {line} is no decorator of a field, " +
+                    f"or is there twice: they are @{PACK_INTO_WORD}(pad) " +
+                    f"or @{PACK_INTO_WORD}(pad, offset), and " +
+                    f"@{RESERVED_WORD}"
+                )
+
+            self._expect(TokenType.NEWLINE)
+            line = self.current_token.line
+
+        if (self.current_token.type == TokenType.DOC):
+            raise ValueError(
+                "A doc comment is the first thing in a struct, or right " +
+                f"after a field (line {line})"
+            )
+
+        name:str = self._take(TokenType.IDENTIFIER).value
+        self._expect(TokenType.COLON)
+        type_:str = self._take(TokenType.IDENTIFIER).value
+        length:ASTNode|None = None
+        default:ASTNode|None = None
+
+        if (type_ == PAD_TYPE):
+            self._expect(TokenType.LPAREN)
+            length = self._read_worked_out()
+            self._expect(TokenType.RPAREN)
+
+        if (self.current_token.type == TokenType.ASSIGN):
+            self._advance()
+            default = self._read_worked_out()
+
+        try:
+            field:ASTField = ASTField(
+                name,
+                type_,
+                default,
+                length,
+                pack_into,
+                offset,
+                reserved,
+            )
+            struct.add_field(field)
+        except ValueError as error:
+            raise ValueError(
+                f"{error} (in the field at line {line})"
+            ) from error
+
+        field.annotations[LINE] = line
+        self._expect(TokenType.NEWLINE)
+
+        if (self.current_token.type == TokenType.DOC):
+            token:Token = self._take(TokenType.DOC)
+
+            try:
+                field.set_doc(token.value[3:-3])
+            except ValueError as error:
+                raise ValueError(
+                    f"{error} (in the doc comment at line {token.line})"
+                ) from error
+
+            self._expect(TokenType.NEWLINE)
 
     def _handle_def(
         self,
