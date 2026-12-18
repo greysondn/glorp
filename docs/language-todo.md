@@ -179,30 +179,32 @@ layouts wait on the constants, so the order has to be worked out); a struct
 and its parent in different modules; fields of another struct's type, arrays
 and bit fields; a default of text; declared statics (below).
 
-### Instance and static members (proposed, the author to rule)
+### Instance and static members (the author, 2026-12-18)
 
-A struct, and later a class, has two kinds of member: those of each
-instance, and those of the type itself. The case of the name says which, as it
-already says what a constant is, so there is no new word.
+**Ruled:** `@static` decorates anything that belongs to the type itself, and
+nothing else is how it is done. Exactly one way. A member with no `@static`
+belongs to each instance.
 
 | Member | Written | Reached as | Is |
 |---|---|---|---|
-| Field (instance) | `duty:U8 = 0`, lower case | `my_channel.duty`, an address, or `Channel.duty`, the offset | storage in each instance |
-| Static constant | `DEFAULT_DUTY = 4`, upper case, in the body | `Channel.DEFAULT_DUTY` | one number, worked out when building |
-| Size | automatic | `Channel.SIZE` | a static constant (built) |
-| Static function | `@static` before a `def` in a class, no `self` | `Channel.reset(x)` | a plain function with the type's name in front |
-| Method (instance) | a `def` in a class, `self` first | `my_channel.reset()` | sugar for `reset(my_channel)` (section 4) |
+| Field | `duty:U8 = 0` | `my_channel.duty`, an address, or `Channel.duty`, the offset | storage in each instance |
+| Static constant | `@static` then `DEFAULT_DUTY = 4` | `Channel.DEFAULT_DUTY` | one number, worked out when building |
+| Static function | `@static` then a `def`, no `self` | `Channel.reset(x)` | a plain function with the type's name in front |
+| Method | a `def` with `self` first, no `@static` | `my_channel.reset()` | sugar for `reset(my_channel)` (section 4) |
+| Size | automatic | `Channel.SIZE` | built in, as if `@static` (built) |
 
+- Case is no longer what says static: a constant's upper case is still the
+  rule for what a constant is called, but in a struct body it needs
+  `@static` too, and a bare upper-case assignment there is an error.
 - Static storage (a counter shared by every instance) is **not** a thing:
   storage belongs in the map, as everywhere else in the language. Statics
   are constants and functions only.
-- An instance may be used to reach a static (`my_channel.DEFAULT_DUTY`),
-  as in Python; it is the same number, worked out when building.
-- `Channel.duty` and `my_channel.duty` differ in what they are (an offset, an
-  address), which is why a field is lower case and a constant is not.
-- **Open:** whether a struct (as opposed to a class) may declare statics or
-  only have `SIZE`; the spelling `@static` against a word; whether a
-  constant in a struct body may name the struct's own fields' offsets.
+- An instance may reach a static (`my_channel.DEFAULT_DUTY`), as in Python;
+  it is the same number, worked out when building.
+- **Not built:** parsing `@static` in a struct body, and the constants and
+  functions it declares. `Channel.SIZE` and the field offsets are built.
+- **Open:** whether a static constant may name the struct's own field
+  offsets; whether a plain struct (not a class) may have static functions.
 
 ### Iterated form (the author, 2026-12-18)
 
