@@ -28,6 +28,7 @@ from glorp.lexparse.ast import (
     ASTLabelReference,
     ASTNode,
     ASTReference,
+    ASTStruct,
 )
 
 SEPARATOR:str = "."
@@ -192,6 +193,9 @@ def resolve(
         for constant in tree.constants:
             bindings.rewrite_constant(constant)
 
+        for struct in tree.structs:
+            bindings.rewrite_struct(struct)
+
         for function in tree.body:
             bindings.rewrite(function)
 
@@ -238,7 +242,7 @@ class _Bindings:
         self._imported:list[str] = []
         self._used:set[str] = set()
 
-        for named in [*tree.constants, *tree.body]:
+        for named in [*tree.constants, *tree.body, *tree.structs]:
             self._bind(named.name, _joined(module, named.name))
 
         for imported in tree.imports:
@@ -261,6 +265,20 @@ class _Bindings:
             own.add(parameter.name)
 
         _walk(function, own, self._full)
+
+    def rewrite_struct(self, struct:ASTStruct) -> None:
+        """
+        Write each name a struct's sizes and values are worked out of as its
+        full name.
+
+        Args:
+            struct: the struct, changed where it stands
+
+        Raises:
+            ValueError: when it names another module's name that is not
+                        imported
+        """
+        _walk(struct, {ENV_ROOT}, self._full)
 
     def rewrite_constant(self, constant:ASTConstant) -> None:
         """
@@ -509,7 +527,11 @@ def _has_name(
     ret:bool = ((module in places) and (module not in trees))
 
     if (module in trees):
-        for named in [*trees[module].constants, *trees[module].body]:
+        for named in [
+            *trees[module].constants,
+            *trees[module].body,
+            *trees[module].structs,
+        ]:
             if (named.name == name):
                 ret = True
 

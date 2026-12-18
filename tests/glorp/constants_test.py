@@ -392,3 +392,89 @@ def test_bad_fixed_point_is_refused(text:str, message:str) -> None:
             text += "def f():\n    asm.nop()\n"
 
         built(text)
+
+STRUCTS:str = (
+    "struct Channel:\n"
+    "    duty:u8 = 0\n"
+    "    spare:Pad(PADDING)\n"
+    "    volume:u16\n"
+    "struct Voice(Channel):\n"
+    "    pitch:u16\n"
+)
+"""
+Two structs, the second a child of the first, with a pad as long as a
+constant says.
+"""
+
+def test_a_structs_fields_and_size_are_constants() -> None:
+    """
+    Checks that where a field is, as `Channel.duty`, and how big a struct is,
+    `Channel.SIZE`, are put in as numbers where they are used, for a child
+    after its parent's whole size.
+    """
+    trees:dict[str, Any] = folded({
+        "apu.driver": (
+            "PADDING = 2\n" +
+            STRUCTS +
+            "def f():\n"
+            "    asm.mov(direct(Channel.duty), reg.a)\n"
+            "    asm.mov(direct(Channel.volume), reg.a)\n"
+            "    asm.mov(direct(Channel.SIZE), reg.a)\n"
+            "    asm.mov(direct(Voice.volume), reg.a)\n"
+            "    asm.mov(direct(Voice.pitch), reg.a)\n"
+            "    asm.mov(direct(Voice.SIZE + 1), reg.a)\n"
+        ),
+    })
+
+    assert [item.value for item in operands(trees["apu.driver"])] == [
+        0, 3, 5, 3, 5, 8,
+    ]
+
+def test_a_struct_is_used_across_an_import() -> None:
+    """
+    Checks that a struct taken by name or through its module gives its fields
+    to the importing module, and its pad is as long as its own constant says.
+    """
+    trees:dict[str, Any] = folded({
+        "apu.chan": "PADDING = 3\n" + STRUCTS,
+        "apu.driver": (
+            "from .chan import Channel\n"
+            "from . import chan\n"
+            "def f():\n"
+            "    asm.mov(direct(Channel.volume), reg.a)\n"
+            "    asm.mov(direct(chan.Voice.pitch), reg.a)\n"
+        ),
+    })
+
+    assert [item.value for item in operands(trees["apu.driver"])] == [4, 6]
+
+def test_a_struct_name_is_no_constant_to_work_a_constant_out_of() -> None:
+    """
+    Checks that a constant worked out of a struct's field is refused, with
+    the reason, until that is built.
+    """
+    with pytest.raises(ValueError, match="where a struct's field is"):
+        folded({
+            "apu.driver": (
+                "PADDING = 1\n" +
+                STRUCTS +
+                "NEXT = Channel.duty + 1\n"
+                "def f():\n"
+                "    asm.mov(direct(NEXT), reg.a)\n"
+            ),
+        })
+
+def test_a_structs_field_cannot_be_assigned_to() -> None:
+    """
+    Checks that a field's offset is a constant, so it cannot be assigned to.
+    """
+    with pytest.raises(ValueError, match="is a constant"):
+        folded({
+            "apu.driver": (
+                "PADDING = 1\n" +
+                STRUCTS +
+                "def f():\n"
+                "    Channel.duty = 1\n"
+            ),
+        })
+

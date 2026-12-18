@@ -156,12 +156,49 @@ every name in a struct and its parents is different; a pad is at least one
 byte; a default is checked against the type's range; `@size` is checked,
 not set.
 
-**Not built yet:** `Channel.duty` as a constant in text (`direct(P1 +
-Channel.duty)`), which needs dotted constants in name resolution; a map
-variable's `type: driver::Channel` and its length check (the two-phase
-load); fields of another struct's type, arrays and bit fields; structs
-across modules (`layouts` takes the list it is given, so imports need the
-caller to gather them); a default of text.
+**Built (2026-12-18, later):** struct names are bound like constants and
+functions (`modules.py`: imported by name or through the module), and each
+struct gives constants of its own, put in as numbers where they are used:
+`Channel.duty`, where a field is from the start of an instance
+(`asm.mov(direct_x(Channel.duty), ...)`, `direct(P1 + Channel.duty)`), and
+`Channel.SIZE`, how many bytes an instance is. A child's fields count after
+its parent's whole size (`Voice.pitch`). A struct's pad lengths and sizes may
+name constants, also imported ones. A struct's own constants are not
+reported as unused, may not be assigned to, and are a warning if used as a
+place, as any constant is.
+
+**Not built yet:** the instance form, `my_channel.duty` (a variable's address
+plus the offset), which needs a map variable's `type: driver::Channel` and
+its length check (the two-phase load); a constant worked out of a struct's
+constant (`NEXT = Channel.duty + 1` is refused, and says why: the structs'
+layouts wait on the constants, so the order has to be worked out); a struct
+and its parent in different modules; fields of another struct's type, arrays
+and bit fields; a default of text; declared statics (below).
+
+### Instance and static members (proposed, the author to rule)
+
+A struct, and later a class, has two kinds of member: those of each
+instance, and those of the type itself. The case of the name says which, as it
+already says what a constant is, so there is no new word.
+
+| Member | Written | Reached as | Is |
+|---|---|---|---|
+| Field (instance) | `duty:U8 = 0`, lower case | `my_channel.duty`, an address, or `Channel.duty`, the offset | storage in each instance |
+| Static constant | `DEFAULT_DUTY = 4`, upper case, in the body | `Channel.DEFAULT_DUTY` | one number, worked out when building |
+| Size | automatic | `Channel.SIZE` | a static constant (built) |
+| Static function | `@static` before a `def` in a class, no `self` | `Channel.reset(x)` | a plain function with the type's name in front |
+| Method (instance) | a `def` in a class, `self` first | `my_channel.reset()` | sugar for `reset(my_channel)` (section 4) |
+
+- Static storage (a counter shared by every instance) is **not** a thing:
+  storage belongs in the map, as everywhere else in the language. Statics
+  are constants and functions only.
+- An instance may be used to reach a static (`my_channel.DEFAULT_DUTY`),
+  as in Python; it is the same number, worked out when building.
+- `Channel.duty` and `my_channel.duty` differ in what they are (an offset, an
+  address), which is why a field is lower case and a constant is not.
+- **Open:** whether a struct (as opposed to a class) may declare statics or
+  only have `SIZE`; the spelling `@static` against a word; whether a
+  constant in a struct body may name the struct's own fields' offsets.
 
 ### Iterated form (the author, 2026-12-18)
 

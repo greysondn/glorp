@@ -48,6 +48,13 @@ from glorp.lexparse.ast import (
 )
 from glorp.portable import integers
 
+SIZE_NAME:str = "SIZE"
+"""
+The name, after a struct's, of its size in bytes: upper case, as a constant
+of the struct (`Channel.SIZE`). No field may take it, as fields are lower
+case.
+"""
+
 WORKED_OUT:dict[Operator, Callable[[int, int], int]] = {
     Operator.ADD:         operator.add,
     Operator.SUBTRACT:    operator.sub,
@@ -245,6 +252,7 @@ class _Known:
                         what is no constant, or does not fit its type
         """
         self._defined:dict[str, ASTConstant] = {}
+        self._derived:set[str] = set()
         self._values:dict[str, ASTNumber|ASTText] = {}
         self._exact:dict[str, Fraction] = {}
         self._working_out:bool = False
@@ -262,7 +270,92 @@ class _Known:
 
                 self._defined[name] = constant
 
+        self._struct_names:set[str] = {
+            _full_name(module, struct.name)
+            for module, tree in trees.items()
+            for struct in tree.structs
+        }
+
         self._work_out_all()
+        self._add_structs(trees)
+
+    def is_constant(self, name:str) -> bool:
+        """
+        Say whether a full name is a constant: written as one, or made from
+        a struct (a field's offset, the struct's `SIZE`).
+
+        Args:
+            name: the name
+
+        Returns:
+            True when it is
+        """
+        ret:bool = ((name in self._defined) or (name in self._derived))
+
+        return ret
+
+    def _of_a_struct(self, name:str) -> str:
+        """
+        Say, for an error, that a name is of a struct, which a constant is
+        not yet worked out of.
+
+        Args:
+            name: the full name
+
+        Returns:
+            a sentence to add, or nothing when it is not of a struct
+        """
+        ret:str = ""
+
+        for struct in self._struct_names:
+            if (name.startswith(struct + ".")):
+                ret = (
+                    f". {name} is where a struct's field is, which a " +
+                    "constant cannot be worked out of yet: use it where it " +
+                    "is wanted"
+                )
+
+        return ret
+
+    def _add_structs(self, trees:Mapping[str, AST]) -> None:
+        """
+        Make a constant of where each field of each struct is, `Channel.duty`,
+        and of how big it is, `Channel.SIZE`, once the constants a struct's
+        sizes are worked out of have their values.
+
+        Args:
+            trees: each module's text, read, by its full name
+
+        Raises:
+            ValueError: when a struct is not laid out (see `structs.layouts`)
+        """
+        import glorp.structs as structs  # noqa: PLC0415
+
+        for module, tree in trees.items():
+            if (len(tree.structs) == 0):
+                continue
+
+            given:dict[str, int] = {
+                name: value.value for name, value in self._values.items()
+                if (isinstance(value, ASTNumber))
+            }
+
+            try:
+                laid:dict[str, structs.StructLayout] = structs.layouts(
+                    tree.structs, given,
+                )
+            except ValueError as error:
+                raise ValueError(f"{module}: {error}") from error
+
+            for layout in laid.values():
+                made:dict[str, int] = structs.offsets(layout)
+                made[f"{layout.name}.{SIZE_NAME}"] = layout.size
+
+                for name, value in made.items():
+                    full:str = _full_name(module, name)
+
+                    self._derived.add(full)
+                    self._values[full] = _typed(value, None)
 
     def _work_out_all(self) -> None:
         """
@@ -285,7 +378,8 @@ class _Known:
                     raise ValueError(
                         f"{name} is worked out of {used}, which is no " +
                         "constant: a constant is worked out of numbers " +
-                        "and other constants"
+                        "and other constants" +
+                        self._of_a_struct(used)
                     )
 
                 waiting_on[name].add(used)
@@ -417,7 +511,7 @@ class _Known:
         Raises:
             ValueError: when it is a constant
         """
-        if (target.name in self._defined):
+        if (self.is_constant(target.name)):
             raise ValueError(
                 f"{target.name} is a constant, so it cannot be assigned to " +
                 "or called"
@@ -498,7 +592,7 @@ class _Known:
             worked: the value worked out
         """
         named:list[str] = [
-            name for name in _names_in(written) if (name in self._defined)
+            name for name in _names_in(written) if (self.is_constant(name))
         ]
 
         if ((len(named) > 0) and (isinstance(worked, ASTNumber))):
@@ -526,7 +620,7 @@ class _Known:
         ret:ASTNode = node
 
         match node:
-            case ASTReference() if (node.name in self._defined):
+            case ASTReference() if (self.is_constant(node.name)):
                 ret = _as_number(self._constant(node))
             case ASTUnaryOperation():
                 node.operand = self._portable(node.operand)
@@ -597,7 +691,7 @@ class _Known:
         ret:ASTNode = node
 
         match node:
-            case ASTReference() if (node.name in self._defined):
+            case ASTReference() if (self.is_constant(node.name)):
                 ret = self._constant(node)
             case ASTUnaryOperation():
                 operand:ASTNode = self._arithmetic(node.operand)
