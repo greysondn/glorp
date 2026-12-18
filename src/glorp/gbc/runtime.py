@@ -92,8 +92,9 @@ def all_functions(
         cartridge.read_sram_function(),
         cartridge.write_sram_function(),
         sound.queue_function(),
+        sound.irq_function(),
         *ioports.all_functions(),
-        *sound.all_functions()[1:],
+        *sound.all_functions()[2:],
         *pointer.all_functions(registers()),
     ]
 
@@ -114,7 +115,7 @@ def entry_facts(name:str) -> dict[str, int]:
 
     if (name == boot.BOOT_NAME):
         ret = RESET_FACTS
-    elif (name == boot.NMI_NAME):
+    elif (name in (boot.NMI_NAME, sound.IRQ_NAME)):
         ret = NATIVE_FACTS
 
     return ret
