@@ -11,10 +11,11 @@ which is a name of the map's.
 
 `gb_nmi` is where the SNES's vertical blank goes, at the bottom of line 224.
 It keeps every register the interrupted code had, and makes the SNES's
-picture from the Game Boy's: the sprites' table, window 2's tables, the
-registers, and then the video RAM that changed, the sprites' OAM, in that
-order, so that what a frame most needs is first if it is too long. Then it
-counts the frame.
+picture from the Game Boy's: the registers, the sprites' OAM, the video RAM
+that changed, and then, for the frame after, the sprites' table and window 2's
+tables, which are only work in work RAM and may run on into the picture (an
+idle frame is some 5,000 instructions, where the blank holds about 1,500).
+The sprites are so one frame behind. Then it counts the frame.
 
 The Game Boy's own vertical blank is not here yet: it starts at line 144 and
 runs to the top, and `gb_read_ly` says which line it is by the SNES's line,
@@ -155,17 +156,20 @@ How many lines its vertical blank has.
 """
 
 FRAME_ORDER:tuple[str, ...] = (
-    sprites.BUILD_NAME,
-    border.BUILD_NAME,
     picture.APPLY_NAME,
+    sprites.FLUSH_NAME,
     flush.SPRITES_NAME,
     flush.TILES_NAME,
     flush.MAPS_NAME,
-    sprites.FLUSH_NAME,
+    sprites.BUILD_NAME,
+    border.BUILD_NAME,
 )
 """
-What a frame runs, in order. The sprites' tiles come before the tiles, which
-clears the marks they both go by.
+What a frame runs, in order. What the SNES can only take in the vertical
+blank (the registers, the sprites' table, the video RAM) comes first, as the
+blank is short, and what is only work on work RAM (the next sprites' table
+and the window's tables) after it, where it may run on into the picture. The
+sprites' tiles come before the tiles, which clears the marks they both go by.
 """
 
 

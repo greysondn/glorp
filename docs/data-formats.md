@@ -334,6 +334,10 @@ functions:
 - `glorp.gbc.runtime` collects every routine the Game Boy's machine needs
   (`all_functions(entry, board, base)`) and lays them out end to end in one
   bank (`place`), each with the facts it is entered with (`entry_facts`).
+- `tests/glorp/gbc/console.py` runs a translated Game Boy program on the
+  65816 trace with the SNES's video RAM, palette, sprite table and channel 0
+  DMA modelled, delivers the vertical blank between instructions, and counts
+  instructions per routine (`profile`, `nmi_profile`).
   `Reader.leaves` tells liveness that a conditional return or a jump to a
   place that is no label of the function may leave it.
 - A translated NES program runs on the SNES with what
