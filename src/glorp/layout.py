@@ -29,6 +29,7 @@ from glorp import (
     names,
 )
 from glorp.isa.base import reaches_short
+from glorp.lexparse.ast import statements_in
 from glorp.address import (
     Address,
     AddressRange,
@@ -48,6 +49,7 @@ from glorp.lexparse.ast import (
     ASTGoto,
     ASTInstruction,
     ASTLabel,
+    ASTLoop,
     ASTLabelReference,
     ASTNode,
     ASTNumber,
@@ -851,7 +853,7 @@ def expand_gotos(
     Raises:
         ValueError: when one goes to a label the function has not
     """
-    ret:list[ASTNode] = _compared(body, instruction_set)
+    ret:list[ASTNode] = _compared(_looped(body), instruction_set)
     body = ret
     jumpers:list[int] = [
         number for number, node in enumerate(body)
@@ -915,6 +917,88 @@ def expand_gotos(
             if (is_long):
                 long.add(number)
                 changed = True
+
+    return ret
+
+
+def _looped(body:list[ASTNode]) -> list[ASTNode]:
+    """
+    Write each loop as its test at the top, which goes out when it does not
+    hold, the block, a jump back, and the label that is out.
+
+    Args:
+        body: the statements
+
+    Returns:
+        the statements with no loop in them, or the same list if there was
+        none
+    """
+    ret:list[ASTNode] = body
+
+    if (any(isinstance(node, ASTLoop) for node in statements_in(body))):
+        taken:set[str] = {
+            node.name for node in statements_in(body)
+            if (isinstance(node, ASTLabel))
+        }
+        ret = _unrolled(body, taken, [0])
+
+    return ret
+
+
+def _unrolled(
+    body:list[ASTNode],
+    taken:set[str],
+    counter:list[int],
+) -> list[ASTNode]:
+    """
+    Flatten the loops in a block, the ones inside them first.
+
+    Args:
+        body: the statements
+        taken: the labels there are, which the ones made keep clear of
+        counter: how many loops have been made, in a list to be shared
+
+    Returns:
+        the statements with no loop in them
+    """
+    ret:list[ASTNode] = []
+
+    for node in body:
+        if (not isinstance(node, ASTLoop)):
+            ret.append(node)
+            continue
+
+        counter[0] += 1
+        top:str = f"loop_{counter[0]}"
+        end:str = f"loop_{counter[0]}_end"
+
+        while ((top in taken) or (end in taken)):
+            top += "_"
+            end += "_"
+
+        taken.update((top, end))
+        label:ASTLabelReference = ASTLabelReference(end)
+        test:ASTNode = node.test
+
+        # It goes out when the test does not hold.
+        if (isinstance(test, ASTCompareBranch)):
+            leave:ASTNode = ASTCompareBranch(
+                test.register,
+                branches.COMPARE_INVERSE[test.operator],
+                copy.deepcopy(test.operand),
+                label,
+            )
+        else:
+            leave = ASTBranch(branches.inverse_of(test.condition), label)
+
+        leave.annotations.update(test.annotations)
+        first:ASTLabel = ASTLabel(top)
+        first.annotations.update(node.annotations)
+        ret.append(first)
+        ret.append(leave)
+        ret.extend(_unrolled(node.body, taken, counter))
+        ret.append(ASTGoto(ASTLabelReference(top)))
+        ret.append(ASTLabel(end))
 
     return ret
 

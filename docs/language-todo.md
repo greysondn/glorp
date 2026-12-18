@@ -21,7 +21,7 @@ Each has no section of its own yet unless it says so. The author's ranking:
 | arrays | **Built 2026-12-18 (see "Arrays: the meaning" and the lowering notes under it)**: in a struct, in the map, as locals, passed by value and by `&`, rows, elements, struct fields. Left: array results, arrays that are not integers, a struct from another module as a field | |
 | `label` | **Built 2026-12-18**: a keyword; `label wait`, no quotes, an identifier in its function, hiding another name is a warning (see intermediate-language.md); also allowed among portable statements, 2026-12-18, at the top of a body only | lowest hanging fruit |
 | `goto` | **Built 2026-12-18**: an unconditional jump to a label, and nothing else; lowered to each processor's short or long jump, lifted by the decoder (see "goto and conditionals" below and intermediate-language.md); also allowed among portable statements, 2026-12-18 | |
-| proper conditionals | **Built 2026-12-18**: a branch is `if <condition>: goto label`, and a compare and branch is `if reg.a >= imm8(5): goto label`; both lowered to and lifted from each processor's own instructions; a branch out of reach is made long (see "Conditionals: the first step" and "Conditionals: compare and long" below). Left: loops, and a compare that is not directly before its branch | |
+| proper conditionals | **Built 2026-12-18**: a branch is `if <condition>: goto label`, and a compare and branch is `if reg.a >= imm8(5): goto label`; both lowered to and lifted from each processor's own instructions; a branch out of reach is made long (see "Conditionals: the first step" and "Conditionals: compare and long" below). `while` loops built too (see "Conditionals: while" below). Left: other loop shapes, and a compare that is not directly before its branch | |
 | literals | **Built 2026-12-18** (a charset class; see "Charsets" under "Arrays, declarations, literals"). Left: `credits:Text[] = "CREDITS"` as a typed declaration, and a charset call on a whole text outside data | highest value |
 
 Every item above needs its meaning written down (what it is, what it lowers
@@ -994,6 +994,29 @@ knowing each one's flag effects and that it does not move the register or the
 operand); signed relations (a signed `>` is a different compare of the overflow and
 negative flags); loops, which come after this (inferring them and
 defining the basic ones).
+
+**Conditionals: while (built 2026-12-18).** A loop at the machine level is
+`while <test>: <block>`, the test being what a branch or compare and branch
+takes (`while reg.a < imm8(5):`, `while not flags.zero:`, `while reg.t1 !=
+reg.zero:`), with machine statements in the block, and nesting. It is
+`ASTLoop`, a kind of `ASTWhile` that holds a test where the portable while
+holds an expression. **Lowered** as the shape a top-tested loop has: a label,
+the test's opposite as a branch out (`bcs` for `<`), the block, a `goto` back
+and the label that is out, so the branches and the jump are made long where
+they have to be. **Lifted** by the decoder, after its branches and compares,
+from exactly that shape: a label, then a branch or compare and branch to a
+later label, then a block ending in a `goto` to the first label directly
+before the label the test goes to. It is not lifted if anything else names the
+loop's two labels (a `continue` or a `break` to them), or anything outside
+goes to a label inside the block, as the loop would then have more than one
+way in; a loop that the other shapes make (a test at the bottom, which jumps
+in at the test; a `jmp` that is long though short would reach, which is not
+what a goto gives back) stays as instructions. The smallest loop is found
+first, so loops nest. **Limits:** the way out is a label, so a loop that ends
+the function (its test going to the address past the end) is not seen; a
+bottom-tested loop (`do ... while`), which is the form compilers of this
+machine's code likeliest write, is the next shape, and it needs its own
+statement; a loop gets no counter or for-form.
 
 **Proposed, not agreed: the smallest first step of conditionals.** A
 conditional goto written `if <comparison>: goto label` already lowers today,

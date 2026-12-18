@@ -23,6 +23,7 @@ from .ast import (
     ASTIf,
     ASTInstruction,
     ASTBranch,
+    ASTLoop,
     ASTCompareBranch,
     ASTGoto,
     ASTLabel,
@@ -1430,8 +1431,7 @@ class Parser:
         try:
             registers:str|tuple[str, str, ASTNode]|None = None
 
-            if (word.type == TokenType.IF):
-                registers = self._read_register_condition()
+            registers = self._read_register_condition()
 
             if (registers is not None):
                 # What is held is its text: it is no expression.
@@ -1470,6 +1470,47 @@ class Parser:
 
         if (isinstance(ret, ASTIf)):
             ret = self._branch_of(ret, registers, word.line)
+        elif (isinstance(ret, ASTWhile)):
+            ret = self._loop_of(ret, registers)
+
+        return ret
+
+    def _loop_of(
+        self,
+        node:ASTWhile,
+        registers:str|tuple[str, str, ASTNode]|None,
+    ) -> ASTNode:
+        """
+        Make a loop of a while that is one: its condition is flags, two
+        registers or a register compared, and not an expression.
+
+        Args:
+            node: the while, its block read
+            registers: its condition where it is of a register, or None
+
+        Returns:
+            the loop, or the while as it was
+        """
+        ret:ASTNode = node
+        label:ASTLabelReference = ASTLabelReference(ASTLoop.TARGET)
+        test:ASTNode|None = None
+
+        if (isinstance(registers, tuple)):
+            test = ASTCompareBranch(*registers, label)
+        else:
+            condition:str|None = registers or _machine_condition(
+                node.condition,
+            )
+
+            if (condition is not None):
+                test = ASTBranch(condition, label)
+
+        if (test is not None):
+            ret = ASTLoop(test)
+            ret.annotations.update(node.annotations)
+
+            for statement in node.body:
+                ret.add_node(statement)
 
         return ret
 

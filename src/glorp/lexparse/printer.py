@@ -31,6 +31,7 @@ from .ast import (
     ASTCompareBranch,
     ASTGoto,
     ASTLabel,
+    ASTLoop,
     ASTLabelReference,
     ASTNode,
     ASTNumber,
@@ -209,6 +210,8 @@ class Printer:
         match node:
             case ASTIf():
                 ret = f"if {self._expression(node.condition)}:"
+            case ASTLoop():
+                ret = f"while {self._test(node.test)}:"
             case ASTWhile():
                 ret = f"while {self._expression(node.condition)}:"
             case _:
@@ -452,6 +455,9 @@ class Printer:
                         f"{indent}{INDENT}{GOTO_WORD} " +
                         statement.target.name
                     )
+                case ASTLoop():
+                    ret.append(f"{indent}while {self._test(statement.test)}:")
+                    ret.extend(self._block(statement.body, indent + INDENT))
                 case ASTWhile():
                     ret.append(
                         f"{indent}while " +
@@ -718,6 +724,26 @@ class Printer:
             f"{DATA_WORD}(\"{node.format}\", " +
             f"{self._plain_number(node.length)}, {contents})"
         )
+
+        return ret
+
+    def _test(self, node:ASTNode) -> str:
+        """
+        Print what a branch or a loop tests.
+
+        Args:
+            node: a branch or a compare and branch
+
+        Returns:
+            the condition, as it follows `if` or `while`
+        """
+        if (isinstance(node, ASTCompareBranch)):
+            ret:str = (
+                f"{REGISTER_ROOT}.{node.register} {node.operator} " +
+                self._values([node.operand])
+            )
+        else:
+            ret = node.condition
 
         return ret
 

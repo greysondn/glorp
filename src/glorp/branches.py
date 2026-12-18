@@ -128,6 +128,18 @@ def relative_condition(node:ASTInstruction) -> tuple[str, str]|None:
     return ret
 
 
+COMPARE_INVERSE:dict[str, str] = {
+    "==": "!=",
+    "!=": "==",
+    "<": ">=",
+    ">=": "<",
+    ">": "<=",
+    "<=": ">",
+}
+"""
+Each way to compare, and the one that holds when it does not.
+"""
+
 COMPARES:dict[str, str] = {"a": "cmp", "x": "cpx", "y": "cpy"}
 """
 The compare of each register of the 6502 family.

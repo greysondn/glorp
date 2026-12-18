@@ -1638,6 +1638,49 @@ class ASTWhile(ASTNodeWithBody):
         super().add_node(node)
 
 
+class ASTLoop(ASTWhile):
+    """
+    A loop at the machine level: its block is done again for as long as a
+    test of flags, registers or a compare holds.
+    `while reg.a < imm8(5):`, with machine statements in it.
+
+    Layout writes it as the test at the top, branching out when it does not
+    hold, then the block, then a jump back. The decoder writes one where a
+    function has exactly that shape and nothing else uses the loop's labels.
+    """
+
+    MEANING:tuple[str, ...] = ("test", "body")
+    """
+    A loop is its test and the block.
+    """
+
+    TARGET:str = "loop"
+    """
+    The label the test is made with, which it has no use for.
+    """
+
+    def __init__(self, test:ASTNode) -> None:
+        """
+        Make one with an empty block.
+
+        Args:
+            test: a branch or a compare and branch, whose condition is what
+                  must hold to go round; its label is not used
+
+        Raises:
+            TypeError: when it is neither
+        """
+        super().__init__(ASTNumber(1))
+
+        if (not isinstance(test, (ASTBranch, ASTCompareBranch))):
+            raise TypeError(
+                "A loop is tested by a branch or a compare and branch, not " +
+                f"a {type(test).__name__}"
+            )
+
+        self.test:ASTNode = test
+
+
 class ASTFunctionDef(ASTNodeWithBody):
     """
     The definition of a function.
@@ -2993,6 +3036,7 @@ def _is_machine_level(node:ASTNode) -> bool:
             ASTGoto,
             ASTBranch,
             ASTCompareBranch,
+            ASTLoop,
             ASTData,
         ),
     )

@@ -395,3 +395,138 @@ def test_greater_is_the_other_way_round_where_the_carry_borrows() -> None:
     assert (names == ["cp", "jr", "jr"])
     assert (body[2].operands[0].kind == "if_c")
     assert (body[3].operands[0].kind == "if_z")
+
+
+LOOP:str = "e230c905b003ea80f9ea"
+"""
+A 65816 loop: compare a with 5, out when it is no less, one nop, back,
+then a nop, so that the way out is a label.
+"""
+
+
+def test_a_loop_reads_and_prints_as_a_while() -> None:
+    """
+    Checks that a while on a flag, registers or a compare is a loop, holds
+    what is in it, and prints as it was written.
+    """
+    text:str = (
+        "def f():\n    while reg.a < imm8(5):\n        asm.nop()\n" +
+        "        while not flags.zero:\n            asm.nop()\n" +
+        "    while reg.t1 != reg.zero:\n        asm.nop()\n"
+    )
+    tree:Any = lexparse.Parser().parse(
+        lexparse.Lexer().tokenize(text),
+        namespace="main",
+        main_isa="mips_i",
+    )
+    first:Any = tree.body[0].body[0]
+
+    assert (isinstance(first, ast.ASTLoop))
+    assert (isinstance(first.body[1], ast.ASTLoop))
+    assert (lexparse.Printer().print_tree(tree) == text)
+
+
+def test_a_loop_is_laid_out_as_its_test_its_block_and_a_jump_back() -> None:
+    """
+    Checks the bytes of a loop on the 65816.
+    """
+    text:str = (
+        "def f():\n    asm.sep(imm8(0x30))\n" +
+        "    while reg.a < imm8(5):\n        asm.nop()\n" +
+        "    asm.nop()\n"
+    )
+
+    assert (goto_test.laid(
+        goto_test.parsed(text, "w65816"),
+        goto_test.snes_isa(),
+        goto_test.SNES_START,
+    ) == bytes.fromhex(LOOP))
+
+
+def test_the_decoder_lifts_a_loop_and_it_lays_out_the_same() -> None:
+    """
+    Checks that a loop of that shape is a while, and that the text of it
+    gives the same bytes.
+    """
+    isa:Any = goto_test.snes_isa()
+    start:Any = goto_test.SNES_START
+    text:str = goto_test.decoded_text(bytes.fromhex(LOOP), isa, start)
+
+    assert ("while reg.a < " in text), text
+    assert ("goto" not in text), text
+    assert (goto_test.laid(
+        goto_test.parsed(text, "w65816"),
+        isa,
+        start,
+    ) == bytes.fromhex(LOOP)), text
+
+
+def test_a_loop_in_a_loop_is_lifted_and_round_trips() -> None:
+    """
+    Checks that loops nest, the inner found first.
+    """
+    isa:Any = goto_test.snes_isa()
+    start:Any = goto_test.SNES_START
+    source:str = (
+        "def f():\n    asm.sep(imm8(0x30))\n" +
+        "    while reg.a < imm8(5):\n        asm.nop()\n" +
+        "        while not flags.zero:\n            asm.nop()\n" +
+        "        asm.nop()\n    asm.nop()\n"
+    )
+    code:bytes = goto_test.laid(
+        goto_test.parsed(source, "w65816"),
+        isa,
+        start,
+    )
+    text:str = goto_test.decoded_text(code, isa, start)
+
+    assert (text.count("while ") == 2), text
+    assert (goto_test.laid(
+        goto_test.parsed(text, "w65816"),
+        isa,
+        start,
+    ) == code), text
+
+
+def test_a_loop_that_something_else_jumps_to_is_not_one() -> None:
+    """
+    Checks that a jump from outside into the block, or to the loop's own
+    top, keeps it as a goto and a branch.
+    """
+    isa:Any = goto_test.snes_isa()
+    start:Any = goto_test.SNES_START
+    outside:str = (
+        "def f():\n    asm.sep(imm8(0x30))\n    if flags.carry:\n" +
+        "        goto inside\n    label top\n    if reg.a >= imm8(5):\n" +
+        "        goto out\n    asm.nop()\n    label inside\n    asm.nop()\n" +
+        "    goto top\n    label out\n    asm.nop()\n"
+    )
+    code:bytes = goto_test.laid(
+        goto_test.parsed(outside, "w65816"),
+        isa,
+        start,
+    )
+    text:str = goto_test.decoded_text(code, isa, start)
+
+    assert ("while" not in text), text
+
+
+def test_a_loop_too_long_for_its_branches_is_made_long() -> None:
+    """
+    Checks that the test and the jump back are made long where they do not
+    reach.
+    """
+    text:str = (
+        "def f():\n    asm.sep(imm8(0x30))\n" +
+        "    while reg.a < imm8(5):\n" + "        asm.nop()\n" * 200
+    )
+    code:bytes = goto_test.laid(
+        goto_test.parsed(text, "w65816"),
+        goto_test.snes_isa(),
+        goto_test.SNES_START,
+    )
+
+    # The test is a compare, then its opposite over a long jump; the jump
+    # back reaches too, so it is long.
+    assert (code[:7] == bytes.fromhex("e230c905" + "9003" + "82"))
+    assert (len(code) == 2 + 2 + 2 + 3 + 200 + 3)
