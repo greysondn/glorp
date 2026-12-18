@@ -478,3 +478,62 @@ def test_a_structs_field_cannot_be_assigned_to() -> None:
             ),
         })
 
+def folded_with(
+    sources:dict[str, str],
+    instances:dict[str, tuple[str, int, str]],
+) -> dict[str, Any]:
+    """
+    Read modules, write their names in full and fold their constants, with
+    some of the map's variables instances of structs.
+
+    Args:
+        sources: each module's text, by its full name
+        instances: see `constants.fold`
+
+    Returns:
+        each one, folded
+    """
+    ret:dict[str, Any] = read(sources)
+
+    glorp.modules.resolve(ret, {"game"})
+    glorp.constants.fold(ret, None, instances)
+
+    return ret
+
+def test_an_instances_field_is_its_address_and_the_offset() -> None:
+    """
+    Checks that a field of a map variable that is an instance of a struct,
+    `game.voice.pitch`, is the variable with the field's offset as an addend.
+    """
+    trees:dict[str, Any] = folded_with(
+        {
+            "apu.chan": "PADDING = 2\n" + STRUCTS,
+            "apu.driver": (
+                "import game\n"
+                "def f():\n"
+                "    asm.mov(absolute(game.voice.pitch), reg.a)\n"
+                "    asm.mov(absolute(game.voice.duty), reg.a)\n"
+                "    asm.mov(absolute(game.voice), reg.a)\n"
+            ),
+        },
+        {"game.voice": ("apu::chan::Voice", 7, "voice")},
+    )
+    found:list[Any] = operands(trees["apu.driver"])
+
+    assert [(item.name, item.addend) for item in found] == [
+        ("game.voice", 5), ("game.voice", 0), ("game.voice", 0),
+    ]
+
+def test_an_instance_must_be_as_long_as_its_struct() -> None:
+    """
+    Checks that a variable of the wrong length for its struct is refused,
+    and so is a type that is no struct.
+    """
+    sources:dict[str, str] = {"apu.chan": "PADDING = 2\n" + STRUCTS}
+
+    with pytest.raises(ValueError, match="is 7 bytes and the variable is 4"):
+        folded_with(sources, {"game.v": ("apu::chan::Voice", 4, "v")})
+
+    with pytest.raises(ValueError, match="is no struct"):
+        folded_with(sources, {"game.v": ("apu::chan::Nope", 4, "v")})
+

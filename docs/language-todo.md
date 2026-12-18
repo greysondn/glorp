@@ -167,9 +167,13 @@ name constants, also imported ones. A struct's own constants are not
 reported as unused, may not be assigned to, and are a warning if used as a
 place, as any constant is.
 
-**Not built yet:** the instance form, `my_channel.duty` (a variable's address
-plus the offset), which needs a map variable's `type: driver::Channel` and
-its length check (the two-phase load); a constant worked out of a struct's
+**Built (instance form):** a map variable may say `type: driver::Channel`; its
+length must be the struct's size, and `game.my_channel.duty` in a machine
+operand is the variable's address with the field's offset added (an
+addend). Portable code cannot read a field yet (refused, with the reason).
+The map's `type` is checked only when a build reads source.
+
+**Not built yet:** a constant worked out of a struct's
 constant (`NEXT = Channel.duty + 1` is refused, and says why: the structs'
 layouts wait on the constants, so the order has to be worked out); a struct
 and its parent in different modules; fields of another struct's type, arrays

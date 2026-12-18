@@ -48,6 +48,11 @@ from glorp.lexparse.ast import (
 )
 from glorp.portable import integers
 
+NAMESPACE_MARK:str = "::"
+"""
+What joins a module and a name in the map's data, where source has a dot.
+"""
+
 SIZE_NAME:str = "SIZE"
 """
 The name, after a struct's, of its size in bytes: upper case, as a constant
@@ -93,6 +98,7 @@ number too big to hold.
 def fold(
     trees:Mapping[str, AST],
     places:Mapping[str, Mapping[str, tuple[int, ...]]]|None=None,
+    instances:Mapping[str, tuple[str, int, str]]|None=None,
 ) -> list[Diagnostic]:
     """
     Work out every module's constants, and put them where they are used.
@@ -102,6 +108,9 @@ def fold(
                in it written in full
         places: for each instruction set by name, each operand kind whose
                 values name places and which do; None for none
+        instances: each variable of the map that is an instance of a struct,
+                   by its full name in source: the struct as the map wrote
+                   it, the variable's length and where it was written
 
     Returns:
         a warning for each constant used as a place, which is a number and
@@ -113,7 +122,7 @@ def fold(
                     names what is no constant, does not fit its type or is
                     assigned to; or when arithmetic is on a place
     """
-    known:_Known = _Known(trees, places or {})
+    known:_Known = _Known(trees, places or {}, instances or {})
 
     for tree in trees.values():
         for function in tree.body:
@@ -237,6 +246,7 @@ class _Known:
         self,
         trees:Mapping[str, AST],
         places:Mapping[str, Mapping[str, tuple[int, ...]]],
+        instances:Mapping[str, tuple[str, int, str]]|None=None,
     ) -> None:
         """
         Work out every constant, in an order where each comes after what it
@@ -246,11 +256,16 @@ class _Known:
             trees: each module's text, read, by its full name
             places: for each instruction set, the operand kinds that name
                     places and which of their values do
+            instances: the map's variables that are instances of a struct
+                       (see `fold`)
 
         Raises:
             ValueError: when one is defined twice, refers to itself, names
-                        what is no constant, or does not fit its type
+                        what is no constant, or does not fit its type; or
+                        an instance is of what is no struct or is not as
+                        long as its struct
         """
+        self._instances:dict[str, str] = {}
         self._defined:dict[str, ASTConstant] = {}
         self._derived:set[str] = set()
         self._values:dict[str, ASTNumber|ASTText] = {}
@@ -278,6 +293,7 @@ class _Known:
 
         self._work_out_all()
         self._add_structs(trees)
+        self._add_instances(instances or {})
 
     def is_constant(self, name:str) -> bool:
         """
@@ -291,6 +307,64 @@ class _Known:
             True when it is
         """
         ret:bool = ((name in self._defined) or (name in self._derived))
+
+        return ret
+
+    def _add_instances(
+        self,
+        instances:Mapping[str, tuple[str, int, str]],
+    ) -> None:
+        """
+        Note which of the map's variables are instances of a struct, once
+        every struct's size is known.
+
+        Args:
+            instances: each, by its full name in source: its struct as the
+                       map wrote it, its length and where it was written
+
+        Raises:
+            ValueError: when a struct is not one, or is not as long as the
+                        variable
+        """
+        for symbol, (written, length, where) in instances.items():
+            struct:str = written.replace(NAMESPACE_MARK, ".")
+            size:ASTNumber|ASTText|None = self._values.get(
+                _full_name(struct, SIZE_NAME)
+            )
+
+            if ((struct not in self._struct_names) or (size is None)):
+                raise ValueError(
+                    f"{where}: the type {written} is no struct: write the " +
+                    "module, two colons and the struct's name"
+                )
+
+            if (size.value != length):
+                raise ValueError(
+                    f"{where}: {written} is {size.value} bytes and the " +
+                    f"variable is {length}"
+                )
+
+            self._instances[symbol] = struct
+
+    def _instance_field(self, name:str) -> tuple[str, int]|None:
+        """
+        Say whether a name is a field of an instance, `game.voice.duty`.
+
+        Args:
+            name: the full name
+
+        Returns:
+            the instance's own name and where the field is in it, or None
+        """
+        ret:tuple[str, int]|None = None
+        instance, _, field = name.rpartition(".")
+
+        if (instance in self._instances):
+            key:str = _full_name(self._instances[instance], field)
+
+            if (key in self._derived):
+                found:ASTNumber|ASTText = self._values[key]
+                ret = (instance, found.value)
 
         return ret
 
@@ -620,6 +694,11 @@ class _Known:
         ret:ASTNode = node
 
         match node:
+            case ASTReference() if (self._instance_field(node.name)):
+                raise ValueError(
+                    f"{node.name} is a field of a struct's instance, which " +
+                    "portable code cannot read yet: the machine level can"
+                )
             case ASTReference() if (self.is_constant(node.name)):
                 ret = _as_number(self._constant(node))
             case ASTUnaryOperation():
@@ -691,6 +770,11 @@ class _Known:
         ret:ASTNode = node
 
         match node:
+            case ASTReference() if (self._instance_field(node.name)):
+                instance, offset = self._instance_field(node.name)
+                node.name = instance
+                node.addend += offset
+                ret = node
             case ASTReference() if (self.is_constant(node.name)):
                 ret = self._constant(node)
             case ASTUnaryOperation():

@@ -1155,9 +1155,11 @@ class Project:
         self.env_read, dropped = inline.expand(trees, self.settings)
         self._diagnostics.extend(dropped)
         isa:InstructionSet = self.platform.instruction_set
-        self._diagnostics.extend(
-            constants.fold(trees, {isa.name: isa.places})
-        )
+        self._diagnostics.extend(constants.fold(
+            trees,
+            {isa.name: isa.places},
+            self._instances(),
+        ))
 
         for module, tree in trees.items():
             for function in tree.body:
@@ -1169,6 +1171,28 @@ class Project:
                     )
 
                 self.bodies[name] = function
+
+    def _instances(self) -> dict[str, tuple[str, int, str]]:
+        """
+        List the map's variables that are instances of a struct.
+
+        Returns:
+            each by its full name in source: the struct as the map wrote it,
+            the variable's length and where it was written
+        """
+        ret:dict[str, tuple[str, int, str]] = {}
+
+        for variable in self.variables:
+            written:str|None = variable.get("type")
+
+            if (written is not None):
+                ret[variable["symbol"]] = (
+                    written,
+                    variable["span"].length,
+                    variable["where"],
+                )
+
+        return ret
 
     def namespaces(self) -> set[str]:
         """

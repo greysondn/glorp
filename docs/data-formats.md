@@ -438,6 +438,7 @@ The map keeps the format already in use. The parts glorp reads are:
 | `description` | what it is for (to be filled in; Archipelago needs it too) |
 | `values` | optional names for particular values |
 | `guards` | when it may be read or written |
+| `type` | the struct it is an instance of, as `module::Struct`. The length must be the struct's size, and `my_variable.field` in source is its address plus the field's offset |
 
 `symbol` gives the name in source where the one worked out will not do
 (see design.md, "Names"). `versions` is how releases differ: what is under

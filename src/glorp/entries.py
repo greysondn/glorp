@@ -53,6 +53,7 @@ VARIABLE_KEYS:tuple[str, ...] = (
     "namespace",
     "readonly",
     "symbol",
+    "type",
     "values",
 )
 """
@@ -335,7 +336,29 @@ class Reader:
                 ),
                 guards=_guards(block, where),
                 where=where,
+                type=self._struct_of(block, where),
             )
+
+        return ret
+
+    def _struct_of(self, block:dict[Any, Any], where:str) -> str|None:
+        """
+        Read the struct a variable is an instance of.
+
+        Args:
+            block: the entry
+            where: where it was written
+
+        Returns:
+            its name as the map wrote it, or None for none
+
+        Raises:
+            ValueError: when it is not text
+        """
+        ret:str|None = None
+
+        if ("type" in block):
+            ret = fields.text(block["type"], where)
 
         return ret
 

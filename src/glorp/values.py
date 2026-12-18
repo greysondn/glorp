@@ -4,6 +4,7 @@ Values: the bytes a variable is set to, from what a person wrote.
 
 from typing import (
     Any,
+    NotRequired,
     TypedDict,
 )
 
@@ -44,6 +45,8 @@ class Variable(TypedDict):
         values: its named values, as written
         guards: when it may be touched, all of which have to hold
         where: where it was written
+        type: the struct it is an instance of, as the map wrote it
+              (`driver::Channel`), or None; left out where there is none
     """
 
     name:str
@@ -54,6 +57,7 @@ class Variable(TypedDict):
     values:dict[str, Any]
     guards:list[dict[Any, Any]]
     where:str
+    type:NotRequired[str|None]
 
 
 def named_values(value:Any, where:str) -> dict[str, Any]:
