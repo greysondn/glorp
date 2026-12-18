@@ -9,6 +9,24 @@ The order below is the suggested order of work, not the order the author gave
 (which is the numbers). 1 before 2, because 2 reads what 1 keeps; 3 before 4,
 because a class is a struct.
 
+## The running list (the author, 2026-12-18)
+
+What is still wanted of the language, after structs and `@static` constants.
+Each has no section of its own yet unless it says so. The author's ranking:
+**`label` is the lowest hanging fruit; literals are the highest value.**
+
+| Item | Notes | Ranking |
+|---|---|---|
+| classes | section 4; a struct with methods, single inheritance | |
+| arrays | `name:u8[7]` in a struct and in the map; wanted by snesai's physics block (nine tables read as `engine_physics + 31`), see section 3 | |
+| `label` | | lowest hanging fruit |
+| `goto` | | |
+| proper conditionals | lifted from and lowered to the machine's branches (lift / lower) | |
+| literals | | highest value |
+
+Every item above needs its meaning written down (what it is, what it lowers
+to, what the printer writes) before it is built; none has been.
+
 ## 0. Types start with a capital
 
 **Decided (the author, 2026-12-18); ready to build, not built.** Every type
