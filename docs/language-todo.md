@@ -18,7 +18,7 @@ Each has no section of its own yet unless it says so. The author's ranking:
 | Item | Notes | Ranking |
 |---|---|---|
 | classes | section 4; their own keyword, methods with a written `self`, multiple inheritance in Python's order; not built | |
-| arrays | **Meaning written 2026-12-18 (see "Arrays: the meaning"); building.** `name:U8[7]` in a struct and in the map; wanted by snesai's physics block (nine tables read as `engine_physics + 31`), see section 3 | |
+| arrays | **Built 2026-12-18 (see "Arrays: the meaning" and the lowering notes under it)**: in a struct, in the map, as locals, passed by value and by `&`, rows, elements, struct fields. Left: array results, arrays that are not integers, a struct from another module as a field, pointers | |
 | `label` | **Built 2026-12-18**: a keyword; `label wait`, no quotes, an identifier in its function, hiding another name is a warning (see intermediate-language.md); also allowed among portable statements, 2026-12-18, at the top of a body only | lowest hanging fruit |
 | `goto` | **Built 2026-12-18**: an unconditional jump to a label, and nothing else; lowered to each processor's short or long jump, lifted by the decoder (see "goto and conditionals" below and intermediate-language.md); also allowed among portable statements, 2026-12-18 | |
 | proper conditionals | lifted from and lowered to the machine's branches (lift / lower); needs an analysis, first of the two (see "goto and conditionals" below) | |
@@ -771,10 +771,32 @@ that is not a body glorp has (a game function), anything that cannot be shown.
 copy in a condition, is refused whether or not it would have been skipped.
 Tested on the code checking writes (a store for each element of a copy, or not,
 for each way above) and on the MIPS I trace (the same answers either way).
-**Not built:** a row of an array of arrays as an argument, an array as a
-result, arrays other than of integers, an element or field as `&a[2]`, a
-skip for what is given by reference or lives in the map (it needs what runs
-alongside, which glorp does not know), and pointers.
+
+**Rows, elements and fields (built, same day).** A row of an array of arrays
+(`g[1]` of a `U8[2][3]`, a local, one passed in, or the map's) is an argument
+by value (copied, or shared as above) or, written `&g[1]`, by reference; an
+element is a reference as `&a[2]`, `&table[i]`, `&grid[1][2]`. A row has the
+element and the lengths that are left, so `put(g[1])` is checked as a `U8[3]`.
+A row anywhere else is "a row, no value". Its index is worked out more than
+once (the copy goes by element), so one with a run time index must be plain:
+"write it in a local first". A list or a fill may be assigned to a whole array
+in the map (`table = [1, 2]`, `grid = 9`), by the same stores a local's are.
+The array fields of a struct in the map (`phys.force[i]`, `phys.grid[1][2]`,
+`phys.force = 7`, `&phys.force`) are read, written and given on as the map's
+own arrays are; their element type is the field's. A list with no type
+(`a = [4, 5, 6]`) takes its element type from its first use: given to a
+function that takes an array (by value, by `&`, or as a row), or read into a
+declared variable; with none, "could not be inferred, please declare it".
+Tested on the MIPS I trace.
+
+**Not built, and why.** *An array as a result:* the author has not ruled how
+it is given back (the likely form is the caller's space as a hidden reference
+parameter, which touches every call and both compilers); *arrays that are not
+integers as locals or parameters:* portable code has no struct value yet to be
+an element; *a struct from another module as a field:* how it is written
+across modules is not ruled; *pointers* (above); *a skip for what is given by
+reference or lives in the map* (it needs what runs alongside, which glorp does
+not know).
 
 **Order of building.** 1: the type, the literal and the subscript in the
 language (lexer, tree, parser, printer), array fields in structs (layout,

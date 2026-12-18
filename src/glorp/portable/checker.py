@@ -426,6 +426,7 @@ class Checker:
 
             if (
                 (_is_array_literal(node)) and
+                (ARRAY_WHOLE not in node.target.annotations) and
                 (node.target.name not in known)
             ):
                 element:str|None = self._element_by_use(
