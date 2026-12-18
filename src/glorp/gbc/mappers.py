@@ -213,3 +213,131 @@ def rom_offset(bank:int, address:int) -> int:
         raise ValueError(f"{address:#06x} is not in ROM")
 
     return ret
+
+
+MBC1_LOW_BITS:int = 0x1F
+"""
+How much of a write MBC1's ROM bank register keeps.
+"""
+
+MBC1_BANKS:int = 32
+"""
+How many ROM banks MBC1's low register reaches by itself; more needs the 2
+high bits, set by a write that is not followed here.
+"""
+
+MBC2_ADDRESS_BIT:int = 0x100
+"""
+The bit of the address that tells MBC2's ROM bank register from its RAM
+enable.
+"""
+
+MBC2_LOW_BITS:int = 0x0F
+"""
+How much of a write MBC2's ROM bank register keeps.
+"""
+
+MBC3_LOW_BITS:int = 0x7F
+"""
+How much of a write MBC3's ROM bank register keeps.
+"""
+
+MBC5_BANKS:int = 256
+"""
+How many ROM banks MBC5's low register reaches by itself; more needs bit 8.
+"""
+
+MBC5_HIGH_BIT:int = 0x100
+"""
+MBC5's ROM bank bit 8.
+"""
+
+
+def _masked(bank:int, rom_banks:int) -> int:
+    """
+    Wrap a bank number to the banks the cartridge has, as the board does by
+    ignoring the bits of the number its ROM is too small for.
+
+    Args:
+        bank: the number written
+        rom_banks: how many 16 KB banks the ROM has
+
+    Returns:
+        the bank that shows
+    """
+    ret:int = bank
+
+    if ((rom_banks > 0) and (rom_banks & (rom_banks - 1) == 0)):
+        ret = bank & (rom_banks - 1)
+
+    return ret
+
+
+def select(
+    mapper:Mapper|None,
+    rom_banks:int,
+    address:int,
+    value:int|None,
+    current:int|None,
+) -> tuple[bool, int|None]:
+    """
+    Say what a write to a ROM address does to the bank shown at 0x4000.
+
+    Args:
+        mapper: the board's mapper, or None for one with no switching
+        rom_banks: how many 16 KB ROM banks the cartridge has
+        address: where the write goes, 0x0000 to 0x7FFF
+        value: the byte written, or None when it is not known
+        current: the bank shown before, or None when it is not known
+
+    Returns:
+        whether the write is to a ROM bank register, and the bank that shows
+        after it, None where that is not known (an unknown value, or a bank
+        that needs a register this does not follow)
+    """
+    selects:bool = False
+    bank:int|None = None
+    name:str|None = None
+
+    if (mapper is not None):
+        name = mapper["name"]
+
+    if ((name == "MBC1") and (0x2000 <= address < 0x4000)):
+        selects = True
+
+        if ((value is not None) and (rom_banks <= MBC1_BANKS)):
+            bank = _masked((value & MBC1_LOW_BITS) or 1, rom_banks)
+    elif (
+        (name == "MBC2") and
+        (address < 0x4000) and
+        (address & MBC2_ADDRESS_BIT)
+    ):
+        selects = True
+
+        if (value is not None):
+            bank = _masked((value & MBC2_LOW_BITS) or 1, rom_banks)
+    elif ((name == "MBC3") and (0x2000 <= address < 0x4000)):
+        selects = True
+
+        if (value is not None):
+            bank = _masked((value & MBC3_LOW_BITS) or 1, rom_banks)
+    elif ((name == "MBC5") and (0x2000 <= address < 0x3000)):
+        selects = True
+
+        if (value is not None):
+            if (rom_banks <= MBC5_BANKS):
+                bank = _masked(value, rom_banks)
+            elif (current is not None):
+                bank = (current & MBC5_HIGH_BIT) | value
+    elif ((name == "MBC5") and (0x3000 <= address < 0x4000)):
+        selects = True
+
+        # Bit 8 only matters to a ROM of more than 256 banks.
+        if (rom_banks <= MBC5_BANKS):
+            bank = current
+        elif ((value is not None) and (current is not None)):
+            bank = (current & 0xFF) | ((value & 1) * MBC5_HIGH_BIT)
+
+    ret:tuple[bool, int|None] = (selects, bank)
+
+    return ret

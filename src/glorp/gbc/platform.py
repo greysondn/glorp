@@ -21,7 +21,10 @@ from glorp.address import (
     Address,
     AddressRange,
 )
-from glorp.gbc import header
+from glorp.gbc import (
+    header,
+    mappers,
+)
 from glorp.isa.sm83 import (
     ENTRY_POINT,
     VECTOR_JOYPAD,
@@ -37,6 +40,7 @@ from glorp.isa.sm83.reader import (
     bank_name,
     split_bank,
 )
+from glorp.isa.sm83.tracking import Board
 
 NAME:str = "gb"
 """
@@ -202,6 +206,7 @@ class Platform:
 
         if ((_is_cartridge(data)) and (bank is not None)):
             count:int = -(-len(data) // header.ROM_BANK_SIZE)
+            self._learn_board(data)
 
             for number in range(count):
                 start:int = 0
@@ -220,6 +225,20 @@ class Platform:
                 ))
 
         return ret
+
+    def _learn_board(self, data:bytes) -> None:
+        """
+        Tell the reader which board the cartridge has, from its header, so
+        that it tells a write to the ROM bank register from any other.
+
+        Args:
+            data: all of the file, which is a cartridge
+        """
+        found:header.GbHeader = header.parse_header(data)
+        self.instruction_set.set_board(Board(
+            mappers.MAPPERS.get(found["cartridge_type"]),
+            found["rom_banks"],
+        ))
 
     def _fixed(self, number:int, bank:Optional[str]) -> Address:
         """

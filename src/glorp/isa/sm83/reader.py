@@ -23,9 +23,11 @@ How each operand is written:
 
 The condition is a word of its own because c is also a register.
 
-The one fact the SM83's state holds is which ROM bank is switched in at
-0x4000 while code runs in the fixed bank, as `rom_bank` (an entry_state
-says it, and `assume` writes it). It changes what an address means, not how
+The SM83's state holds which ROM bank is switched in at 0x4000 while code
+runs in the fixed bank, as `rom_bank` (an entry_state says it, `assume`
+writes it, and once the platform has said the cartridge's board, a store to
+the board's bank register changes it: see `tracking`), and the registers
+whose byte is known, which only serve to read that store. It changes what an address means, not how
 bytes decode. With `banked` set, as the Game Boy's platform does, an address
 in a ROM bank has the bank named "image:number" (see `bank_name`), the fixed
 0x0000 to 0x3FFF is always bank 0, 0x4000 to 0x7FFF is the bank the code is
@@ -41,7 +43,6 @@ from collections.abc import (
 )
 from typing import (
     Any,
-    NamedTuple,
     Optional,
 )
 
@@ -60,6 +61,13 @@ from glorp.isa.base import Operation
 from glorp.isa.sm83 import (
     effects,
     table,
+    tracking,
+)
+from glorp.isa.sm83.tracking import (
+    NO_BOARD,
+    UNKNOWN,
+    Board,
+    State,
 )
 from glorp.lexparse.ast import (
     ASTInstruction,
@@ -257,25 +265,6 @@ Each operation by its mnemonic and operands, as they are written here.
 """
 
 
-class State(NamedTuple):
-    """
-    What is known as an instruction is reached.
-
-    Attributes:
-        rom_bank: the ROM bank switched in at 0x4000, as a number, or None
-                  when it is not known. Code in a switched bank is in that
-                  bank whatever this says.
-    """
-
-    rom_bank:int|None
-
-
-UNKNOWN:State = State(None)
-"""
-The state where nothing is known.
-"""
-
-
 def bank_name(image:str, number:int) -> str:
     """
     Name a ROM bank of an image, as an address's bank.
@@ -336,6 +325,17 @@ class Reader:
         self.alignment:int = 1
         self.longest:int = LONGEST
         self.banked:bool = banked
+        self.board:Board = NO_BOARD
+
+    def set_board(self, board:Board) -> None:
+        """
+        Say which board the cartridge read has, so that a store to its ROM
+        bank register is told from any other store.
+
+        Args:
+            board: its mapper and how many ROM banks it has
+        """
+        self.board = board
 
     def bank_for(self, here:str|None, number:int, state:Any) -> str|None:
         """
@@ -408,12 +408,9 @@ class Reader:
             second: the other's
 
         Returns:
-            the bank if both say it, else none
+            the bank and the registers on which both agree
         """
-        ret:State = UNKNOWN
-
-        if (first == second):
-            ret = first
+        ret:State = tracking.joined(first, second)
 
         return ret
 
@@ -467,7 +464,9 @@ class Reader:
             state: the state it is in
 
         Returns:
-            the state after it: only an assume changes it
+            the state after it: an assume says the bank, and with a board
+            that switches, a store to its register changes it and the
+            registers known follow the code
         """
         ret:State = state
 
@@ -481,7 +480,15 @@ class Reader:
                     if (isinstance(held, ASTNumber)):
                         facts[written.kind] = held.value
 
-            ret = self.initial_state(facts)
+            ret = State(self.initial_state(facts).rom_bank, state.known)
+        else:
+            ret = tracking.after(
+                node,
+                state,
+                self.board,
+                self.is_call(node),
+                self.effects(node, state).writes,
+            )
 
         return ret
 

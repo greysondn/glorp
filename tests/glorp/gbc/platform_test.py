@@ -333,3 +333,27 @@ def test_a_function_in_a_switched_bank_is_found(
 
     assert ([f["name"] for f in found.source_functions["game"]] == ["chain"])
     assert (found.functions == [])
+
+
+def test_a_write_to_the_bank_register_is_followed(
+    tmp_path:pathlib.Path,
+) -> None:
+    """
+    The fixed bank's main loads 2 and stores it where MBC1's bank register
+    is, then calls 0x4000: with no entry_state, bank 2's code is followed.
+    """
+    data:bytearray = bytearray(cartridge())
+    data[0x0150:0x0150 + 11] = bytes.fromhex(
+        "3e02" "ea0020" "cd0040" "c9" "000000"
+    )
+    glorp.gbc.header.write_checksums(data)
+    path:pathlib.Path = tmp_path / "game.yaml"
+    path.write_text(
+        MAP.format(sha1=glorp.image.checksum(bytes(data)), more=""),
+        encoding="utf-8",
+    )
+    found:Any = glorp.analysis.Analysis(path, [bytes(data)]).project
+    starts:frozenset[Any] = found.source_code("game").starts()
+
+    assert (at(2, 0x4000) in starts)
+    assert (at(1, 0x4000) not in starts)

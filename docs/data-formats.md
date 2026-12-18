@@ -225,9 +225,20 @@ functions:
   not 0xFF are entries. Code in a switched bank stays in it, a call to
   0x0000 to 0x3FFF is the fixed bank, and a jump from the fixed bank into
   0x4000 and up is in the bank the state says: `entry_state: {rom_bank: 2}`
-  on the function, or an `assume` (`rom_bank(2)`); said nothing, the target
-  has no bank and is not followed. The reader does not follow writes to the
-  board's register: finding those is the next of M7c. `Reader.settled` is
+  on the function, or an `assume` (`rom_bank(2)`), or a store to the board's
+  bank register that the code makes plain (`ld a,2` then `ld (0x2000),a`,
+  or through hl, bc or de); said nothing, the target has no bank and is not
+  followed. The platform tells the reader the board from the header's
+  cartridge type and ROM size (`Reader.set_board`), and
+  `glorp.gbc.mappers.select` says what each board's register takes (MBC1,
+  MBC2, MBC3 and MBC5; a board of none switches nothing). The reader keeps
+  constants in registers for that (`glorp.isa.sm83.tracking`): loads, copies,
+  `xor a`, inc and dec; any other write forgets a register and a call forgets
+  all of them but keeps the bank. A store whose address or byte is not
+  known, or whose address a label hides, is not told from a store to RAM
+  (the byte not known is, and leaves the bank not known); say the bank with
+  an `assume`. The bank of an MBC1 board with over 32 banks needs its high
+  register, which is not followed. `Reader.settled` is
   how the flow engine turns a target found by bytes alone into one the state
   settles; every processor has it, and only the SM83's changes anything.
 - A translated NES program runs on the SNES with what
