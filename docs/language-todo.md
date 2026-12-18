@@ -18,7 +18,7 @@ Each has no section of its own yet unless it says so. The author's ranking:
 | Item | Notes | Ranking |
 |---|---|---|
 | classes | section 4; their own keyword, methods with a written `self`, multiple inheritance in Python's order; not built | |
-| arrays | `name:u8[7]` in a struct and in the map; wanted by snesai's physics block (nine tables read as `engine_physics + 31`), see section 3 | |
+| arrays | **Meaning written 2026-12-18 (see "Arrays: the meaning"); building.** `name:U8[7]` in a struct and in the map; wanted by snesai's physics block (nine tables read as `engine_physics + 31`), see section 3 | |
 | `label` | **Built 2026-12-18**: a keyword; `label wait`, no quotes, an identifier in its function, hiding another name is a warning (see intermediate-language.md); also allowed among portable statements, 2026-12-18, at the top of a body only | lowest hanging fruit |
 | `goto` | **Built 2026-12-18**: an unconditional jump to a label, and nothing else; lowered to each processor's short or long jump, lifted by the decoder (see "goto and conditionals" below and intermediate-language.md); also allowed among portable statements, 2026-12-18 | |
 | proper conditionals | lifted from and lowered to the machine's branches (lift / lower); needs an analysis, first of the two (see "goto and conditionals" below) | |
@@ -525,6 +525,70 @@ a declared type is in context (`credits:Text[] = "CREDITS"`) that type's
 charset applies; with no type in context the class is named. Not designed.
 For the class to turn a character into a number at build time, its code has
 to run at build time, and a charset is a table, so it rests on arrays.
+
+### Arrays: the meaning (the author, 2026-12-18; written down before building)
+
+**Decided (the author).**
+
+- **An array is a type, not a place.** `Type[length]` and `Type[]` are written
+  wherever a type is: a declaration, a struct field, a map variable's `type:`,
+  a constant, a parameter, a result. An array can be declared and assigned
+  anywhere anything else can. Anything may be an element, arrays included
+  (the order of a nested length is **Proposed**: `U8[3][4]` is 3 elements
+  each a `U8[4]`, so the first index is below 3, as in C; the author to rule).
+- **Size:** an array takes length times its element's size, packed densely,
+  no padding. The length is a number known when building. `Type[]` has no
+  length until a value gives it one; an array with none at the end is an error.
+- **Two ways to write a value.** `foo = [0, 1, 2, 3]` (every element, in
+  order) and `foo = 0` (every element that value, which needs the length known
+  in advance; with none it is an error). A stated length must equal the number
+  of elements written; there is no padding and no zero fill, and the fill form
+  is a fill the author wrote, not padding. `foo = 0` on an `foo` that is
+  not an array is the ordinary assignment, so what `foo` is decides which.
+- **The element type of a bare literal** comes from its first use. When that
+  cannot be found the error is "the type of `foo` could not be inferred, please
+  declare it".
+- **Subscript:** `foo[i]`, from 0, in expressions and as a target, and in a
+  machine operand (`game.physics.max_left[3]`, which is the variable's address
+  plus 3 times the element's size). An index that is past the end is an error
+  when building (an index error) wherever it is provable: a constant, or one
+  whose range the analysis knows. One that cannot be proven is not checked and
+  costs nothing at run time. There is no guard the author did not write.
+- **Everything passes by reference.** A parameter is the thing itself, so a
+  callee that writes to it changes the caller's. The calling convention is the
+  compiler's (as for `self`): a reference is an address, and nothing is copied.
+  `copy(x)` makes a value: a fresh array (or struct) with the same contents,
+  passed in place of the original. `copy` is a **reserved builtin**, one of the
+  language's own words that a module may not take.
+- **Not decided here, and so not built:** what a *scalar* argument does when
+  everything is a reference (a literal or an expression has no place to point
+  at, and today a callee's write to its parameter changes nothing outside).
+  Nothing in the language changes for scalars until the author rules.
+- **Held:** an array in a module level declaration with a start value and no
+  `@constant()` waits on the variable design ("Variables, maps and platforms").
+
+**What the printer writes (the implementer's call).** One layout: `U8[7]`,
+`U8[]`, `U8[3][4]`; a list literal as `[0, 1, 2, 3]` on one line, with a
+trailing comma never written and one comma and space between elements; a fill as
+`foo = 0`; a subscript as `foo[i]`. Type and value are as the source gave them,
+so a file round trips.
+
+**What it lowers to (the implementer's call).** At build time an array is
+a number of bytes and an element size, and a subscript with a constant index is
+an address plus a number, so a machine operand needs nothing at run time. A run
+time index lowers to the machine's indexed form (the 65816's `absolute_x` and
+`absolute_y`, MIPS I's add then load or store). A list literal assigned to a
+variable lowers to a store for each element; a fill to a loop or, for a few, to
+stores; a `@constant()` array is a table in the image, read with the same
+loads. A struct field of an array type takes its whole size in the layout and
+`Name.field` is where its first element is.
+
+**Order of building.** 1: the type, the literal and the subscript in the
+language (lexer, tree, parser, printer), array fields in structs (layout,
+offsets, `Name.field`), and a subscript with a constant index in a machine
+operand, with the index error. 2: `copy` and arrays as parameters. 3: arrays
+in portable code (declaring, assigning, indexing with a run time index) in the
+two compilers. 4: inference, nested arrays in every place, and the map's `type:`.
 
 ### goto and conditionals (the author, 2026-12-18)
 
