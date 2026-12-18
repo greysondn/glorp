@@ -151,3 +151,173 @@ def test_nothing_marked_sends_nothing() -> None:
     No page, no transfer.
     """
     assert (run(set())[1] == [])
+
+
+class VideoRam:
+    """
+    A model of the SNES's video RAM and of DMA into it, from the registers
+    as they are written.
+    """
+
+    def __init__(self) -> None:
+        """
+        Make one with nothing in it.
+        """
+        self.words:dict[int, int] = {}
+        self.registers:dict[int, int] = {}
+
+    def write(self, place:int, value:int) -> None:
+        """
+        Note a write to a register.
+
+        Args:
+            place: its address on the bus
+            value: the byte
+        """
+        self.registers[place] = value
+
+    def dma(self, running:Any) -> None:
+        """
+        Run channel 0 from the registers, as the chip does, and leave the
+        video RAM's address where it ends.
+
+        Args:
+            running: the trace, whose memory is the source
+        """
+        registers:dict[int, int] = self.registers
+        step:int = registers[flush.VMAIN]
+        address:int = (
+            registers[flush.VMADDL] | (registers[flush.VMADDH] << 8)
+        )
+        source:int = (
+            registers[flush.A1T0L] |
+            (registers[flush.A1T0L + 1] << 8) |
+            (registers[flush.A1B0] << 16)
+        )
+        count:int = (
+            registers[flush.DAS0L] | (registers[flush.DAS0L + 1] << 8)
+        )
+        assert (registers[flush.DMAP0] == 0)
+        into:int = registers[flush.BBAD0]
+        assert (into in (0x18, 0x19))
+
+        for number in range(count):
+            held:int = self.words.get(address, 0)
+            byte:int = running.peek(source + number, 1)
+
+            if (into == 0x18):
+                self.words[address] = (held & 0xFF00) | byte
+            else:
+                self.words[address] = (held & 0x00FF) | (byte << 8)
+
+            if ((into == 0x18) == ((step & 0x80) == 0)):
+                address = (address + 1) & 0xFFFF
+
+
+def run_maps(
+    entries:list[int],
+    marked:set[int],
+    mode:int,
+) -> tuple[Any, Any]:
+    """
+    Run the routine that sends the maps.
+
+    Args:
+        entries: the 2048 bytes of the two maps
+        marked: the numbers of the map pages marked, from 0
+        mode: the byte that says how tiles are numbered
+
+    Returns:
+        the trace, and the video RAM
+    """
+    target:Any = glorp.snes.platform.Platform().instruction_set
+    layout:Any = glorp.layout.Layout([target])
+    layout.add(
+        flush.maps_function(),
+        Address("snes", None, START),
+        entry={"m": 1, "x": 1},
+    )
+    code:bytes = layout.build()[0]["code"]
+    running:Any = trace.Trace(START, 0x1FFF, trace.hirom_spot)
+    running.poke(START, code)
+    running.poke(WORK + 0x9800, bytes(entries))
+    running.poke(WORK + flush.BUFFER, bytes(256))
+    running.poke(WORK + flush.TILE_MODE, bytes((mode,)))
+    running.poke(
+        WORK + vram.DIRTY,
+        bytes(
+            int(
+                (number >= flush.TILE_PAGES) and
+                ((number - flush.TILE_PAGES) in marked)
+            )
+            for number in range(vram.PAGES)
+        ),
+    )
+    running.db = 0x7E
+    running.set_status(trace.M | trace.X)
+    running.push(START + len(code) - 1, 2)
+    video:Any = VideoRam()
+    done:int = 0
+
+    for _ in range(300000):
+        if (running.pc == START + len(code)):
+            break
+
+        running.step()
+
+        for kind, place, _, value in running.seen[done:]:
+            if (kind == "write"):
+                video.write(place, value)
+
+                if ((place == flush.MDMAEN) and (value == 1)):
+                    video.dma(running)
+
+        done = len(running.seen)
+
+    assert (running.pc == START + len(code))
+
+    return (running, video)
+
+
+@pytest.mark.parametrize("mode", [0, 1])
+@pytest.mark.parametrize("seed", range(6))
+def test_a_marked_map_page_becomes_words(seed:int, mode:int) -> None:
+    """
+    Each entry of a marked page is the SNES's word for the tile: its number,
+    and above it 1 where the numbers are from 0x8800 and it is below 0x80.
+    Pages not marked are not sent, and the marks are cleared.
+    """
+    random_:random.Random = random.Random(seed)
+    entries:list[int] = [random_.randrange(256) for _ in range(2048)]
+    marked:set[int] = {
+        number for number in range(flush.MAP_PAGES)
+        if (random_.random() < 0.5)
+    }
+    running, video = run_maps(entries, marked, mode)
+
+    for number in range(flush.MAP_PAGES):
+        for column in range(256):
+            held:int = entries[(number * 256) + column]
+            word:int = 0x1000 + (number * 256) + column
+
+            if (number in marked):
+                high:int = int((mode == 1) and (held < 0x80))
+                assert (video.words[word] == (high << 8) | held)
+            else:
+                assert (word not in video.words)
+
+    for number in range(vram.PAGES):
+        assert (running.peek(WORK + vram.DIRTY + number, 1) == 0)
+
+
+def test_the_tile_pages_are_left_by_the_maps_routine() -> None:
+    """
+    The marks of the tile pages are for the routine that sends tiles.
+    """
+    running, _ = run_maps([0] * 2048, set(), 0)
+    code_marks:list[int] = [
+        running.peek(WORK + vram.DIRTY + number, 1)
+        for number in range(flush.TILE_PAGES)
+    ]
+
+    assert (code_marks == [0] * flush.TILE_PAGES)

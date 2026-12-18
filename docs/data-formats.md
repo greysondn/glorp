@@ -285,6 +285,10 @@ functions:
   `gb_flush_tiles` (`glorp.gbc.flush`, step 12c) runs in the vertical
   blank and DMAs each marked page of tile data, as it is, to the SNES's
   video RAM at word 128 times the page's number, and clears the mark.
+  `gb_flush_maps` sends the two maps to words 0x1000 and 0x1400. The tile
+  number is the low byte; the high byte is 0, or with tiles numbered from
+  0x8800 (the byte at 7E:0830 is 1) is 1 for a number below 0x80, which
+  are tiles 0x100 and up at 0x9000.
   `Reader.leaves` tells liveness that a conditional return or a jump to a
   place that is no label of the function may leave it.
 - A translated NES program runs on the SNES with what

@@ -136,6 +136,36 @@ def absolute_x(number:int) -> ASTOperand:
     return ret
 
 
+def absolute_y(number:int) -> ASTOperand:
+    """
+    Name a place in the data bank, by its address and Y.
+
+    Args:
+        number: the address
+
+    Returns:
+        the operand
+    """
+    ret:ASTOperand = ASTOperand("absolute_y", [ASTNumber(number)])
+
+    return ret
+
+
+def indirect_y(offset:int) -> ASTOperand:
+    """
+    Name the byte a direct page word points to, plus Y.
+
+    Args:
+        offset: where the word is
+
+    Returns:
+        the operand
+    """
+    ret:ASTOperand = ASTOperand("direct_indirect_y", [ASTNumber(offset)])
+
+    return ret
+
+
 def long(number:int) -> ASTOperand:
     """
     Name a place on the whole bus by its address and bank, which is how a
@@ -218,7 +248,8 @@ def _line(line:Step) -> ASTNode:
     Args:
         line: ("label", name), (mnemonic,), (mnemonic, "a"),
               (mnemonic, kind, number) with the kind imm, abs, abs_x,
-              long or ind (the byte a direct page word points to), or
+              abs_y, long, dir, ind (the byte a direct page word points to),
+              ind_y (that, plus Y), or
               (mnemonic, "br", label)
 
     Returns:
@@ -229,6 +260,8 @@ def _line(line:Step) -> ASTNode:
         "imm": immediate,
         "abs": absolute,
         "abs_x": absolute_x,
+        "abs_y": absolute_y,
+        "ind_y": indirect_y,
         "long": long,
         "dir": direct,
         "ind": indirect,
