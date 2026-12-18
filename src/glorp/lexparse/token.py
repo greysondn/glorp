@@ -29,7 +29,7 @@ class TokenType(Enum):
     BREAK = "break"
     # forbidden
     CASE = "case"
-    # forbidden
+    # used
     CLASS = "class"
     # forbidden
     CONTINUE = "continue"

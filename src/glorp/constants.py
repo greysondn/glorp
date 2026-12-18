@@ -223,6 +223,11 @@ def _qualified(
         if (struct.parent in own):
             made.parent = _full_name(module, struct.parent)
 
+        made.bases = [
+            _full_name(module, base) if (base in own) else base
+            for base in struct.bases
+        ]
+
         made.fields = []
 
         for field in struct.fields:

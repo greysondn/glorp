@@ -151,6 +151,17 @@ The type of bytes that hold nothing yet, as Pad(1): a field of a struct that
 a child may put its own fields in.
 """
 
+SELF_NAME:str = "self"
+"""
+What a method's first parameter is called, as a rule.
+"""
+
+SUPER_NAME:str = "Super"
+"""
+The reserved name of the class after the current one, in the order of the
+instance's actual type: `Super.foo(self)`.
+"""
+
 STRUCT_NAME:re.Pattern[str] = re.compile(r"[A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*")
 """
 How a struct is named: a capital first, at least one lower case letter so
@@ -1922,6 +1933,7 @@ class ASTStruct(ASTNode):
 
         self.name:str = name
         self.parent:str|None = parent
+        self.bases:list[str] = [] if (parent is None) else [parent]
         self.size:ASTNode|None = size
         self.fields:list[ASTField] = []
         self.statics:list[ASTConstant] = []
@@ -1973,6 +1985,133 @@ class ASTStruct(ASTNode):
 
         if (text is not None):
             self.doc = cleaned_doc(text)
+
+
+class ASTClass(ASTStruct):
+    """
+    A class: a struct that may have methods. It may inherit from several
+    structs and classes, the first being the one whose offsets hold in it.
+    A struct may not inherit from a class.
+    """
+
+    MEANING:tuple[str, ...] = (
+        "name",
+        "bases",
+        "size",
+        "fields",
+        "statics",
+        "methods",
+        "static_functions",
+    )
+    """
+    A class is its name, its bases in order, the size it says it is, its
+    fields, statics, methods and static functions. Its doc comment is not
+    part of what it means.
+    """
+
+    def __init__(
+        self,
+        name:str,
+        bases:Optional[list[str]]=None,
+        size:ASTNode|None=None,
+    ) -> None:
+        """
+        Make a class with no fields or methods yet.
+
+        Args:
+            name: its name, a capital first
+            bases: the names of what it inherits from, in order
+            size: the size its decorators say it comes to, or None
+
+        Raises:
+            ValueError: when a name is not a struct's, a base is there twice
+                        or is the class itself, or the size is not worked out
+        """
+        given:list[str] = list(bases or [])
+
+        super().__init__(name, given[0] if (given) else None, size)
+
+        for each in given:
+            if (QUALIFIED_STRUCT_NAME.fullmatch(each) is None):
+                raise ValueError(
+                    f"{each!r} is no class name: a capital first, some " +
+                    "lower case, and no underscore"
+                )
+
+            if (each == name):
+                raise ValueError(f"{name} is its own parent")
+
+        if (len(set(given)) != len(given)):
+            raise ValueError(f"{name} inherits from a class twice")
+
+        self.bases = given
+        self.methods:list[ASTFunctionDef] = []
+        self.static_functions:list[ASTFunctionDef] = []
+
+    def add_method(self, method:ASTFunctionDef, static:bool) -> None:
+        """
+        Add a method, or a static function, to the class.
+
+        Args:
+            method: the function; a method's first parameter is the
+                    instance's name, `self` as a rule
+            static: whether it belongs to the class itself, with no instance
+
+        Raises:
+            ValueError: when the class has a method, static function, field
+                        or static constant of that name, a method takes
+                        nothing to be the instance, or a static function's
+                        first parameter is called self
+        """
+        for have in [*self.methods, *self.static_functions]:
+            if (have.name == method.name):
+                raise ValueError(f"{self.name} has {method.name} twice")
+
+        if (any(field.name == method.name for field in self.fields)):
+            raise ValueError(
+                f"{self.name} has a field and a method called {method.name}"
+            )
+
+        if ((not static) and (len(method.parameters) == 0)):
+            raise ValueError(
+                f"{self.name}.{method.name} is a method, so its first " +
+                "parameter is the instance, written self: a function of the " +
+                f"class itself is marked @{STATIC_WORD}"
+            )
+
+        if (
+            (static) and
+            (len(method.parameters) > 0) and
+            (method.parameters[0].name == SELF_NAME)
+        ):
+            raise ValueError(
+                f"{self.name}.{method.name} is @{STATIC_WORD}, so it has no " +
+                f"{SELF_NAME}"
+            )
+
+        if (static):
+            self.static_functions.append(method)
+        else:
+            self.methods.append(method)
+
+    def add_field(self, field:ASTField) -> None:
+        """
+        Add a field to the end of the class.
+
+        Args:
+            field: the field
+
+        Raises:
+            ValueError: when the class has a field or method of that name
+        """
+        for have in [*self.methods, *self.static_functions]:
+            if (have.name == field.name):
+                raise ValueError(
+                    f"{self.name} has a field and a method called " +
+                    field.name
+                )
+
+        super().add_field(field)
 
 
 class AST(ASTNodeWithBody):

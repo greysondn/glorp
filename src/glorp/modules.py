@@ -29,7 +29,9 @@ from glorp.lexparse.ast import (
     ASTLabelReference,
     ASTNode,
     ASTReference,
+    ASTClass,
     ASTStruct,
+    SUPER_NAME,
     is_struct_type,
 )
 
@@ -331,7 +333,21 @@ class _Bindings:
             ValueError: when it names another module's name that is not
                         imported
         """
-        _walk(struct, {ENV_ROOT}, self._full)
+        if (isinstance(struct, ASTClass)):
+            # A method has its own names, which `self` is the first of.
+            _walk(
+                [struct.size, struct.fields, struct.statics],
+                {ENV_ROOT},
+                self._full,
+            )
+
+            for function in [*struct.methods, *struct.static_functions]:
+                self.rewrite(function)
+
+            struct.bases = [self._qualified(base) for base in struct.bases]
+            struct.parent = struct.bases[0] if (struct.bases) else None
+        else:
+            _walk(struct, {ENV_ROOT}, self._full)
 
         # A field of a struct of another module is written in full; one of
         # this module's own stays as it is, as the module lays them out.
@@ -341,6 +357,25 @@ class _Bindings:
 
                 if (full.rpartition(SEPARATOR)[0] != self._module):
                     field.type = full
+
+    def _qualified(self, name:str) -> str:
+        """
+        Write a base's name as another module's in full, and as it is when
+        it is this module's own.
+
+        Args:
+            name: the name as written
+
+        Returns:
+            the name
+        """
+        full:str = self._full(name)
+        ret:str = name
+
+        if (full.rpartition(SEPARATOR)[0] != self._module):
+            ret = full
+
+        return ret
 
     def rewrite_constant(self, constant:ASTConstant) -> None:
         """
@@ -386,7 +421,9 @@ class _Bindings:
         rest:list[str] = parts[1:]
         ret:str = name
 
-        if (head in self._names):
+        if (head == SUPER_NAME):
+            ret = name
+        elif (head in self._names):
             self._used.add(head)
             ret = SEPARATOR.join([self._names[head]] + rest)
         elif (self._imported_whole(name)):

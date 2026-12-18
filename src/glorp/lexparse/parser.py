@@ -34,6 +34,7 @@ from .ast import (
     ASTReference,
     ASTRegister,
     ASTReturn,
+    ASTClass,
     ASTStruct,
     ASTSubscript,
     ASTText,
@@ -177,6 +178,8 @@ class Parser:
                 self._handle_decorated()
             elif (self.current_token.type == TokenType.STRUCT):
                 self._handle_struct()
+            elif (self.current_token.type == TokenType.CLASS):
+                self._handle_class()
             elif (self.current_token.type == TokenType.IMPORT):
                 self._handle_import()
             elif (self.current_token.type == TokenType.FROM):
@@ -683,14 +686,17 @@ class Parser:
                 )
 
             self._handle_constant(True)
-        elif (self.current_token.type == TokenType.STRUCT):
+        elif (self.current_token.type in (TokenType.STRUCT, TokenType.CLASS)):
             if ((inline) or (env_if is not None)):
                 raise ValueError(
                     f"@{INLINE_WORD} and @{ENV_IF_WORD} are of a function, " +
                     f"not the struct at line {self.current_token.line}"
                 )
 
-            self._handle_struct(size)
+            if (self.current_token.type == TokenType.CLASS):
+                self._handle_class(size)
+            else:
+                self._handle_struct(size)
         elif (self.current_token.type == TokenType.DEF):
             if (size is not None):
                 raise ValueError(
@@ -754,6 +760,128 @@ class Parser:
 
         self._expect(TokenType.DEDENT, value=indent)
         self.ast.structs.append(struct)
+
+    def _handle_class(self, size:ASTNode|None=None) -> None:
+        """
+        Read a class, as class Name(A, B): and its indented fields, static
+        constants, methods and static functions, and add it to the tree,
+        among the structs.
+
+        Args:
+            size: the size its decorators say it comes to, or None
+
+        Raises:
+            ValueError: when it is not shaped as expected, saying which line
+        """
+        self._expect(TokenType.CLASS)
+        name_token:Token = self._take(TokenType.IDENTIFIER)
+        bases:list[str] = []
+
+        if (self.current_token.type == TokenType.LPAREN):
+            self._advance()
+            bases.append(self._take_type(False))
+
+            while (self.current_token.type == TokenType.COMMA):
+                self._advance()
+                bases.append(self._take_type(False))
+
+            self._expect(TokenType.RPAREN)
+
+        try:
+            cls:ASTClass = ASTClass(name_token.value, bases, size)
+        except ValueError as error:
+            raise ValueError(
+                f"{error} (in the class at line {name_token.line})"
+            ) from error
+
+        cls.annotations[LINE] = name_token.line
+        self._expect(TokenType.COLON)
+        self._expect(TokenType.NEWLINE)
+        indent:str = self._take(TokenType.INDENT).value
+
+        if (self.current_token.type == TokenType.DOC):
+            token:Token = self._take(TokenType.DOC)
+
+            try:
+                cls.set_doc(token.value[3:-3])
+            except ValueError as error:
+                raise ValueError(
+                    f"{error} (in the doc comment at line {token.line})"
+                ) from error
+
+            self._expect(TokenType.NEWLINE)
+
+        while (self.current_token.type not in BLOCK_ENDS):
+            if (self._method_ahead()):
+                self._read_method(cls)
+            else:
+                self._read_field(cls)
+
+        self._expect(TokenType.DEDENT, value=indent)
+        self.ast.structs.append(cls)
+
+    def _method_ahead(self) -> bool:
+        """
+        Say whether what is next in a class is a method: a def, maybe after
+        decorators.
+
+        Returns:
+            whether it is
+        """
+        index:int = self.position
+
+        while (
+            (index + 2 < len(self.source)) and
+            (self.source[index].type == TokenType.AT) and
+            (self.source[index + 1].type == TokenType.IDENTIFIER) and
+            (self.source[index + 2].type == TokenType.NEWLINE)
+        ):
+            index += 3
+
+        ret:bool = (
+            (index < len(self.source)) and
+            (self.source[index].type == TokenType.DEF)
+        )
+
+        return ret
+
+    def _read_method(self, cls:ASTClass) -> None:
+        """
+        Read a method, or a static function, of a class.
+
+        Args:
+            cls: the class it is of
+
+        Raises:
+            ValueError: when it is not shaped as expected, or is one the
+                        class cannot have
+        """
+        static:bool = False
+        line:int = self.current_token.line
+
+        while (self.current_token.type == TokenType.AT):
+            self._advance()
+            word:str = self._take(TokenType.IDENTIFIER).value
+
+            if ((word == STATIC_WORD) and (not static)):
+                static = True
+            else:
+                raise ValueError(
+                    f"@{word} at line {line} is no decorator of a method, " +
+                    f"or is there twice: it is @{STATIC_WORD}"
+                )
+
+            self._expect(TokenType.NEWLINE)
+            line = self.current_token.line
+
+        method:ASTFunctionDef = self._handle_def(attach=False)
+
+        try:
+            cls.add_method(method, static)
+        except ValueError as error:
+            raise ValueError(
+                f"{error} (in the method at line {line})"
+            ) from error
 
     def _read_field(self, struct:ASTStruct) -> None:
         """
@@ -939,13 +1067,19 @@ class Parser:
         self,
         inline:bool=False,
         env_if:ASTNode|None=None,
-    ) -> None:
+        attach:bool=True,
+    ) -> ASTFunctionDef:
         """
         Read a function definition and add it to the tree.
 
         Args:
             inline: whether its decorators say it is inline
             env_if: the condition its decorators say it is kept on, or None
+            attach: whether to add it to the tree; a method is read and
+                    given to its class instead
+
+        Returns:
+            the definition
 
         Raises:
             NotImplementedError: on a token the body cannot hold yet
@@ -997,7 +1131,10 @@ class Parser:
         self._labels = set()
 
         # We finally built this node, so send it out.
-        self.ast.add_node(definition)
+        if (attach):
+            self.ast.add_node(definition)
+
+        return definition
 
     def _labels_ahead(self) -> set[str]:
         """

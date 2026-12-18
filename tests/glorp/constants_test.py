@@ -1082,3 +1082,73 @@ def test_a_struct_of_another_module_may_hold_its_own_modules() -> None:
 
     # Voice: shape 0, pitch 1 and 2, inner 3: 4 bytes; last 4.
     assert [item.value for item in operands(trees["apu.chan"])] == [3, 5]
+
+CLASSES:str = (
+    "class Base:\n"
+    "    kind:U8\n"
+    "    wide:U16\n"
+    "class Other:\n"
+    "    wide:U16\n"
+    "    extra:U8\n"
+    "class Child(Base, Other):\n"
+    "    own:U8\n"
+)
+"""
+A class with two bases that both have a field called wide.
+"""
+
+def test_a_class_puts_its_later_bases_after_the_first() -> None:
+    """
+    Checks that the first base's offsets hold in a class, a later base is
+    placed after it, a name taken by an earlier base is written with the
+    later base's name in front, and the class's own fields come last.
+    """
+    trees:dict[str, Any] = folded({"apu.driver": (
+        CLASSES +
+        "def f():\n"
+        "    asm.mov(direct(Child.kind), reg.a)\n"
+        "    asm.mov(direct(Child.wide), reg.a)\n"
+        "    asm.mov(direct(Child.Other.wide), reg.a)\n"
+        "    asm.mov(direct(Child.extra), reg.a)\n"
+        "    asm.mov(direct(Child.own), reg.a)\n"
+        "    asm.mov(direct(Child.SIZE), reg.a)\n"
+        "    asm.mov(direct(Other.wide), reg.a)\n"
+    )})
+
+    # Base: kind 0, wide 1, 3 bytes. Other: wide 3, extra 5, 3 bytes. own 6.
+    assert [item.value for item in operands(trees["apu.driver"])] == [
+        0, 1, 3, 5, 6, 7, 0,
+    ]
+
+def test_a_struct_may_not_inherit_from_a_class() -> None:
+    """
+    Checks that a struct that inherits from a class is refused, and a class
+    may inherit from a struct.
+    """
+    with pytest.raises(ValueError, match="may not inherit from a class"):
+        folded({"apu.driver": (
+            "class Base:\n    kind:U8\n"
+            "struct Plain(Base):\n    more:U8\n"
+        )})
+
+    folded({"apu.driver": (
+        "struct Base:\n    kind:U8\n"
+        "class Child(Base):\n    more:U8\n"
+    )})
+
+def test_a_class_of_another_module_is_a_base() -> None:
+    """
+    Checks that a class may inherit from an imported module's class.
+    """
+    trees:dict[str, Any] = folded({
+        "apu.base": "class Base:\n    kind:U8\n    wide:U16\n",
+        "apu.driver": (
+            "from .base import Base\n"
+            "class Child(Base):\n    own:U8\n"
+            "def f():\n"
+            "    asm.mov(direct(Child.wide), reg.a)\n"
+            "    asm.mov(direct(Child.own), reg.a)\n"
+        ),
+    })
+
+    assert [item.value for item in operands(trees["apu.driver"])] == [1, 3]

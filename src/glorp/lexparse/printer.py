@@ -36,6 +36,7 @@ from .ast import (
     ASTReference,
     ASTRegister,
     ASTReturn,
+    ASTClass,
     ASTStruct,
     ASTText,
     ASTUnaryOperation,
@@ -228,10 +229,17 @@ class Printer:
                 f"@{SIZE_WORD}({self._worked_out(struct.size, 0)})"
             )
 
-        if (struct.parent is not None):
+        keyword:str = "struct"
+
+        if (isinstance(struct, ASTClass)):
+            keyword = "class"
+
+            if (len(struct.bases) > 0):
+                name = f"{name}({', '.join(struct.bases)})"
+        elif (struct.parent is not None):
             name = f"{name}({struct.parent})"
 
-        lines.append(f"struct {name}:")
+        lines.append(f"{keyword} {name}:")
 
         if (struct.doc is not None):
             lines.extend(self._doc(struct.doc, INDENT))
@@ -243,8 +251,34 @@ class Printer:
             lines.append(f"{INDENT}@{STATIC_WORD}")
             lines.append(f"{INDENT}{self._constant(static)}")
 
+        if (isinstance(struct, ASTClass)):
+            for function in struct.static_functions:
+                lines.append(f"{INDENT}@{STATIC_WORD}")
+                lines.extend(self._indented(self._function(function)))
+
+            for function in struct.methods:
+                lines.extend(self._indented(self._function(function)))
+
         # A struct with nothing in it has only its doc comment.
         ret:str = "\n".join(lines) + "\n"
+
+        return ret
+
+    @staticmethod
+    def _indented(text:str) -> list[str]:
+        """
+        Put a function's lines inside a class.
+
+        Args:
+            text: the lines of a function, each with its line break
+
+        Returns:
+            them, each one more level in, without line breaks
+        """
+        ret:list[str] = [
+            f"{INDENT}{line}" if (line != "") else ""
+            for line in text.rstrip("\n").split("\n")
+        ]
 
         return ret
 

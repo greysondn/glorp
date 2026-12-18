@@ -28,6 +28,7 @@ from glorp.lexparse.ast import (
     ASTNode,
     ASTNumber,
     ASTReference,
+    ASTClass,
     ASTStruct,
     ASTUnaryOperation,
     BOOL_TYPE,
@@ -500,20 +501,34 @@ def _build(
                 f"{name} is its own ancestor: {' > '.join([*chain, name])}"
             )
 
-        if (struct.parent is not None):
-            if (struct.parent not in by_name):
+        for number, base in enumerate(struct.bases):
+            if (base not in by_name):
                 raise ValueError(
-                    f"{name} is a child of {struct.parent}, which is no " +
-                    "struct"
+                    f"{name} is a child of {base}, which is no struct"
                 )
 
-            ret = _build(
-                struct.parent,
+            if (
+                (isinstance(by_name[base], ASTClass)) and
+                (not isinstance(struct, ASTClass))
+            ):
+                raise ValueError(
+                    f"{name} is a struct and {base} is a class: a struct " +
+                    "may not inherit from a class, make it a class"
+                )
+
+            held:_State = _build(
+                base,
                 by_name,
                 built,
                 constants,
                 [*chain, name],
-            ).copy()
+            )
+
+            if (number == 0):
+                # Its offsets hold, so it is taken as it is.
+                ret = held.copy()
+            else:
+                _place_base(ret, base, held)
 
         for field in struct.fields:
             _add(ret, struct, field, constants, by_name, built, chain)
@@ -522,6 +537,50 @@ def _build(
         _check_size(ret, struct, constants)
 
     return ret
+
+
+def _place_base(state:_State, name:str, held:_State) -> None:
+    """
+    Put a later base of a class after what is there, as it is built: its
+    fields and pads move on by the size so far. A name that is already taken
+    is written with the base's name in front, as `Other.pitch`, so the first
+    base's is the one the plain name means.
+
+    Args:
+        state: the class so far, which this adds to
+        name: the base
+        held: the base as it is built
+    """
+    shift:int = state.size
+
+    for slot in held.fields:
+        written:str = slot.name
+
+        if (state.has(written)):
+            written = f"{name}.{written}"
+
+        state.fields.append(slot._replace(
+            name=written,
+            offset=slot.offset + shift,
+        ))
+
+    for pad_name, pad in held.pads.items():
+        written = pad_name
+
+        if (state.has(written)):
+            written = f"{name}.{written}"
+
+        moved:_Pad = _Pad(
+            written,
+            pad.owner,
+            pad.offset + shift,
+            pad.length,
+            pad.reserved,
+        )
+        moved.taken = [(start + shift, size) for start, size in pad.taken]
+        state.pads[written] = moved
+
+    state.size += held.size
 
 
 def _add(
