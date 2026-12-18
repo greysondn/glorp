@@ -16,6 +16,7 @@ from .ast import (
     ASTImport,
     ASTBinaryOperation,
     ASTConstant,
+    ASTList,
     CONSTANT_WORD,
     ASTDecimal,
     ASTData,
@@ -270,6 +271,9 @@ class Printer:
 
         if (field.length is not None):
             type_ += f"({self._worked_out(field.length, 0)})"
+
+        for count in field.dims:
+            type_ += f"[{'' if count is None else self._worked_out(count, 0)}]"
 
         line:str = f"{INDENT}{field.name}:{type_}"
 
@@ -703,6 +707,10 @@ class Printer:
         binding:int = ATOM_BINDING
 
         match node:
+            case ASTList():
+                ret = "[" + ", ".join(
+                    self._worked_out(element, 0) for element in node.elements
+                ) + "]"
             case ASTUnaryOperation():
                 binding = UNARY_BINDING[node.operator]
                 ret = (

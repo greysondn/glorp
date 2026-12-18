@@ -525,6 +525,48 @@ class ASTReference(ASTNode):
             raise ValueError(f"A name cannot start with {pieces[0]!r}")
 
 
+class ASTList(ASTNode):
+    """
+    The elements of an array written out, as [0, 1, 2, 3]. An element may be
+    a list too, for an array of arrays.
+    """
+
+    MEANING:tuple[str, ...] = ("elements",)
+    """
+    A list is its elements, in order.
+    """
+
+    def __init__(self, elements:list[ASTNode]) -> None:
+        """
+        Make a list.
+
+        Args:
+            elements: what is in it, in order: values worked out when
+                      building, or lists
+
+        Raises:
+            ValueError: when it is empty, or an element is not worked out
+        """
+        super().__init__()
+
+        if (len(elements) == 0):
+            raise ValueError("A list has at least one element")
+
+        for element in elements:
+            if (isinstance(element, ASTList)):
+                continue
+
+            if (not _is_worked_out(element)):
+                raise ValueError(
+                    "An element of a list is worked out of numbers and " +
+                    "constants, or is a list"
+                )
+
+            _check_constant_terms("a list", element)
+
+        self.elements:list[ASTNode] = list(elements)
+
+
 class ASTLabelReference(ASTReference):
     """
     A use of one of the function's own labels, written as its name.
@@ -1531,6 +1573,7 @@ class ASTField(ASTNode):
         "pack_into",
         "offset",
         "reserved",
+        "dims",
     )
     """
     A field is its name, type, the length of a pad, its starting value, the
@@ -1547,6 +1590,7 @@ class ASTField(ASTNode):
         pack_into:str|None=None,
         offset:ASTNode|None=None,
         reserved:bool=False,
+        dims:Optional[list[ASTNode|None]]=None,
     ) -> None:
         """
         Make a field.
@@ -1562,6 +1606,10 @@ class ASTField(ASTNode):
                        the struct it is a child of
             offset: how many bytes into that pad, or None for its start
             reserved: whether nothing may be packed into the pad
+            dims: for an array, how many elements in each dimension, the
+                  first being the outermost (`U8[3][4]` is 3, 4), each worked
+                  out when building, or None for a first one a list gives;
+                  none for a field that is not an array
 
         Raises:
             ValueError: when the name is not lower case, the type is not one
@@ -1610,7 +1658,14 @@ class ASTField(ASTNode):
                 f"{name} has an offset but no pad to be in"
             )
 
-        for value in (length, default, offset):
+        counts:list[ASTNode|None] = list(dims or [])
+
+        _check_dims(name, type_, counts, default)
+
+        for value in (length, default, offset, *counts):
+            if (isinstance(value, ASTList)):
+                continue
+
             if ((value is not None) and (not _is_worked_out(value))):
                 raise ValueError(
                     f"{name}: a length, value or offset is worked out of " +
@@ -1627,6 +1682,7 @@ class ASTField(ASTNode):
         self.pack_into:str|None = pack_into
         self.offset:ASTNode|None = offset
         self.reserved:bool = reserved
+        self.dims:list[ASTNode|None] = counts
         self.doc:str|None = None
 
     def set_doc(self, text:str|None) -> None:
@@ -2349,6 +2405,46 @@ def _is_value(node:ASTNode) -> bool:
         ret = _is_worked_out(node)
 
     return ret
+
+def _check_dims(
+    name:str,
+    type_:str,
+    dims:list[ASTNode|None],
+    default:ASTNode|None,
+) -> None:
+    """
+    Refuse an array field that cannot be one.
+
+    Args:
+        name: the field's name, for the message
+        type_: the element's type
+        dims: how many elements in each dimension, outermost first
+        default: the value the field starts as, or None
+
+    Raises:
+        ValueError: when a Pad is an array, a length is left out anywhere but
+                    first or with no list to give it, or a list is given to
+                    what is no array
+    """
+    if (len(dims) == 0):
+        if (isinstance(default, ASTList)):
+            raise ValueError(f"{name} is no array, so it takes no list")
+
+        return
+
+    if (type_ == PAD_TYPE):
+        raise ValueError(f"{name} is a {PAD_TYPE}, which is no array's element")
+
+    if (any(count is None for count in dims[1:])):
+        raise ValueError(
+            f"{name}: only the first length may be left out, and a list " +
+            "gives it"
+        )
+
+    if ((dims[0] is None) and (not isinstance(default, ASTList))):
+        raise ValueError(
+            f"{name} has no length, and no list to give it one"
+        )
 
 def _is_worked_out(node:ASTNode) -> bool:
     """

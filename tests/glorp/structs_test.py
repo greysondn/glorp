@@ -533,3 +533,84 @@ def test_a_field_keeps_its_doc_and_where_it_was_written() -> None:
     assert (first.doc == "The first.")
     assert (second.owner == "Widget")
     assert (second.doc is None)
+
+
+def test_an_array_field_takes_its_length_times_its_element() -> None:
+    """
+    Checks that an array is dense, its field is where its first element is,
+    and the field after it follows the whole of it.
+    """
+    layout:structs.StructLayout = laid_out(
+        "struct Physics:",
+        "    mode:U8",
+        "    force:U8[3]",
+        "    grid:U16[2][2]",
+        "    last:U8",
+    )["Physics"]
+
+    assert (where(layout) == {"mode": 0, "force": 1, "grid": 4, "last": 12})
+    assert (layout.size == 13)
+    assert (layout.fields[1].dims == (3,))
+    assert (layout.fields[2].dims == (2, 2))
+    assert (layout.fields[2].size == 8)
+
+def test_an_array_starts_as_its_list_or_as_its_fill() -> None:
+    """
+    Checks the bytes of arrays written both ways, a length given by the list,
+    and a length worked out of a constant.
+    """
+    layout:structs.StructLayout = laid_out(
+        "struct Physics:",
+        "    force:U8[3] = [1, 2, 3]",
+        "    grid:U16[2][2] = [[1, 2], [3, 4]]",
+        "    rest:U8[COUNT] = 7",
+        "    auto:U8[] = [9, 8]",
+        constants={"COUNT": 2},
+    )["Physics"]
+
+    assert (structs.initial(layout).hex() == "010203" + "01000200" +
+            "03000400" + "0707" + "0908")
+    assert (structs.initial(layout, "big").hex()[6:22] == "0001000200030004")
+
+@pytest.mark.parametrize("rows, message", [
+    (["    a:U8[3] = [1, 2]"], "no padding and no zero fill"),
+    (["    a:U8[2] = [1, 2, 3]"], "no padding and no zero fill"),
+    (["    a:U8[2][2] = [[1, 2], [3]]"], "no padding and no zero fill"),
+    (["    a:U8[2][2] = [1, 2]"], "different depth"),
+    (["    a:U8[2] = [[1], [2]]"], "different depth"),
+    (["    a:U8[0]"], "at least one"),
+    (["    a:U8[2] = [1, 256]"], "cannot hold"),
+    (["    a:U8[2] = 256"], "cannot hold"),
+    (["    a:U8[]"], "no list to give it one"),
+    (["    a:U8[] = 0"], "no list to give it one"),
+    (["    a:U8[2][] = [[1], [2]]"], "only the first length"),
+    (["    a:Pad(2)[3]"], "no array's element"),
+    (["    a:U8 = [1]"], "no array"),
+])
+def test_an_array_that_cannot_be_made_says_why(
+    rows:list[str],
+    message:str,
+) -> None:
+    """
+    Checks that a wrong length, depth, value or shape is an error that says
+    which.
+    """
+    with pytest.raises(ValueError, match=message):
+        laid_out("struct Box:", *rows)
+
+def test_an_array_may_be_packed_into_a_pad() -> None:
+    """
+    Checks that an array goes in a pad by its whole size.
+    """
+    layout:structs.StructLayout = laid_out(
+        "struct Base:",
+        "    head:U8",
+        "    spare:Pad(5)",
+        "struct Child(Base):",
+        "    @pack_into(spare)",
+        "    table:U8[4] = [1, 2, 3, 4]",
+    )["Child"]
+
+    assert (layout.size == 6)
+    assert (where(layout)["table"] == 1)
+    assert (free(layout) == [("spare", 5, 1)])

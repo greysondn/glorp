@@ -290,6 +290,10 @@ class Lexer:
                 self._handle_open_bracket()
             case ")":
                 self._handle_close_bracket()
+            case "[":
+                self._handle_open_bracket(TokenType.LBRACKET)
+            case "]":
+                self._handle_close_bracket(TokenType.RBRACKET)
             case ",":
                 self._emit_single(TokenType.COMMA)
             case "@":
@@ -350,9 +354,15 @@ class Lexer:
         self._emit(type_, type_.value, self.column)
         self._advance()
 
-    def _handle_close_bracket(self) -> None:
+    def _handle_close_bracket(
+        self,
+        type_:TokenType=TokenType.RPAREN,
+    ) -> None:
         """
         Read a closing bracket.
+
+        Args:
+            type_: the bracket's token type
 
         Raises:
             SyntaxError: when no bracket is open
@@ -365,12 +375,18 @@ class Lexer:
             )
 
         # Close it.
-        self._emit_single(TokenType.RPAREN)
+        self._emit_single(type_)
         self.bracket_depth -= 1
 
-    def _handle_open_bracket(self) -> None:
+    def _handle_open_bracket(
+        self,
+        type_:TokenType=TokenType.LPAREN,
+    ) -> None:
         """
         Read an opening bracket.
+
+        Args:
+            type_: the bracket's token type
 
         Raises:
             SyntaxError: when it would nest too deep
@@ -383,7 +399,7 @@ class Lexer:
             )
 
         # Open it.
-        self._emit_single(TokenType.LPAREN)
+        self._emit_single(type_)
         self.bracket_depth += 1
 
     def _handle_identifier(self) -> None:

@@ -100,6 +100,8 @@ class TokenType(Enum):
     IDENTIFIER = "identifier"
     LPAREN = "("
     RPAREN = ")"
+    LBRACKET = "["
+    RBRACKET = "]"
     COLON = ":"
     COMMA = ","
     DOT = "."

@@ -25,6 +25,7 @@ from .ast import (
     ASTGoto,
     ASTLabel,
     ASTLabelReference,
+    ASTList,
     ASTNode,
     ASTNumber,
     ASTOperand,
@@ -295,6 +296,58 @@ class Parser:
 
         # Expecting it is what checks it and moves past it.
         self._expect(type_)
+
+        return ret
+
+    def _read_dims(self) -> list[ASTNode|None]:
+        """
+        Read the lengths that follow a type, as [3][4], or [] for one a list
+        gives.
+
+        Returns:
+            each length, outermost first, with None for one left empty; none
+            when no bracket follows
+        """
+        ret:list[ASTNode|None] = []
+
+        while (self.current_token.type == TokenType.LBRACKET):
+            self._advance()
+
+            if (self.current_token.type == TokenType.RBRACKET):
+                ret.append(None)
+            else:
+                ret.append(self._read_worked_out())
+
+            self._expect(TokenType.RBRACKET)
+
+        return ret
+
+    def _read_list(self) -> ASTList:
+        """
+        Read an array written out, as [1, 2, 3] or [[1, 2], [3, 4]].
+
+        Returns:
+            the list
+
+        Raises:
+            ValueError: when it is empty or an element is not a value
+        """
+        elements:list[ASTNode] = []
+
+        self._expect(TokenType.LBRACKET)
+
+        # A comma may trail, as in Python.
+        while (self.current_token.type != TokenType.RBRACKET):
+            if (self.current_token.type == TokenType.LBRACKET):
+                elements.append(self._read_list())
+            else:
+                elements.append(self._read_worked_out())
+
+            if (self.current_token.type != TokenType.RBRACKET):
+                self._expect(TokenType.COMMA)
+
+        self._expect(TokenType.RBRACKET)
+        ret:ASTList = ASTList(elements)
 
         return ret
 
@@ -709,9 +762,15 @@ class Parser:
             length = self._read_worked_out()
             self._expect(TokenType.RPAREN)
 
+        dims:list[ASTNode|None] = self._read_dims()
+
         if (self.current_token.type == TokenType.ASSIGN):
             self._advance()
-            default = self._read_worked_out()
+
+            if (self.current_token.type == TokenType.LBRACKET):
+                default = self._read_list()
+            else:
+                default = self._read_worked_out()
 
         try:
             field:ASTField = ASTField(
@@ -722,6 +781,7 @@ class Parser:
                 pack_into,
                 offset,
                 reserved,
+                dims,
             )
             struct.add_field(field)
         except ValueError as error:

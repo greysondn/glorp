@@ -390,3 +390,41 @@ def test_how_many_bytes_a_type_takes() -> None:
     assert (ast.field_bytes("Char") == 1)
     assert (ast.field_bytes("Str") is None)
     assert (ast.field_bytes("U16F17") is None)
+
+def test_array_fields_print_as_they_were_written() -> None:
+    """
+    Checks that lengths, empty lengths, fills and nested lists round trip.
+    """
+    text:str = (
+        "struct Box:\n"
+        "    a:U8[3] = [1, 2, 3]\n"
+        "    b:U16[2][2] = [[1, 2], [3, 4]]\n"
+        "    c:U8[4] = 7\n"
+        "    d:U8[] = [9, 8]\n"
+    )
+    tree:ast.AST = lexparse.Parser().parse(Lexer().tokenize(text))
+
+    assert (lexparse.Printer().print_tree(tree) == text)
+    assert (tree.structs[0].fields[0].dims[0].value == 3)
+    assert (tree.structs[0].fields[3].dims == [None])
+
+    again:ast.AST = lexparse.Parser().parse(
+        Lexer().tokenize(lexparse.Printer().print_tree(tree))
+    )
+
+    assert (again.meaning() == tree.meaning())
+
+def test_a_list_may_trail_a_comma_and_run_over_lines() -> None:
+    """
+    Checks that a list is read as Python reads one.
+    """
+    tree:ast.AST = lexparse.Parser().parse(Lexer().tokenize(
+        "struct Box:\n"
+        "    a:U8[3] = [\n"
+        "        1,\n"
+        "        2,\n"
+        "        3,\n"
+        "    ]\n"
+    ))
+
+    assert (len(tree.structs[0].fields[0].default.elements) == 3)

@@ -583,6 +583,23 @@ stores; a `@constant()` array is a table in the image, read with the same
 loads. A struct field of an array type takes its whole size in the layout and
 `Name.field` is where its first element is.
 
+**Built so far (2026-12-18, step 1, part one): array fields in structs.**
+The lexer reads `[` and `]` (`LBRACKET`, `RBRACKET`, which join lines as
+brackets do). A struct field may be `name:Type[n]`, `Type[n][m]` or
+`Type[]`, with a list (`[1, 2, 3]`, nested for more dimensions, a comma may
+trail, lines may run on) or a fill (`= 7`) as its start value. The tree has
+`ASTList` and `ASTField.dims`; layout gives an array field its whole size
+(`Slot.size`), its dimensions (`Slot.dims`) and its starting values
+(`Slot.values`), `initial()` writes them element by element in the machine's
+byte order, and `Name.field` is where its first element is. A list of the
+wrong length is an error that says there is no padding and no zero fill; so
+are a list at the wrong depth, a length below one, a length left out anywhere
+but first or with no list, a `Pad` array, a value that does not fit, and a list
+given to what is no array. A type followed by `[` anywhere else (a parameter, a
+constant, a local) is not read yet. **Not built:** the subscript in an operand
+and its index error, `copy`, arrays as parameters, arrays in portable code,
+inference, and the map's `type:`.
+
 **Order of building.** 1: the type, the literal and the subscript in the
 language (lexer, tree, parser, printer), array fields in structs (layout,
 offsets, `Name.field`), and a subscript with a constant index in a machine

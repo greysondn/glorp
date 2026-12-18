@@ -13,6 +13,7 @@ from collections.abc import (
     Sequence,
 )
 from fractions import Fraction
+import math
 from typing import (
     Literal,
     NamedTuple,
@@ -23,6 +24,7 @@ from glorp.lexparse.ast import (
     ASTBinaryOperation,
     ASTDecimal,
     ASTField,
+    ASTList,
     ASTNode,
     ASTNumber,
     ASTReference,
@@ -55,6 +57,11 @@ class Slot(NamedTuple):
         default: the value it starts as, or None for none
         doc: its doc comment, or None
         reserved: whether it is a pad that nothing may be packed into
+        dims: for an array, how many elements in each dimension, outermost
+              first; empty for a field that is not one. `size` is all of it,
+              and `type` is the element's
+        values: for an array that starts with values, each element's, in
+                order with the last dimension running fastest, else None
     """
 
     name:str
@@ -65,6 +72,8 @@ class Slot(NamedTuple):
     default:int|None
     doc:str|None
     reserved:bool
+    dims:tuple[int, ...] = ()
+    values:tuple[int, ...]|None = None
 
 
 class StructLayout(NamedTuple):
@@ -373,7 +382,14 @@ def initial(
     ret:bytearray = bytearray(layout.size)
 
     for field in layout.fields:
-        if (field.default is not None):
+        if (field.values is not None):
+            each:int = field.size // len(field.values)
+
+            for number, value in enumerate(field.values):
+                at:int = field.offset + (number * each)
+                held = value % (1 << (8 * each))
+                ret[at:at + each] = held.to_bytes(each, byteorder)
+        elif (field.default is not None):
             held:int = field.default % (1 << (8 * field.size))
             ret[field.offset:field.offset + field.size] = held.to_bytes(
                 field.size,
@@ -471,7 +487,16 @@ def _add(
         _add_pad(state, struct, field, constants, who)
     else:
         size:int = field_bytes(field.type) or 1
-        default:int|None = _default(field, constants, who)
+        default:int|None = None
+        dims:tuple[int, ...] = ()
+        values:tuple[int, ...]|None = None
+
+        if (len(field.dims) > 0):
+            dims, values = _array(field, constants, who)
+            size *= math.prod(dims)
+        else:
+            default = _default(field, constants, who)
+
         offset:int = state.size
 
         if (field.pack_into is None):
@@ -488,6 +513,8 @@ def _add(
             default,
             field.doc,
             False,
+            dims,
+            values,
         ))
 
 
@@ -600,30 +627,167 @@ def _default(
         ValueError: when it does not fit the type
     """
     ret:int|None = None
-    parts:tuple[str, int]|None = fixed_parts(field.type)
 
     if (field.default is not None):
-        if ((parts is not None) and (isinstance(field.default, ASTDecimal))):
-            exact:Fraction = field.default.value * (1 << parts[1])
-
-            if (exact.denominator != 1):
-                raise ValueError(
-                    f"{who} is {field.default.value}, which {field.type} " +
-                    "cannot hold exactly"
-                )
-
-            ret = int(exact)
-        else:
-            ret = _number(field.default, constants, who)
-
-        held:str = field.type
-
-        if (parts is not None):
-            held = parts[0]
-
-        _check_fits(ret, held, who)
+        ret = _value(field.type, field.default, constants, who)
 
     return ret
+
+
+def _value(
+    type_:str,
+    node:ASTNode,
+    constants:Mapping[str, int],
+    who:str,
+) -> int:
+    """
+    Work out one value of a type, as the whole number its bytes hold.
+
+    Args:
+        type_: the type, an element's for an array
+        node: what it is worked out of
+        constants: the constants it is worked out of
+        who: what has it, for an error
+
+    Returns:
+        the number
+
+    Raises:
+        ValueError: when it does not fit the type
+    """
+    parts:tuple[str, int]|None = fixed_parts(type_)
+    ret:int = 0
+
+    if ((parts is not None) and (isinstance(node, ASTDecimal))):
+        exact:Fraction = node.value * (1 << parts[1])
+
+        if (exact.denominator != 1):
+            raise ValueError(
+                f"{who} is {node.value}, which {type_} cannot hold exactly"
+            )
+
+        ret = int(exact)
+    else:
+        ret = _number(node, constants, who)
+
+    held:str = type_
+
+    if (parts is not None):
+        held = parts[0]
+
+    _check_fits(ret, held, who)
+
+    return ret
+
+
+def _array(
+    field:ASTField,
+    constants:Mapping[str, int],
+    who:str,
+) -> tuple[tuple[int, ...], tuple[int, ...]|None]:
+    """
+    Work out an array field's lengths and the values it starts as.
+
+    Args:
+        field: the field, with lengths
+        constants: the constants they and the values are worked out of
+        who: the field's name, for an error
+
+    Returns:
+        how many elements in each dimension, outermost first, and each
+        element's value in order (the last dimension running fastest), or None
+        for none
+
+    Raises:
+        ValueError: when a length is below one, a list has more or fewer
+                    elements than the length says (an index error), a value
+                    is a list where a number goes or the reverse, or a value
+                    does not fit the type
+    """
+    counts:list[int|None] = []
+
+    for dim in field.dims:
+        if (dim is None):
+            counts.append(None)
+        else:
+            count:int = _number(dim, constants, who)
+
+            if (count < 1):
+                raise ValueError(
+                    f"{who} has {count} elements: an array has at least one"
+                )
+
+            counts.append(count)
+
+    values:list[int] = []
+
+    if (isinstance(field.default, ASTList)):
+        _flatten(
+            field.default, counts, 0, field.type, constants, who, values,
+        )
+    elif (field.default is not None):
+        number:int = _value(field.type, field.default, constants, who)
+        values = [number] * math.prod(count or 0 for count in counts)
+
+    shape:tuple[int, ...] = tuple(count or 0 for count in counts)
+    ret:tuple[tuple[int, ...], tuple[int, ...]|None] = (
+        shape,
+        tuple(values) if (field.default is not None) else None,
+    )
+
+    return ret
+
+
+def _flatten(
+    node:ASTList,
+    counts:list[int|None],
+    depth:int,
+    type_:str,
+    constants:Mapping[str, int],
+    who:str,
+    into:list[int],
+) -> None:
+    """
+    Check a list against the lengths it is for, and add its values in order.
+
+    Args:
+        node: the list
+        counts: how many elements each dimension has; a first one that is
+                None is set to what the list has
+        depth: which dimension the list is
+        type_: the element's type
+        constants: the constants the values are worked out of
+        who: what has the list, for an error
+        into: the values so far, added to
+
+    Raises:
+        ValueError: as `_array` says
+    """
+    wanted:int|None = counts[depth]
+
+    if (wanted is None):
+        counts[depth] = len(node.elements)
+    elif (wanted != len(node.elements)):
+        raise ValueError(
+            f"{who} has {len(node.elements)} elements written and a length " +
+            f"of {wanted}: there is no padding and no zero fill"
+        )
+
+    inner:bool = (depth + 1 < len(counts))
+
+    for element in node.elements:
+        if (inner != isinstance(element, ASTList)):
+            raise ValueError(
+                f"{who} is {len(counts)} dimensions, and a list is written " +
+                "to a different depth"
+            )
+
+        if (isinstance(element, ASTList)):
+            _flatten(
+                element, counts, depth + 1, type_, constants, who, into,
+            )
+        else:
+            into.append(_value(type_, element, constants, who))
 
 
 def _check_fits(value:int, type_:str, who:str) -> None:
