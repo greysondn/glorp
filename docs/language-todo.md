@@ -382,6 +382,33 @@ where they differ.
 - A diamond whose shared ancestor has fields is refused at first. A diamond
   of methods only is allowed.
 
+### Variables, maps and platforms (the author, 2026-12-18)
+
+Written down as they were agreed, a nibble at a time. Nothing here is built.
+
+**Decided.**
+
+- A variable **we own** is declared in source and its address is chosen at
+  build time. It does not go in a map.
+- A variable **we do not own** stays in a map: the map is where the original's
+  facts are kept.
+- **A platform needs a map of its own** (the SNES, for example): its
+  registers, RAM ranges, vectors and the like are facts about a machine we do
+  not own.
+- Fixed addresses belong to the platform map and must be **writable**. The
+  author thinks today they are implied to be read-only and need an
+  `overwrite` flag. For platform vectors there should be a special set in the
+  map that permits injecting a hook address. **Not checked:** whether this
+  exists today; the author believes it does not.
+- Distinct RAM ranges are needed (zero page and the like). The author and
+  the assistant may not agree on how they are structured; that is open.
+  **Preferred way to hint a range:** a decorator on the thing, like a tag on
+  a Python method. The same mechanism carries any metadata that matters in
+  some places and not others.
+
+**To do (not started):** look at what glorp already knows about each platform
+before designing the platform map.
+
 ## 5. One name for what is the same on every machine
 
 **Wanted.** Consolidated names, such as `add()` for all adds.
