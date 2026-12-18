@@ -39,7 +39,10 @@ from glorp.contract import (
     Read,
 )
 from glorp.isa.w65816 import relocate
-from glorp.lexparse.ast import ASTInstruction
+from glorp.lexparse.ast import (
+    ASTFunctionDef,
+    ASTInstruction,
+)
 from glorp.project import (
     Copied,
     Moving,
@@ -76,6 +79,11 @@ The kind of a write over where a body was: a jump to it, then fill.
 ENTRY_MOVED:str = "entry moved"
 """
 The kind of a write over where a body and its entry were: only fill.
+"""
+
+NEW:str = "new"
+"""
+The action of a function that is made, not found.
 """
 
 PLACED:str = "placed"
@@ -546,6 +554,8 @@ class Patcher:
                 )
             elif (patch["variable"] is not None):
                 outcome = self._set_variable(patch, patch["variable"])
+            elif (patch["function"]["action"] == NEW):
+                outcome, grade = self._place_new(patch, patch["function"])
             else:
                 outcome, grade = self._replace(patch, patch["function"])
 
@@ -1732,6 +1742,138 @@ class Patcher:
                 grade = used.name.lower()
 
         ret:tuple[str, str|None] = (outcome, grade)
+
+        return ret
+
+    def _place_new(
+        self,
+        patch:Patch,
+        function:entries.Function,
+    ) -> tuple[str, str|None]:
+        """
+        Put a body that replaces nothing into free space, and bind its name
+        to where it went, so that what calls it is laid out after.
+
+        Args:
+            patch: the patch
+            function: the function it is
+
+        Returns:
+            what became of it, and the grade of the space it was given
+
+        Raises:
+            ValueError: when it has no code, or no free space will hold it
+        """
+        title:str = self._titled(patch)
+        body:ASTFunctionDef = self._project.lowered.machine_body(
+            patch["body"],
+            function,
+        )
+        problem:str = (
+            f"there is no free space for {patch['body']}, graded " +
+            f"{patch['needs'].name.lower()} or surer"
+        )
+        found:tuple[AddressRange, bytes]|None = None
+        tops:list[Address] = []
+
+        # They go at the far end of free space, as a function written over
+        # another grows into the space just after it.
+        for stretch in self._project.free:
+            if (stretch["grade"] >= patch["needs"]):
+                top:int = stretch["span"].end
+
+                for written in self._state.written:
+                    if (
+                        (written["kind"] == PLACED) and
+                        (stretch["span"].contains(written["span"].start))
+                    ):
+                        top = min(top, written["span"].start.offset)
+
+                tops.append(Address(
+                    stretch["span"].start.space,
+                    stretch["span"].start.bank,
+                    top,
+                ))
+
+        for top_at in tops:
+            if (found is None):
+                try:
+                    found = self._laid_below(patch, body, top_at)
+                except ValueError as error:
+                    problem = str(error)
+
+        if (found is None):
+            raise ValueError(problem)
+
+        span, code = found
+        self._write_checked(title, PLACED, span, code)
+        self._project.symbols[patch["body"]] = span.start
+        used:free_space.Grade|None = free_space.weakest_used(
+            self._project.free,
+            span,
+            patch["needs"],
+        )
+        grade:str|None = None
+
+        if (used is not None):
+            grade = used.name.lower()
+
+        ret:tuple[str, str|None] = (APPLIED, grade)
+
+        return ret
+
+    def _laid_below(
+        self,
+        patch:Patch,
+        body:ASTFunctionDef,
+        top:Address,
+    ) -> tuple[AddressRange, bytes]:
+        """
+        Lay a body out so that it ends where a place begins, or as near
+        below as its machine's alignment lets it.
+
+        Args:
+            patch: the patch
+            body: the body, at the machine level
+            top: the place it is to end at
+
+        Returns:
+            where it is, and its bytes
+
+        Raises:
+            ValueError: when it has no code, or does not fit there
+        """
+        step:int = self._isa.alignment
+        length:int = 0
+        ret:tuple[AddressRange, bytes]|None = None
+
+        # What it takes does not depend on where it is, but the first try
+        # says it, and the second is where it goes.
+        for _ in range(2):
+            start:Address = top.plus(-length)
+            start = start.plus(-(start.offset % step))
+            laid:layout.Layout = layout.Layout(
+                [self._isa],
+                self._project.symbols,
+                self._original.read,
+                self._current.read,
+            )
+
+            if (start.offset < 0):
+                raise ValueError(f"{top} has no room below it")
+
+            placed:layout.Placement = laid.add(body, start)
+
+            if (placed.span.length == 0):
+                raise ValueError(
+                    f"{patch['body']} has no code, so whoever called it " +
+                    "would run into what follows"
+                )
+
+            length = placed.span.length
+            ret = (placed.span, laid.build()[0]["code"])
+
+        self._check_room_at(patch, ret[0])
 
         return ret
 

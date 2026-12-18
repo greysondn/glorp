@@ -46,7 +46,11 @@ from glorp.contract import (
 )
 from glorp.lexparse.ast import (
     ENV_ROOT,
+    ASTFunctionCall,
     ASTFunctionDef,
+    expression_nodes,
+    expressions_of,
+    statements_in,
 )
 from glorp.portable import checker
 from glorp.loader import (
@@ -306,6 +310,7 @@ class Project:
         self.labeled:list[entries.Stretch] = []
         self.bodies:dict[str, ASTFunctionDef] = {}
         self.patches:list[Patch] = []
+        self.new_functions:list[entries.Function] = []
         self.symbols:dict[str, Address] = {}
         self.banks:dict[str, AddressRange] = {}
         self.segments:list[image.Segment] = []
@@ -340,6 +345,7 @@ class Project:
         self._take_symbols()
         self._take_imports(loader.imports)
         self._take_patches(loader.entries["patches"])
+        self._take_new_functions()
         self._bind_bodies()
         self.entry_states:dict[Address, dict[Any, Any]] = {}
         self._take_entry_states()
@@ -347,7 +353,7 @@ class Project:
             platform.instruction_set,
             self.symbols,
             self.variables,
-            self.functions,
+            [*self.functions, *self.new_functions],
             self.bodies,
             self._replacements(),
             loader.defaults,
@@ -1989,6 +1995,110 @@ class Project:
             # True and False ask whether it is set at all.
             if (not isinstance(value, bool)):
                 values.wanted(variable, value, where)
+
+    def _take_new_functions(self) -> None:
+        """
+        Give every portable body that no patch binds, and something calls,
+        a patch that places it in free space. They come first, callees
+        before callers, so that each is placed before what calls it.
+
+        Each is given an address that stands for it until it is placed.
+        """
+        bound:set[str] = set()
+
+        for patch in self.patches:
+            if (patch["body"] is not None):
+                bound.add(patch["body"])
+
+        calls:dict[str, set[str]] = {}
+
+        for name, body in self.bodies.items():
+            found:set[str] = set()
+
+            for node in statements_in(body.body):
+                for root in expressions_of(node):
+                    for part in expression_nodes(root):
+                        if (isinstance(part, ASTFunctionCall)):
+                            for each in (
+                                part.name,
+                                names.qualified(body.namespace, part.name),
+                            ):
+                                if (each in self.bodies):
+                                    found.add(each)
+
+            calls[name] = found
+
+        wanted:set[str] = set()
+        waiting:list[str] = [name for name in self.bodies if (name in bound)]
+
+        while (len(waiting) > 0):
+            for each in calls[waiting.pop()]:
+                if (
+                    (each not in bound) and
+                    (each not in wanted) and
+                    (self.bodies[each].needs_lowering)
+                ):
+                    wanted.add(each)
+                    waiting.append(each)
+
+        ordered:list[str] = []
+
+        def visit(name:str) -> None:
+            """
+            Put a body after the ones it calls.
+
+            Args:
+                name: the body
+            """
+            if (name not in ordered):
+                ordered.append(name)
+
+                for each in sorted(calls[name]):
+                    if (each in wanted):
+                        visit(each)
+
+                ordered.remove(name)
+                ordered.append(name)
+
+        for name in sorted(wanted):
+            visit(name)
+
+        made:list[Patch] = []
+
+        for index, name in enumerate(ordered):
+            here:Address = Address("new", None, index)
+            function:entries.Function = entries.Function(
+                name=name,
+                symbol=name,
+                found=AddressRange(here, here.offset),
+                fixed_entry=False,
+                action="new",
+                body=name,
+                copy_to=None,
+                args=None,
+                returns=None,
+                convention=None,
+                where=name,
+            )
+            self.new_functions.append(function)
+            made.append(Patch(
+                name=f"place {name}",
+                variable=None,
+                function=function,
+                value=None,
+                body=name,
+                when=dict(ALWAYS_WHEN),
+                needs=free_space.CODE_NEEDS,
+                accepts_possible=False,
+                site=None,
+                copied=None,
+                moving=None,
+                writing=None,
+                overwrites=False,
+                where=name,
+            ))
+
+        self.patches[:0] = made
 
     def _bind_bodies(self) -> None:
         """
