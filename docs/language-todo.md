@@ -417,8 +417,11 @@ of a function, say). So there are two forms, one for each case:
 - `@annotate(annotation, ...)` for a whole unit: a function, a struct or a
   class.
 
-Written with brackets in Python (`Annotated[int, x]`); the author wrote it
-with parentheses, and that is taken as ruled here. What each annotation means
+Written with brackets in Python (`Annotated[int, x]`); here it is written
+with parentheses, because glorp has **no generics or templates**, and
+brackets are what Python uses to give a type a parameter. The author thinks
+generics are not feasible ("down that way lies madness"), so there are none.
+What each annotation means
 (zero page, alignment and so on) is not decided. The existing decorators
 (`@static`, `@pack_into`, `@reserved`) are not changed by this.
 
