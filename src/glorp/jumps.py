@@ -964,6 +964,7 @@ class KnownCode:
         for source, target in self._isa.direct_targets([taken], self._read):
             # Its operand's bytes are tried as well, and are not it.
             if (source == here):
+                target = self._isa.settled(source, target, state)
                 effects.append(("ref", source, target))
 
                 if (target in self._no_return):

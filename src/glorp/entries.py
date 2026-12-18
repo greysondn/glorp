@@ -24,6 +24,7 @@ from glorp import (
 from glorp.address import (
     Address,
     AddressRange,
+    image_of,
 )
 from glorp.contract import Platform
 from glorp.loader import Entry
@@ -698,9 +699,10 @@ class Reader:
             an image's machine when it is another's, else the build's
         """
         ret:Platform = self._platform
+        image_name:str|None = image_of(bank, self._machines)
 
-        if ((bank is not None) and (bank in self._machines)):
-            ret = self._machines[bank]
+        if (image_name is not None):
+            ret = self._machines[image_name]
 
         return ret
 
@@ -804,8 +806,11 @@ class Reader:
         main:str = self._platform.instruction_set.name
 
         # An image of another machine is that machine's code.
-        if ((isinstance(bank, str)) and (bank in self._machines)):
-            main = self._machines[bank].instruction_set.name
+        if (isinstance(bank, str)):
+            image_name:str|None = image_of(bank, self._machines)
+
+            if (image_name is not None):
+                main = self._machines[image_name].instruction_set.name
 
         isa:Any = block.get("isa", main)
 

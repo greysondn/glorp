@@ -256,6 +256,30 @@ class Reader(Protocol):
         """
         ...
 
+    def settled(
+        self,
+        source:Address,
+        target:Address,
+        state:Any,
+    ) -> Address:
+        """
+        Say where a target that code names is, once what reaches the
+        instruction is known.
+
+        direct_targets works from bytes alone, so a target whose meaning
+        depends on the state (the Game Boy's switched ROM bank) is found
+        without it, and settled here.
+
+        Args:
+            source: the instruction that names it
+            target: what direct_targets found
+            state: what reaches that instruction
+
+        Returns:
+            where it goes
+        """
+        ...
+
     def check(
         self,
         code:list[AddressRange],

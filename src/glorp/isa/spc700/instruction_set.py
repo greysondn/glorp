@@ -650,6 +650,29 @@ class InstructionSet:
 
         return ret
 
+    def settled(
+        self,
+        source:Address,
+        target:Address,
+        state:Any,
+    ) -> Address:
+        """
+        Say where a target that code names is, once what reaches the
+        instruction is known: the target as it is, as nothing in this
+        processor's state changes what an address means.
+
+        Args:
+            source: the instruction that names it
+            target: what direct_targets found
+            state: what reaches that instruction
+
+        Returns:
+            the target
+        """
+        ret:Address = target
+
+        return ret
+
     def check(
         self,
         code:list[AddressRange],

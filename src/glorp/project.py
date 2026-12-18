@@ -37,6 +37,7 @@ from glorp import (
 from glorp.address import (
     Address,
     AddressRange,
+    image_of,
 )
 from glorp.contract import (
     InstructionSet,
@@ -573,9 +574,10 @@ class Project:
             the image's machine when it is another's, else the build's
         """
         ret:Platform = self.platform
+        image_name:str|None = image_of(bank, self.machines)
 
-        if (bank in self.machines):
-            ret = self.machines[bank]
+        if (image_name is not None):
+            ret = self.machines[image_name]
 
         return ret
 
@@ -614,27 +616,30 @@ class Project:
 
         for function in self.functions:
             bank:str|None = _bank_of(function["found"])
+            source:str|None = image_of(bank, self.machines)
 
-            if (bank in self.machines):
+            if (source is not None):
                 if (
                     (function["action"] != "use") or
                     (function["copy_to"] is not None)
                 ):
                     raise ValueError(
                         f"{function['where']}: {bank} is an image of " +
-                        f"{self.machines[bank].name}, which is translated, " +
-                        "not patched: a function there is only used"
+                        f"{self.machines[source].name}, which is " +
+                        "translated, not patched: a function there is only " +
+                        "used"
                     )
 
-                self.source_functions.setdefault(bank, []).append(function)
+                self.source_functions.setdefault(source, []).append(function)
             else:
                 kept.append(function)
 
         for annotation in self.annotations:
             bank = _bank_of(annotation["span"])
+            source = image_of(bank, self.machines)
 
-            if (bank in self.machines):
-                self.source_annotations.setdefault(bank, []).append(
+            if (source is not None):
+                self.source_annotations.setdefault(source, []).append(
                     annotation,
                 )
             else:
@@ -667,6 +672,11 @@ class Project:
             [],
         )
         entered:list[Address] = []
+        said:dict[Address, dict[Any, Any]] = {}
+
+        for annotation in annotations:
+            if (annotation["state"] is not None):
+                said[annotation["span"].start] = annotation["state"]
 
         for address, _ in machine.entries(
             self._originals[self.images[bank]],
@@ -691,7 +701,7 @@ class Project:
             self.original.read,
             functions,
             annotations,
-            {},
+            said,
             entered,
         )
 
@@ -1029,7 +1039,7 @@ class Project:
         """
         bank:str = str(span.start.bank)
 
-        if (bank in self.images):
+        if (image_of(bank, self.images) is not None):
             self._check_in_image(span, where)
         elif (bank not in self.banks):
             raise ValueError(f"{where}: there is no bank {bank!r} in meta")
@@ -1245,7 +1255,7 @@ class Project:
 
             if (address.bank is None):
                 self._check_unbanked(span, where)
-            elif (address.bank in self.images):
+            elif (image_of(address.bank, self.images) is not None):
                 self._check_in_image(span, where)
             else:
                 self._check_banked(span, where)

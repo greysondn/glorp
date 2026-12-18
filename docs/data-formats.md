@@ -209,6 +209,27 @@ functions:
   the tests from the opcode's bits (`tests/glorp/sm83_model.py`), on random
   states: whatever changes is in the writes, whatever changes what it does is
   in the reads, and memory and the stack are as said.
+- The Game Boy (`platform: gb`, `glorp.gbc.platform`) is read from, never
+  built for (M7c, step 9b). A cartridge is a run of 16 KB ROM banks in the
+  file, whatever the board, so no board is refused; a file whose header
+  checksum is wrong says nothing. An address in ROM is a bank and the number
+  on the bus, as every machine's is here, and the bank is named
+  `image:number`: bank 3 of the image `game` is `game:3`, and the fixed bank
+  is `game:0`. Bank 0 shows at 0x0000 to 0x3FFF always (whatever bank is said
+  for an address there is folded to `game:0`), any other at 0x4000 to 0x7FFF;
+  from 0x8000 up nothing is switched, so an address has no bank, and echo RAM
+  is one spelling with work RAM. A map says a bank as `bank: 'game:3'`; the
+  image of a bank is what is before the last colon (`glorp.address.image_of`),
+  and the project finds the machine, the source functions and the checks by
+  it. The entry point (0x0100) and each interrupt vector whose first byte is
+  not 0xFF are entries. Code in a switched bank stays in it, a call to
+  0x0000 to 0x3FFF is the fixed bank, and a jump from the fixed bank into
+  0x4000 and up is in the bank the state says: `entry_state: {rom_bank: 2}`
+  on the function, or an `assume` (`rom_bank(2)`); said nothing, the target
+  has no bank and is not followed. The reader does not follow writes to the
+  board's register: finding those is the next of M7c. `Reader.settled` is
+  how the flow engine turns a target found by bytes alone into one the state
+  settles; every processor has it, and only the SM83's changes anything.
 - A translated NES program runs on the SNES with what
   `glorp:nes_snes/map.yaml` holds (built M7b, step 6). The project makes a
   HiROM image named `rom` of 128 KB, and lays a 16 KB program out at

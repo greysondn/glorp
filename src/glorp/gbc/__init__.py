@@ -9,10 +9,12 @@ from . import (
     header,
     mappers,
     memory,
+    platform,
 )
 
 __all__ = [
     "header",
     "mappers",
     "memory",
+    "platform",
 ]

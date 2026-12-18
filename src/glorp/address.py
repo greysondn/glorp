@@ -7,6 +7,41 @@ and where one is in a file, are asked of that machine's address space.
 """
 
 import dataclasses
+from collections.abc import Container
+
+BANK_SEPARATOR:str = ":"
+"""
+What goes between an image's name and a switched ROM bank's number in the
+bank of an address, as "game:3": a machine whose images hold banks that the
+processor switches names each so, and what is before the last separator is
+the image.
+"""
+
+
+def image_of(bank:str|None, images:Container[str]) -> str|None:
+    """
+    Find the image a bank is of: the image itself, or the image a ROM bank
+    named "image:number" is in.
+
+    Args:
+        bank: an address's bank, or None
+        images: the names of the images there are
+
+    Returns:
+        the image's name, or None when the bank is no image's
+    """
+    ret:str|None = None
+
+    if (bank is not None):
+        if (bank in images):
+            ret = bank
+        elif (BANK_SEPARATOR in bank):
+            head, _, tail = bank.rpartition(BANK_SEPARATOR)
+
+            if ((tail.isdigit()) and (head in images)):
+                ret = head
+
+    return ret
 
 
 @dataclasses.dataclass(frozen=True)

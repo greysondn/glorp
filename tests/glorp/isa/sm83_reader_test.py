@@ -252,19 +252,26 @@ def test_names_are_written_where_known() -> None:
 
     assert node.operands[0].values[0] is named
 
-def test_it_has_no_decoding_state() -> None:
+def test_an_entry_state_says_only_the_rom_bank() -> None:
     """
-    An entry_state says nothing of the SM83, and refuses to.
+    The one fact an entry_state may say of the SM83 is which ROM bank is
+    switched in, and an assume writes it down and is read back.
     """
     reader:Any = sm83.Reader()
 
     assert reader.initial_state() == reader.initial_state({})
+    assert reader.initial_state({"rom_bank": 3}).rom_bank == 3
 
-    with pytest.raises(ValueError, match="says nothing"):
+    with pytest.raises(ValueError, match="rom_bank and nothing else"):
         reader.initial_state({"bank": 1})
 
-    with pytest.raises(ValueError, match="says nothing"):
-        reader.assumed({"bank": 1})
+    with pytest.raises(ValueError, match="rom_bank and nothing else"):
+        reader.assumed({"flags": 1})
+
+    node:Any = reader.assumed({"rom_bank": 5})
+
+    assert reader.length(node, ()) == 0
+    assert reader.next_state(node, reader.initial_state()).rom_bank == 5
 
 @pytest.mark.parametrize(("code", "goes_on", "labels"), [
     ("00", True, []),
@@ -607,3 +614,119 @@ def test_effects_hold_on_a_model_of_the_processor(
             assert found.stack == -first.sp_change, code.hex()
         else:
             assert first.sp_change in (0, 2, -2), code.hex()
+
+@pytest.mark.parametrize(("here", "number", "rom_bank", "named"), [
+    # Below 0x4000 is always the fixed bank.
+    ("game:3", 0x0150, None, "game:0"),
+    ("game:0", 0x3FFF, 7, "game:0"),
+    # In a switched bank, 0x4000 on stays in it.
+    ("game:3", 0x4000, None, "game:3"),
+    ("game:3", 0x7FFF, 9, "game:3"),
+    # From the fixed bank it is the one the state says, or none.
+    ("game:0", 0x4000, 2, "game:2"),
+    ("game:0", 0x4000, None, None),
+    # Nothing above 0x8000 is banked.
+    ("game:3", 0x8000, 2, None),
+    ("game:0", 0xFF40, None, None),
+    # An address with no bank has none.
+    (None, 0x4000, 2, None),
+])
+def test_a_banked_reader_says_which_bank_an_address_is_in(
+    here:str|None,
+    number:int,
+    rom_bank:int|None,
+    named:str|None,
+) -> None:
+    """
+    The fixed bank is bank 0, the switched area is the bank the code is in
+    or the one the state says from the fixed bank, and the rest is none.
+
+    Args:
+        here: the bank of the instruction
+        number: the address it names
+        rom_bank: what the state says is switched in
+        named: the bank the address is in
+    """
+    reader:Any = sm83.Reader(banked=True)
+    state:Any = reader.initial_state()
+
+    if (rom_bank is not None):
+        state = reader.initial_state({"rom_bank": rom_bank})
+
+    assert reader.bank_for(here, number, state) == named
+
+def test_a_banked_reader_names_each_operand_in_its_bank() -> None:
+    """
+    refer is asked about an operand's address in the bank it is in, not in
+    the instruction's, so a name in the fixed bank is found from a switched
+    one.
+    """
+    reader:Any = sm83.Reader(banked=True)
+    asked:list[Any] = []
+
+    def refer(address:Any) -> Any:
+        asked.append(address)
+
+        return None
+
+    state:Any = reader.initial_state()
+
+    reader.decode(
+        bytes.fromhex("cd0003"),
+        Address("gb", "game:3", 0x4000),
+        state,
+        refer,
+    )
+    reader.decode(
+        bytes.fromhex("fa40c1"),
+        Address("gb", "game:3", 0x4003),
+        state,
+        refer,
+    )
+    reader.decode(
+        bytes.fromhex("c30050"),
+        Address("gb", "game:3", 0x4006),
+        state,
+        refer,
+    )
+
+    assert asked == [
+        Address("gb", "game:0", 0x0300),
+        Address("gb", None, 0xC140),
+        Address("gb", "game:3", 0x5000),
+    ]
+
+def test_a_target_from_the_fixed_bank_is_settled_by_the_state() -> None:
+    """
+    direct_targets leaves a jump from the fixed bank into the switched area
+    with no bank; settled gives it the state's, and leaves other targets as
+    they are.
+    """
+    reader:Any = sm83.Reader(banked=True)
+    code:bytes = bytes.fromhex("cd0040" "cd0003")
+    start:Any = Address("gb", "game:0", 0x0150)
+    found:list[Any] = reader.direct_targets(
+        [AddressRange(start, 0x0150 + len(code))],
+        lambda _: code,
+    )
+    wanted:dict[int, Any] = {at.offset: target for at, target in found}
+    state:Any = reader.initial_state({"rom_bank": 5})
+    unsaid:Any = reader.initial_state()
+
+    assert wanted[0x0150] == Address("gb", None, 0x4000)
+    assert wanted[0x0153] == Address("gb", "game:0", 0x0300)
+    assert reader.settled(start, wanted[0x0150], state) == Address(
+        "gb", "game:5", 0x4000,
+    )
+    assert reader.settled(start, wanted[0x0150], unsaid) == wanted[0x0150]
+    assert reader.settled(start, wanted[0x0153], state) == wanted[0x0153]
+
+def test_a_bank_has_the_image_and_its_number() -> None:
+    """
+    A bank's name is its image's and its number's, and comes apart again.
+    """
+    assert sm83.reader.bank_name("game", 12) == "game:12"
+    assert sm83.reader.split_bank("game:12") == ("game", 12)
+    assert sm83.reader.split_bank("game") == ("game", None)
+    assert sm83.reader.split_bank("a:b") == ("a:b", None)
+    assert sm83.reader.split_bank(None) == (None, None)

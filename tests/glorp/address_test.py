@@ -68,3 +68,25 @@ def test_ranges_overlap_only_in_one_space_and_bank() -> None:
     assert (not span.overlaps(after))
     assert (span.overlaps(inside))
     assert (not span.overlaps(overlay))
+
+@pytest.mark.parametrize(("bank", "image"), [
+    ("game", "game"),
+    ("game:3", "game"),
+    ("game:12", "game"),
+    ("game:x", None),
+    ("other:3", None),
+    ("game:", None),
+    ("a:b:4", "a:b"),
+    ("a:b:c:4", None),
+    (None, None),
+])
+def test_a_rom_bank_is_of_its_image(bank:str|None, image:str|None) -> None:
+    """
+    An image's name is its own, a switched ROM bank "image:number" is of the
+    image before the last colon, and anything else is of none.
+
+    Args:
+        bank: the bank
+        image: the image it is of, or None
+    """
+    assert glorp.address.image_of(bank, {"game", "a:b"}) == image

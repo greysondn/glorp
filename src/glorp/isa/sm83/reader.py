@@ -21,21 +21,32 @@ How each operand is written:
 | rst's target | vector(n), with n from 0 to 7: the target is 8 times n |
 | a bit's number, in bit, res and set | the number |
 
-The condition is a word of its own because c is also a register. The
-SM83 has no state that changes how it decodes. What ROM bank the code at
-0x4000 is in is the platform's to say, in the address's bank.
+The condition is a word of its own because c is also a register.
+
+The one fact the SM83's state holds is which ROM bank is switched in at
+0x4000 while code runs in the fixed bank, as `rom_bank` (an entry_state
+says it, and `assume` writes it). It changes what an address means, not how
+bytes decode. With `banked` set, as the Game Boy's platform does, an address
+in a ROM bank has the bank named "image:number" (see `bank_name`), the fixed
+0x0000 to 0x3FFF is always bank 0, 0x4000 to 0x7FFF is the bank the code is
+in or, from the fixed bank, the one the state says, and everything from
+0x8000 up has no bank. A target that the state does not settle has none
+either, and no bytes are found there.
 """
 
 from collections.abc import (
+    Callable,
     Collection,
     Mapping,
 )
 from typing import (
     Any,
+    NamedTuple,
     Optional,
 )
 
 from glorp.address import (
+    BANK_SEPARATOR,
     Address,
     AddressRange,
 )
@@ -78,6 +89,22 @@ The mnemonic of a person's word for the state, which the SM83 has none of.
 BUS_END:int = 0x10000
 """
 One past the last address: the SM83 sees 64 KB.
+"""
+
+FIXED_END:int = 0x4000
+"""
+Where the fixed bank 0 ends and the switched bank starts.
+"""
+
+SWITCHED_END:int = 0x8000
+"""
+Where the switched bank ends, and the rest of the bus (video RAM, work RAM,
+the registers) starts.
+"""
+
+ROM_BANK:str = "rom_bank"
+"""
+What an entry_state and an assume call the bank at 0x4000.
 """
 
 HIGH_PAGE:int = 0xFF00
@@ -142,6 +169,12 @@ The opcodes of jr.
 RST_FIRST:int = 0xC7
 """
 The opcode of rst 00h; the others are 8 apart.
+"""
+
+Banking = Callable[[str|None, int, Any], str|None]
+"""
+Says which bank an address is in, from the bank of the instruction that names
+it, the address and the state.
 """
 
 OPERATIONS:dict[int, Operation] = {
@@ -224,76 +257,186 @@ Each operation by its mnemonic and operands, as they are written here.
 """
 
 
+class State(NamedTuple):
+    """
+    What is known as an instruction is reached.
+
+    Attributes:
+        rom_bank: the ROM bank switched in at 0x4000, as a number, or None
+                  when it is not known. Code in a switched bank is in that
+                  bank whatever this says.
+    """
+
+    rom_bank:int|None
+
+
+UNKNOWN:State = State(None)
+"""
+The state where nothing is known.
+"""
+
+
+def bank_name(image:str, number:int) -> str:
+    """
+    Name a ROM bank of an image, as an address's bank.
+
+    Args:
+        image: the image's name
+        number: the ROM bank's number
+
+    Returns:
+        the name
+    """
+    ret:str = f"{image}{BANK_SEPARATOR}{number}"
+
+    return ret
+
+
+def split_bank(bank:str|None) -> tuple[str|None, int|None]:
+    """
+    Take a bank's name apart.
+
+    Args:
+        bank: an image's name, a ROM bank's name, or None
+
+    Returns:
+        the image's name, and the ROM bank's number if it names one
+    """
+    image:str|None = bank
+    number:int|None = None
+
+    if ((bank is not None) and (BANK_SEPARATOR in bank)):
+        image, _, text = bank.rpartition(BANK_SEPARATOR)
+
+        if (text.isdigit()):
+            number = int(text)
+        else:
+            image = bank
+
+    ret:tuple[str|None, int|None] = (image, number)
+
+    return ret
+
+
 class Reader:
     """
     Reads SM83 code.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, banked:bool=False) -> None:
         """
         Make one, with every opcode.
+
+        Args:
+            banked: whether addresses in ROM name their bank, as the Game
+                    Boy's platform has them
         """
         self.name:str = NAME
         self.byte_order:str = "little"
         self.alignment:int = 1
         self.longest:int = LONGEST
+        self.banked:bool = banked
+
+    def bank_for(self, here:str|None, number:int, state:Any) -> str|None:
+        """
+        Say which bank an address that code names is in.
+
+        Args:
+            here: the bank of the instruction that names it
+            number: the address
+            state: what reaches the instruction
+
+        Returns:
+            the bank: the instruction's own when the reader is not banked,
+            None where the address has none or the state does not settle it
+        """
+        ret:str|None = here
+
+        if ((self.banked) and (here is not None)):
+            image, own = split_bank(here)
+            known:int|None = state.rom_bank
+
+            if (number >= SWITCHED_END):
+                ret = None
+            elif ((number < FIXED_END) and (image is not None)):
+                ret = bank_name(image, 0)
+            elif ((own is not None) and (own > 0)):
+                ret = here
+            elif ((known is not None) and (image is not None)):
+                ret = bank_name(image, known)
+            else:
+                ret = None
+
+        return ret
 
     def initial_state(
         self,
         facts:Optional[Mapping[str, Any]]=None,
     ) -> Any:
         """
-        Give the one state there is.
+        Give the state a function is entered in.
 
         Args:
-            facts: what is said, which has to be nothing
+            facts: what an entry_state says, which is rom_bank or nothing
 
         Returns:
             the state
 
         Raises:
-            ValueError: when something is said
+            ValueError: when something else is said
         """
-        if ((facts is not None) and (len(facts) > 0)):
-            raise ValueError(
-                "The SM83 decodes the same whatever its flags are, so an " +
-                f"entry_state says nothing of it, not {dict(facts)}"
-            )
+        ret:State = UNKNOWN
 
-        ret:tuple[()] = ()
+        if (facts is not None):
+            for name, value in facts.items():
+                if ((name != ROM_BANK) or (not isinstance(value, int))):
+                    raise ValueError(
+                        f"The SM83's entry_state says {ROM_BANK} and " +
+                        f"nothing else, not {name}: {value!r}"
+                    )
+
+                ret = State(value)
 
         return ret
 
     def joined_state(self, first:Any, second:Any) -> Any:
         """
-        Keep what two ways in agree on, which is everything.
+        Keep what two ways in agree on.
 
         Args:
             first: one way's state
             second: the other's
 
         Returns:
-            the one state
+            the bank if both say it, else none
         """
-        ret:tuple[()] = ()
+        ret:State = UNKNOWN
+
+        if (first == second):
+            ret = first
 
         return ret
 
     def assumed(self, facts:Mapping[str, Any]) -> ASTInstruction:
         """
-        Write down a person's word for the state, of which there is none.
+        Write down a person's word for the state, as text.
 
         Args:
-            facts: what an entry_state says, which has to be nothing
+            facts: what an entry_state says
 
         Returns:
-            an assume of no facts and no length
+            an assume of those facts and no length
 
         Raises:
-            ValueError: when something is said
+            ValueError: when something else is said
         """
         self.initial_state(facts)
-        ret:ASTInstruction = ASTInstruction(NAME, ASSUME, [])
+        said:list[ASTNode] = []
+
+        for name, value in facts.items():
+            said.append(ASTOperand(name, [ASTNumber(value)]))
+
+        ret:ASTInstruction = ASTInstruction(NAME, ASSUME, said)
 
         return ret
 
@@ -324,9 +467,21 @@ class Reader:
             state: the state it is in
 
         Returns:
-            the one state
+            the state after it: only an assume changes it
         """
-        ret:tuple[()] = ()
+        ret:State = state
+
+        if (node.mnemonic == ASSUME):
+            facts:dict[str, Any] = {}
+
+            for written in node.operands:
+                if ((isinstance(written, ASTOperand)) and (written.values)):
+                    held:ASTNode = written.values[0]
+
+                    if (isinstance(held, ASTNumber)):
+                        facts[written.kind] = held.value
+
+            ret = self.initial_state(facts)
 
         return ret
 
@@ -410,6 +565,8 @@ class Reader:
                 code,
                 address,
                 refer,
+                self.bank_for,
+                state,
             ))
 
         node:ASTInstruction = ASTInstruction(
@@ -464,7 +621,9 @@ class Reader:
         """
         Find what could be a jump, call, branch or rst that says its target.
 
-        Every byte is tried, as where instructions start is not known.
+        Every byte is tried, as where instructions start is not known, and
+        no state reaches them: a target in the switched bank from the fixed
+        bank has no bank here.
 
         Args:
             code: the runs to look through
@@ -490,9 +649,44 @@ class Reader:
                         here:Address = run.start.plus(place)
                         ret.append((here, Address(
                             here.space,
-                            here.bank,
+                            self.bank_for(here.bank, target, UNKNOWN),
                             target,
                         )))
+
+        return ret
+
+    def settled(
+        self,
+        source:Address,
+        target:Address,
+        state:Any,
+    ) -> Address:
+        """
+        Say where a target that code names is, once what reaches the
+        instruction is known: a target in the switched area that
+        direct_targets found from the fixed bank has no bank, and the
+        state's ROM bank settles it where that is known.
+
+        Args:
+            source: the instruction that names it
+            target: what direct_targets found
+            state: what reaches that instruction
+
+        Returns:
+            the target, in a bank if the state gives it one
+        """
+        ret:Address = target
+
+        if (
+            (self.banked) and
+            (target.bank is None) and
+            (source.bank is not None)
+        ):
+            ret = Address(
+                target.space,
+                self.bank_for(source.bank, target.offset, state),
+                target.offset,
+            )
 
         return ret
 
@@ -769,6 +963,8 @@ def _decoded(
     code:bytes,
     address:Address,
     refer:Refer,
+    bank_for:Banking,
+    state:Any,
 ) -> ASTNode:
     """
     Turn one operand's bytes into the operand as written.
@@ -780,6 +976,8 @@ def _decoded(
         code: the instruction's bytes
         address: where it is
         refer: answers what to write for an address
+        bank_for: says which bank an address is in
+        state: what reaches the instruction
 
     Returns:
         the operand
@@ -800,16 +998,28 @@ def _decoded(
     elif (manual == "d16"):
         ret = ASTOperand("imm", [ASTNumber(whole)], 16)
     elif (manual in ("a16", "(a16)")):
-        ret = ASTOperand("absolute", [_named(whole, address, refer)])
+        ret = ASTOperand("absolute", [_named(whole, address, refer, bank_for, state)])
     elif (manual == "(a8)"):
         ret = ASTOperand("high_page", [
-            _named(HIGH_PAGE | code[1], address, refer),
+            _named(
+                HIGH_PAGE | code[1],
+                address,
+                refer,
+                bank_for,
+                state,
+            ),
         ])
     elif (manual == "r8"):
         after:int = address.offset + length
         target:int = (after + int.from_bytes(last, "little", signed=True))
         ret = ASTOperand("relative", [
-            _named(target % BUS_END, address, refer),
+            _named(
+                target % BUS_END,
+                address,
+                refer,
+                bank_for,
+                state,
+            ),
         ])
     elif (manual in ("e8", "sp+e8")):
         kind:str = "sp_offset"
@@ -829,14 +1039,22 @@ def _decoded(
     return ret
 
 
-def _named(number:int, address:Address, refer:Refer) -> ASTNode:
+def _named(
+    number:int,
+    address:Address,
+    refer:Refer,
+    bank_for:Banking,
+    state:Any,
+) -> ASTNode:
     """
     Write an address as a name where one is known for it.
 
     Args:
         number: the address
-        address: where the instruction is, whose space and bank it is in
+        address: where the instruction is, whose space it is in
         refer: answers what to write for an address
+        bank_for: says which bank the address is in
+        state: what reaches the instruction
 
     Returns:
         the name, or the number
@@ -844,7 +1062,7 @@ def _named(number:int, address:Address, refer:Refer) -> ASTNode:
     ret:ASTNode = ASTNumber(number)
     named:ASTReference|None = refer(Address(
         address.space,
-        address.bank,
+        bank_for(address.bank, number, state),
         number,
     ))
 

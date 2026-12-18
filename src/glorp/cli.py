@@ -20,6 +20,7 @@ from glorp import (
     decoder,
     diagnostic,
     entries,
+    gbc,
     image,
     lexparse,
     modules,
@@ -52,10 +53,11 @@ Each machine a build may be for, by what meta's platform calls it.
 MACHINES:dict[str, type[Platform]] = {
     **PLATFORMS,
     nes.platform.NAME: nes.platform.Platform,
+    gbc.platform.NAME: gbc.platform.Platform,
 }
 """
 Each machine an image may be of: those a build may be for, and those code
-is only read from to be translated, as the NES.
+is only read from to be translated, as the NES and the Game Boy.
 """
 
 FAILED:int = 1
