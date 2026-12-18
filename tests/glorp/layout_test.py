@@ -65,15 +65,15 @@ MADE_UP:str = (
     "    asm.lui(reg.t0, carried_high(game.counter))" + "\n" +
     "    asm.lw(reg.t1, offset(low(game.counter), reg.t0))" + "\n" +
     "    asm.sll(reg.zero, reg.zero, 0)" + "\n" +
-    "    label(\"again\")" + "\n" +
+    "    label again" + "\n" +
     "    asm.addiu(reg.t1, reg.t1, -1)" + "\n" +
-    "    asm.bgtz(reg.t1, \"again\")" + "\n" +
+    "    asm.bgtz(reg.t1, again)" + "\n" +
     "    asm.sll(reg.zero, reg.zero, 0)" + "\n" +
-    "    asm.beq(reg.t1, reg.zero, \"done\")" + "\n" +
+    "    asm.beq(reg.t1, reg.zero, done)" + "\n" +
     "    asm.sll(reg.zero, reg.zero, 0)" + "\n" +
     "    asm.jal(game.helper)" + "\n" +
     "    asm.lui(reg.a0, 0x1f80, rs(3))" + "\n" +
-    "    label(\"done\")" + "\n" +
+    "    label done" + "\n" +
     "    asm.lw(reg.ra, offset(0x10, reg.sp))" + "\n" +
     "    asm.addiu(reg.sp, reg.sp, 0x18)" + "\n" +
     "    asm.jr(reg.ra)" + "\n" +
@@ -287,8 +287,8 @@ def test_the_text_of_a_decoded_function() -> None:
     text:str = lexparse.Printer().print_tree(tree)
 
     assert (text.startswith("# from psx 0x80100000 to 0x80100040\n"))
-    assert ("label(\"at_80100014\")" in text)
-    assert ("asm.bgtz(reg.t1, \"at_80100014\")" in text)
+    assert ("label at_80100014" in text)
+    assert ("asm.bgtz(reg.t1, at_80100014)" in text)
     assert ("asm.jal(game.helper)" in text)
     assert ("asm.lui(reg.a0, 0x1f80, rs(3))" in text)
 
@@ -334,8 +334,8 @@ def test_a_jump_inside_follows_a_move() -> None:
     source:str = (
         "def loops():" + "\n" +
         "    asm.sll(reg.zero, reg.zero, 0)" + "\n" +
-        "    label(\"again\")" + "\n" +
-        "    asm.j(\"again\")" + "\n" +
+        "    label again" + "\n" +
+        "    asm.j(again)" + "\n" +
         "    asm.sll(reg.zero, reg.zero, 0)" + "\n"
     )
     raw:bytes = built(parsed(source), {})
@@ -582,7 +582,7 @@ def test_a_placed_function_is_at_its_new_address() -> None:
     "line,error",
     [
         ("asm.jal(game.missing)", "'game.missing' is not bound"),
-        ("asm.j(\"nowhere\")", "'nowhere' is not bound"),
+        ("asm.j(nowhere)", "'nowhere' is not bound"),
         ("asm.rfe()", "no 'rfe' registered"),
     ],
 )
@@ -626,7 +626,7 @@ def test_layout_refuses_what_lands_on_another() -> None:
 
     with pytest.raises(ValueError, match="twice"):
         layout.add(
-            parsed("def again():\n    label(\"x\")\n    label(\"x\")\n"),
+            parsed("def again():\n    label x\n    label x\n"),
             MOVED,
         )
 

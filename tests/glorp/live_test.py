@@ -53,12 +53,12 @@ The top of the stack.
 
 GAME:str = f"""
 def main_loop():
-    label("again")
+    label again
     asm.jal({WORKER:#x})
     asm.sll(reg.zero, reg.zero, 0)
     asm.jal({STUB:#x})
     asm.sll(reg.zero, reg.zero, 0)
-    asm.j("again")
+    asm.j(again)
     asm.sll(reg.zero, reg.zero, 0)
 """
 """

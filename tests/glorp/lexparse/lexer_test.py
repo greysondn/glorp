@@ -295,7 +295,7 @@ def test_65816_step_2_text_lexes_as_python_lexes_it() -> None:
     source:str = (
         "def wait_for_pad():" + "\n" +
         "    asm.sep(imm8(0x20))" + "\n" +
-        "    label(\"wait\")" + "\n" +
+        "    label wait" + "\n" +
         "    asm.lda(absolute(hardware.hvbjoy))" + "\n" +
         "    asm.and_(imm8(0b0000_0001))" + "\n" +
         "    asm.bne(relative(\"wait\"))" + "\n" +

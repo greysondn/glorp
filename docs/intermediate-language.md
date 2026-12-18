@@ -163,10 +163,10 @@ On the 65816:
 ```python
 def wait_for_pad():
     asm.sep(imm8(0x20))
-    label("wait")
+    label wait
     asm.lda(absolute(hardware.hvbjoy))
     asm.and_(imm8(0x01))
-    asm.bne(relative("wait"))
+    asm.bne(relative(wait))
     asm.rts()
 ```
 
@@ -209,7 +209,7 @@ leads to, branches included, knows its facts. (Built.)
   source writes `main.do_stuff`.
 - **A decoded function** has its origin as one comment over it, and not one
   for each line. Its labels are named for where they were found
-  (`"at_80100014"`), which is where a line can be found in a disassembler.
+  (`at_80100014`), which is where a line can be found in a disassembler.
 - **Labels** are statements, so unstructured flow can be written before
   blocks and loops are recovered. Recovery is never needed to rebuild.
 - **The mode is always written.** Direct page and absolute can name the same
@@ -217,7 +217,7 @@ leads to, branches included, knows its facts. (Built.)
 - **Widths** are in bits, on the end of the kind: `imm16(0x20)` is the kind
   `imm`, 16 bits. So a kind never ends in a digit.
 - **An addend** is one number after the name: `game.table + 4`,
-  `"wait" - 2`. Part words go round that and nothing else:
+  `wait - 2`. Part words go round that and nothing else:
   `low(game.table + 4)`. They are never operand kinds.
 - **A mirror** is the same place seen through another bank:
   `long(mirror(mailbox.pointer, 0x00))` writes `$7E1E30` as `$001E30`, as
@@ -225,8 +225,15 @@ leads to, branches included, knows its facts. (Built.)
   goes round it, and the machine refuses a bank that does not show that
   place. A processor with no banks refuses it. (Decided 2026-12-16; the
   author left the spelling to the implementer. Built for the 65816.)
-- **A string** where a value is wanted is one of the function's own labels,
-  except in a constant and in data of a text format, where it is text.
+- **A label** is declared by the keyword `label` and a bare name, `label wait`,
+  and is an identifier in its function: a bare name used anywhere in the
+  function, before or after its `label`, is that label. (Decided
+  2026-12-18.) A label that has the name of a global, an import, a
+  parameter or a local hides it, which is a language warning. A string is
+  only text, so one where a value is wanted is an error that says to
+  write the name. An inlined function may use a label of the function it
+  is inlined into, by its bare name, as long as nothing global is named
+  the same.
 - **A statement** that is not an instruction, `label` or `data` is a call.
   A body with nothing in it is a lone `pass`.
 - **Data** is `data("uint", 4, game.table + 8)` for what the user wrote and

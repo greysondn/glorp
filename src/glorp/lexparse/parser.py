@@ -114,6 +114,7 @@ class Parser:
         self._depth:int = 0
         self._blocks:int = 0
         self._strings_are_text:bool = False
+        self._labels:set[str] = set()
 
     def parse(
         self,
@@ -804,6 +805,7 @@ class Parser:
             ) from error
 
         definition.annotations[LINE] = name_token.line
+        self._labels = self._labels_ahead()
 
         # Read the body, and only then is it known to have nested well.
         for line, statement in self._read_block(definition, True):
@@ -814,8 +816,45 @@ class Parser:
                     f"{error} (in the statement at line {line})"
                 ) from error
 
+        self._labels = set()
+
         # We finally built this node, so send it out.
         self.ast.add_node(definition)
+
+    def _labels_ahead(self) -> set[str]:
+        """
+        Find the labels a function declares, from its colon to where its
+        body ends, so that a name used before its label is read as one.
+
+        Returns:
+            the names after each `label` in the body
+        """
+        ret:set[str] = set()
+        depth:int = 0
+        opened:bool = False
+        index:int = self.position
+
+        while (index < len(self.source)):
+            token:Token = self.source[index]
+
+            if (token.type == TokenType.INDENT):
+                depth += 1
+                opened = True
+            elif (token.type == TokenType.DEDENT):
+                depth -= 1
+            elif (
+                (token.type == TokenType.LABEL) and
+                (index + 1 < len(self.source)) and
+                (self.source[index + 1].type == TokenType.IDENTIFIER)
+            ):
+                ret.add(self.source[index + 1].value)
+
+            if ((opened) and (depth <= 0)):
+                break
+
+            index += 1
+
+        return ret
 
     def _read_parameters(self) -> list[ASTParameter]:
         """
@@ -921,7 +960,12 @@ class Parser:
         match self.current_token.type:
             case TokenType.IF | TokenType.WHILE:
                 ret = self._read_compound(definition)
-            case TokenType.IDENTIFIER | TokenType.RETURN | TokenType.PASS:
+            case (
+                TokenType.IDENTIFIER |
+                TokenType.RETURN |
+                TokenType.PASS |
+                TokenType.LABEL
+            ):
                 # The nodes do their own checking and cannot know of lines,
                 # so the line is put on their errors here.
                 try:
@@ -1031,6 +1075,9 @@ class Parser:
             case TokenType.RETURN:
                 self._advance()
                 ret = self._read_return()
+            case TokenType.LABEL:
+                self._advance()
+                ret = ASTLabel(self._take(TokenType.IDENTIFIER).value)
             case _:
                 ret = self._read_worded_statement(definition)
 
@@ -1081,10 +1128,6 @@ class Parser:
             ret = self._read_instruction(words, definition)
         elif (following in (TokenType.ASSIGN, TokenType.COLON)):
             ret = self._read_assignment(words)
-        elif (words == [LABEL_WORD]):
-            self._expect(TokenType.LPAREN)
-            ret = ASTLabel(self._read_text())
-            self._expect(TokenType.RPAREN)
         elif (words == [DATA_WORD]):
             ret = self._read_data()
         else:
@@ -1616,7 +1659,10 @@ class Parser:
             case TokenType.STRING if (self._strings_are_text):
                 ret = ASTText(self._read_text())
             case TokenType.STRING:
-                ret = ASTLabelReference(self._read_text())
+                raise ValueError(
+                    "A label is written as its name, with no quotes: " +
+                    f"{self.current_token.value}"
+                )
             case TokenType.IDENTIFIER:
                 ret = self._read_named_value()
             case _:
@@ -1652,6 +1698,8 @@ class Parser:
                 raise ValueError(f"A register is {REGISTER_ROOT}.name")
 
             ret = ASTRegister(words[1])
+        elif ((len(words) == 1) and (words[0] in self._labels)):
+            ret = ASTLabelReference(words[0])
         else:
             ret = ASTReference(".".join(words))
 

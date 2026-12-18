@@ -313,7 +313,7 @@ def test_a_module_doc_may_not_come_after_a_struct() -> None:
         (["@size(1)", "def a():", "    asm.jr(reg.ra)"], "of a struct"),
         (["@size(1)", "@size(2)", "struct Box:", "    a:u8"], "twice"),
         (["struct Box:", "    a:u8", "    pass"], "Expected symbol"),
-        (["struct Box:", "    a:u8 = 1 + \"x\""], "as a label"),
+        (["struct Box:", "    a:u8 = 1 + \"x\""], "with no quotes"),
         (
             [
                 "struct Box:",

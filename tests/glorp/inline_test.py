@@ -124,9 +124,9 @@ def test_each_expansion_has_its_own_labels() -> None:
     code:bytes = built(
         "@inline\n"
         "def wait():\n"
-        "    label(\"again\")\n"
+        "    label again\n"
         "    asm.mov(reg.a, direct(port))\n"
-        "    asm.bne(relative(\"again\"))\n"
+        "    asm.bne(relative(again))\n"
         "def f():\n"
         "    wait()\n"
         "    wait()\n"

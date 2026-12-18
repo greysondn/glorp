@@ -80,14 +80,14 @@ def main():
 
 def worker():
     asm.cmp(imm16(0x10))
-    asm.bcs(relative("big"))
+    asm.bcs(relative(big))
     asm.clc()
     asm.adc(imm16(1))
     asm.jsr(absolute(helper))
-    asm.bra(relative("done"))
-    label("big")
+    asm.bra(relative(done))
+    label big
     asm.lda(imm16({zero}))
-    label("done")
+    label done
     asm.rts()
 
 def helper():
@@ -99,9 +99,9 @@ def far():
     asm.lda(long(far_data))
     asm.sta(long(copied))
     asm.pla()
-    asm.brl(relative("next"))
+    asm.brl(relative(next))
     asm.stp()
-    label("next")
+    label next
     asm.clc()
     asm.adc(imm8({step}))
     asm.rtl()

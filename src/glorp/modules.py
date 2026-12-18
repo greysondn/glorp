@@ -25,6 +25,7 @@ from glorp.lexparse.ast import (
     ENV_ROOT,
     ASTFunctionDef,
     ASTImport,
+    ASTLabel,
     ASTLabelReference,
     ASTNode,
     ASTReference,
@@ -155,6 +156,7 @@ def resolve(
     namespaces:Collection[str],
     reserved:Collection[str]=(),
     instances:Collection[str]=(),
+    map_names:Collection[str]=(),
 ) -> list[Diagnostic]:
     """
     Write every reference in every module as its full name.
@@ -165,6 +167,8 @@ def resolve(
         reserved: the language's own words, which a module may not take
         instances: the map's variables that are instances of a struct and
                    have no namespace, as `pulse1` in `pulse1.duty`
+        map_names: the names the map gives with no namespace, which a
+                   label may hide
 
     Returns:
         from "all", a warning of each import nothing uses
@@ -192,6 +196,7 @@ def resolve(
             places,
             frozenset(reserved),
             frozenset(instances),
+            frozenset(map_names),
         )
 
         for constant in tree.constants:
@@ -201,6 +206,7 @@ def resolve(
             bindings.rewrite_struct(struct)
 
         for function in tree.body:
+            ret.extend(bindings.shadowed(function))
             bindings.rewrite(function)
 
         for name in bindings.unused():
@@ -225,6 +231,7 @@ class _Bindings:
         places:set[str],
         reserved:frozenset[str],
         instances:frozenset[str]=frozenset(),
+        map_names:frozenset[str]=frozenset(),
     ) -> None:
         """
         Work out a module's names, from its constants, functions and imports.
@@ -236,6 +243,7 @@ class _Bindings:
             places: every module and namespace of the map
             reserved: the language's own words, which it may not take
             instances: the map's instances of structs with no namespace
+            map_names: the names the map gives with no namespace
 
         Raises:
             ValueError: when an import names what is not there, or two
@@ -244,6 +252,7 @@ class _Bindings:
         self._module:str = module
         self._reserved:frozenset[str] = reserved
         self._instances:frozenset[str] = instances
+        self._map_names:frozenset[str] = map_names
         self._names:dict[str, str] = {}
         self._modules:set[str] = set()
         self._imported:list[str] = []
@@ -272,6 +281,42 @@ class _Bindings:
             own.add(parameter.name)
 
         _walk(function, own, self._full)
+
+    def shadowed(self, function:ASTFunctionDef) -> list[Diagnostic]:
+        """
+        Warn of each label of a function that has a name of something else
+        in the module or the function, which the label then hides.
+
+        Args:
+            function: the function
+
+        Returns:
+            a warning for each
+        """
+        ret:list[Diagnostic] = []
+        taken:dict[str, str] = {}
+
+        for name in self._map_names:
+            taken[name] = "a name in the map"
+
+        for name, full in self._names.items():
+            taken[name] = full
+
+        for parameter in function.parameters:
+            taken[parameter.name] = "a parameter"
+
+        for name in _locals(function):
+            taken[name] = "a local"
+
+        for label in _labels(function):
+            if (label in taken):
+                ret.append(Diagnostic(
+                    f"{self._module}: {function.name}: the label {label} " +
+                    f"hides {taken[label]}",
+                    Level.ALWAYS,
+                ))
+
+        return ret
 
     def rewrite_struct(self, struct:ASTStruct) -> None:
         """
@@ -471,6 +516,56 @@ def _walk(node:Any, own:set[str], full:Any) -> None:
 
         for attribute in type(node).MEANING:
             _walk(getattr(node, attribute), own, full)
+
+
+def _labels(node:Any) -> list[str]:
+    """
+    List the labels declared under a node.
+
+    Args:
+        node: a node, or a list or tuple of them
+
+    Returns:
+        each label's name
+    """
+    ret:list[str] = []
+
+    if (isinstance(node, (list, tuple))):
+        for item in node:
+            ret.extend(_labels(item))
+    elif (isinstance(node, ASTNode)):
+        if (isinstance(node, ASTLabel)):
+            ret.append(node.name)
+
+        for attribute in type(node).MEANING:
+            ret.extend(_labels(getattr(node, attribute)))
+
+    return ret
+
+
+def _locals(node:Any) -> list[str]:
+    """
+    List the locals declared under a node, as `name:type = value`.
+
+    Args:
+        node: a node, or a list or tuple of them
+
+    Returns:
+        each local's name
+    """
+    ret:list[str] = []
+
+    if (isinstance(node, (list, tuple))):
+        for item in node:
+            ret.extend(_locals(item))
+    elif (isinstance(node, ASTNode)):
+        if ((isinstance(node, ASTAssignment)) and (node.type is not None)):
+            ret.append(node.target.name)
+
+        for attribute in type(node).MEANING:
+            ret.extend(_locals(getattr(node, attribute)))
+
+    return ret
 
 
 def _joined(module:str, name:str) -> str:

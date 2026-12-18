@@ -284,7 +284,6 @@ def test_a_mirror_is_the_reference_seen_through_a_bank() -> None:
     "mirror(0x10, 0x00)",
     "mirror(low(game.pointer), 0x00)",
     "mirror(mirror(game.pointer, 0x00), 0x80)",
-    "mirror(\"here\", 0x00)",
 ])
 def test_a_misshapen_mirror_is_refused(written:str) -> None:
     """
@@ -317,11 +316,11 @@ def test_a_keyword_mnemonic_loses_its_underscore() -> None:
 
 def test_labels_and_their_uses() -> None:
     """
-    Checks that a string is a label's name, where it is defined and where
-    it is used.
+    Checks that a name after label is a label's name, where it is defined,
+    and where it is used in the function, even before it is defined.
     """
     result:list[ast.ASTNode] = machine(
-        "label(\"wait\")\nasm.bne(relative(\"wait\"))"
+        "label wait\nasm.bne(relative(wait))"
     )
     used:ast.ASTNode = result[1].operands[0].values[0]
 
@@ -372,7 +371,7 @@ def test_machine_code_needs_an_isa() -> None:
     Checks that machine level text is an error, with its line, when no isa
     is given.
     """
-    for body in ("asm.rts()", "label(\"a\")", "data(\"uint\", 1, 2)"):
+    for body in ("asm.rts()", "label a", "data(\"uint\", 1, 2)"):
         with pytest.raises(ValueError, match="line 2"):
             parse(f"def a():\n    {body}")
 
@@ -397,7 +396,8 @@ def test_malformed_machine_text_is_refused() -> None:
         "asm.x.y()",
         "reg.t0()",
         "label(wait)",
-        "label(\"a\", \"b\")",
+        "label \"a\"",
+        "label a b",
         "asm.x(,)",
         "asm.x(1 2)",
         "asm.x(1 -)",
@@ -434,7 +434,7 @@ def test_malformed_machine_text_is_refused() -> None:
     ("a - (b + 2)", None),
     ("a & (b | c)", None),
     ("~(a ^ 0xFF)", None),
-    ("\"loop\" + 2 - c", None),
+    ("loop + 2 - c", None),
 ])
 def test_operand_arithmetic_reads_back(value:str, printed:str|None) -> None:
     """

@@ -81,8 +81,8 @@ def test_each_kind_of_import_is_written_in_full() -> None:
             "    asm.call(absolute(p))\n"
             "    asm.call(absolute(first))\n"
             "    asm.call(absolute(game_wide))\n"
-            "    asm.bra(relative(\"here\"))\n"
-            "    label(\"here\")\n"
+            "    asm.bra(relative(here))\n"
+            "    label here\n"
         ),
     })
 
@@ -285,3 +285,80 @@ def test_a_field_of_an_instance_with_no_namespace_is_left_as_it_is() -> None:
     with pytest.raises(ValueError, match="not imported"):
         glorp.modules.resolve(read({"m": source}), set())
 
+def test_a_label_that_hides_another_name_is_warned_of() -> None:
+    """
+    Checks that a label named as a function, a constant, an import, a
+    parameter or a local of its function is a warning, and one that hides
+    nothing is not.
+    """
+    trees:dict[str, Any] = read({
+        "m": (
+            "from other import thing\n"
+            "LIMIT = 4\n"
+            "def other_fn():\n"
+            "    pass\n"
+            "def f(arg):\n"
+            "    local:u8 = 1\n"
+            "    label LIMIT\n"
+            "    label other_fn\n"
+            "    label thing\n"
+            "    label arg\n"
+            "    label local\n"
+            "    label free\n"
+        ),
+        "other": "def thing():\n    pass\n",
+    })
+
+    found:list[str] = [
+        diagnostic.text
+        for diagnostic in glorp.modules.resolve(trees, set())
+        if ("hides" in diagnostic.text)
+    ]
+
+    assert len(found) == 5
+    assert all(("free" not in text) for text in found)
+
+def test_a_label_wins_over_a_name_in_its_function() -> None:
+    """
+    Checks that a bare name is the function's label where it declares one,
+    before or after the use, and a global name elsewhere.
+    """
+    trees:dict[str, Any] = read({
+        "m": (
+            "def target():\n"
+            "    pass\n"
+            "def f():\n"
+            "    asm.bra(relative(early))\n"
+            "    label early\n"
+            "    asm.bra(relative(target))\n"
+            "def g():\n"
+            "    asm.bra(relative(target))\n"
+        ),
+    })
+    first:Any = trees["m"].body[1].body[0].operands[0].values[0]
+    third:Any = trees["m"].body[2].body[0].operands[0].values[0]
+
+    assert isinstance(first, glorp.lexparse.ast.ASTLabelReference)
+    assert not isinstance(third, glorp.lexparse.ast.ASTLabelReference)
+
+def test_a_quoted_label_is_refused() -> None:
+    """
+    Checks that the old way, a string, is refused and says what to write.
+    """
+    with pytest.raises(ValueError, match="with no quotes"):
+        read({"m": "def f():\n    label here\n    asm.bra(relative(\"here\"))\n"})
+
+
+def test_a_label_that_hides_a_name_of_the_map_is_warned_of() -> None:
+    """
+    Checks that a label named as a variable the map gives with no namespace
+    is a warning, which the map says of by its names.
+    """
+    trees:dict[str, Any] = read({"m": "def f():\n    label count\n"})
+    found:list[Any] = glorp.modules.resolve(
+        trees, set(), (), (), {"count"},
+    )
+
+    assert [item.text for item in found] == [
+        "m: f: the label count hides a name in the map",
+    ]

@@ -20,12 +20,12 @@ def entry():
     print_at(str_press, 9, 18, ATTRIBUTE_DIM)
     asm.jsl(long(entry_screen_on))
 
-    label("loop")
+    label loop
     asm.wai()
     asm.rep(imm8(0x20))
     asm.lda(absolute(mailbox_pad_new))
     asm.and_(imm16(BTN_A | BTN_B | BTN_START))
-    asm.beq(relative("loop"))
+    asm.beq(relative(loop))
     asm.lda(imm16(REQ_MENU))
     asm.sta(absolute(mailbox_request))
     asm.jml(long(entry_return))

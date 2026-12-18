@@ -19,7 +19,7 @@ Each has no section of its own yet unless it says so. The author's ranking:
 |---|---|---|
 | classes | section 4; a struct with methods, single inheritance | |
 | arrays | `name:u8[7]` in a struct and in the map; wanted by snesai's physics block (nine tables read as `engine_physics + 31`), see section 3 | |
-| `label` | | lowest hanging fruit |
+| `label` | **Built 2026-12-18**: a keyword; `label wait`, no quotes, an identifier in its function, hiding another name is a warning (see intermediate-language.md) | lowest hanging fruit |
 | `goto` | | |
 | proper conditionals | lifted from and lowered to the machine's branches (lift / lower) | |
 | literals | | highest value |

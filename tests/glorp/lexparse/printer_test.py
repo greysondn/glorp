@@ -96,10 +96,10 @@ def test_65816_text_prints_as_it_was_written() -> None:
     source:str = (
         "def wait_for_pad():" + "\n" +
         "    asm.sep(imm8(0x20))" + "\n" +
-        "    label(\"wait\")" + "\n" +
+        "    label wait" + "\n" +
         "    asm.lda(absolute(hardware.hvbjoy))" + "\n" +
         "    asm.and_(imm8(0x01))" + "\n" +
-        "    asm.bne(relative(\"wait\"))" + "\n" +
+        "    asm.bne(relative(wait))" + "\n" +
         "    asm.rts()" + "\n"
     )
 
@@ -114,7 +114,7 @@ def test_everything_else_prints_as_it_was_written() -> None:
         "def a():" + "\n" +
         "    init()" + "\n" +
         "    bios.flush()" + "\n" +
-        "    asm.x(high(game.table - 0x10), low(\"here\" + 4), -24)" + "\n" +
+        "    asm.x(high(game.table - 0x10), low(here + 4), -24)" + "\n" +
         "    asm.y(long(mirror(game.table + 2, 0x00)))" + "\n" +
         "    asm.y(bank(mirror(game.table, 0x80)))" + "\n" +
         "    data(\"uint\", 8, game.table + 2, 7)" + "\n" +
@@ -132,7 +132,7 @@ def test_a_tree_built_without_text_round_trips() -> None:
     what it means.
     """
     tree:ast.AST = function_of([
-        ast.ASTLabel("loop # (not a comment)"),
+        ast.ASTLabel("loop"),
         ast.ASTInstruction(
             "mips_i",
             "addiu",
@@ -141,7 +141,7 @@ def test_a_tree_built_without_text_round_trips() -> None:
         ast.ASTInstruction(
             "mips_i",
             "j",
-            [ast.ASTLabelReference("loop # (not a comment)", -4)],
+            [ast.ASTLabelReference("loop", -4)],
         ),
         ast.ASTData("bytes", 4, source=(0x80010000, 0x80010004)),
         ast.ASTFunctionCall(ast.ASTReference("bios.flush")),

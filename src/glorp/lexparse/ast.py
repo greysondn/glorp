@@ -489,7 +489,7 @@ class ASTReference(ASTNode):
 
 class ASTLabelReference(ASTReference):
     """
-    A use of one of the function's own labels, written as a string.
+    A use of one of the function's own labels, written as its name.
     """
 
     def _check(self, name:str) -> None:
@@ -502,8 +502,8 @@ class ASTLabelReference(ASTReference):
         Raises:
             ValueError: when it would not
         """
-        # A label is any text a string can hold.
-        _check_text(name, "a label")
+        # A label is a name, as a name of its own function.
+        _check_name(name, "a label")
 
 
 class ASTOperand(ASTNode):
@@ -921,12 +921,12 @@ class ASTLabel(ASTNode):
             name: the name, which is local to its function
 
         Raises:
-            ValueError: when a string could not hold the name
+            ValueError: when it is not a name
         """
         super().__init__()
 
-        # It is written as a string.
-        _check_text(name, "a label")
+        # It is written as a name after the word label.
+        _check_name(name, "a label")
         self.name:str = name
 
 

@@ -30,9 +30,9 @@ def main():
     asm.lda(long(0x700010))
     asm.sta(long(0x7E0100))
     asm.lda(long(0x7E0200))
-    asm.beq(relative("skip"))
+    asm.beq(relative(skip))
     asm.jsl(long(0x818000))
-    label("skip")
+    label skip
     asm.jmp(absolute(0x8020))
 
 def tail():

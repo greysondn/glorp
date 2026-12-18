@@ -26,14 +26,14 @@ def entry():
     print_at(str_start, 10, 16, ATTRIBUTE_NORMAL)
     asm.jsl(long(entry_screen_on))
 
-    label("loop")
+    label loop
     asm.wai()
     asm.rep(imm8(0x20))
     asm.lda(absolute(mailbox_pad_new))
-    asm.beq(relative("loop"))
+    asm.beq(relative(loop))
     asm.sta(absolute(pressed))
     asm.cmp(imm16(BTN_START))
-    asm.beq(relative("start"))
+    asm.beq(relative(start))
 
     # Any other button: is it the next one in the code?
     asm.lda(absolute(cheat_pos))
@@ -41,46 +41,46 @@ def entry():
     asm.tax()
     asm.lda(long_x(cheat_sequence))
     asm.cmp(absolute(pressed))
-    asm.bne(relative("miss"))
+    asm.bne(relative(miss))
     asm.inc(absolute(cheat_pos))
     asm.lda(absolute(cheat_pos))
     asm.cmp(imm16(CHEAT_LENGTH))
-    asm.bne(relative("loop"))
+    asm.bne(relative(loop))
     asm.lda(imm16(0x0001))
     asm.sta(absolute(cheat_ok))
-    asm.jmp(absolute("loop"))
+    asm.jmp(absolute(loop))
 
     # A wrong button starts over, but if it was the first button of the code
     # it counts as the first one.
-    label("miss")
+    label miss
     asm.stz(absolute(cheat_pos))
     asm.lda(absolute(pressed))
     asm.cmp(imm16(BTN_UP))
-    asm.bne(relative("loop"))
+    asm.bne(relative(loop))
     asm.lda(imm16(0x0001))
     asm.sta(absolute(cheat_pos))
-    asm.jmp(absolute("loop"))
+    asm.jmp(absolute(loop))
 
-    label("start")
+    label start
     asm.lda(absolute(cheat_ok))
-    asm.bne(relative("debug"))
+    asm.bne(relative(debug))
     asm.lda(imm16(REQ_MENU))
     asm.sta(absolute(mailbox_request))
     asm.jml(long(entry_return))
 
     # The debug page. The real debug data is still to be decided.
-    label("debug")
+    label debug
     asm.sep(imm8(0x20))
     asm.jsl(long(entry_clear))
     print_at(str_debug, 13, 8, ATTRIBUTE_ACCENT)
     print_at(str_yep, 14, 11, ATTRIBUTE_NORMAL)
     print_at(str_carry_on, 4, 16, ATTRIBUTE_DIM)
-    label("debug_wait")
+    label debug_wait
     asm.wai()
     asm.rep(imm8(0x20))
     asm.lda(absolute(mailbox_pad_new))
     asm.and_(imm16(BTN_START))
-    asm.beq(relative("debug_wait"))
+    asm.beq(relative(debug_wait))
     asm.lda(imm16(REQ_MENU))
     asm.sta(absolute(mailbox_request))
     asm.jml(long(entry_return))

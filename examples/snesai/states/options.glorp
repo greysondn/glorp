@@ -43,66 +43,66 @@ def entry():
     asm.jsr(absolute(draw_items))
     asm.jsl(long(entry_screen_on))
 
-    label("loop")
+    label loop
     asm.wai()
     asm.rep(imm8(0x20))
     asm.lda(absolute(mailbox_pad_new))
-    asm.beq(relative("loop"))
+    asm.beq(relative(loop))
     asm.sta(absolute(pressed))
 
     asm.and_(imm16(BTN_UP))
-    asm.beq(relative("not_up"))
+    asm.beq(relative(not_up))
     asm.lda(absolute(cursor))
     asm.dec(reg.a)
-    asm.bpl(relative("store_up"))
+    asm.bpl(relative(store_up))
     asm.lda(absolute(count))
     asm.dec(reg.a)
-    label("store_up")
+    label store_up
     asm.sta(absolute(cursor))
-    asm.jmp(absolute("moved"))
+    asm.jmp(absolute(moved))
 
-    label("not_up")
+    label not_up
     asm.lda(absolute(pressed))
     asm.and_(imm16(BTN_DOWN))
-    asm.beq(relative("not_down"))
+    asm.beq(relative(not_down))
     asm.lda(absolute(cursor))
     asm.inc(reg.a)
     asm.cmp(absolute(count))
-    asm.bcc(relative("store_down"))
+    asm.bcc(relative(store_down))
     asm.lda(imm16(0x0000))
-    label("store_down")
+    label store_down
     asm.sta(absolute(cursor))
-    asm.jmp(absolute("moved"))
+    asm.jmp(absolute(moved))
 
-    label("not_down")
+    label not_down
     asm.lda(absolute(pressed))
     asm.and_(imm16(BTN_A))
-    asm.bne(relative("flip"))
+    asm.bne(relative(flip))
     asm.lda(absolute(pressed))
     asm.and_(imm16(BTN_B | BTN_START))
-    asm.beq(relative("loop"))
+    asm.beq(relative(loop))
     asm.lda(imm16(REQ_MENU))
     asm.sta(absolute(mailbox_request))
     asm.jml(long(entry_return))
 
     # Go to the selected option's next choice, or back to the first.
-    label("flip")
+    label flip
     asm.lda(absolute(cursor))
     asm.jsr(absolute(entry_offset))
     asm.sep(imm8(0x20))
     asm.lda(long_x(options_table + FIRST_ENTRY + VALUE_OFFSET))
     asm.inc(reg.a)
     asm.cmp(long_x(options_table + FIRST_ENTRY + COUNT_OFFSET))
-    asm.bcc(relative("flipped"))
+    asm.bcc(relative(flipped))
     asm.lda(imm8(0x00))
-    label("flipped")
+    label flipped
     asm.sta(long_x(options_table + FIRST_ENTRY + VALUE_OFFSET))
 
     # The cursor moved or a value changed: redraw the rows.
-    label("moved")
+    label moved
     asm.sep(imm8(0x20))
     asm.jsr(absolute(draw_items))
-    asm.jmp(absolute("loop"))
+    asm.jmp(absolute(loop))
 
 # X = the offset of an entry in the table (not counting the table's header),
 # for the index in A. Call with a 16 bit A.
@@ -122,7 +122,7 @@ def draw_items():
     asm.assume(db(0), dp(0))
     asm.rep(imm8(0x30))
     asm.ldy(imm16(0x0000))
-    label("row")
+    label row
     asm.rep(imm8(0x20))
     asm.tya()
     asm.jsr(absolute(entry_offset))
@@ -142,17 +142,17 @@ def draw_items():
     # The color: brighter on the selected option.
     asm.lda(imm16(ATTRIBUTE_NORMAL))
     asm.cpy(absolute(cursor))
-    asm.bne(relative("color"))
+    asm.bne(relative(color))
     asm.lda(imm16(ATTRIBUTE_SELECTED))
-    label("color")
+    label color
     asm.sta(absolute(row_attr))
 
     # The marker goes left of the option, on the selected one only.
     asm.lda(imm16(low(str_blank)))
     asm.cpy(absolute(cursor))
-    asm.bne(relative("marker"))
+    asm.bne(relative(marker))
     asm.lda(imm16(low(str_marker)))
-    label("marker")
+    label marker
     asm.sta(absolute(mailbox_print_pointer))
     asm.sep(imm8(0x20))
     asm.lda(imm8(bank(str_marker)))
@@ -226,9 +226,9 @@ def draw_items():
 
     asm.iny()
     asm.cpy(absolute(count))
-    asm.beq(relative("done"))
-    asm.jmp(absolute("row"))
-    label("done")
+    asm.beq(relative(done))
+    asm.jmp(absolute(row))
+    label done
     asm.rts()
 
 def str_options():

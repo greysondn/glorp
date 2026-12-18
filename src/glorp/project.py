@@ -1152,6 +1152,7 @@ class Project:
             self.namespaces(),
             (*checker.OWN_WORDS, ENV_ROOT),
             set(self._instances()),
+            self._map_names(),
         ))
         self.env_read, dropped = inline.expand(trees, self.settings)
         self._diagnostics.extend(dropped)
@@ -1172,6 +1173,31 @@ class Project:
                     )
 
                 self.bodies[name] = function
+
+    def _map_names(self) -> set[str]:
+        """
+        List the names the map gives with no namespace.
+
+        Returns:
+            each, as source writes it
+        """
+        ret:set[str] = set()
+        symbols:list[str|None] = []
+
+        for variable in self.variables:
+            symbols.append(variable["symbol"])
+
+        for function in self.functions:
+            symbols.append(function["symbol"])
+
+        for annotation in self.annotations:
+            symbols.append(annotation["symbol"])
+
+        for symbol in symbols:
+            if ((symbol is not None) and ("." not in symbol)):
+                ret.add(symbol)
+
+        return ret
 
     def _instances(self) -> dict[str, tuple[str, int, str]]:
         """

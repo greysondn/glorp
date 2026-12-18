@@ -93,6 +93,7 @@ class TokenType(Enum):
     # Words glorp has and Python has not.
     # used
     STRUCT = "struct"
+    LABEL = "label"
 
     # Types proper. These are still Python's.
     IDENTIFIER = "identifier"

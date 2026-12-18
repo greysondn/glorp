@@ -146,8 +146,8 @@ def test_every_opcode_goes_round(opcode:int) -> None:
     ('data("uint", 3, low(away), high(away), bank(away))', None, "009081"),
     (
         # An assume nothing reaches is entered: where it leads knows it.
-        "asm.rts()\nasm.assume(db(0x7E))\nasm.bra(relative(\"there\"))\n" +
-        "asm.rts()\nlabel(\"there\")\nasm.lda(absolute(held))",
+        "asm.rts()\nasm.assume(db(0x7E))\nasm.bra(relative(there))\n" +
+        "asm.rts()\nlabel there\nasm.lda(absolute(held))",
         None,
         "60" + "8001" + "60" + "ad1000",
     ),
@@ -199,9 +199,9 @@ def test_paths_that_disagree_are_refused() -> None:
     """
     lines:str = """
         asm.sep(imm8(0x20))
-        asm.beq(relative("joined"))
+        asm.beq(relative(joined))
         asm.rep(imm8(0x20))
-        label("joined")
+        label joined
         asm.lda(imm8(1))
         """
 

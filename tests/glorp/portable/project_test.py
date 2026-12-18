@@ -205,7 +205,7 @@ def test_body_with_no_code_is_refused(tmp_path:pathlib.Path) -> None:
     """
     A body of only a label is not laid out as a function full of break.
     """
-    bodies:str = "def empty():\n    label(\"here\")\n"
+    bodies:str = "def empty():\n    label here\n"
     game:pathlib.Path = made_up.written(tmp_path, bodies=bodies)
     project:pathlib.Path = made_up.patch_file(
         tmp_path,

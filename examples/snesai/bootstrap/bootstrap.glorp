@@ -158,23 +158,23 @@ def reset():
     # window is cleared with the data bank pointing at it.
     asm.sep(imm8(0x20))
     asm.lda(imm8(SRAM_FIRST_BANK))
-    label("blank_window")
+    label blank_window
     asm.pha()
     asm.plb()
     asm.rep(imm8(0x30))
     asm.ldx(imm16(0x7FFE))
-    label("blank_word")
+    label blank_word
     asm.stz(absolute_x(0x0000))
     asm.dex()
     asm.dex()
     asm.cpx(imm16(0x5FFE))
-    asm.bne(relative("blank_word"))
+    asm.bne(relative(blank_word))
     asm.sep(imm8(0x20))
     asm.phb()
     asm.pla()
     asm.inc(reg.a)
     asm.cmp(imm8(SRAM_FIRST_BANK + SRAM_WINDOWS))
-    asm.bne(relative("blank_window"))
+    asm.bne(relative(blank_window))
 
     # Back to data bank 0.
     asm.lda(imm8(0x00))
@@ -185,11 +185,11 @@ def reset():
     # Clear the mailbox and the bootstrap's variables.
     asm.rep(imm8(0x20))
     asm.ldx(imm16(0x00FE))
-    label("clear")
+    label clear
     asm.stz(absolute_x(mailbox_signature))
     asm.dex()
     asm.dex()
-    asm.bpl(relative("clear"))
+    asm.bpl(relative(clear))
 
     # Say who we are.
     asm.sep(imm8(0x20))
@@ -257,31 +257,31 @@ def boot_return():
     asm.lda(imm8(0x01))
     asm.sta(absolute(mailbox_ready))
 
-    label("main")
+    label main
     asm.wai()
     asm.rep(imm8(0x20))
     asm.lda(absolute(mailbox_delay))
-    asm.beq(relative("polling"))
+    asm.beq(relative(polling))
     asm.dec(reg.a)
     asm.sta(absolute(mailbox_delay))
     asm.sep(imm8(0x20))
-    asm.bra(relative("main"))
+    asm.bra(relative(main))
 
-    label("polling")
+    label polling
     asm.lda(absolute(mailbox_poll))
-    asm.beq(relative("check"))
+    asm.beq(relative(check))
     asm.dec(reg.a)
     asm.sta(absolute(mailbox_poll))
     asm.sep(imm8(0x20))
-    asm.bra(relative("main"))
+    asm.bra(relative(main))
 
-    label("check")
+    label check
     asm.lda(imm16(15))  # then poll every 15 frames
     asm.sta(absolute(mailbox_poll))
     asm.jsr(absolute(update_dots))
     asm.sep(imm8(0x20))
     asm.lda(absolute(mailbox_go))
-    asm.beq(relative("main"))
+    asm.beq(relative(main))
     asm.jmp(absolute(handoff))
 
 # ---- Hand over to the state the loader wrote ----
@@ -316,12 +316,12 @@ def draw_status():
 
     # Say something different after a fault.
     asm.lda(absolute(mailbox_fault))
-    asm.bne(relative("fault"))
+    asm.bne(relative(fault))
     print_at(waiting_text, 5, 13, ATTRIBUTE_NORMAL)
-    asm.bra(relative("done"))
-    label("fault")
+    asm.bra(relative(done))
+    label fault
     print_at(faulted_text, 4, 13, ATTRIBUTE_NORMAL)
-    label("done")
+    label done
     asm.rts()
 
 # Animate three dots so a frozen screen looks different from a live one.
@@ -397,7 +397,7 @@ def api_nmi_tick():
     asm.lda(absolute(rdnmi))  # acknowledge NMI
 
     asm.lda(absolute(mailbox_dirty))
-    asm.beq(relative("no_copy"))
+    asm.beq(relative(no_copy))
     asm.stz(absolute(mailbox_dirty))
     asm.lda(imm8(0x80))
     asm.sta(absolute(vmain))  # VRAM: step after the high byte
@@ -416,13 +416,13 @@ def api_nmi_tick():
     asm.sep(imm8(0x20))
     asm.lda(imm8(0x01))
     asm.sta(absolute(mdmaen))
-    label("no_copy")
+    label no_copy
 
     # Wait for the automatic joypad read to finish, then take it.
-    label("joypad")
+    label joypad
     asm.lda(absolute(hvbjoy))
     asm.and_(imm8(0x01))
-    asm.bne(relative("joypad"))
+    asm.bne(relative(joypad))
     asm.rep(imm8(0x20))
     asm.lda(absolute(mailbox_pad))
     asm.sta(absolute(mailbox_pad_old))
@@ -441,10 +441,10 @@ def api_wait_frame():
     enter()
     asm.rep(imm8(0x20))
     asm.ldy(absolute(mailbox_frame))
-    label("wait")
+    label wait
     asm.wai()
     asm.cpy(absolute(mailbox_frame))
-    asm.beq(relative("wait"))
+    asm.beq(relative(wait))
     leave()
     asm.rtl()
 
@@ -463,11 +463,11 @@ def api_clear():
     enter()
     asm.rep(imm8(0x20))
     asm.ldx(imm16(0x07FE))
-    label("clear")
+    label clear
     asm.stz(absolute_x(tile_buffer))
     asm.dex()
     asm.dex()
-    asm.bpl(relative("clear"))
+    asm.bpl(relative(clear))
     asm.sep(imm8(0x20))
     asm.lda(imm8(0x01))
     asm.sta(absolute(mailbox_dirty))
@@ -500,12 +500,12 @@ def api_screen_init():
     # Palette.
     asm.stz(absolute(cgadd))
     asm.ldx(imm16(0x0000))
-    label("next_colour")
+    label next_colour
     asm.lda(long_x(palette))
     asm.sta(absolute(cgdata))
     asm.inx()
     asm.cpx(imm16(PALETTE_BYTES))
-    asm.bne(relative("next_colour"))
+    asm.bne(relative(next_colour))
 
     # Font into VRAM word $1000.
     asm.lda(imm8(0x80))
@@ -530,11 +530,11 @@ def api_screen_init():
     # Blank the tile buffer, then copy it over the tilemap now.
     asm.rep(imm8(0x20))
     asm.ldx(imm16(0x07FE))
-    label("clear")
+    label clear
     asm.stz(absolute_x(tile_buffer))
     asm.dex()
     asm.dex()
-    asm.bpl(relative("clear"))
+    asm.bpl(relative(clear))
     asm.sep(imm8(0x20))
     asm.lda(imm8(0x80))
     asm.sta(absolute(vmain))
@@ -585,9 +585,9 @@ def api_print():
     asm.assume(dp(MAILBOX))
     asm.sep(imm8(0x20))
     asm.ldy(imm16(0x0000))
-    label("next")
+    label next
     asm.lda(direct_indirect_long_y(mailbox_print_pointer))
-    asm.beq(relative("done"))
+    asm.beq(relative(done))
     asm.sec()
     asm.sbc(imm8(0x20))  # the font starts at the space
     asm.sta(absolute_x(tile_buffer))
@@ -596,8 +596,8 @@ def api_print():
     asm.inx()
     asm.inx()
     asm.iny()
-    asm.bra(relative("next"))
-    label("done")
+    asm.bra(relative(next))
+    label done
     asm.lda(imm8(0x01))
     asm.sta(absolute(mailbox_dirty))
     leave()

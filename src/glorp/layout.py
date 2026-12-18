@@ -704,8 +704,14 @@ class Layout:
         if (isinstance(reference, ASTLabelReference)):
             base = placement.labels.get(name)
         else:
+            # A label of the function (or of what it is inlined into) is
+            # first: it is a name in the function, which a global one may
+            # not hide.
+            if (("." not in name) and (name in placement.labels)):
+                base = placement.labels[name]
+
             # A name with no dot is in the function's own namespace first.
-            if ("." not in name):
+            if ((base is None) and ("." not in name)):
                 base = self._named(
                     names.qualified(placement.function.namespace, name)
                 )

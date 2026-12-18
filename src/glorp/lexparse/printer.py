@@ -475,7 +475,7 @@ class Printer:
                 operands:str = self._values(node.operands)
                 ret = f"{ASM_ROOT}.{node.spelled}({operands})"
             case ASTLabel():
-                ret = f"{LABEL_WORD}(\"{node.name}\")"
+                ret = f"{LABEL_WORD} {node.name}"
             case ASTData():
                 ret = self._data(node)
             case ASTFunctionCall():
@@ -747,10 +747,6 @@ class Printer:
             its text
         """
         ret:str = node.name
-
-        # A label is told from a name by its quotes.
-        if (isinstance(node, ASTLabelReference)):
-            ret = f"\"{ret}\""
 
         # The addend's sign is written as the operator.
         if (node.addend != 0):

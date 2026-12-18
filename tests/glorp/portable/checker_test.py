@@ -89,7 +89,7 @@ def test_rule_is_refused(lines:list[str], reason:str) -> None:
     ("asm.jr(reg.ra)", "branches or jumps"),
     ("asm.jal(none_given)", "delay slot"),
     ("asm.lw(reg.t0, offset(low(a), reg.t1))", "local a by name"),
-    ("label(\"here\")", "is not built"),
+    ("label here", "is not built"),
 ])
 def test_asm_that_cannot_mix_is_refused(line:str, reason:str) -> None:
     """

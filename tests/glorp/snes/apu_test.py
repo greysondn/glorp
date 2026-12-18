@@ -46,9 +46,9 @@ DRIVER:str = """
 STEPS = 4
 
 def driver():
-    label("again")
+    label again
     asm.mov(reg.a, direct(port0))
-    asm.bne(relative("again"))
+    asm.bne(relative(again))
     asm.mov(reg.x, imm8(STEPS - 1))
 """
 """

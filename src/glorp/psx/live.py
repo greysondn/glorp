@@ -182,7 +182,7 @@ def park_source(
     ])
     lines.extend(_waiting(mailbox))
     lines.extend([
-        "label(\"leave\")",
+        "label leave",
         f"asm.lw(reg.t0, offset({hi_at}, reg.sp))",
         f"asm.lw(reg.t1, offset({lo_at}, reg.sp))",
         "asm.mthi(reg.t0)",
@@ -284,7 +284,7 @@ def _waiting(mailbox:Address) -> list[str]:
         f"asm.ori(reg.s0, reg.s0, {mailbox.offset & HALF_MASK:#x})",
         f"asm.lw(reg.t0, offset({REQUEST}, reg.s0))",
         "asm.sll(reg.zero, reg.zero, 0)",
-        "asm.beq(reg.t0, reg.zero, \"leave\")",
+        "asm.beq(reg.t0, reg.zero, leave)",
         "asm.sll(reg.zero, reg.zero, 0)",
 
         # Interrupts go off first. FlushCache needs that too.
@@ -294,10 +294,10 @@ def _waiting(mailbox:Address) -> list[str]:
         f"asm.lw(reg.t0, offset({REQUEST}, reg.s0))",
         f"asm.sw(reg.sp, offset({STACK}, reg.s0))",
         f"asm.sw(reg.t0, offset({PARKED}, reg.s0))",
-        "label(\"wait\")",
+        "label wait",
         f"asm.lw(reg.t1, offset({REQUEST}, reg.s0))",
         "asm.sll(reg.zero, reg.zero, 0)",
-        "asm.bne(reg.t1, reg.zero, \"wait\")",
+        "asm.bne(reg.t1, reg.zero, wait)",
         "asm.sll(reg.zero, reg.zero, 0)",
         f"asm.addiu(reg.t2, reg.zero, {BIOS_A:#x})",
         "asm.jalr(reg.ra, reg.t2)",
@@ -305,7 +305,7 @@ def _waiting(mailbox:Address) -> list[str]:
         f"asm.sw(reg.zero, offset({PARKED}, reg.s0))",
 
         # They go back on only if they were on.
-        "asm.beq(reg.s1, reg.zero, \"leave\")",
+        "asm.beq(reg.s1, reg.zero, leave)",
         "asm.sll(reg.zero, reg.zero, 0)",
         f"asm.addiu(reg.a0, reg.zero, {EXIT_CRITICAL})",
         "asm.syscall(0)",
