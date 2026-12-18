@@ -135,6 +135,37 @@ The format is not chosen.
   from the machine, or stated); arrays of structs; bit fields; whether a
   struct is checked against the map's lengths.
 
+### Iterated form (the author, 2026-12-18; not built)
+
+```
+struct Channel:
+    """One sound channel."""
+    duty:U8 = 0
+    """Pulse width."""
+    spare:Pad(1)
+
+struct NoiseChannel(Channel):
+    @pack_into(spare)
+    mode:U8
+```
+
+- Fields are written `name:Type = value`, each optionally followed by a doc
+  comment. A struct takes a parent in brackets and a doc comment first.
+- Padding is a field of type `Pad(n)`, measured in bytes. `@size(n)` only
+  asserts the total.
+- A child's fields are appended after the parent's whole size, unless
+  decorated. `@pack_into(pad)` puts the field in the named pad of a parent
+  (names resolve up the chain), packing from its start in written order;
+  what is left stays a pad of the same name; too big is an error; the size
+  never changes. `@pack_into(pad, offset)` starts `offset` bytes into the
+  pad and must land wholly inside it. Fields always win over a pad: it
+  shrinks, splits or disappears.
+- This replaces the `mode:U8 in spare` form that was proposed before.
+- The type lives in the `.glorp` file; a map variable says
+  `type: driver::Channel`, and its length is derived or checked.
+- Open: whether a `Reserved(n)` exists that cannot be packed into
+  (hardware or original-code bytes), apart from the claimable `Pad(n)`.
+
 ## 4. Classes
 
 **Wanted.** A class is a struct that can have methods.
