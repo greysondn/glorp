@@ -406,6 +406,22 @@ Written down as they were agreed, a nibble at a time. Nothing here is built.
   a Python method. The same mechanism carries any metadata that matters in
   some places and not others.
 
+**Annotations (the author, 2026-12-18).** Metadata can belong to a whole
+item or to a part of one, and a decorator cannot name a part (one parameter
+of a function, say). So there are two forms, one for each case:
+
+- `Annotated(type, annotation, ...)` for a part: a parameter, a field, a
+  variable. The type is the first argument and the annotations follow. The
+  annotation changes nothing about the type; readers that do not know an
+  annotation ignore it.
+- `@annotate(annotation, ...)` for a whole unit: a function, a struct or a
+  class.
+
+Written with brackets in Python (`Annotated[int, x]`); the author wrote it
+with parentheses, and that is taken as ruled here. What each annotation means
+(zero page, alignment and so on) is not decided. The existing decorators
+(`@static`, `@pack_into`, `@reserved`) are not changed by this.
+
 **To do (not started):** look at what glorp already knows about each platform
 before designing the platform map.
 
