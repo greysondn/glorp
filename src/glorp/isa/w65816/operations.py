@@ -31,6 +31,27 @@ INLINE_SHIFTS:int = 3
 The most shifts that are written out one after another, with no loop.
 """
 
+LOOP_BYTES:int = 40
+"""
+About how many bytes the loop that multiplies takes, before what it takes for
+each word of the value.
+"""
+
+LOOP_BYTES_A_WORD:int = 25
+"""
+About how many bytes more the loop that multiplies takes for each word.
+"""
+
+SHIFT_BYTES:int = 5
+"""
+About how many bytes a shift of one bit takes for each word of the value.
+"""
+
+ADD_BYTES:int = 7
+"""
+About how many bytes an add takes for each word of the value.
+"""
+
 WORDWISE:dict[Operator, str] = {
     Operator.ADD:      "adc",
     Operator.SUBTRACT: "sbc",
@@ -306,6 +327,42 @@ class Operations(LabelMaker):
         self._shift_once(Operator.SHIFT_LEFT, added, whole)
         self._out.op("dex")
         self._out.branch("bne", again)
+        self._extend_slot(into, type_)
+
+    def multiply_by_number(
+        self,
+        into:Value,
+        left:Value,
+        count:int,
+        type_:str,
+    ) -> None:
+        """
+        Multiply by a number with shifts and adds, a bit of it at a time from
+        the top: the product so far is shifted up to the next bit that is
+        set, and the value added.
+
+        Args:
+            into: where the product goes, in slots of its own
+            left: the value
+            count: the number, which is more than 1 and fits the type
+            type_: their type
+        """
+        gap:int = 0
+
+        for place, word in enumerate(into):
+            self._out.copy(word, left[place])
+
+        for bit in bin(count)[3:]:
+            gap += 1
+
+            if (bit == "1"):
+                self.shift_by_number(Operator.SHIFT_LEFT, into, gap, type_)
+                self.binary(Operator.ADD, into, into, left, type_)
+                gap = 0
+
+        if (gap > 0):
+            self.shift_by_number(Operator.SHIFT_LEFT, into, gap, type_)
+
         self._extend_slot(into, type_)
 
     def divide(
@@ -644,6 +701,29 @@ class Operations(LabelMaker):
             self._out.on_word("lda", into[0])
             self.extend(type_)
             self._out.on_word("sta", into[0])
+
+
+def shifts_are_smaller(count:int, words:int) -> bool:
+    """
+    Say whether multiplying by a number with shifts and adds is no bigger
+    than the loop that multiplies, as it is for a number with few bits set.
+
+    Args:
+        count: the number
+        words: how many words the value is
+
+    Returns:
+        whether it is
+    """
+    shifts:int = count.bit_length() - 1
+    adds:int = count.bit_count() - 1
+    written:int = words * (
+        SHIFT_BYTES * shifts + ADD_BYTES * adds + SHIFT_BYTES
+    )
+    loop:int = LOOP_BYTES + (LOOP_BYTES_A_WORD * words)
+    ret:bool = (written <= loop)
+
+    return ret
 
 
 def _changes_nothing(operator:Operator, word:Word) -> bool:

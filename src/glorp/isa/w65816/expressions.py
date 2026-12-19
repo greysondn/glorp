@@ -537,6 +537,29 @@ class Expressions:
         """
         ret:Value = ()
         type_:str = self._checked.types[node]
+        node = self._simplified(node, type_)
+        number:ASTNumber|None = self._multiplier(node, type_)
+
+
+        if (number is not None):
+            ret = self._times_number(node, number, type_)
+        else:
+            ret = self._worked(node, type_)
+
+        return ret
+
+    def _worked(self, node:ASTBinaryOperation, type_:str) -> Value:
+        """
+        Lower an operator between two values, as the two are.
+
+        Args:
+            node: the operation
+            type_: its type
+
+        Returns:
+            its words
+        """
+        ret:Value = ()
         left:Value = self.evaluate(node.left)
 
         if (node.operator in SHIFTS):
@@ -558,6 +581,123 @@ class Expressions:
             self.operations.binary(node.operator, ret, left, right, type_)
             self._frame.release(right)
 
+        self._frame.release(left)
+
+        return ret
+
+    def _simplified(
+        self,
+        node:ASTBinaryOperation,
+        type_:str,
+    ) -> ASTBinaryOperation:
+        """
+        Write a multiplication by a power of two as a shift left, and a
+        division or the remainder of an unsigned value by one as a shift
+        right or a mask, which are what they are, in a few instructions.
+
+        Args:
+            node: the operation
+            type_: its type
+
+        Returns:
+            the node, or the one that is the same
+        """
+        ret:ASTBinaryOperation = node
+        operator:Operator = node.operator
+        number:ASTNode = node.right
+        other:ASTNode = node.left
+
+        if ((operator == Operator.MULTIPLY) and (isinstance(other, ASTNumber))):
+            number, other = other, number
+
+        if (
+            (isinstance(number, ASTNumber)) and
+            (number.value > 0) and
+            (number.value & (number.value - 1) == 0) and
+            (self._checked.types.get(number) == type_)
+        ):
+            power:int = number.value.bit_length() - 1
+            made:tuple[Operator, int]|None = None
+
+            if (operator == Operator.MULTIPLY):
+                made = (Operator.SHIFT_LEFT, power)
+            elif (integers.is_signed(type_)):
+                made = None
+            elif (operator == Operator.DIVIDE):
+                made = (Operator.SHIFT_RIGHT, power)
+            elif (operator == Operator.MODULO):
+                made = (Operator.BIT_AND, number.value - 1)
+
+            if (made is not None):
+                counted:ASTNumber = ASTNumber(made[1])
+
+                ret = ASTBinaryOperation(made[0], other, counted)
+                self._checked.types[ret] = type_
+                self._checked.types[counted] = (
+                    type_ if (made[0] != Operator.SHIFT_LEFT) else
+                    self._checked.types[number]
+                )
+
+        return ret
+
+    def _multiplier(
+        self,
+        node:ASTBinaryOperation,
+        type_:str,
+    ) -> ASTNumber|None:
+        """
+        Find the number a multiplication is by, when shifts and adds do it
+        in no more bytes than the loop that multiplies.
+
+        Args:
+            node: the operation
+            type_: its type
+
+        Returns:
+            the number, or None where the loop is to be used
+        """
+        ret:ASTNumber|None = None
+
+        if (node.operator == Operator.MULTIPLY):
+            for number in (node.right, node.left):
+                if (
+                    (ret is None) and
+                    (isinstance(number, ASTNumber)) and
+                    (number.value > 1)
+                ):
+                    held:int = number.value & ((1 << integers.bits(type_)) - 1)
+
+                    if (
+                        (held > 1) and
+                        (operations.shifts_are_smaller(held, words_in(type_)))
+                    ):
+                        ret = number
+
+        return ret
+
+    def _times_number(
+        self,
+        node:ASTBinaryOperation,
+        number:ASTNumber,
+        type_:str,
+    ) -> Value:
+        """
+        Lower a multiplication by a number with shifts and adds.
+
+        Args:
+            node: the multiplication
+            number: the number it is by
+            type_: the type of the value and of the result
+
+        Returns:
+            its words
+        """
+        other:ASTNode = node.left if (number is node.right) else node.right
+        left:Value = self.evaluate(other)
+        ret:Value = self._frame.acquire(words_in(type_))
+        held:int = number.value & ((1 << integers.bits(type_)) - 1)
+
+        self.operations.multiply_by_number(ret, left, held, type_)
         self._frame.release(left)
 
         return ret

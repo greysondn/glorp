@@ -152,3 +152,97 @@ def test_a_store_of_zero_is_a_store_of_zero_where_there_is_one() -> None:
     assert "asm.lda(imm8(0))" not in near
     assert "asm.stz(" not in far
     assert "asm.lda(imm8(0))" in far
+
+
+SAMPLES:tuple[int, ...] = (
+    0, 1, 2, 7, 0x80, 0xFF, 0x1234, 0x8001, 0xFFFF, 0x8001C3A5, 0xFFFFFFFF,
+)
+"""
+Values to run through, wrapped to each type.
+"""
+
+
+def _meant(operator:str, value:int, number:int, type_:str) -> int:
+    """
+    Work out what the program means.
+
+    Args:
+        operator: *, / or %
+        value: the value, as the type holds it
+        number: the number written
+        type_: the type
+
+    Returns:
+        the result as the type holds it
+    """
+    meant:int = value * number
+
+    if (operator == "/"):
+        meant = value // number
+    elif (operator == "%"):
+        meant = value % number
+
+    ret:int = lowering.random_program.wrapped(meant, type_)
+
+    return ret
+
+
+@pytest.mark.parametrize("operator, number", [
+    ("*", 2), ("*", 3), ("*", 5), ("*", 8), ("*", 10), ("*", 12), ("*", 40),
+    ("*", 100), ("*", 255), ("*", 257), ("*", 0x1001),
+    ("/", 1), ("/", 2), ("/", 4), ("/", 16), ("/", 3), ("/", 10),
+    ("%", 1), ("%", 2), ("%", 8), ("%", 64), ("%", 10),
+])
+@pytest.mark.parametrize("type_", lowering.random_program.TYPES)
+def test_arithmetic_by_a_number_means_what_it_says(
+    type_:str,
+    operator:str,
+    number:int,
+) -> None:
+    """
+    Checks, on the trace, that a product, a quotient or a remainder by a
+    number, however it is written (shifts and adds, a shift, a mask or the
+    loop), is what the language means, for every type and value tried.
+    """
+    if ((operator != "*") and (type_.startswith("Int"))):
+        pytest.skip("signed division rounds toward zero, not as Python does")
+
+    if (lowering.random_program.wrapped(number, type_) != number):
+        pytest.skip("the number does not fit the type")
+
+    code:bytes = lowering.built(lowering.lowered(
+        f"def tried(given:{type_}) -> {type_}:\n" +
+        f"    return given {operator} {number}\n"
+    ))
+
+    for sample in SAMPLES:
+        value:int = lowering.random_program.wrapped(sample, type_)
+        words:list[int] = lowering.words_of(value, type_) + [0, 0]
+        trace, before = lowering.ran(code, words[:3], {}, 0, False, 1)
+
+        lowering.check_kept(
+            trace, before, _meant(operator, value, number, type_), type_,
+        )
+
+
+@pytest.mark.parametrize("source, small", [
+    ("given * 8", True),
+    ("given * 10", True),
+    ("given / 4", True),
+    ("given % 8", True),
+    ("given * 255", False),
+    ("given / 3", False),
+])
+def test_arithmetic_by_a_number_is_as_small_as_it_can_be(
+    source:str,
+    small:bool,
+) -> None:
+    """
+    Checks that a number with few bits set, or a power of two for a quotient
+    or a remainder, is not the loop that multiplies and divides.
+    """
+    shown:str = lowering.printed(lowering.lowered(
+        f"def tried(given:UInt16) -> UInt16:\n    return {source}\n",
+    ))
+
+    assert ("multiply_" in shown or "divide_" in shown) != small
