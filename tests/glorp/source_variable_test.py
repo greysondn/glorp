@@ -213,6 +213,47 @@ def test_a_patch_says_what_a_variable_starts_with(
     assert trace.registers[2] == expected
 
 
+def test_an_annotated_variable_goes_in_its_range(
+    ran,
+    monkeypatch:pytest.MonkeyPatch,
+) -> None:
+    """
+    Checks that a variable that needs something is put in the map's range
+    that provides it, and one that needs nothing in free RAM.
+    """
+    monkeypatch.setattr(made_up, "MAP", made_up.MAP.replace(
+        "variables:\n",
+        "variables:\n"
+        "    -   {{name: fast, address: 0x100600, length: 16, " +
+        "type: 'Annotated(U8[16], zero_page)'}}\n",
+        1,
+    ))
+
+    trace:mips_trace.Trace = ran(
+        "near:Annotated(U32, zero_page)\nfar:U32\n\n"
+        "def it() -> U32:\n"
+        "    near = 3\n"
+        "    far = 4\n"
+        "    return near + far\n"
+    )
+
+    assert trace.registers[2] == 7
+    assert trace.peek(0x80100600, 4) == (3).to_bytes(4, "little")
+    assert trace.peek(0x80100400, 4) == (4).to_bytes(4, "little")
+
+
+def test_an_annotated_variable_prints_as_it_was_written() -> None:
+    """
+    Checks that its annotations read back from the printer.
+    """
+    source:str = "near:Annotated(U8, zero_page) = 1\n"
+    printer = lexparse.Printer()
+
+    assert printer.print_tree(
+        modules_test.read({"main": source})["main"],
+    ) == source
+
+
 def test_an_instruction_names_a_variable(ran) -> None:
     """
     Checks that an operand may be a variable's address.
@@ -284,6 +325,10 @@ def test_a_declaration_in_a_body_prints_as_it_was_written() -> None:
     (
         "count = 5\n\ndef it() -> U32:\n    return U32(count)\n",
         "say its type",
+    ),
+    (
+        "a:Annotated(U8, zero_page)\n\ndef it() -> U32:\n    return U32(a)\n",
+        "needs zero_page",
     ),
     (
         "a:U8[]\n\ndef it() -> U32:\n    return U32(a[0])\n",

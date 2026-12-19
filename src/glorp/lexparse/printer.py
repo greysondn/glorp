@@ -17,6 +17,7 @@ from .ast import (
     ASTBinaryOperation,
     ASTConstant,
     ASTVariable,
+    ANNOTATED_WORD,
     ASTList,
     ASTMember,
     ASTSubscript,
@@ -180,6 +181,10 @@ class Printer:
             its line, with no line break
         """
         ret:str = f"{node.name}:{node.type}"
+
+        if (len(node.needs) > 0):
+            words:str = ", ".join(node.needs)
+            ret = f"{node.name}:{ANNOTATED_WORD}({node.type}, {words})"
 
         if (node.value is not None):
             ret = f"{ret} = {self._worked_out(node.value, 0)}"

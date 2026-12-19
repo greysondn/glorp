@@ -116,6 +116,11 @@ What is written before a value to point at it, or before a pointer to reach
 what it points at.
 """
 
+ANNOTATED_WORD:str = "Annotated"
+"""
+What a variable's type is written inside of to say more of it.
+"""
+
 POINTER_TYPE:str = "Pointer"
 """
 The type of a pointer, written Pointer[U8] with the type it points at.
@@ -1991,9 +1996,10 @@ class ASTVariable(ASTNode):
     A variable of a module: storage that glorp puts in free RAM.
     """
 
-    MEANING:tuple[str, ...] = ("name", "type", "value")
+    MEANING:tuple[str, ...] = ("name", "type", "value", "needs")
     """
-    A variable is its name, its type and the value it starts with.
+    A variable is its name, its type, the value it starts with and what it
+    needs of the memory it is in.
     """
 
     def __init__(
@@ -2001,6 +2007,7 @@ class ASTVariable(ASTNode):
         name:str,
         type_:str,
         value:Optional[ASTNode]=None,
+        needs:tuple[str, ...]=(),
     ) -> None:
         """
         Make a variable.
@@ -2009,6 +2016,7 @@ class ASTVariable(ASTNode):
             name: its name
             type_: its type
             value: what it starts with, or None for nothing
+            needs: the words of its annotations, as zero_page
 
         Raises:
             TypeError: when the value is not arithmetic on numbers and names
@@ -2024,6 +2032,7 @@ class ASTVariable(ASTNode):
         self.name:str = name
         self.type:str = type_
         self.value:ASTNode|None = value
+        self.needs:tuple[str, ...] = needs
 
 
 class ASTField(ASTNode):

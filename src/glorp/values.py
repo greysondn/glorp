@@ -47,6 +47,8 @@ class Variable(TypedDict):
         where: where it was written
         type: the struct it is an instance of, as the map wrote it
               (`driver::Channel`), or None; left out where there is none
+        provides: the annotations of a range that variables of source may be
+                  put in; left out where it is none
     """
 
     name:str
@@ -58,6 +60,7 @@ class Variable(TypedDict):
     guards:list[dict[Any, Any]]
     where:str
     type:NotRequired[str|None]
+    provides:NotRequired[tuple[str, ...]]
 
 
 def named_values(value:Any, where:str) -> dict[str, Any]:

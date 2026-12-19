@@ -42,6 +42,7 @@ from .ast import (
     ASTSubscript,
     ASTText,
     ASTVariable,
+    ANNOTATED_WORD,
     ENV_IF_WORD,
     INLINE_WORD,
     PACK_INTO_WORD,
@@ -689,7 +690,7 @@ class Parser:
                 )
 
             self._advance()
-            type_:str = self._take_type()
+            type_, needs = self._take_variable_type()
             value:ASTNode|None = None
 
             if (self.current_token.type == TokenType.ASSIGN):
@@ -702,7 +703,7 @@ class Parser:
                 )
                 self._strings_are_text = False
 
-            variable:ASTVariable = ASTVariable(name, type_, value)
+            variable:ASTVariable = ASTVariable(name, type_, value, needs)
 
             if (self.current_token.type == TokenType.NEWLINE):
                 self._advance()
@@ -1813,6 +1814,45 @@ class Parser:
 
         return ret
 
+    def _take_variable_type(self) -> tuple[str, tuple[str, ...]]:
+        """
+        Eat a variable's type, which may be Annotated(type, word, ...).
+
+        Returns:
+            the type, and the words of its annotations
+
+        Raises:
+            ValueError: when an Annotated names no annotation
+        """
+        needs:list[str] = []
+
+        if (
+            (self.current_token.value == ANNOTATED_WORD) and
+            (self.position + 1 < len(self.source)) and
+            (self.source[self.position + 1].type == TokenType.LPAREN)
+        ):
+            self._advance()
+            self._advance()
+            type_:str = self._take_type()
+
+            while (self.current_token.type == TokenType.COMMA):
+                self._advance()
+                needs.append(self._take(TokenType.IDENTIFIER).value)
+
+            self._expect(TokenType.RPAREN)
+
+            if (len(needs) == 0):
+                raise ValueError(
+                    f"{ANNOTATED_WORD} takes a type and then what is said " +
+                    "of it"
+                )
+        else:
+            type_ = self._take_type()
+
+        ret:tuple[str, tuple[str, ...]] = (type_, tuple(needs))
+
+        return ret
+
     def _at_declaration(self) -> bool:
         """
         Say whether a line declares a variable and gives it nothing: a name,
@@ -1849,7 +1889,8 @@ class Parser:
         """
         name:str = self._take(TokenType.IDENTIFIER).value
         self._expect(TokenType.COLON)
-        ret:ASTVariable = ASTVariable(name, self._take_type())
+        type_, needs = self._take_variable_type()
+        ret:ASTVariable = ASTVariable(name, type_, needs=needs)
 
         return ret
 

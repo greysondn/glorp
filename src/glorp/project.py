@@ -2223,7 +2223,7 @@ class Project:
                 )
 
         found:dict[str, AddressRange] = source_variables.placed(
-            self.declared, named, self.ram,
+            self.declared, named, self.ram, self._ranges(),
         )
 
         for name, span in found.items():
@@ -2246,6 +2246,37 @@ class Project:
                 where=name,
                 type=variable["type"],
             ))
+
+    def _ranges(self) -> list[tuple[AddressRange, tuple[str, ...]]]:
+        """
+        List the map's ranges that variables of source may be put in.
+
+        Returns:
+            each, and what it provides
+
+        Raises:
+            ValueError: when something else of the map is in one, which a
+                        variable put there would be on top of
+        """
+        ret:list[tuple[AddressRange, tuple[str, ...]]] = []
+
+        for variable in self.variables:
+            if ("provides" not in variable):
+                continue
+
+            for span, where in self._known_entries():
+                if (
+                    (where != variable["where"]) and
+                    (variable["span"].overlaps(span))
+                ):
+                    raise ValueError(
+                        f"{variable['where']}: {variable['span']} cannot be " +
+                        f"a range, as {where} says {span} is something"
+                    )
+
+            ret.append((variable["span"], variable["provides"]))
+
+        return ret
 
     def _table_variables(self) -> list[values.Variable]:
         """

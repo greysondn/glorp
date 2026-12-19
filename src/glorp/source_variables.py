@@ -339,14 +339,18 @@ def placed(
     declared:Mapping[str, constants.DeclaredVariable],
     wanted:Collection[str],
     stretches:list[free_space.Free],
+    ranges:list[tuple[AddressRange, tuple[str, ...]]],
 ) -> dict[str, AddressRange]:
     """
-    Give variables places in free RAM, in the order of their names.
+    Give variables places in RAM, in the order of their names. One that needs
+    something goes in a range that the map says provides all of it, and every
+    other in free RAM.
 
     Args:
         declared: every variable, by its full name
         wanted: the full names of those that need a place
         stretches: the free RAM
+        ranges: each range of the map, and what it provides
 
     Returns:
         where each is, by its full name
@@ -355,26 +359,46 @@ def placed(
         ValueError: when there is not the room for one
     """
     ret:dict[str, AddressRange] = {}
-    used:list[int] = [0 for _ in stretches]
+    free:list[AddressRange] = [
+        stretch["span"] for stretch in stretches
+        if (stretch["grade"] >= free_space.CODE_NEEDS)
+    ]
+    # How much of each is taken, by where it starts.
+    used:dict[Address, int] = {}
 
     for name in sorted(wanted):
         variable:constants.DeclaredVariable = declared[name]
+        needs:set[str] = set(variable["needs"])
+        spans:list[AddressRange] = free
 
-        for index, stretch in enumerate(stretches):
-            start:Address = stretch["span"].start
-            offset:int = start.offset + used[index]
+        if (len(needs) > 0):
+            spans = [
+                span for span, provides in ranges
+                if (needs <= set(provides))
+            ]
+
+        for span in spans:
+            start:Address = span.start
+            offset:int = start.offset + used.get(start, 0)
             offset += -offset % variable["align"]
             end:int = offset + variable["length"]
 
-            if (
-                (stretch["grade"] >= free_space.CODE_NEEDS) and
-                (end <= stretch["span"].end)
-            ):
+            if (end <= span.end):
                 here:Address = start.plus(offset - start.offset)
                 ret[name] = AddressRange(here, end)
-                used[index] = end - start.offset
+                used[start] = end - start.offset
 
                 break
+
+        if ((name not in ret) and (len(needs) > 0)):
+            words:str = ", ".join(sorted(needs))
+
+            raise ValueError(
+                f"there is no room for {name}, which is " +
+                f"{variable['length']} bytes and needs {words}: the map " +
+                "says where that is, as a variable of type " +
+                f"Annotated(U8[n], {words})"
+            )
 
         if (name not in ret):
             raise ValueError(

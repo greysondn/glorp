@@ -5,6 +5,7 @@ What an entry says by itself is read here. What entries say about each
 other is glorp.project's.
 """
 
+import re
 from collections.abc import (
     Collection,
     Mapping,
@@ -27,6 +28,7 @@ from glorp.address import (
     image_of,
 )
 from glorp.contract import Platform
+from glorp.lexparse.ast import ANNOTATED_WORD, array_parts
 from glorp.loader import Entry
 
 PLACE_KEYS:tuple[str, ...] = (
@@ -124,6 +126,13 @@ NEVER_WRITTEN:dict[str, str] = {"type": "never"}
 The guard that readonly stands for.
 """
 
+
+ANNOTATED:re.Pattern[str] = re.compile(
+    ANNOTATED_WORD + r"\(\s*([^,]+?)\s*,\s*(\w+(?:\s*,\s*\w+)*)\s*\)"
+)
+"""
+The type of a variable that is a range: its own type, then what it provides.
+"""
 
 class Function(TypedDict):
     """
@@ -338,6 +347,21 @@ class Reader:
                 where=where,
                 type=self._struct_of(block, where),
             )
+            annotated:re.Match[str]|None = ANNOTATED.fullmatch(
+                ret["type"] or "",
+            )
+
+            if (annotated is not None):
+                ret["type"] = annotated.group(1)
+                ret["provides"] = tuple(
+                    word.strip() for word in annotated.group(2).split(",")
+                )
+
+                if (array_parts(ret["type"]) is None):
+                    raise ValueError(
+                        f"{where}: a range is an array, as " +
+                        "Annotated(U8[256], zero_page)"
+                    )
 
         return ret
 

@@ -184,6 +184,7 @@ class DeclaredVariable(TypedDict):
         align: what its address has to be a multiple of
         format: how to read its bytes
         starts: whether it says what it starts with
+        needs: what its annotations ask of the memory it is in
     """
 
     module:str
@@ -193,6 +194,7 @@ class DeclaredVariable(TypedDict):
     align:int
     format:str
     starts:bool
+    needs:tuple[str, ...]
 
 
 def _data_of(values:Sequence[int], element:str) -> ASTData:
@@ -827,6 +829,7 @@ class _Known:
             align=align,
             format=format_,
             starts=(variable.value is not None),
+            needs=variable.needs,
         )
 
         return ret
