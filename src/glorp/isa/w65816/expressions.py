@@ -33,7 +33,10 @@ from glorp.lexparse.ast import (
     Operator,
     Part,
 )
-from glorp.portable import integers
+from glorp.portable import (
+    integers,
+    lowering,
+)
 from glorp.portable.checker import (
     Checked,
     Kind,
@@ -158,6 +161,20 @@ class Expressions:
 
         return ret
 
+    def new_label(self, word:str) -> str:
+        """
+        Name a label that nothing else is called.
+
+        Args:
+            word: what it is for
+
+        Returns:
+            the name
+        """
+        ret:str = self.operations.new_label(word)
+
+        return ret
+
     def jump_if(self, node:ASTNode, label:str, holds:bool) -> None:
         """
         Jump when a condition does hold, or when it does not.
@@ -205,18 +222,7 @@ class Expressions:
             label: where to
             holds: whether to jump when it holds, or when it does not
         """
-        # A false "and" and a true "or" are decided by either side.
-        decided_by:bool = (node.operator == Operator.OR)
-
-        if (holds == decided_by):
-            self.jump_if(node.left, label, decided_by)
-            self.jump_if(node.right, label, decided_by)
-        else:
-            past:str = self.operations.new_label("past")
-
-            self.jump_if(node.left, past, decided_by)
-            self.jump_if(node.right, label, holds)
-            self._out.label(past)
+        lowering.jump_if_joined(self, self._out, node, label, holds)
 
     def _number(self, node:ASTNumber) -> Value:
         """

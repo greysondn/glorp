@@ -31,7 +31,10 @@ from glorp.lexparse.ast import (
     statements_in,
 )
 from glorp.lexparse.printer import Printer
-from glorp.portable import integers
+from glorp.portable import (
+    integers,
+    lowering,
+)
 from glorp.portable.checker import (
     Callee,
     Checked,
@@ -444,15 +447,13 @@ class Compiler:
         Args:
             node: the while
         """
-        again:str = self._expressions.operations.new_label("again")
-        test:str = self._expressions.operations.new_label("test")
-
-        self._out.jump(test)
-        self._out.label(again)
-        self._block(node.body)
-        self._out.begin(node, self._printer.print_first_line(node))
-        self._out.label(test)
-        self._expressions.jump_if(node.condition, again, True)
+        lowering.lower_while(
+            self._expressions,
+            self._out,
+            self._block,
+            self._printer.print_first_line(node),
+            node,
+        )
 
     def _saved(self) -> frame.Value:
         """

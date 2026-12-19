@@ -28,7 +28,10 @@ from glorp.lexparse.ast import (
     ASTUnaryOperation,
     Operator,
 )
-from glorp.portable import integers
+from glorp.portable import (
+    integers,
+    lowering,
+)
 from glorp.portable.labels import LabelMaker
 from glorp.portable.checker import (
     Callee,
@@ -255,18 +258,7 @@ class Expressions(LabelMaker):
             label: where to
             holds: whether to jump when it holds, or when it does not
         """
-        # A false "and" and a true "or" are decided by either side.
-        decided_by:bool = (node.operator == Operator.OR)
-
-        if (holds == decided_by):
-            self.jump_if(node.left, label, decided_by)
-            self.jump_if(node.right, label, decided_by)
-        else:
-            past:str = self.new_label("past")
-
-            self.jump_if(node.left, past, decided_by)
-            self.jump_if(node.right, label, holds)
-            self._out.label(past)
+        lowering.jump_if_joined(self, self._out, node, label, holds)
 
     def _jump_if_compared(
         self,
