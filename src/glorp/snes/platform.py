@@ -104,6 +104,29 @@ zero, reaches by an 8 bit one. The stack page is where emulation mode keeps
 the stack.
 """
 
+SRAM_BANKS:dict[header.MapLayout, range] = {
+    header.MapLayout.LOROM: range(0x70, 0x7E),
+    header.MapLayout.HIROM: range(0x20, 0x40),
+}
+"""
+The banks that show battery RAM, under the fast bit, of each layout.
+"""
+
+SRAM_WINDOWS:dict[header.MapLayout, tuple[int, int]] = {
+    header.MapLayout.LOROM: (0x0000, 0x8000),
+    header.MapLayout.HIROM: (0x6000, 0x2000),
+}
+"""
+Where battery RAM shows in each of those banks, and how much: 32 KB in a
+LoROM bank, and 8 KB in a HiROM bank, so that a bigger RAM is several banks.
+"""
+
+STACK_SIZE:int = 0x200
+"""
+How many bytes a program of its own keeps for the stack, unless the build's
+stack_size says.
+"""
+
 REQUIRED_VECTORS:tuple[str, ...] = ("emulation_reset",)
 """
 The vectors a `Main` has to name: the processor always starts by this one.
@@ -237,6 +260,46 @@ class Platform:
 
             ret.append((AddressRange(start, start.offset + end - first),
                         provides))
+
+        # Battery RAM is the cartridge's, so its place is the layout's.
+        for layout in sorted(set(self.layouts.values()), key=str):
+            for bank in SRAM_BANKS.get(layout, ()):
+                first:int = (bank << 16) | SRAM_WINDOWS[layout][0]
+                start = self.address(first)
+
+                ret.append((
+                    AddressRange(start, start.offset + SRAM_WINDOWS[layout][1]),
+                    ("sram",),
+                ))
+
+        return ret
+
+    def reserved_ram(self, settings:dict[str, int]) -> list[AddressRange]:
+        """
+        List the work RAM that a program of its own does not give to
+        variables: the stack, which is the top of the first 8 KB and grows
+        down.
+
+        Args:
+            settings: the build's settings, of which stack_size is the bytes
+                      the stack may use
+
+        Returns:
+            each range, in canonical addresses
+
+        Raises:
+            ValueError: when the stack is no size, or is more than the 8 KB
+        """
+        size:int = settings.get("stack_size", STACK_SIZE)
+
+        if ((size <= 0) or (size > RAM_KINDS[2][1])):
+            raise ValueError(
+                f"stack_size is {size:#x}: the stack is at most the first " +
+                f"{RAM_KINDS[2][1]:#x} bytes of RAM"
+            )
+
+        start:Address = self.address(RAM_KINDS[2][1] - size)
+        ret:list[AddressRange] = [AddressRange(start, start.offset + size)]
 
         return ret
 

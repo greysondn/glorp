@@ -238,3 +238,95 @@ def test_the_zero_page_is_not_used_where_the_map_says_nothing_is_free(
 
     with pytest.raises(ValueError, match="zero_page"):
         glorp.analysis.Analysis(path, [], texts=texts)
+
+
+MAIN:str = (
+    "from snes.entry import SnesEntry\n\n" +
+    "class Main(SnesEntry):\n" +
+    "    @static\n    def emulation_reset():\n        return\n\n"
+)
+"""
+A program that is entered by a Main, so that it has the stack.
+"""
+
+
+def placed_with_main(
+    folder:pathlib.Path,
+    source:str,
+    free:str,
+) -> dict[str, int]:
+    """
+    Build a program with a Main and say where its variables went.
+
+    Args:
+        folder: where the project says it is
+        source: the variables and bodies after Main
+        free: the free RAM, as a stretch of the map
+
+    Returns:
+        each variable's address, by its name in source
+    """
+    path:pathlib.Path = folder / "game.yaml"
+    marker:str = "evidence: made empty}}\n"
+    text:str = "include: [glorp:snes/map.yaml]" + MAP.replace(
+        marker, marker + free, 1,
+    ).format(variables="")
+    texts:dict[pathlib.Path, str] = {
+        path: text,
+        folder / "bodies.glorp": MAIN + source,
+    }
+    analysis:Any = glorp.analysis.Analysis(path, [], texts=texts)
+    ret:dict[str, int] = {}
+
+    for name, address in analysis.project.symbols.items():
+        if (name.startswith("bodies.")):
+            ret[name.removeprefix("bodies.")] = address.offset
+
+    return ret
+
+
+def test_the_stack_is_kept_out_of_free_ram(tmp_path:pathlib.Path) -> None:
+    """
+    Checks that where a program has a Main, its stack at the top of the first
+    8 KB is not given to variables: a variable too big for what is left is
+    refused, and one that fits sits below it.
+    """
+    free:str = (
+        "                -   {{start: 0x7E0000, end: 0x7E2000, " +
+        "grade: certain, evidence: made, ram: true}}\n"
+    )
+    fits:str = (
+        "big:UInt8[0x1E00]\n\ndef entry():\n    big[0] = 1\n    return\n"
+    )
+    found:dict[str, int] = placed_with_main(tmp_path, fits, free)
+
+    assert (found["big"] == 0x7E0000)
+
+    too_big:str = (
+        "big:UInt8[0x1F00]\n\ndef entry():\n    big[0] = 1\n    return\n"
+    )
+
+    with pytest.raises(ValueError, match="no free RAM"):
+        placed_with_main(tmp_path / "again", too_big, free)
+
+
+def test_battery_ram_is_a_range_of_the_layout(tmp_path:pathlib.Path) -> None:
+    """
+    Checks that a variable that asks for battery RAM is put in the 8 KB
+    window a HiROM cartridge shows it in, where the map says it is free.
+    """
+    (tmp_path / "again").mkdir()
+    free:str = (
+        "                -   {{start: 0x206000, end: 0x208000, " +
+        "grade: certain, evidence: made, ram: true}}\n" +
+        "                -   {{start: 0x7E0000, end: 0x7E1000, " +
+        "grade: certain, evidence: made, ram: true}}\n"
+    )
+    source:str = (
+        "saved:Annotated(UInt16, \"sram\")\n" +
+        "plain:UInt16\n\n" +
+        "def entry():\n    saved = 1\n    plain = 2\n    return\n"
+    )
+    found:dict[str, int] = placed_with_main(tmp_path / "again", source, free)
+
+    assert (0x206000 <= found["saved"] < 0x208000)

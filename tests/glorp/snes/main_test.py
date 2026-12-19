@@ -156,3 +156,31 @@ def test_a_vector_takes_nothing(tmp_path:pathlib.Path) -> None:
 
     with pytest.raises(ValueError, match="takes nothing"):
         built(tmp_path, HEAD + RESET + wrong)
+
+
+STARTED:str = (
+    "from snes.entry import SnesEntry, start_native\n\n" +
+    "def game():\n    return\n\n" +
+    "class Main(SnesEntry):\n" +
+    "    @static\n    def emulation_reset():\n" +
+    "        start_native()\n" +
+    "        asm.jsl(long(game))\n"
+)
+"""
+A reset at the machine level that starts the machine, then runs the game.
+"""
+
+
+def test_a_reset_starts_the_machine_and_the_stack(
+    tmp_path:pathlib.Path,
+) -> None:
+    """
+    Checks that a machine level reset may call the library's start: it is
+    out of emulation mode and has set the stack, by the bytes it has for sei,
+    clc, xce, and the stack's top into X and then S.
+    """
+    image:bytes = built(tmp_path, STARTED)
+    reset:int = held(image, 0xFFFC)
+
+    assert (image[reset:reset + 3] == bytes((0x78, 0x18, 0xFB)))
+    assert (bytes((0xA2, 0xFF, 0x1F, 0x9A)) in image)

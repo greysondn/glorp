@@ -20,3 +20,36 @@ class SnesEntry:
     @static
     def idle():
         return
+
+# Where the stack starts: the top of the first 8 KB of work RAM, which it
+# grows down from. A program that has a `Main` keeps the top of that RAM for
+# its stack, `stack_size` bytes of it (a setting of the map, 0x200 unless it
+# says), and no variable is put there.
+@constant()
+STACK_TOP = 0x1FFF
+
+# What the processor needs done before any code of ours runs, for a reset
+# written at the machine level: out of emulation mode, the stack at the top
+# of work RAM, the direct page at zero and the data bank at zero. It leaves A
+# 8-bit and X and Y 16-bit. A reset written so calls it, then goes to the
+# program's own code:
+#
+#     @static
+#     def emulation_reset():
+#         start_native()
+#         asm.jsl(long(game))
+@inline
+def start_native():
+    asm.sei()
+    asm.clc()
+    asm.xce()
+    asm.rep(imm8(0x38))
+    asm.ldx(imm16(STACK_TOP))
+    asm.txs()
+    asm.lda(imm16(0x0000))
+    asm.tcd()
+    asm.sep(imm8(0x20))
+    asm.lda(imm8(0x00))
+    asm.pha()
+    asm.plb()
+    asm.assume(db(0))

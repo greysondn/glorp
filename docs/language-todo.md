@@ -540,10 +540,26 @@ and the bit; the joypad's buttons are `JOY_A` and the rest, and the DMA
 channels' bits `DMA_CHANNEL_0` to `_7`. A project includes
 `glorp:snes/map.yaml` to have them and `SnesEntry`.
 
-Not built: a register's bits as names in the registers' own namespace (a
-bit is a constant, not a field of `nmitimen`), the stack as a thing glorp sets
-up, the cartridge's battery RAM as a range, and the NES's and Game Boy's
-registers.
+**Battery RAM and the stack: built 2026-12-19.** `sram` is a kind of range too:
+where the layout shows the cartridge's battery RAM, which is 8 KB at 0x6000 of
+each bank 0x20 to 0x3F on HiROM and 32 KB at 0x0000 of each bank 0x70 to 0x7D
+on LoROM. How much a cartridge has, and so how much is free, is the map's to
+say, as with all RAM; a variable is put in one window, so is at most 8 KB or
+32 KB. A program that has a `Main` has the stack: the top of the first 8 KB,
+`stack_size` bytes of it (a setting, 0x200 unless it says), is taken out of
+the free RAM, so no variable is put in it. `glorp:snes/map.yaml`'s
+`start_native()` (an inline, for a machine level `emulation_reset`) leaves the
+processor in native mode with the stack at `STACK_TOP`, the direct page and
+the data bank at zero. A vector may now enter a body written at the machine
+level, which is placed too; and a body that machine code names in an operand
+(`asm.jsl(long(game))`) is placed when a vector reaches it, as one that a
+portable body calls is.
+
+Not built: a portable `emulation_reset` that starts the machine for you (a
+portable body cannot hold the assembly, so the stack is set where the reset is
+written at the machine level), a register's bits as names in the registers'
+own namespace (a bit is a constant, not a field of `nmitimen`), a cartridge's
+battery RAM size from its header, and the NES's and Game Boy's registers.
 
 **`Main` says it, in source (the author, 2026-12-19; built the same day).** The
 `vector:` patch is the low form. A program says how it is entered by one class

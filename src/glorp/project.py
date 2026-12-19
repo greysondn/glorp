@@ -54,6 +54,8 @@ from glorp.lexparse.ast import (
     ENV_ROOT,
     ASTFunctionCall,
     ASTFunctionDef,
+    ASTNode,
+    ASTReference,
     expression_nodes,
     expressions_of,
     statements_in,
@@ -1343,6 +1345,7 @@ class Project:
             ValueError: when it is not told which of several images
         """
         if (len(self._entered_by_main) > 0):
+            self._keep_stack()
             banks:list[str|None] = list(self.platform.layouts)
 
             if (len(banks) != 1):
@@ -1374,6 +1377,27 @@ class Project:
                             body=self._entered_by_main[vector],
                         ),
                     ))
+
+    def _keep_stack(self) -> None:
+        """
+        Take what the platform keeps for itself, the stack, out of the free
+        RAM: a program that has a `Main` is entered here, so the stack is
+        its own and nothing else may be put in it.
+        """
+        reserved:Any = getattr(self.platform, "reserved_ram", None)
+
+        if (reserved is not None):
+            kept:list[free_space.Free] = list(self.ram)
+
+            for span in reserved(self.settings):
+                parts:list[free_space.Free] = []
+
+                for stretch in kept:
+                    parts.extend(_without(stretch, span))
+
+                kept = parts
+
+            self.ram[:] = kept
 
     def _replaced_by(self) -> dict[str, set[str]]:
         """
@@ -2307,9 +2331,20 @@ class Project:
             found:set[str] = set()
 
             for node in statements_in(body.body):
-                for root in expressions_of(node):
+                roots:list[ASTNode] = expressions_of(node)
+
+                # Machine code names what it calls in an operand.
+                for operand in getattr(node, "operands", []):
+                    roots.extend(getattr(operand, "values", []))
+
+                for root in roots:
                     for part in expression_nodes(root):
-                        if (isinstance(part, ASTFunctionCall)):
+                        is_named:bool = isinstance(
+                            part,
+                            (ASTFunctionCall, ASTReference),
+                        )
+
+                        if (is_named):
                             for each in (
                                 part.name,
                                 names.qualified(body.namespace, part.name),
@@ -2324,9 +2359,8 @@ class Project:
             name for name in self.bodies if (name in bound | entered)
         ]
 
-        for name in sorted(self.vector_bodies):
-            if (self.bodies[name].needs_lowering):
-                wanted.add(name)
+        # A vector may enter a body written at the machine level too.
+        wanted.update(self.vector_bodies)
 
         while (len(waiting) > 0):
             for each in calls[waiting.pop()]:
@@ -2687,6 +2721,41 @@ class Project:
                                 f"{function['name']}, so it is code. If it " +
                                 "grows, make it a function"
                             )
+
+def _without(
+    stretch:free_space.Free,
+    span:AddressRange,
+) -> list[free_space.Free]:
+    """
+    Take a range out of a stretch of free space.
+
+    Args:
+        stretch: the stretch
+        span: what is not free after all
+
+    Returns:
+        what is left of the stretch: up to two stretches
+    """
+    ret:list[free_space.Free] = [stretch]
+    whole:AddressRange = stretch["span"]
+
+    if (whole.overlaps(span)):
+        ret = []
+
+        if (span.start.offset > whole.start.offset):
+            before:free_space.Free = dict(stretch)
+            before["span"] = AddressRange(whole.start, span.start.offset)
+            ret.append(before)
+
+        if (span.end < whole.end):
+            after:free_space.Free = dict(stretch)
+            after["span"] = AddressRange(
+                whole.start.plus(span.end - whole.start.offset),
+                whole.end,
+            )
+            ret.append(after)
+
+    return ret
 
 def _shared(first:AddressRange, second:AddressRange) -> AddressRange|None:
     """
