@@ -13,30 +13,38 @@ glorp = context.glorp
 lexparse = glorp.lexparse
 
 ANNOTATED:str = (
-    "count:Annotated(U8, zero_page)\n"
+    "@constant()\n"
+    "LIMIT:Annotated(U8, \"align(4)\") = 4\n"
     "\n"
-    "@annotate(packed, wire)\n"
+    "count:Annotated(U8, \"zero_page\")\n"
+    "\n"
+    "@annotate(\"packed\", \"wire\")\n"
     "struct Pair:\n"
-    "    low:Annotated(U8, odd)\n"
-    "    rest:Annotated(U8[2], even, odd)\n"
-    "    room:Annotated(Pad(2), spare)\n"
+    "    low:Annotated(U8, \"odd\")\n"
+    "    rest:Annotated(U8[2], \"even\", \"odd\")\n"
+    "    room:Annotated(Pad(2), \"spare\")\n"
     "\n"
-    "@annotate(thing)\n"
+    "@annotate(\"thing\")\n"
     "class Box:\n"
     "    side:U8\n"
     "    @static\n"
-    "    @annotate(maker)\n"
-    "    def make(n:Annotated(U8, count)):\n"
+    "    SIDES:Annotated(U8, \"faces\") = 6\n"
+    "    @static\n"
+    "    @annotate(\"maker\")\n"
+    "    def make(n:Annotated(U8, \"count\")):\n"
     "        pass\n"
-    "    @annotate(reader)\n"
+    "    @annotate(\"reader\")\n"
     "    def read(self) -> U8:\n"
     "        return self.side\n"
     "\n"
-    "@annotate(hot)\n"
+    "@annotate(\"hot\")\n"
     "@inline\n"
-    "def f(a:Annotated(U8, left), b:Annotated(&U8, out, late)):\n"
-    "    c:Annotated(U8, kept) = a\n"
+    "def f(a:Annotated(U8, \"left\"), b:Annotated(&U8, \"out\", \"late\"))"
+    " -> Annotated(U8, \"nothing at all\"):\n"
+    "    c:Annotated(U8, \"kept\") = a\n"
     "    b = c\n"
+    "    @constant()\n"
+    "    TABLE:Annotated(U8[1], \"near\") = [1]\n"
 )
 """
 A module with an annotation everywhere one may be.
@@ -79,17 +87,18 @@ def test_an_annotation_changes_nothing_that_is_built() -> None:
     plain:str = "def f():\n    asm.mov(reg.a, imm8(1))\n"
 
     assert (
-        constants_test.built("@annotate(hot)\n" + plain) ==
+        constants_test.built("@annotate(\"hot\")\n" + plain) ==
         constants_test.built(plain)
     )
 
 
 @pytest.mark.parametrize("source, message", [
-    ("@annotate(a)\n@annotate(b)\ndef f():\n    pass\n", "twice"),
-    ("@annotate()\ndef f():\n    pass\n", "IDENTIFIER"),
+    ("@annotate(\"a\")\n@annotate(\"b\")\ndef f():\n    pass\n", "twice"),
+    ("@annotate()\ndef f():\n    pass\n", "STRING"),
+    ("@annotate(hot)\ndef f():\n    pass\n", "STRING"),
     ("def f(a:Annotated(U8)):\n    pass\n", "what is said"),
-    ("@annotate(a)\n@constant()\nN = 1\n", "goes alone"),
-    ("struct Pair:\n    @annotate(a)\n    low:U8\n", "no decorator"),
+    ("@annotate(\"a\")\n@constant()\nN = 1\n", "goes alone"),
+    ("struct Pair:\n    @annotate(\"a\")\n    low:U8\n", "no decorator"),
 ])
 def test_a_misshapen_annotation_is_refused(source:str, message:str) -> None:
     """

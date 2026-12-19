@@ -535,17 +535,18 @@ Rules made while building, for the author to review:
 - **A patch** `{name: n, what: 'module::var', to: 3}` gives the variable's
   start value in place of the declared one. It takes `name`, `what` and `to`
   only, and is part of the build, not a change listed when applying.
-- **Annotations.** A map array of type `Annotated(U8[256], zero_page)` is a
-  range, which nothing else of the map may be in. `x:Annotated(U8, zero_page)`
+- **Annotations.** A map array of type `Annotated(U8[256], "zero_page")` is a
+  range, which nothing else of the map may be in. `x:Annotated(U8, "zero_page")`
   is put in a range that provides every word it asks for, and only there.
 - **An unbound helper on the 65816** is placed and called by `jsl`.
 
-**Annotations on the rest: built 2026-12-19.** `@annotate(word, ...)` goes on a
-function, method, struct or class, and `Annotated(type, word, ...)` on a
-parameter, a struct field and a local, as well as on a variable. They are kept
-in the tree and printed back, and change nothing that is built: only a
-variable's words are read, to pick its range. An annotation is a plain word (no
-numbers or calls), and a result's type and a constant take none.
+**Annotations on the rest: built 2026-12-19.** `@annotate("...", ...)` goes on
+a function, method, struct or class, and `Annotated(type, "...", ...)` on a
+parameter, a return type, a struct field, a local, a constant (a static one
+too) and a variable. Each annotation is a string literal, as `"align(4)"`, the
+author's ruling: it is only read when building. They are kept in the tree and
+printed back, and change nothing that is built; only a variable's are read, to
+pick its range. A constant with no type written cannot be annotated.
 
 **Left:** portable arithmetic that knows about fixed point; naming a source variable in a
 patch's `when`.

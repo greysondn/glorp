@@ -225,12 +225,12 @@ def test_an_annotated_variable_goes_in_its_range(
         "variables:\n",
         "variables:\n"
         "    -   {{name: fast, address: 0x100600, length: 16, " +
-        "type: 'Annotated(U8[16], zero_page)'}}\n",
+        "type: 'Annotated(U8[16], \"zero_page\")'}}\n",
         1,
     ))
 
     trace:mips_trace.Trace = ran(
-        "near:Annotated(U32, zero_page)\nfar:U32\n\n"
+        "near:Annotated(U32, \"zero_page\")\nfar:U32\n\n"
         "def it() -> U32:\n"
         "    near = 3\n"
         "    far = 4\n"
@@ -246,7 +246,7 @@ def test_an_annotated_variable_prints_as_it_was_written() -> None:
     """
     Checks that its annotations read back from the printer.
     """
-    source:str = "near:Annotated(U8, zero_page) = 1\n"
+    source:str = "near:Annotated(U8, \"zero_page\") = 1\n"
     printer = lexparse.Printer()
 
     assert printer.print_tree(
@@ -327,8 +327,8 @@ def test_a_declaration_in_a_body_prints_as_it_was_written() -> None:
         "say its type",
     ),
     (
-        "a:Annotated(U8, zero_page)\n\ndef it() -> U32:\n    return U32(a)\n",
-        "needs zero_page",
+        "a:Annotated(U8, \"zero_page\")\n\ndef it() -> U32:\n    return U32(a)\n",
+        "needs \"zero_page\"",
     ),
     (
         "a:U8[]\n\ndef it() -> U32:\n    return U32(a[0])\n",
@@ -409,18 +409,21 @@ def test_annotated_code_builds_and_runs(ran) -> None:
     parameter and a local leave what runs as it was.
     """
     trace:mips_trace.Trace = ran(
-        "@annotate(wire)\n"
+        "@constant()\n"
+        "TWICE:Annotated(U32, \"factor\") = 2\n\n"
+        "@annotate(\"wire\")\n"
         "class Pair:\n"
-        "    x:Annotated(U16, odd)\n"
-        "    @annotate(reader)\n"
+        "    x:Annotated(U16, \"odd\")\n"
+        "    @annotate(\"reader\")\n"
         "    def doubled(self) -> U32:\n"
         "        return U32(self.x) + U32(self.x)\n\n"
         "one:Pair\n\n"
-        "@annotate(hot)\n"
-        "def it(a:Annotated(U32, left)) -> U32:\n"
+        "@annotate(\"hot\")\n"
+        "def it(a:Annotated(U32, \"left\"))"
+        " -> Annotated(U32, \"sum\"):\n"
         "    one.x = 20\n"
-        "    b:Annotated(U32, kept) = a\n"
-        "    return one.doubled() + b\n",
+        "    b:Annotated(U32, \"kept\") = a\n"
+        "    return one.doubled() + b + TWICE - 2\n",
         {4: 2},
     )
 

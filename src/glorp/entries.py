@@ -128,7 +128,8 @@ The guard that readonly stands for.
 
 
 ANNOTATED:re.Pattern[str] = re.compile(
-    ANNOTATED_WORD + r"\(\s*([^,]+?)\s*,\s*(\w+(?:\s*,\s*\w+)*)\s*\)"
+    ANNOTATED_WORD +
+    r"\(\s*([^,]+?)\s*,\s*(\"[^\"]*\"(?:\s*,\s*\"[^\"]*\")*)\s*\)"
 )
 """
 The type of a variable that is a range: its own type, then what it provides.
@@ -351,16 +352,25 @@ class Reader:
                 ret["type"] or "",
             )
 
+            if (
+                (annotated is None) and
+                ((ret["type"] or "").startswith(ANNOTATED_WORD))
+            ):
+                raise ValueError(
+                    f"{where}: write a type and then strings, as " +
+                    "Annotated(U8[256], \"zero_page\")"
+                )
+
             if (annotated is not None):
                 ret["type"] = annotated.group(1)
                 ret["provides"] = tuple(
-                    word.strip() for word in annotated.group(2).split(",")
+                    re.findall(r"\"([^\"]*)\"", annotated.group(2))
                 )
 
                 if (array_parts(ret["type"]) is None):
                     raise ValueError(
                         f"{where}: a range is an array, as " +
-                        "Annotated(U8[256], zero_page)"
+                        "Annotated(U8[256], \"zero_page\")"
                     )
 
         return ret

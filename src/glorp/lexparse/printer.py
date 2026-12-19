@@ -162,7 +162,7 @@ class Printer:
         name:str = node.name
 
         if (node.type is not None):
-            name = f"{name}:{node.type}"
+            name = f"{name}:{self._annotated(node.type, node.annotated)}"
 
         ret:str = f"{name} = {self._worked_out(node.value, 0)}"
 
@@ -186,7 +186,8 @@ class Printer:
         ret:str = type_
 
         if (len(annotated) > 0):
-            ret = f"{ANNOTATED_WORD}({type_}, {', '.join(annotated)})"
+            words:str = ", ".join(f"\"{word}\"" for word in annotated)
+            ret = f"{ANNOTATED_WORD}({type_}, {words})"
 
         return ret
 
@@ -204,7 +205,8 @@ class Printer:
         ret:list[str] = []
 
         if (len(annotated) > 0):
-            ret.append(f"@{ANNOTATE_WORD}({', '.join(annotated)})")
+            words:str = ", ".join(f"\"{word}\"" for word in annotated)
+            ret.append(f"@{ANNOTATE_WORD}({words})")
 
         return ret
 
@@ -482,7 +484,10 @@ class Printer:
         ret:str = f"({', '.join(texts)})"
 
         if (function.result is not None):
-            ret = f"{ret} -> {function.result}"
+            result:str = self._annotated(
+                function.result, function.result_annotated,
+            )
+            ret = f"{ret} -> {result}"
 
         return ret
 

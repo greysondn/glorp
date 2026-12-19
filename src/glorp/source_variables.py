@@ -391,7 +391,9 @@ def placed(
                 break
 
         if ((name not in ret) and (len(needs) > 0)):
-            words:str = ", ".join(sorted(needs))
+            words:str = ", ".join(
+                f"\"{word}\"" for word in sorted(needs)
+            )
 
             raise ValueError(
                 f"there is no room for {name}, which is " +

@@ -1717,6 +1717,7 @@ class ASTFunctionDef(ASTNodeWithBody):
         "inline",
         "env_if",
         "annotated",
+        "result_annotated",
         "body",
     )
     """
@@ -1783,6 +1784,7 @@ class ASTFunctionDef(ASTNodeWithBody):
         self.inline:bool = inline
         self.env_if:ASTNode|None = env_if
         self.annotated:tuple[str, ...] = ()
+        self.result_annotated:tuple[str, ...] = ()
         self.doc:str|None = None
 
     def set_doc(self, text:str|None) -> None:
@@ -1931,9 +1933,9 @@ class ASTConstant(ASTNode):
     building.
     """
 
-    MEANING:tuple[str, ...] = ("name", "type", "value")
+    MEANING:tuple[str, ...] = ("name", "type", "value", "annotated")
     """
-    A constant is its name, its type if it says one, and its value. Whether
+    A constant is its name, its annotations, its type if it says one, and its value. Whether
     it is marked @constant() changes what is checked, not what it is.
     """
 
@@ -1998,6 +2000,7 @@ class ASTConstant(ASTNode):
         self.value:ASTNode = value
         self.type:str|None = type_
         self.marked:bool = marked
+        self.annotated:tuple[str, ...] = ()
 
 
 class ASTVariable(ASTNode):

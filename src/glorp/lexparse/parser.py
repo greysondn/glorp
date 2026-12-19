@@ -734,6 +734,7 @@ class Parser:
         """
         line:int = self.current_token.line
         type_:str|None = None
+        annotated:tuple[str, ...] = ()
 
         # The node checks the name and value, but cannot know of lines.
         try:
@@ -741,7 +742,7 @@ class Parser:
 
             if (self.current_token.type == TokenType.COLON):
                 self._advance()
-                type_ = self._take_type()
+                type_, annotated = self._take_annotated_type()
 
             # A label means nothing in a constant, so a string is text.
             self._expect(TokenType.ASSIGN)
@@ -752,6 +753,7 @@ class Parser:
                 else self._read_worked_out()
             )
             constant:ASTConstant = ASTConstant(name, value, type_, marked)
+            constant.annotated = annotated
             self._strings_are_text = False
 
             if (self.current_token.type == TokenType.NEWLINE):
@@ -770,7 +772,7 @@ class Parser:
 
     def _read_annotate(self, annotated:tuple[str, ...]) -> tuple[str, ...]:
         """
-        Read what follows @annotate: its words in brackets.
+        Read what follows @annotate: its strings in brackets.
 
         Args:
             annotated: what an earlier one said
@@ -788,11 +790,11 @@ class Parser:
             )
 
         self._expect(TokenType.LPAREN)
-        ret:list[str] = [self._take(TokenType.IDENTIFIER).value]
+        ret:list[str] = [self._read_text()]
 
         while (self.current_token.type == TokenType.COMMA):
             self._advance()
-            ret.append(self._take(TokenType.IDENTIFIER).value)
+            ret.append(self._read_text())
 
         self._expect(TokenType.RPAREN)
 
@@ -1237,13 +1239,14 @@ class Parser:
             ValueError: when it is not shaped as expected, saying which line
         """
         type_:str|None = None
+        annotated:tuple[str, ...] = ()
 
         try:
             name:str = self._take(TokenType.IDENTIFIER).value
 
             if (self.current_token.type == TokenType.COLON):
                 self._advance()
-                type_ = self._take_type()
+                type_, annotated = self._take_annotated_type()
 
             self._expect(TokenType.ASSIGN)
             self._strings_are_text = True
@@ -1257,6 +1260,7 @@ class Parser:
                 type_,
             )
             self._strings_are_text = False
+            constant.annotated = annotated
             struct.add_static(constant)
         except (TypeError, ValueError) as error:
             self._strings_are_text = False
@@ -1301,10 +1305,11 @@ class Parser:
         try:
             parameters:list[ASTParameter] = self._read_parameters()
             result:str|None = None
+            result_annotated:tuple[str, ...] = ()
 
             if (self.current_token.type == TokenType.ARROW):
                 self._advance()
-                result = self._take_type()
+                result, result_annotated = self._take_annotated_type()
 
             # The entry says which processor and namespace, if anything does.
             definition = ASTFunctionDef(
@@ -1321,6 +1326,7 @@ class Parser:
                 f"{error} (in the definition at line {name_token.line})"
             ) from error
 
+        definition.result_annotated = result_annotated
         definition.annotations[LINE] = name_token.line
         self._labels = self._labels_ahead()
 
@@ -1908,7 +1914,7 @@ class Parser:
         if (opened):
             while (self.current_token.type == TokenType.COMMA):
                 self._advance()
-                ret.append(self._take(TokenType.IDENTIFIER).value)
+                ret.append(self._read_text())
 
             self._expect(TokenType.RPAREN)
 
