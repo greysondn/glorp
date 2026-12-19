@@ -311,6 +311,7 @@ def decode_command(options:argparse.Namespace) -> None:
             body,
             found.platform.instruction_set,
             widths,
+            found.names_by_address(),
         )):
             LOG.warning(NOT_RAISED_NOTE)
 

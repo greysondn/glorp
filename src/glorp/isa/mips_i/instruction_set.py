@@ -28,6 +28,7 @@ from glorp.isa.mips_i import (
     compiler,
     definitions,
     hazards,
+    raising,
     registry,
 )
 from glorp.isa.mips_i.asm.definition import (
@@ -446,6 +447,33 @@ class InstructionSet:
                     operand,
                     1,
                 )
+
+        return ret
+
+    def raise_body(
+        self,
+        body:Sequence[ASTNode],
+        widths:Mapping[str, int],
+        places:Mapping[int, str]|None=None,
+    ) -> list[ASTNode]|None:
+        """
+        Raise a whole decoded function to portable statements, by following
+        what its registers hold to the variables it loads and stores.
+
+        Args:
+            body: its statements
+            widths: the bits of each variable, by its name in source
+            places: each variable's name by its address
+
+        Returns:
+            the statements, or None where some of it is not read, in which
+            case none of it is raised
+        """
+        where:dict[int, str] = {
+            address & raising.ADDRESS_MASK: name
+            for address, name in (places or {}).items()
+        }
+        ret:list[ASTNode]|None = raising.Raising(widths, where).raised(body)
 
         return ret
 

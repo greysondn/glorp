@@ -722,6 +722,7 @@ def raise_function(
     function:ASTFunctionDef,
     instruction_set:Reader,
     widths:Mapping[str, int],
+    places:Mapping[Address, str]|None=None,
 ) -> bool:
     """
     Raise a whole decoded function to portable statements, where every
@@ -736,6 +737,8 @@ def raise_function(
                   changed where it stands if it is raised
         instruction_set: its processor
         widths: the bits of each variable, by the name source writes it with
+        places: what each variable is called where it is, for a processor
+                that reaches memory through a register that holds the address
 
     Returns:
         whether it was raised
@@ -744,7 +747,11 @@ def raise_function(
     raised:list[ASTNode]|None = None
 
     if (raiser is not None):
-        raised = raiser(function.body, widths)
+        raised = raiser(
+            function.body,
+            widths,
+            {address.offset: name for address, name in (places or {}).items()},
+        )
 
     if (raised is not None):
         function.body[:] = raised

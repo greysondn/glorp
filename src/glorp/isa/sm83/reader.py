@@ -777,6 +777,7 @@ class Reader:
         self,
         body:Sequence[ASTNode],
         widths:Mapping[str, int],
+        places:Mapping[int, str]|None=None,
     ) -> list[ASTNode]|None:
         """
         Raise a whole decoded function to portable statements.
@@ -784,6 +785,7 @@ class Reader:
         Args:
             body: its statements
             widths: the bits of each variable, by its name in source
+            places: not read: these processors' operands name a variable
 
         Returns:
             the statements, or None where some of it is not a fragment that

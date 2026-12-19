@@ -1148,9 +1148,8 @@ now would name registers and addresses.
   (`isa/*/raising.py`): the 65816, the 6502 (bytes), the Game Boy (`ld a, [P]`
   and `ld [R], a` of a whole address) and the SPC700 (`mov a, P` and `mov R,
   a`, of a whole address: the decoder does not name direct page operands, as
-  what they reach depends on the direct page flag). MIPS I is not raised to
-  variables: its memory is reached through a register that holds an
-  address, which would be a pointer and not a variable.
+  what they reach depends on the direct page flag). MIPS I follows what its
+  registers hold instead (below).
   What lowers back is the compiler's smallest form, which is not the hand's
   bytes, so this is a rewrite of the function and not a read of it.
 - **Built (2026-12-19): the smallest form, and then the fastest.** Where
@@ -1181,11 +1180,23 @@ now would name registers and addresses.
   branch not directly after a load, keeps the function as instructions. It
   works on the 65816 (raised and lowered, run on the trace against the
   original bytes), and is read-only on the 6502, Game Boy and SPC700, whose
-  tests read the text. MIPS I is not raised to variables.
+  tests read the text.
   The fields of a map variable that is an instance of a struct are named
   where the decoder reads them (`Project.field_variables`): `player.hp`, and
   `player.pos.x` for a struct in it, each one number; an array field is not
   one. A function of them is raised as `player.hp = player.hp + 5`.
+  **MIPS I (built, straight-line only)** follows what its registers hold
+  (`isa/mips_i/raising.py`): a `lui` and an `ori` or `addiu` make a number,
+  and a load or store off a register that holds one is the variable at that
+  address (any mirror of it), so `lui`, `ori`, `lw`, `addiu`, `sw` is `x = x +
+  1`. A register holds a number, a variable, or one operation of those, until
+  it is stored; a narrow variable is only worked where the result is the same
+  at its width (not a right shift). The loads that extend the sign are left
+  out (a variable has no sign there to say which), a load's result may not be
+  read by the next instruction (the delay slot gives the old value), and the
+  function has to end in `jr ra` and a nop. Run on the trace against the
+  original. A branch or label on MIPS is not raised yet, so no `if` or
+  `while` there.
   **Methods are not built**: a method takes its instance as `self` by
   reference, which a function the game wrote for one fixed instance does not,
   so raising it as a method would be another function. What it needs is the
