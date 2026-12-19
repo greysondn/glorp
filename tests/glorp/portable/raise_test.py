@@ -143,6 +143,10 @@ CASES:list[tuple[str, str]] = [
      "seen_u16 = seen_u16"),
     ("c220" + "18af" + WORD_AT + "6f" + WORD_AT + "8f" + WORD_AT + "6b",
      "seen_u16 = seen_u16 + seen_u16"),
+    ("c220" + "af" + WORD_AT + "0a" + "8f" + WORD_AT + "6b",
+     "seen_u16 = seen_u16 << 1"),
+    ("c220" + "af" + WORD_AT + "4a" + "8f" + WORD_AT + "6b",
+     "seen_u16 = seen_u16 >> 1"),
 ]
 """
 Functions of the fragments, and what they are written as.

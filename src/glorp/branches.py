@@ -11,12 +11,14 @@ needs an analysis.
 
 from collections.abc import Sequence
 
+from glorp.contract import Operated
 from glorp.lexparse.ast import (
     ASTInstruction,
     ASTLabelReference,
     ASTNode,
     ASTNumber,
     ASTOperand,
+    ASTRegister,
 )
 
 FLAGS_ROOT:str = "flags"
@@ -287,23 +289,30 @@ accumulator, and what is done first to the carry that it reads: an add
 needs it clear and a subtract needs it set, and the logic has none.
 """
 
+SHIFTS_BY_ONE:dict[str, str] = {"<<": "asl", ">>": "lsr"}
+"""
+The instruction of the 6502 family that shifts the accumulator by one.
+"""
+
 
 def index_operate(
     isa:str,
     register:str,
     operator:str,
     operand:ASTNode,
+    source:str|None=None,
 ) -> list[ASTInstruction]:
     """
     Make the instructions of the 6502 family that work the accumulator with
-    an operand: the carry set as the operation needs it, then the
-    operation.
+    an operand: the carry set as the operation needs, then the operation. A
+    shift is by one, as the processor has no more.
 
     Args:
         isa: the processor's name
         register: the register, a
-        operator: +, -, &, | or ^
+        operator: +, -, &, |, ^, << or >>
         operand: what it is worked with, a number or an operand
+        source: the register worked on, which is a too, or None
 
     Returns:
         the instructions
@@ -311,31 +320,39 @@ def index_operate(
     Raises:
         ValueError: when it is not the accumulator, or no operation
     """
-    if (register != "a"):
+    if ((register != "a") or (source not in (None, "a"))):
         raise ValueError(f"{isa} works a with an operand, not {register}")
 
-    if (operator not in OPERATIONS):
-        raise ValueError(f"{isa} has no {operator!r} of a register")
-
-    mnemonic, carry = OPERATIONS[operator]
     ret:list[ASTInstruction] = []
 
-    # A number is an immediate with no width: lowering says it, from the
-    # state, where the processor's registers have more than one.
-    if (isinstance(operand, ASTNumber)):
-        operand = ASTOperand(IMMEDIATE, [operand])
+    if (operator in SHIFTS_BY_ONE):
+        if (not (isinstance(operand, ASTNumber) and operand.value == 1)):
+            raise ValueError(f"{isa} shifts a by one at a time")
 
-    if (carry is not None):
-        ret.append(ASTInstruction(isa, carry, []))
+        ret.append(ASTInstruction(
+            isa,
+            SHIFTS_BY_ONE[operator],
+            [ASTRegister(register)],
+        ))
+    elif (operator in OPERATIONS):
+        mnemonic, carry = OPERATIONS[operator]
 
-    ret.append(ASTInstruction(isa, mnemonic, [operand]))
+        # A number is an immediate with no width: lowering says it, from the
+        # state, where the processor's registers have more than one.
+        if (isinstance(operand, ASTNumber)):
+            operand = ASTOperand(IMMEDIATE, [operand])
+
+        if (carry is not None):
+            ret.append(ASTInstruction(isa, carry, []))
+
+        ret.append(ASTInstruction(isa, mnemonic, [operand]))
+    else:
+        raise ValueError(f"{isa} has no {operator!r} of a register")
 
     return ret
 
 
-def index_operated(
-    nodes:Sequence[ASTNode],
-) -> tuple[str, str, ASTOperand, int]|None:
+def index_operated(nodes:Sequence[ASTNode]) -> Operated|None:
     """
     Read the start of some statements as an operation of the accumulator
     of the 6502 family, the inverse of `index_operate`. An add is only one
@@ -346,13 +363,13 @@ def index_operated(
         nodes: the statements, from where to read
 
     Returns:
-        the register, the operation, what it is worked with and how many
-        statements it took, or None
+        the operation, or None
     """
-    ret:tuple[str, str, ASTOperand, int]|None = None
+    ret:Operated|None = None
+
     for operator, (mnemonic, carry) in OPERATIONS.items():
         used:int = 1 if (carry is None) else 2
-        held:list[ASTNode] = nodes[:used]
+        held:Sequence[ASTNode] = nodes[:used]
 
         if (
             (ret is None) and
@@ -366,7 +383,41 @@ def index_operated(
                 (len(held[0].operands) == 0)
             ))
         ):
-            ret = ("a", operator, _raised(held[-1].operands[0]), used)
+            ret = Operated(
+                "a",
+                "a",
+                operator,
+                _raised(held[-1].operands[0]),
+                used,
+            )
+
+    if ((ret is None) and (len(nodes) > 0)):
+        ret = _shifted(nodes[0])
+
+    return ret
+
+
+def _shifted(node:ASTNode) -> Operated|None:
+    """
+    Read an instruction as a shift of the accumulator by one.
+
+    Args:
+        node: the statement
+
+    Returns:
+        the operation, or None
+    """
+    ret:Operated|None = None
+
+    for operator, mnemonic in SHIFTS_BY_ONE.items():
+        if (
+            (isinstance(node, ASTInstruction)) and
+            (node.mnemonic == mnemonic) and
+            (len(node.operands) == 1) and
+            (isinstance(node.operands[0], ASTRegister)) and
+            (node.operands[0].name == "a")
+        ):
+            ret = Operated("a", "a", operator, ASTNumber(1), 1)
 
     return ret
 
@@ -392,5 +443,25 @@ def _raised(operand:ASTOperand) -> ASTNode:
         (isinstance(operand.values[0], ASTNumber))
     ):
         ret = operand.values[0]
+
+    return ret
+
+
+def starts_with_a(operands:Sequence[ASTNode]) -> bool:
+    """
+    Say whether the operands start with the accumulator, as the Game Boy and
+    the SPC700 write an operation on it: `add a, 5`.
+
+    Args:
+        operands: an instruction's operands
+
+    Returns:
+        True when the first is the register a
+    """
+    ret:bool = (
+        (len(operands) > 0) and
+        (isinstance(operands[0], ASTRegister)) and
+        (operands[0].name == "a")
+    )
 
     return ret

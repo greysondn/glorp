@@ -16,6 +16,7 @@ from collections.abc import (
 )
 from typing import (
     Any,
+    NamedTuple,
     Protocol,
     TypedDict,
 )
@@ -99,6 +100,25 @@ class Effects:
     reads_memory:bool
     writes_memory:bool
     stack:int|None
+
+
+class Operated(NamedTuple):
+    """
+    Some statements read as an operation of registers.
+
+    Attributes:
+        register: the register that is set
+        source: the register that is worked on
+        operator: +, -, &, |, ^, << or >>
+        operand: what it is worked with, a number, a register or an operand
+        used: how many statements it was
+    """
+
+    register:str
+    source:str
+    operator:str
+    operand:Any
+    used:int
 
 
 class Problem(TypedDict):
@@ -280,16 +300,20 @@ class Reader(Protocol):
         register:str,
         operator:str,
         operand:Any,
+        source:str|None=None,
     ) -> list[ASTInstruction]:
         """
-        Give the instructions that work a register with an operand, as the
-        processor does an add, subtract, and, or or exclusive or: the carry
-        set as it needs, then the operation.
+        Give the instructions that set a register to another worked with an
+        operand, as the processor does an add, subtract, and, or, exclusive
+        or or shift by a number: the carry set as it needs, then the
+        operation. A number is as wide as lowering chooses.
 
         Args:
-            register: the register
-            operator: +, -, &, | or ^
-            operand: what it is worked with, an operand
+            register: the register that is set
+            operator: +, -, &, |, ^, << or >>
+            operand: what it is worked with, a number, a register or an
+                     operand
+            source: the register that is worked on, or None for the same
 
         Returns:
             the instructions
@@ -302,7 +326,7 @@ class Reader(Protocol):
     def operated(
         self,
         nodes:Sequence[ASTNode],
-    ) -> tuple[str, str, Any, int]|None:
+    ) -> Operated|None:
         """
         Read the start of some statements as an operation, the inverse of
         `operate`.
@@ -311,8 +335,7 @@ class Reader(Protocol):
             nodes: the statements, from where to read
 
         Returns:
-            the register, the operator, what it is worked with and how many
-            statements it took, or None
+            the operation, or None
         """
         ...
 

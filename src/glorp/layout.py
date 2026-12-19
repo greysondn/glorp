@@ -1053,6 +1053,7 @@ def _operated(body:list[ASTNode], instruction_set:Reader) -> list[ASTNode]:
                     node.register,
                     node.operator,
                     copy.deepcopy(node.operand),
+                    node.source,
                 )
 
                 steps[0].annotations.update(node.annotations)

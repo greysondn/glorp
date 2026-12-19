@@ -2187,9 +2187,10 @@ class Parser:
 
     def _read_register_operation(self, register:str) -> ASTRegisterOperation:
         """
-        Read a register worked on by an operand, from its `=`:
-        `reg.a = reg.a + imm8(5)`. The register is on both sides, as the
-        processor's instruction works on it and leaves the answer there.
+        Read a register set to another worked on by an operand, from its
+        `=`: `reg.a = reg.a + 5`, or `reg.t0 = reg.t1 + reg.t2`. Where the
+        processor's instruction works on the register itself, it is on both
+        sides.
 
         Args:
             register: the register assigned to
@@ -2209,10 +2210,10 @@ class Parser:
         ):
             again = self._read_dotted()
 
-        if (again != [REGISTER_ROOT, register]):
+        if ((len(again) != 2) or (again[0] != REGISTER_ROOT)):
             raise ValueError(
                 f"A register is worked on as {REGISTER_ROOT}.{register} = " +
-                f"{REGISTER_ROOT}.{register} + an operand"
+                f"{REGISTER_ROOT}.another + an operand"
             )
 
         operator:str = self.current_token.value
@@ -2229,6 +2230,7 @@ class Parser:
             register,
             operator,
             self._read_value(),
+            again[1],
         )
 
         return ret

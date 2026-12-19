@@ -193,22 +193,49 @@ def test_an_operation_is_written_with_the_register_on_both_sides() -> None:
     """
     for line in (
         "reg.a = 1",
-        "reg.a = reg.x + 1",
         "reg.a = reg.a * 1",
     ):
         with pytest.raises((TypeError, ValueError)):
             goto_test.parsed(goto_test.body([line]), "w65816")
 
-
-def test_a_processor_with_no_such_instruction_refuses_one() -> None:
-    """
-    Checks that MIPS, which works three registers, is told it has none.
-    """
-    isa:Any = glorp.isa.mips_i.InstructionSet()
-    node:Any = goto_test.parsed(
-        goto_test.body(["reg.a = reg.a + 1"]),
-        "mips_i",
+    # It reads, as a processor with three registers has it, and the 65816
+    # refuses it where it is laid out.
+    other:Any = goto_test.parsed(
+        goto_test.body(["reg.a = reg.x + 1"]),
+        "w65816",
     )
 
-    with pytest.raises(ValueError, match="no operation"):
-        isa.operate("a", "+", node.body[0].operand)
+    with pytest.raises(ValueError, match="works a"):
+        goto_test.laid(
+            other,
+            goto_test.snes_isa(),
+            goto_test.SNES_START,
+        )
+
+
+def test_a_shift_is_by_one_where_the_processor_shifts_by_one() -> None:
+    """
+    Checks that `asl a` and `lsr a` are a shift of a by a number, and that
+    the processor is refused a number of more than one.
+    """
+    isa:Any = goto_test.snes_isa()
+    start:Any = goto_test.SNES_START
+    written:str = goto_test.decoded_text(bytes.fromhex("0a4a"), isa, start)
+
+    assert ("reg.a = reg.a << 1" in written), written
+    assert ("reg.a = reg.a >> 1" in written), written
+    assert (goto_test.laid(
+        goto_test.parsed(written, "w65816"),
+        isa,
+        start,
+    ) == bytes.fromhex("0a4a")), written
+
+    with pytest.raises(ValueError, match="one at a time"):
+        goto_test.laid(
+            goto_test.parsed(
+                goto_test.body(["reg.a = reg.a << 3"]),
+                "w65816",
+            ),
+            isa,
+            start,
+        )

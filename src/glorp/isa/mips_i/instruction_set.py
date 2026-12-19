@@ -19,6 +19,7 @@ from glorp.address import (
 )
 from glorp.contract import (
     Lookup,
+    Operated,
     Problem,
     Read,
     Refer,
@@ -46,6 +47,7 @@ from glorp.lexparse.ast import (
     ASTInstruction,
     ASTLabelReference,
     ASTNode,
+    ASTNumber,
     ASTRegister,
     Part,
 )
@@ -80,6 +82,63 @@ STOP:int = SpecialCode.BREAK
 """
 The word that fills what was replaced: break(0). A zero would be a no-op,
 and would slide into whatever follows.
+"""
+
+
+BY_REGISTER:dict[str, str] = {
+    "+": "addu",
+    "-": "subu",
+    "&": "and",
+    "|": "or",
+    "^": "xor",
+}
+"""
+The instruction that does each operation of two registers.
+"""
+
+BY_NUMBER:dict[str, str] = {
+    "+": "addiu",
+    "-": "addiu",
+    "&": "andi",
+    "|": "ori",
+    "^": "xori",
+    "<<": "sll",
+    ">>": "srl",
+}
+"""
+The instruction that does each operation of a register and a number. A
+subtract is the add of the number taken from nothing.
+"""
+
+IMMEDIATE_RANGE:dict[str, tuple[int, int]] = {
+    "addiu": (-0x8000, 0x7FFF),
+    "andi": (0, 0xFFFF),
+    "ori": (0, 0xFFFF),
+    "xori": (0, 0xFFFF),
+    "sll": (0, 31),
+    "srl": (0, 31),
+}
+"""
+The fewest and the most that each immediate holds.
+"""
+
+OPERATOR_OF_REGISTER:dict[str, str] = {
+    mnemonic: operator for operator, mnemonic in BY_REGISTER.items()
+}
+"""
+What each instruction of three registers does.
+"""
+
+OPERATOR_OF_NUMBER:dict[str, str] = {
+    "addiu": "+",
+    "andi": "&",
+    "ori": "|",
+    "xori": "^",
+    "sll": "<<",
+    "srl": ">>",
+}
+"""
+What each instruction of two registers and a number does.
 """
 
 
@@ -287,35 +346,108 @@ class InstructionSet:
         self,
         register:str,
         operator:str,
-        operand:Any,
+        operand:ASTNode,
+        source:str|None=None,
     ) -> list[ASTInstruction]:
         """
-        Refuse an operation of a register, which this reader has none of.
+        Give the instruction that sets a register to another worked with a
+        number or a third register. A number has to fit the immediate that
+        the instruction has: 16 bits signed for an add or subtract, 16 bits
+        for the logic and 5 for a shift.
 
         Args:
-            register: a register
-            operator: an operator
-            operand: what it is worked with
-
-        Raises:
-            ValueError: always
-        """
-        raise ValueError(f"{self.name} has no operation of a register")
-
-    def operated(
-        self,
-        nodes:Sequence[ASTNode],
-    ) -> None:
-        """
-        Read some statements as an operation, which none are.
-
-        Args:
-            nodes: the statements
+            register: the register that is set
+            operator: +, -, &, |, ^, << or >>
+            operand: a number or a register
+            source: the register worked on, or None for the one set
 
         Returns:
-            None
+            the instruction
+
+        Raises:
+            ValueError: when the operand is no number or register, the
+                        operation is none of its, or a number does not fit
         """
-        return None
+        left:str = register if (source is None) else source
+
+        if (isinstance(operand, ASTRegister)):
+            mnemonic:str|None = BY_REGISTER.get(operator)
+            written:ASTNode = operand
+        elif (isinstance(operand, ASTNumber)):
+            mnemonic = BY_NUMBER.get(operator)
+            number:int = operand.value
+
+            if (operator == "-"):
+                number = -number
+
+            if ((mnemonic is not None) and (
+                not IMMEDIATE_RANGE[mnemonic][0] <= number <=
+                IMMEDIATE_RANGE[mnemonic][1]
+            )):
+                raise ValueError(
+                    f"{mnemonic} takes {IMMEDIATE_RANGE[mnemonic][0]} to " +
+                    f"{IMMEDIATE_RANGE[mnemonic][1]}, not {operand.value}"
+                )
+
+            written = ASTNumber(number)
+        else:
+            raise ValueError(f"{self.name} works registers with a number or a register")
+
+        if (mnemonic is None):
+            raise ValueError(f"{self.name} has no {operator!r} of a register")
+
+        ret:list[ASTInstruction] = [ASTInstruction(
+            self.name,
+            mnemonic,
+            [ASTRegister(register), ASTRegister(left), written],
+        )]
+
+        return ret
+
+    def operated(self, nodes:Sequence[ASTNode]) -> Operated|None:
+        """
+        Read an instruction as an operation of registers. A write to `zero`
+        is none, as it is no work: `sll zero, zero, 0` is the nop.
+
+        Args:
+            nodes: the statements, from where to read
+
+        Returns:
+            the operation, or None
+        """
+        ret:Operated|None = None
+        node:ASTNode|None = nodes[0] if (len(nodes) > 0) else None
+
+        if (
+            (isinstance(node, ASTInstruction)) and
+            (len(node.operands) == 3) and
+            (isinstance(node.operands[0], ASTRegister)) and
+            (isinstance(node.operands[1], ASTRegister)) and
+            (node.operands[0].name != "zero")
+        ):
+            third:ASTNode = node.operands[2]
+            operator:str|None = None
+            operand:ASTNode = third
+
+            if (isinstance(third, ASTRegister)):
+                operator = OPERATOR_OF_REGISTER.get(node.mnemonic)
+            elif (isinstance(third, ASTNumber)):
+                operator = OPERATOR_OF_NUMBER.get(node.mnemonic)
+
+                if ((node.mnemonic == "addiu") and (third.value < 0)):
+                    operator = "-"
+                    operand = ASTNumber(-third.value)
+
+            if (operator is not None):
+                ret = Operated(
+                    node.operands[0].name,
+                    node.operands[1].name,
+                    operator,
+                    operand,
+                    1,
+                )
+
+        return ret
 
     def following(self, node:ASTInstruction) -> tuple[bool, list[str]]:
         """

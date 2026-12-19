@@ -546,7 +546,7 @@ class Printer:
                 case ASTRegisterOperation():
                     ret.append(
                         f"{indent}{REGISTER_ROOT}.{statement.register} = " +
-                        f"{REGISTER_ROOT}.{statement.register} " +
+                        f"{REGISTER_ROOT}.{statement.source} " +
                         f"{statement.operator} " +
                         self._values([statement.operand])
                     )

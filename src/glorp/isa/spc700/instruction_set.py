@@ -42,6 +42,7 @@ from glorp.address import (
 from glorp.contract import (
     Effects,
     Lookup,
+    Operated,
     Problem,
     Read,
     Refer,
@@ -57,6 +58,8 @@ from glorp.isa.spc700.table import (
     Flow,
 )
 from glorp import branches
+from glorp.isa.spc700 import raising
+from glorp.raising import Raiser
 from glorp.isa.base import (
     goto_instruction,
     label_targets,
@@ -183,6 +186,25 @@ The operands that are an address in the direct page.
 WHOLE:frozenset[str] = frozenset(("!a", "!a+x", "!a+y", "[!a+x]"))
 """
 The operands that are a whole address.
+"""
+
+
+OPERATIONS:dict[str, tuple[str, str|None]] = {
+    "+": ("adc", "clrc"),
+    "-": ("sbc", "setc"),
+    "&": ("and", None),
+    "|": ("or", None),
+    "^": ("eor", None),
+}
+"""
+The instruction that does each operation of the accumulator, and what is
+done first to the carry that it reads: an add needs it clear and a subtract
+needs it set, and the logic has none.
+"""
+
+SHIFTS:dict[str, str] = {"<<": "asl", ">>": "lsr"}
+"""
+The instruction that shifts the accumulator by one.
 """
 
 
@@ -460,35 +482,133 @@ class InstructionSet:
         self,
         register:str,
         operator:str,
-        operand:Any,
+        operand:ASTNode,
+        source:str|None=None,
     ) -> list[ASTInstruction]:
         """
-        Refuse an operation of a register, which this reader has none of.
+        Give the instructions that work the accumulator with an operand: the
+        carry set as an add or a subtract needs it, then the operation.
 
         Args:
-            register: a register
-            operator: an operator
-            operand: what it is worked with
-
-        Raises:
-            ValueError: always
-        """
-        raise ValueError(f"{self.name} has no operation of a register")
-
-    def operated(
-        self,
-        nodes:Sequence[ASTNode],
-    ) -> None:
-        """
-        Read some statements as an operation, which none are.
-
-        Args:
-            nodes: the statements
+            register: a
+            operator: +, -, &, |, ^, << or >> (by one)
+            operand: a number or an operand
+            source: a, or None
 
         Returns:
-            None
+            the instructions
+
+        Raises:
+            ValueError: when it is not a, or the operation is none of its
         """
-        return None
+        if ((register != "a") or (source not in (None, "a"))):
+            raise ValueError(f"{self.name} works a with an operand")
+
+        ret:list[ASTInstruction] = []
+
+        if (operator in SHIFTS):
+            if (not (isinstance(operand, ASTNumber) and operand.value == 1)):
+                raise ValueError(f"{self.name} shifts a by one at a time")
+
+            ret.append(ASTInstruction(
+                self.name,
+                SHIFTS[operator],
+                [ASTRegister("a")],
+            ))
+        elif (operator in OPERATIONS):
+            mnemonic, carry = OPERATIONS[operator]
+
+            if (isinstance(operand, ASTNumber)):
+                operand = ASTOperand("imm", [operand], BYTE_BITS)
+
+            if (carry is not None):
+                ret.append(ASTInstruction(self.name, carry, []))
+
+            ret.append(ASTInstruction(
+                self.name,
+                mnemonic,
+                [ASTRegister("a"), operand],
+            ))
+        else:
+            raise ValueError(f"{self.name} has no {operator!r} of a")
+
+        return ret
+
+    def operated(self, nodes:Sequence[ASTNode]) -> Operated|None:
+        """
+        Read the start of some statements as an operation of the
+        accumulator. An add is only one where the carry is cleared directly
+        before it, and a subtract where it is set.
+
+        Args:
+            nodes: the statements, from where to read
+
+        Returns:
+            the operation, or None
+        """
+        ret:Operated|None = None
+
+        for operator, (mnemonic, carry) in OPERATIONS.items():
+            used:int = 1 if (carry is None) else 2
+            held:Sequence[ASTNode] = nodes[:used]
+
+            if (
+                (ret is None) and
+                (len(held) == used) and
+                (all(isinstance(node, ASTInstruction) for node in held)) and
+                (held[-1].mnemonic == mnemonic) and
+                (len(held[-1].operands) == 2) and
+                (branches.starts_with_a(held[-1].operands)) and
+                ((carry is None) or (
+                    (held[0].mnemonic == carry) and
+                    (len(held[0].operands) == 0)
+                ))
+            ):
+                written:ASTNode = held[-1].operands[1]
+
+                if (
+                    (isinstance(written, ASTOperand)) and
+                    (written.kind == "imm") and
+                    (len(written.values) == 1) and
+                    (isinstance(written.values[0], ASTNumber))
+                ):
+                    written = written.values[0]
+
+                ret = Operated("a", "a", operator, written, used)
+
+        if ((ret is None) and (len(nodes) > 0)):
+            for operator, mnemonic in SHIFTS.items():
+                if (
+                    (isinstance(nodes[0], ASTInstruction)) and
+                    (nodes[0].mnemonic == mnemonic) and
+                    (len(nodes[0].operands) == 1) and
+                    (branches.starts_with_a(nodes[0].operands))
+                ):
+                    ret = Operated("a", "a", operator, ASTNumber(1), 1)
+
+        return ret
+
+    def raise_body(
+        self,
+        body:Sequence[ASTNode],
+        widths:Mapping[str, int],
+    ) -> list[ASTNode]|None:
+        """
+        Raise a whole decoded function to portable statements.
+
+        Args:
+            body: its statements
+            widths: the bits of each variable, by its name in source
+
+        Returns:
+            the statements, or None where some of it is not a fragment that
+            is defined, in which case none of it is raised
+        """
+        ret:list[ASTNode]|None = Raiser(raising.Vocabulary(widths)).raised(
+            body,
+        )
+
+        return ret
 
     def following(self, node:ASTInstruction) -> tuple[bool, list[str]]:
         """

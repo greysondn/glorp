@@ -1483,11 +1483,13 @@ class ASTCompareBranch(ASTNode):
 
 class ASTRegisterOperation(ASTNode):
     """
-    A register worked on by an operand, as the instructions of the processor
-    that do it: `reg.a = reg.a + 5`. It is the machine's own add,
-    subtract, and, or or exclusive or, written as the sum it is, with what
-    the instructions do about the carry left out: an add is made with the
-    carry cleared first, and a subtract with it set.
+    A register set to another worked on by an operand, as the instructions
+    of the processor that do it: `reg.a = reg.a + 5`, or on a processor with
+    three registers to an instruction `reg.t0 = reg.t1 + reg.t2`. It is the
+    machine's own add, subtract, and, or, exclusive or and shift by a
+    number, written as the sum it is, with what the instructions do about the
+    carry left out: an add is made with the carry cleared first, and a
+    subtract with it set.
 
     It is at the machine level. Layout gives the instructions, and the
     decoder writes one where those instructions are exactly what layout would
@@ -1499,14 +1501,16 @@ class ASTRegisterOperation(ASTNode):
     `absolute(0x1234)`.
     """
 
-    MEANING:tuple[str, ...] = ("register", "operator", "operand")
+    MEANING:tuple[str, ...] = ("register", "source", "operator", "operand")
     """
-    An operation is the register, what is done and what it is done with.
+    An operation is the register that is set, the one that is worked on, what
+    is done and what it is done with.
     """
 
-    OPERATORS:tuple[str, ...] = ("+", "-", "&", "|", "^")
+    OPERATORS:tuple[str, ...] = ("+", "-", "&", "|", "^", "<<", ">>")
     """
-    What may be done: add, subtract, and, or, exclusive or.
+    What may be done: add, subtract, and, or, exclusive or, and a shift left
+    or right by a number.
     """
 
     def __init__(
@@ -1514,24 +1518,28 @@ class ASTRegisterOperation(ASTNode):
         register:str,
         operator:str,
         operand:ASTNode,
+        source:str|None=None,
     ) -> None:
         """
         Make an operation.
 
         Args:
-            register: the register, as `a`
-            operator: +, -, &, | or ^
-            operand: what it is worked with, a number or an operand
+            register: the register that is set, as `a`
+            operator: +, -, &, |, ^, << or >>
+            operand: what it is worked with, a number, a register or an
+                     operand
+            source: the register that is worked on, or None for the same one
 
         Raises:
-            TypeError: when the operand is neither
+            TypeError: when the operand is none of those
             ValueError: when the operator is not one of those
         """
         super().__init__()
 
-        if (not isinstance(operand, (ASTNumber, ASTOperand))):
+        if (not isinstance(operand, (ASTNumber, ASTOperand, ASTRegister))):
             raise TypeError(
-                f"A register is worked with a number or an operand, not a " +
+                f"A register is worked with a number, register or operand, " +
+                "not a " +
                 type(operand).__name__
             )
 
@@ -1542,6 +1550,7 @@ class ASTRegisterOperation(ASTNode):
             )
 
         self.register:str = register
+        self.source:str = register if (source is None) else source
         self.operator:str = operator
         self.operand:ASTNode = operand
 

@@ -29,13 +29,18 @@ from glorp.address import (
 )
 from glorp.contract import (
     Effects,
+    Operated,
     Problem,
     Read,
     Refer,
 )
 from glorp import branches
+from glorp.raising import Raiser
 from glorp.isa.base import Operation
-from glorp.isa.mos6502 import table
+from glorp.isa.mos6502 import (
+    raising,
+    table,
+)
 from glorp.isa.w65816 import (
     definitions,
     operand,
@@ -257,15 +262,17 @@ class Reader:
         self,
         register:str,
         operator:str,
-        operand:ASTOperand,
+        operand:ASTNode,
+        source:str|None=None,
     ) -> list[ASTInstruction]:
         """
         Give the instructions that work the accumulator with an operand.
 
         Args:
             register: a
-            operator: +, -, &, | or ^
+            operator: +, -, &, |, ^, << or >> (by one)
             operand: what it is worked with
+            source: a, or None
 
         Returns:
             the instructions
@@ -278,14 +285,12 @@ class Reader:
             register,
             operator,
             operand,
+            source,
         )
 
         return ret
 
-    def operated(
-        self,
-        nodes:Sequence[ASTNode],
-    ) -> tuple[str, str, ASTOperand, int]|None:
+    def operated(self, nodes:Sequence[ASTNode]) -> Operated|None:
         """
         Read the start of some statements as an operation of the
         accumulator.
@@ -294,11 +299,30 @@ class Reader:
             nodes: the statements, from where to read
 
         Returns:
-            the register, the operator, what it is worked with and how many
-            statements it took, or None
+            the operation, or None
         """
-        ret:tuple[str, str, ASTOperand, int]|None = branches.index_operated(
-            nodes,
+        ret:Operated|None = branches.index_operated(nodes)
+
+        return ret
+
+    def raise_body(
+        self,
+        body:Sequence[ASTNode],
+        widths:Mapping[str, int],
+    ) -> list[ASTNode]|None:
+        """
+        Raise a whole decoded function to portable statements.
+
+        Args:
+            body: its statements
+            widths: the bits of each variable, by its name in source
+
+        Returns:
+            the statements, or None where some of it is not a fragment that
+            is defined, in which case none of it is raised
+        """
+        ret:list[ASTNode]|None = Raiser(raising.Vocabulary(widths)).raised(
+            body,
         )
 
         return ret

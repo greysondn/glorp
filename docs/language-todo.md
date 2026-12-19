@@ -1093,19 +1093,38 @@ now would name registers and addresses.
   with no `clc` directly before it, or with a label between, stays an
   `asm.adc`, as it takes in whatever carry arrived. A branch on the carry
   after it still reads what the operation set. Built for the 65816 and the
-  6502, which share the accumulator's operations.
-  **Not built:** the Game Boy (`add a`), the SPC700 (`adc a,`) and MIPS I (three
-  registers, no carry) give no operation yet; there is no multiply or divide
-  on these machines to raise (they are calls).
+  6502, which share the accumulator's operations, and then for the rest
+  (2026-12-19). The 6502 and the Game Boy are read and not written, so they
+  raise only; the SPC700 and MIPS I raise and lower. The operations are `+`,
+  `-`, `&`, `|`, `^`, and a shift left or right by a number: by one on the
+  accumulator machines, which have no more (`asl a`, `lsr a`, `sla a`,
+  `srl a`), and by 0 to 31 on MIPS. The statement is `reg.a = reg.a + 5`
+  where the instruction works on the register it sets, and where it does not
+  (MIPS) it has the other one: `reg.t0 = reg.t1 + reg.t2`, `reg.t0 = reg.t1 +
+  5`. A subtract of a number on MIPS is the add of its negative (`addiu`), a
+  number has to fit the instruction's immediate (16 bits signed for an add,
+  16 for the logic, 5 for a shift) or is refused, and a write to `zero`
+  (the nop) and a shift that fills with the sign (`sra`) are not raised.
+  The Game Boy needs no carry set, and the SPC700 clears it (`clrc`) for an
+  add and sets it (`setc`) for a subtract, as the 6502 family does. There is
+  no multiply or divide on any of these to raise (they are calls).
 - **Built (2026-12-19): a function of sums and copies of variables is raised
   whole, and not byte for byte (the author).** `glorp decode --portable` (and
   `decoder.raise_function`) writes `lda x`, `clc`, `adc #1`, `sta x` as
   `x = x + 1`, for the fragments in `isa/w65816/raising.py`: a sum or a
   logic of two things stored in a third, a few `inc a` or `dec a` between a
   load and a store, `inc` or `dec` of memory, and a copy of a variable or a
-  number. Each variable has to be as wide as A is where `sep` and `rep` of
-  the function put it, and `rts` or `rtl` has to be the last statement. It is
-  all of a function or none, as assembly is not mixed into a portable body.
+  number, with a shift of one as well. Each variable has to be as wide as A
+  is where `sep` and `rep` of the function put it, and `rts` or `rtl` has to
+  be the last statement. It is all of a function or none, as assembly is not
+  mixed into a portable body. The fragments are said once in tokens
+  (`glorp/raising.py`) and each processor says what its instructions are
+  (`isa/*/raising.py`): the 65816, the 6502 (bytes), the Game Boy (`ld a, [P]`
+  and `ld [R], a` of a whole address) and the SPC700 (`mov a, P` and `mov R,
+  a`, of a whole address: the decoder does not name direct page operands, as
+  what they reach depends on the direct page flag). MIPS I is not raised to
+  variables: its memory is reached through a register that holds an
+  address, which would be a pointer and not a variable.
   What lowers back is the compiler's smallest form, which is not the hand's
   bytes, so this is a rewrite of the function and not a read of it.
 - **Built (2026-12-19): the smallest form, and then the fastest.** Where

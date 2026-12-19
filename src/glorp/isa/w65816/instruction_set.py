@@ -19,11 +19,13 @@ from glorp.address import (
 from glorp.contract import (
     Effects,
     Lookup,
+    Operated,
     Problem,
     Read,
     Refer,
 )
 from glorp import branches
+from glorp.raising import Raiser
 from glorp.isa.base import (
     goto_instruction,
     label_targets,
@@ -462,15 +464,17 @@ class InstructionSet:
         self,
         register:str,
         operator:str,
-        operand:ASTOperand,
+        operand:ASTNode,
+        source:str|None=None,
     ) -> list[ASTInstruction]:
         """
         Give the instructions that work the accumulator with an operand.
 
         Args:
             register: a
-            operator: +, -, &, | or ^
+            operator: +, -, &, |, ^, << or >> (by one)
             operand: what it is worked with
+            source: a, or None
 
         Returns:
             the instructions
@@ -483,14 +487,12 @@ class InstructionSet:
             register,
             operator,
             operand,
+            source,
         )
 
         return ret
 
-    def operated(
-        self,
-        nodes:Sequence[ASTNode],
-    ) -> tuple[str, str, ASTOperand, int]|None:
+    def operated(self, nodes:Sequence[ASTNode]) -> Operated|None:
         """
         Read the start of some statements as an operation of the
         accumulator.
@@ -499,12 +501,9 @@ class InstructionSet:
             nodes: the statements, from where to read
 
         Returns:
-            the register, the operator, what it is worked with and how many
-            statements it took, or None
+            the operation, or None
         """
-        ret:tuple[str, str, ASTOperand, int]|None = branches.index_operated(
-            nodes,
-        )
+        ret:Operated|None = branches.index_operated(nodes)
 
         return ret
 
@@ -524,7 +523,9 @@ class InstructionSet:
             the statements, or None where some of it is not a fragment that
             is defined, in which case none of it is raised
         """
-        ret:list[ASTNode]|None = raising.Raiser(widths).raised(body)
+        ret:list[ASTNode]|None = Raiser(raising.Vocabulary(widths)).raised(
+            body,
+        )
 
         return ret
 

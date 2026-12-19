@@ -23,6 +23,7 @@ from glorp.address import (
     AddressRange,
 )
 from glorp.contract import (
+    Operated,
     Reader,
     Read,
 )
@@ -813,16 +814,20 @@ def _operation_at(
         the operation and how many statements it is, or None
     """
     ret:tuple[ASTNode, int]|None = None
-    found:tuple[str, str, Any, int]|None = instruction_set.operated(
+    found:Operated|None = instruction_set.operated(
         body[number:number + OPERATION_LONGEST],
     )
 
     if (found is not None):
-        register, operator, operand, count = found
-        joined:ASTNode = ASTRegisterOperation(register, operator, operand)
+        joined:ASTNode = ASTRegisterOperation(
+            found.register,
+            found.operator,
+            found.operand,
+            found.source,
+        )
 
         joined.annotations.update(body[number].annotations)
-        ret = (joined, count)
+        ret = (joined, found.used)
 
     return ret
 

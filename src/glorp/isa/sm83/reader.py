@@ -48,6 +48,8 @@ from typing import (
 )
 
 from glorp import branches
+from glorp.isa.sm83 import raising
+from glorp.raising import Raiser
 from glorp.address import (
     BANK_SEPARATOR,
     Address,
@@ -55,6 +57,7 @@ from glorp.address import (
 )
 from glorp.contract import (
     Effects,
+    Operated,
     Problem,
     Read,
     Refer,
@@ -311,6 +314,28 @@ def split_bank(bank:str|None) -> tuple[str|None, int|None]:
     ret:tuple[str|None, int|None] = (image, number)
 
     return ret
+
+
+OPERATORS:dict[str, str] = {
+    "+": "add",
+    "-": "sub",
+    "&": "and",
+    "|": "or",
+    "^": "xor",
+}
+"""
+The instruction that does each operation of the accumulator.
+"""
+
+SHIFTS:dict[str, str] = {"<<": "sla", ">>": "srl"}
+"""
+The instruction that shifts the accumulator by one.
+"""
+
+BYTE_BITS:int = 8
+"""
+Bits in a byte.
+"""
 
 
 class Reader:
@@ -658,35 +683,117 @@ class Reader:
         self,
         register:str,
         operator:str,
-        operand:Any,
+        operand:ASTNode,
+        source:str|None=None,
     ) -> list[ASTInstruction]:
         """
-        Refuse an operation of a register, which this reader has none of.
+        Give the instruction that works the accumulator with an operand.
 
         Args:
-            register: a register
-            operator: an operator
-            operand: what it is worked with
-
-        Raises:
-            ValueError: always
-        """
-        raise ValueError(f"{self.name} has no operation of a register")
-
-    def operated(
-        self,
-        nodes:Sequence[ASTNode],
-    ) -> None:
-        """
-        Read some statements as an operation, which none are.
-
-        Args:
-            nodes: the statements
+            register: a
+            operator: +, -, &, |, ^, << or >> (by one)
+            operand: a number, a register or an operand
+            source: a, or None
 
         Returns:
-            None
+            the instruction
+
+        Raises:
+            ValueError: when it is not a, or the operation is none of its
         """
-        return None
+        if ((register != "a") or (source not in (None, "a"))):
+            raise ValueError(f"{self.name} works a with an operand")
+
+        if (operator in SHIFTS):
+            if (not (isinstance(operand, ASTNumber) and operand.value == 1)):
+                raise ValueError(f"{self.name} shifts a by one at a time")
+
+            ret:list[ASTInstruction] = [ASTInstruction(
+                self.name,
+                SHIFTS[operator],
+                [ASTRegister("a")],
+            )]
+        elif (operator in OPERATORS):
+            if (isinstance(operand, ASTNumber)):
+                operand = ASTOperand("imm", [operand], BYTE_BITS)
+
+            ret = [ASTInstruction(
+                self.name,
+                OPERATORS[operator],
+                [ASTRegister("a"), operand],
+            )]
+        else:
+            raise ValueError(f"{self.name} has no {operator!r} of a")
+
+        return ret
+
+    def operated(self, nodes:Sequence[ASTNode]) -> Operated|None:
+        """
+        Read an instruction as an operation of the accumulator.
+
+        Args:
+            nodes: the statements, from where to read
+
+        Returns:
+            the operation, or None
+        """
+        ret:Operated|None = None
+        node:ASTNode|None = nodes[0] if (len(nodes) > 0) else None
+        by_mnemonic:dict[str, str] = {
+            mnemonic: operator for operator, mnemonic in OPERATORS.items()
+        }
+        shifts:dict[str, str] = {
+            mnemonic: operator for operator, mnemonic in SHIFTS.items()
+        }
+
+        if (not isinstance(node, ASTInstruction)):
+            pass
+        elif (
+            (node.mnemonic in shifts) and
+            (branches.starts_with_a(node.operands)) and
+            (len(node.operands) == 1)
+        ):
+            ret = Operated("a", "a", shifts[node.mnemonic], ASTNumber(1), 1)
+        elif (
+            (node.mnemonic in by_mnemonic) and
+            (len(node.operands) == 2) and
+            (branches.starts_with_a(node.operands))
+        ):
+            written:ASTNode = node.operands[1]
+
+            if (
+                (isinstance(written, ASTOperand)) and
+                (written.kind == "imm") and
+                (len(written.values) == 1) and
+                (isinstance(written.values[0], ASTNumber))
+            ):
+                written = written.values[0]
+
+            ret = Operated("a", "a", by_mnemonic[node.mnemonic], written, 1)
+
+        return ret
+
+    def raise_body(
+        self,
+        body:Sequence[ASTNode],
+        widths:Mapping[str, int],
+    ) -> list[ASTNode]|None:
+        """
+        Raise a whole decoded function to portable statements.
+
+        Args:
+            body: its statements
+            widths: the bits of each variable, by its name in source
+
+        Returns:
+            the statements, or None where some of it is not a fragment that
+            is defined, in which case none of it is raised
+        """
+        ret:list[ASTNode]|None = Raiser(raising.Vocabulary(widths)).raised(
+            body,
+        )
+
+        return ret
 
     def following(self, node:ASTInstruction) -> tuple[bool, list[str]]:
         """
