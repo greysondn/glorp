@@ -1,0 +1,239 @@
+"""
+Tests of variables declared in source: their places in free RAM, and what
+they are given to start with.
+"""
+
+import pathlib
+
+import pytest
+
+from .. import context
+from . import made_up, mips_trace, modules_test
+from .portable import array_test
+from .snes import project_test
+
+glorp = context.glorp
+lexparse = glorp.lexparse
+
+RAM:str = (
+    "            free:\n"
+    "                -   {{start: 0x100400, end: 0x100500, " +
+    "grade: certain, evidence: e, ram: true}}\n"
+)
+"""
+The made-up game's free RAM.
+"""
+
+
+@pytest.fixture(name="ran")
+def fixture_ran(tmp_path:pathlib.Path, monkeypatch:pytest.MonkeyPatch):
+    """
+    Give what builds bodies into the made-up game with free RAM, and runs
+    `it`.
+
+    Args:
+        tmp_path: a folder
+        monkeypatch: changes the made-up map for the test
+
+    Returns:
+        what takes the bodies and the registers, and gives the trace
+    """
+    monkeypatch.setattr(
+        made_up,
+        "MAP",
+        made_up.MAP.replace("            free:\n", RAM, 1),
+    )
+
+    def build(
+        source:str,
+        registers:dict[int, int]|None=None,
+    ) -> mips_trace.Trace:
+        """
+        Build and run.
+
+        Args:
+            source: the bodies
+            registers: what to set first
+
+        Returns:
+            the trace, once `it` has returned
+        """
+        game:bytes = array_test.built_with_struct(tmp_path, source)
+
+        return array_test.ran(game, registers or {})
+
+    return build
+
+
+@pytest.mark.parametrize("source, expected", [
+    # A number, set and then changed.
+    (
+        "count:U32 = 5\n\n"
+        "def it() -> U32:\n"
+        "    start_variables()\n"
+        "    count = count + 1\n"
+        "    return count\n",
+        6,
+    ),
+    # An array from a list, and a signed number.
+    (
+        "table:U8[4] = [5, 6, 7, 8]\nlow:S8 = -2\n\n"
+        "def it() -> U32:\n"
+        "    start_variables()\n"
+        "    table[1] = 9\n"
+        "    return U32(table[1]) + U32(table[3]) + U32(low)\n",
+        15,
+    ),
+    # Text of a charset, and a fill.
+    (
+        "class Text:\n    @static\n    CHARS = \"ABC 0\"\n\n"
+        "name:Text[] = \"CAB\"\nfill:U8[3] = 2\n\n"
+        "def it() -> U32:\n"
+        "    start_variables()\n"
+        "    return U32(name[0]) + U32(fill[2])\n",
+        4,
+    ),
+    # A struct, and an array of them at an index known when running.
+    (
+        "class Pair:\n    x:U16\n\n"
+        "one:Pair\npairs:Pair[3]\nTOTAL:U32\nflag:Bool = 1\n\n"
+        "def it(i:U32) -> U32:\n"
+        "    start_variables()\n"
+        "    one.x = 100\n"
+        "    pairs[2].x = 40\n"
+        "    pairs[i].x = 2\n"
+        "    TOTAL = U32(pairs[0].x) + U32(pairs[2].x) + U32(one.x)\n"
+        "    if flag != 0:\n"
+        "        TOTAL = TOTAL + 1\n"
+        "    return TOTAL\n",
+        143,
+    ),
+    # A local of the same name covers the variable.
+    (
+        "n:U32 = 5\n\n"
+        "def it() -> U32:\n"
+        "    start_variables()\n"
+        "    n:U32 = 9\n"
+        "    return n\n",
+        9,
+    ),
+])
+def test_a_variable_is_kept_in_free_ram(
+    ran,
+    source:str,
+    expected:int,
+) -> None:
+    """
+    Checks that variables of source are read and written, after being given
+    what they start with.
+    """
+    assert ran(source).registers[2] == expected
+
+
+def test_an_instruction_names_a_variable(ran) -> None:
+    """
+    Checks that an operand may be a variable's address.
+    """
+    trace:mips_trace.Trace = ran(
+        "count:U32\n\n"
+        "def it() -> U32:\n"
+        "    asm.lui(reg.t0, carried_high(count))\n"
+        "    asm.addiu(reg.t1, reg.zero, 9)\n"
+        "    asm.sw(reg.t1, offset(low(count), reg.t0))\n"
+        "    asm.lw(reg.v0, offset(low(count), reg.t0))\n"
+        "    asm.jr(reg.ra)\n"
+        "    asm.sll(reg.zero, reg.zero, 0)\n"
+    )
+
+    assert trace.registers[2] == 9
+
+
+@pytest.mark.parametrize("source, message", [
+    (
+        "count:U32 = 5\n\ndef it() -> U32:\n    return count\n",
+        "nothing built calls start_variables",
+    ),
+    (
+        "big:U8[4096]\n\ndef it() -> U32:\n    return U32(big[0])\n",
+        "there is no free RAM for better.big",
+    ),
+    (
+        "class Pair:\n    x:U16\n\np:Pair = 1\n\n"
+        "def it() -> U32:\n    return U32(p.x)\n",
+        "cannot be given a value",
+    ),
+    (
+        "count = 5\n\ndef it() -> U32:\n    return U32(count)\n",
+        "say its type",
+    ),
+    (
+        "a:U8[]\n\ndef it() -> U32:\n    return U32(a[0])\n",
+        "has no length",
+    ),
+])
+def test_what_is_no_variable_is_refused(
+    ran,
+    capsys:pytest.CaptureFixture,
+    source:str,
+    message:str,
+) -> None:
+    """
+    Checks that each of these is an error that says why.
+    """
+    with pytest.raises(AssertionError):
+        ran(source)
+
+    assert message in capsys.readouterr().err
+
+
+def test_a_variable_prints_as_it_was_written() -> None:
+    """
+    Checks that variables read back from the printer the same.
+    """
+    source:str = "count:U8\ntable:U16[] = [1, 2]\n"
+    printer = lexparse.Printer()
+    first:str = printer.print_tree(
+        modules_test.read({"main": source})["main"],
+    )
+
+    assert first == source
+
+
+def test_variables_on_a_cartridge(
+    tmp_path:pathlib.Path,
+    monkeypatch:pytest.MonkeyPatch,
+) -> None:
+    """
+    Checks the 65816 with a variable of another module, set where
+    `start_variables` is written.
+    """
+    monkeypatch.setattr(project_test, "MAP", project_test.MAP.replace(
+        "variables:\n",
+        "    regions:\n        rom:\n            free:\n"
+        "                -   {{start: 0x809000, end: 0x809100, " +
+        "grade: certain, evidence: e}}\n"
+        "                -   {{start: 0x7E1000, end: 0x7E1100, " +
+        "grade: certain, evidence: e, ram: true}}\n"
+        "variables:\n",
+    ))
+    (tmp_path / "other.glorp").write_text(
+        "base:U16 = 0x1000\ntable:U16[3] = [5, 0x234, 9]\n",
+        encoding="utf-8",
+    )
+
+    image:bytes = project_test.applied(
+        tmp_path,
+        project_test.CALLING_PATCH,
+        bodies=(
+            "from main import seen\n"
+            "from other import base, table\n\n"
+            "def rewritten():\n"
+            "    start_variables()\n"
+            "    base = base + 1\n"
+            "    seen = 1\n"
+            "    i:U16 = seen\n"
+            "    seen = base + table[i]\n"
+        ),
+    )
+
+    assert project_test.outcome(image)[0] == 0x1235

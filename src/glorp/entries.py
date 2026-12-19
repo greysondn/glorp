@@ -558,7 +558,7 @@ class Reader:
         where:str = entry["where"]
 
         if (block is not None):
-            fields.known_keys(block, STRETCH_KEYS, where)
+            fields.known_keys(block, (*STRETCH_KEYS, "ram"), where)
             grade:free_space.Grade = free_space.Grade.DOUBTFUL
 
             # Leaving it out can never make space safer.
@@ -573,6 +573,9 @@ class Reader:
                 grade=grade,
                 where=where,
             )
+
+            if (block.get("ram", False)):
+                ret["ram"] = True
 
         return ret
 

@@ -103,7 +103,7 @@ def test_arguments_are_given_to_parameters() -> None:
     an addend added, and that a constant argument is worked out after.
     """
     assert (built(
-        "BASE = 0x10\n"
+        "@constant()\nBASE = 0x10\n"
         "@inline\n"
         "def voice(v, srcn):\n"
         "    data(\"uint\", 2, v + 0, 0)\n"

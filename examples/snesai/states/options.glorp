@@ -4,8 +4,11 @@ from api import BTN_A, BTN_B, BTN_DOWN, BTN_START, BTN_UP
 from api import REQ_MENU
 from lib import print_at
 
+@constant()
 FIRST_ENTRY = 2  # where the first entry starts in the table
+@constant()
 VALUE_OFFSET = 0  # where an entry's value is
+@constant()
 COUNT_OFFSET = 1  # where its number of choices is
 
 # glorp cannot yet take a part of a name and a constant sum, so these three
@@ -13,11 +16,17 @@ COUNT_OFFSET = 1  # where its number of choices is
 # choices start), + 2 (its first line of name) and + 32 (its second).
 # low(options_table + 66), low(options_table + 4), low(options_table + 34).
 
+@constant()
 TITLE_ROW = 2
+@constant()
 HINT_ROW = 26
+@constant()
 FIRST_ROW = 6  # tile row of the first option
+@constant()
 MARKER_COLUMN = 2
+@constant()
 VALUE_COLUMN = 4
+@constant()
 TEXT_COLUMN = 10  # a column of room after the choice's name (5 wide, from 4)
 
 def slots():

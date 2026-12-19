@@ -5,7 +5,7 @@ Free is only what is claimed. See docs/design.md, "How sure free space is".
 """
 
 from enum import IntEnum
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 from glorp.address import (
     Address,
@@ -38,11 +38,14 @@ class Free(TypedDict):
         span: where it is
         grade: how sure that is
         where: where the claim was written
+        ram: true for memory variables go in, which code is not put in; left
+             out otherwise
     """
 
     span:AddressRange
     grade:Grade
     where:str
+    ram:NotRequired[bool]
 
 
 def grade_named(word:str, where:str) -> Grade:

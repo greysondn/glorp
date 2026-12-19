@@ -1,28 +1,52 @@
 # Made from glorp/states/api.glorp by tools/api_to_glorp.py. Do not edit.
 
+@constant()
 BTN_B = 0x8000
+@constant()
 BTN_Y = 0x4000
+@constant()
 BTN_SELECT = 0x2000
+@constant()
 BTN_START = 0x1000
+@constant()
 BTN_UP = 0x0800
+@constant()
 BTN_DOWN = 0x0400
+@constant()
 BTN_LEFT = 0x0200
+@constant()
 BTN_RIGHT = 0x0100
+@constant()
 BTN_A = 0x0080
+@constant()
 BTN_X = 0x0040
+@constant()
 BTN_L = 0x0020
+@constant()
 BTN_R = 0x0010
 
+@constant()
 REQ_NONE = 0
+@constant()
 REQ_TITLE = 1
+@constant()
 REQ_MENU = 2
+@constant()
 REQ_CREDITS = 3
+@constant()
 REQ_DECKS = 4
+@constant()
 REQ_PLAY = 5
+@constant()
 REQ_RESTART = 6
+@constant()
 REQ_OPTIONS = 7
 
+@constant()
 ATTRIBUTE_NORMAL = 0x00
+@constant()
 ATTRIBUTE_SELECTED = 0x04
+@constant()
 ATTRIBUTE_DIM = 0x08
+@constant()
 ATTRIBUTE_ACCENT = 0x0C

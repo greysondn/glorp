@@ -16,6 +16,7 @@ from .ast import (
     ASTImport,
     ASTBinaryOperation,
     ASTConstant,
+    ASTVariable,
     ASTList,
     ASTMember,
     ASTSubscript,
@@ -123,6 +124,11 @@ class Printer:
         for constant in tree.constants:
             constants += f"{self._constant(constant)}\n"
 
+        variables:str = ""
+
+        for variable in tree.variables:
+            variables += f"{self._variable(variable)}\n"
+
         for struct in tree.structs:
             structs.append(self._struct(struct))
 
@@ -131,7 +137,7 @@ class Printer:
             functions.append(self._function(function))
 
         # One blank line goes between each part that is there.
-        for section in (imports, constants):
+        for section in (imports, constants, variables):
             if (section != ""):
                 sections.append(section)
 
@@ -160,6 +166,23 @@ class Printer:
 
         if (node.marked):
             ret = f"@{CONSTANT_WORD}()\n{ret}"
+
+        return ret
+
+    def _variable(self, node:ASTVariable) -> str:
+        """
+        Print one variable of the module.
+
+        Args:
+            node: the variable
+
+        Returns:
+            its line, with no line break
+        """
+        ret:str = f"{node.name}:{node.type}"
+
+        if (node.value is not None):
+            ret = f"{ret} = {self._worked_out(node.value, 0)}"
 
         return ret
 

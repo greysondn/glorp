@@ -184,6 +184,7 @@ def test_a_struct_prints_between_the_constants_and_the_functions() -> None:
     One blank line goes between each part.
     """
     source:str = lines(
+        "@constant()",
         "TOTAL = 2",
         "",
         "struct Box:",

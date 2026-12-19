@@ -45,6 +45,7 @@ from glorp.lexparse.ast import (
     ASTAssignment,
     ASTBinaryOperation,
     ASTConstant,
+    ASTVariable,
     ASTData,
     ASTDecimal,
     ASTFunctionCall,
@@ -69,6 +70,7 @@ from glorp.lexparse.ast import (
     ASTUnaryOperation,
     ASTWhile,
     BOOL_TYPE,
+    INTEGER_TYPES,
     TEXT_FORMATS,
     array_parts,
     check_index as _check_index,
@@ -162,6 +164,30 @@ class PlacedTable(TypedDict):
     users:set[str]
 
 
+class DeclaredVariable(TypedDict):
+    """
+    One variable declared in source, which has to be given a place in RAM.
+
+    Keys:
+        module: the module it is in
+        name: its name there
+        type: its type, with a length that was left out filled in, or None
+              for one that is a number
+        length: how many bytes it is
+        align: what its address has to be a multiple of
+        format: how to read its bytes
+        starts: whether it says what it starts with
+    """
+
+    module:str
+    name:str
+    type:str|None
+    length:int
+    align:int
+    format:str
+    starts:bool
+
+
 def _data_of(values:Sequence[int], element:str) -> ASTData:
     """
     Make the data of an array's numbers.
@@ -192,6 +218,7 @@ def fold(
     places:Mapping[str, Mapping[str, tuple[int, ...]]]|None=None,
     instances:Mapping[str, tuple[str, int, str]]|None=None,
     placed:dict[str, "PlacedTable"]|None=None,
+    declared:dict[str, "DeclaredVariable"]|None=None,
 ) -> list[Diagnostic]:
     """
     Work out every module's constants, and put them where they are used.
@@ -207,6 +234,8 @@ def fold(
         placed: filled with each array that code names as a place, by its
                 full name, which has to be put in the image; None to leave
                 them out
+        declared: filled with each variable declared in source, by its full
+                  name; None to leave them out
 
     Returns:
         a warning for each constant used as a place, which is a number and
@@ -219,6 +248,10 @@ def fold(
                     assigned to; or when arithmetic is on a place
     """
     known:_Known = _Known(trees, places or {}, instances or {})
+    found:dict[str, DeclaredVariable] = known.declare(trees)
+
+    if (declared is not None):
+        declared.update(found)
 
     for module, tree in trees.items():
         for function in tree.body:
@@ -603,6 +636,180 @@ class _Known:
                 )
 
             self._instances[symbol] = struct
+
+    def declare(
+        self,
+        trees:Mapping[str, AST],
+    ) -> dict[str, DeclaredVariable]:
+        """
+        Size every variable declared in source, and note each that is an
+        array or a struct as one of the map's would be.
+
+        Args:
+            trees: each module's text, read, by its full name
+
+        Returns:
+            each variable by its full name
+
+        Raises:
+            ValueError: when a type is none a variable may be, a length
+                        cannot be told, or a struct is given a value
+        """
+        ret:dict[str, DeclaredVariable] = {}
+
+        for module, tree in trees.items():
+            for variable in tree.variables:
+                name:str = _full_name(module, variable.name)
+                ret[name] = self._declare_one(module, name, variable)
+
+        return ret
+
+    def _declare_one(
+        self,
+        module:str,
+        name:str,
+        variable:ASTVariable,
+    ) -> DeclaredVariable:
+        """
+        Size one variable declared in source.
+
+        Args:
+            module: the module it is in
+            name: its full name
+            variable: its declaration
+
+        Returns:
+            what has to be placed
+
+        Raises:
+            ValueError: as `declare` says
+        """
+        written:str = variable.type
+        counted:tuple[str, tuple[int|None, ...]]|None = array_parts(written)
+        type_:str|None = None
+        length:int = 0
+        align:int = 1
+        format_:str = "uint"
+        struct:str = written.replace(NAMESPACE_MARK, ".")
+
+        if (counted is not None):
+            element, dims = counted
+            counts:list[int|None] = list(dims)
+
+            if (counts[0] is None):
+                counts[0] = self._declared_count(name, variable.value)
+
+            type_ = element + "".join(
+                f"[{'' if (count is None) else count}]" for count in counts
+            )
+            size:int = self._element_size(name, element)
+            length = size * math.prod(count or 0 for count in counts)
+            align = 4 if (NAMESPACE_MARK in element) else size
+            self._add_map_array(
+                name, (element, tuple(counts)), length, name,
+            )
+        elif (struct in self._struct_names):
+            held:ASTNumber|ASTText|None = self._values.get(
+                _full_name(struct, SIZE_NAME)
+            )
+
+            if ((held is None) or (variable.value is not None)):
+                raise ValueError(
+                    f"{name} is a struct, which cannot be given a value " +
+                    "where it is declared: assign its fields"
+                )
+
+            type_ = written
+            length = held.value
+            align = 4
+            self._instances[name] = struct
+        elif (
+            (written in INTEGER_TYPES) or (written == BOOL_TYPE)
+        ):
+            length = field_bytes(written)
+            align = length
+            format_ = "int" if (written.startswith("S")) else "uint"
+        else:
+            raise ValueError(
+                f"{name}: {written!r} is no type of a variable. They are " +
+                "the integers, Bool, structs and arrays"
+            )
+
+        ret:DeclaredVariable = DeclaredVariable(
+            module=module,
+            name=variable.name,
+            type=type_,
+            length=length,
+            align=align,
+            format=format_,
+            starts=(variable.value is not None),
+        )
+
+        return ret
+
+    def _declared_count(self, name:str, value:ASTNode|None) -> int:
+        """
+        Say how long an array is that leaves its first length out.
+
+        Args:
+            name: the array's full name
+            value: what it starts with, or None
+
+        Returns:
+            as many elements as its value has
+
+        Raises:
+            ValueError: when its value does not say
+        """
+        ret:int = 0
+
+        if (isinstance(value, ASTList)):
+            ret = len(value.elements)
+        elif (isinstance(value, ASTText)):
+            ret = len(value.text)
+
+        if (ret == 0):
+            raise ValueError(
+                f"{name} has no length, and no list or text to tell it from"
+            )
+
+        return ret
+
+    def _element_size(self, name:str, element:str) -> int:
+        """
+        Say how many bytes an element of a declared array takes.
+
+        Args:
+            name: the array's full name
+            element: the element's type
+
+        Returns:
+            its bytes
+
+        Raises:
+            ValueError: when no element may be of the type
+        """
+        charset:str|None = self._element_charset(
+            element.replace(NAMESPACE_MARK, "."), "",
+        )
+        ret:int|None = field_bytes(element)
+
+        if (charset is not None):
+            ret = 1
+        elif (NAMESPACE_MARK in element):
+            held:ASTNumber|ASTText|None = self._values.get(_full_name(
+                element.replace(NAMESPACE_MARK, "."), SIZE_NAME,
+            ))
+
+            if (held is not None):
+                ret = held.value
+
+        if (ret is None):
+            raise ValueError(
+                f"{name}: {element!r} is no type of an array's element"
+            )
+
+        return ret
 
     def _add_map_array(
         self,

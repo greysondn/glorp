@@ -3,9 +3,13 @@ from api import BTN_A, BTN_B, BTN_DOWN, BTN_START, BTN_UP
 from api import REQ_CREDITS, REQ_DECKS, REQ_OPTIONS, REQ_PLAY, REQ_TITLE
 from lib import print_at
 
+@constant()
 ITEM_COUNT = 5
+@constant()
 FIRST_ROW = 10  # tile row of the first item
+@constant()
 ITEM_COLUMN = 10  # tile column of every item
+@constant()
 MESSAGE_ROW = 20  # tile row of the "not built yet" message
 
 def slots():

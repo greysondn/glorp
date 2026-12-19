@@ -20,22 +20,31 @@
 # direct page: where this code relies on them, it says so with an assume.
 
 # Tile attributes (the high byte of a tilemap entry).
+@constant()
 ATTRIBUTE_NORMAL = 0x00
+@constant()
 ATTRIBUTE_SELECTED = 0x04
+@constant()
 ATTRIBUTE_DIM = 0x08
+@constant()
 ATTRIBUTE_ACCENT = 0x0C
 
 # Battery RAM: HiROM shows its 64 KB as eight 8 KB windows at $6000-$7FFF of
 # banks $20-$27.
+@constant()
 SRAM_FIRST_BANK = 0x20
+@constant()
 SRAM_WINDOWS = 8
 
 # Where the mailbox is, as a direct page, to read the string pointer through.
+@constant()
 MAILBOX = 0x1E00
 
 # How long the generated palette and font are (palette_end - palette and
 # font_end - font in asar).
+@constant()
 PALETTE_BYTES = 0x0040
+@constant()
 FONT_BYTES = 0x0600
 
 @inline

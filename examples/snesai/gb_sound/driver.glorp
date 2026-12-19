@@ -19,23 +19,39 @@
 # NRx0-NRx4 as written (for the noise, FREQUENCY_LOW holds NR43), the length
 # counter, the enable flag, the envelope level and divider, the sweep state
 # (pulse 1), the duty last given to the voice and a "restart the voice" flag.
+@constant()
 REGISTER0 = 0
+@constant()
 REGISTER1 = 1
+@constant()
 REGISTER2 = 2
+@constant()
 FREQUENCY_LOW = 3
+@constant()
 REGISTER4 = 4
+@constant()
 LENGTH = 5
+@constant()
 ENABLED = 6
+@constant()
 VOLUME = 7
+@constant()
 ENVELOPE_DIVIDER = 8
+@constant()
 SWEEP_DIVIDER = 9
+@constant()
 SWEEP_SHADOW_LOW = 10
+@constant()
 SWEEP_SHADOW_HIGH = 11
+@constant()
 SWEEP_ENABLED = 12
+@constant()
 DUTY = 13
+@constant()
 RESTART = 14
 
 # The DSP's main volume, both sides (snesai's apu_consts.asm).
+@constant()
 MASTER_VOLUME = 68
 
 @inline

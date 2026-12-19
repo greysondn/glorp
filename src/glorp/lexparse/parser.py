@@ -41,6 +41,7 @@ from .ast import (
     ASTStruct,
     ASTSubscript,
     ASTText,
+    ASTVariable,
     ENV_IF_WORD,
     INLINE_WORD,
     PACK_INTO_WORD,
@@ -248,7 +249,7 @@ class Parser:
             elif (self.current_token.type == TokenType.FROM):
                 self._handle_from()
             elif (self._at_constant()):
-                self._handle_constant()
+                self._handle_variable()
             elif (self.current_token.type == TokenType.NEWLINE):
                 self._advance()
             elif (self.current_token.type == TokenType.EOF):
@@ -667,6 +668,57 @@ class Parser:
             ))
 
         return ret
+
+    def _handle_variable(self) -> None:
+        """
+        Read a variable of the module, as NAME:type or NAME:type = value.
+
+        Raises:
+            ValueError: when it is not shaped so, saying which line
+        """
+        line:int = self.current_token.line
+
+        try:
+            name:str = self._take(TokenType.IDENTIFIER).value
+
+            if (self.current_token.type != TokenType.COLON):
+                raise ValueError(
+                    f"{name} is a variable, so say its type, as " +
+                    f"{name}:U8, or mark it @{CONSTANT_WORD}() if it is a " +
+                    "constant"
+                )
+
+            self._advance()
+            type_:str = self._take_type()
+            value:ASTNode|None = None
+
+            if (self.current_token.type == TokenType.ASSIGN):
+                self._advance()
+                self._strings_are_text = True
+                value = (
+                    self._read_list()
+                    if (self.current_token.type == TokenType.LBRACKET)
+                    else self._read_worked_out()
+                )
+                self._strings_are_text = False
+
+            variable:ASTVariable = ASTVariable(name, type_, value)
+
+            if (self.current_token.type == TokenType.NEWLINE):
+                self._advance()
+            elif (self.current_token.type != TokenType.EOF):
+                raise ValueError(
+                    "A variable ends its line, found " +
+                    self._describe_current()
+                )
+        except (TypeError, ValueError) as error:
+            self._strings_are_text = False
+
+            raise ValueError(
+                f"{error} (in the variable at line {line})"
+            ) from error
+
+        self.ast.variables.append(variable)
 
     def _handle_constant(self, marked:bool=False) -> None:
         """

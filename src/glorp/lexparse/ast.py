@@ -1956,9 +1956,8 @@ class ASTConstant(ASTNode):
 
         if (CONSTANT_NAME.fullmatch(name) is None):
             raise ValueError(
-                f"{name} is assigned at the top level, so it is a constant, " +
-                "and a constant's name is in upper case. Storage belongs " +
-                "in the map"
+                f"{name} is a constant, and a constant's name is in upper " +
+                "case"
             )
 
         if (not _is_written(value)):
@@ -1985,6 +1984,46 @@ class ASTConstant(ASTNode):
         self.value:ASTNode = value
         self.type:str|None = type_
         self.marked:bool = marked
+
+
+class ASTVariable(ASTNode):
+    """
+    A variable of a module: storage that glorp puts in free RAM.
+    """
+
+    MEANING:tuple[str, ...] = ("name", "type", "value")
+    """
+    A variable is its name, its type and the value it starts with.
+    """
+
+    def __init__(
+        self,
+        name:str,
+        type_:str,
+        value:Optional[ASTNode]=None,
+    ) -> None:
+        """
+        Make a variable.
+
+        Args:
+            name: its name
+            type_: its type
+            value: what it starts with, or None for nothing
+
+        Raises:
+            TypeError: when the value is not arithmetic on numbers and names
+        """
+        super().__init__()
+
+        if ((value is not None) and (not _is_written(value))):
+            raise TypeError(
+                f"{name} is {type(value).__name__}: a variable starts with " +
+                "numbers, constants or text"
+            )
+
+        self.name:str = name
+        self.type:str = type_
+        self.value:ASTNode|None = value
 
 
 class ASTField(ASTNode):
@@ -2391,6 +2430,7 @@ class AST(ASTNodeWithBody):
 
         self.imports:list[ASTImport] = []
         self.constants:list[ASTConstant] = []
+        self.variables:list[ASTVariable] = []
         self.structs:list[ASTStruct] = []
         self.doc:str|None = None
 

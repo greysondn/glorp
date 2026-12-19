@@ -19,10 +19,12 @@ from glorp.diagnostic import (
     Diagnostic,
     Level,
 )
+from glorp.names import NAMESPACE_MARK
 from glorp.lexparse.ast import (
     AST,
     ASTAssignment,
     ASTConstant,
+    ASTVariable,
     ASTFunctionCall,
     ENV_ROOT,
     ASTFunctionDef,
@@ -198,6 +200,11 @@ def resolve(
 
     places:set[str] = set(trees) | set(namespaces)
     ret:list[Diagnostic] = []
+    stored:set[str] = set()
+
+    for module, tree in trees.items():
+        for variable in tree.variables:
+            stored.add(_joined(module, variable.name))
 
     for module, tree in trees.items():
         bindings:_Bindings = _Bindings(
@@ -208,10 +215,14 @@ def resolve(
             frozenset(reserved),
             frozenset(instances),
             frozenset(map_names),
+            frozenset(stored),
         )
 
         for constant in tree.constants:
             bindings.rewrite_constant(constant)
+
+        for variable in tree.variables:
+            bindings.rewrite_variable(variable)
 
         for struct in tree.structs:
             bindings.rewrite_struct(struct)
@@ -243,6 +254,7 @@ class _Bindings:
         reserved:frozenset[str],
         instances:frozenset[str]=frozenset(),
         map_names:frozenset[str]=frozenset(),
+        stored:frozenset[str]=frozenset(),
     ) -> None:
         """
         Work out a module's names, from its constants, functions and imports.
@@ -264,12 +276,15 @@ class _Bindings:
         self._reserved:frozenset[str] = reserved
         self._instances:frozenset[str] = instances
         self._map_names:frozenset[str] = map_names
+        self._stored:frozenset[str] = stored
         self._names:dict[str, str] = {}
         self._modules:set[str] = set()
         self._imported:list[str] = []
         self._used:set[str] = set()
 
-        for named in [*tree.constants, *tree.body, *tree.structs]:
+        for named in [
+            *tree.constants, *tree.variables, *tree.body, *tree.structs,
+        ]:
             self._bind(named.name, _joined(module, named.name))
 
         for imported in tree.imports:
@@ -376,6 +391,35 @@ class _Bindings:
 
         return ret
 
+    def rewrite_variable(self, variable:ASTVariable) -> None:
+        """
+        Write the struct a variable's type names in full, and each name its
+        start value is worked out of.
+
+        Args:
+            variable: the variable, changed where it stands
+
+        Raises:
+            ValueError: when it names another module's name that is not
+                        imported
+        """
+        if (variable.value is not None):
+            _walk(variable.value, {ENV_ROOT}, self._full)
+
+        element:str = variable.type
+        lengths:str = ""
+
+        if ("[" in element):
+            element, mark, rest = element.partition("[")
+            lengths = mark + rest
+
+        if ((element != POINTER_TYPE) and (is_struct_type(element))):
+            full:str = self._full(element)
+            module, _, short = full.rpartition(SEPARATOR)
+            element = f"{module}{NAMESPACE_MARK}{short}"
+
+        variable.type = element + lengths
+
     def rewrite_struct(self, struct:ASTStruct) -> None:
         """
         Write each name a struct's sizes and values are worked out of as its
@@ -427,7 +471,15 @@ class _Bindings:
         full:str = self._full(name)
         ret:str = name
 
-        if (full.rpartition(SEPARATOR)[0] != self._module):
+        # A variable is written in full even by its own module, as its
+        # address is bound by its full name.
+        if (
+            (full.rpartition(SEPARATOR)[0] != self._module) or
+            (any(
+                (full == stored) or (full.startswith(stored + SEPARATOR))
+                for stored in self._stored
+            ))
+        ):
             ret = full
 
         return ret
@@ -750,6 +802,7 @@ def _has_name(
     if (module in trees):
         for named in [
             *trees[module].constants,
+            *trees[module].variables,
             *trees[module].body,
             *trees[module].structs,
         ]:

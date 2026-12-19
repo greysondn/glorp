@@ -540,9 +540,10 @@ Of the types table, `Bool`, `Str` and `Char` are built, and fixed point
 for constants.
 
 - **A constant** is an assignment at the top level of a file, and its name
-  is in upper case: `TICK = 0x10`, or typed, `TICK:U8 = 0x10`. glorp
-  enforces the case. A top-level assignment in lower case is an error that
-  says storage belongs in the map. A constant is defined once, may be used
+  is in upper case and marked: `@constant()` on its own line, then
+  `TICK = 0x10`, or typed, `TICK:U8 = 0x10`. glorp enforces the case. An
+  unmarked top-level declaration is a variable (language-todo.md, "Variables
+  declared in source"). A constant is defined once, may be used
   before it is defined, and may not refer to itself through others.
 - **Constant arithmetic** goes wherever a number does in an operand or in
   data, after a name too: `direct(P1 + DUTY)`, `absolute(table + (DUTY <<

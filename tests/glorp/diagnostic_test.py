@@ -77,7 +77,7 @@ def test_the_command_takes_levels(
     """
     project:pathlib.Path = project_over(
         tmp_path,
-        {"better.glorp": "UNUSED = 1\n" + made_up.BODIES},
+        {"better.glorp": "@constant()\nUNUSED = 1\n" + made_up.BODIES},
         "bodies:\n    - file: better.glorp\n",
         "    - {name: it, what: 'main::first', to: 'better::better'}\n",
     )

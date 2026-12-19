@@ -33,6 +33,7 @@ from glorp import (
     modules,
     names,
     sites,
+    source_variables,
     values,
 )
 from glorp.address import (
@@ -311,6 +312,12 @@ class Project:
         self.bodies:dict[str, ASTFunctionDef] = {}
         self.patches:list[Patch] = []
         self.new_functions:list[entries.Function] = []
+        # Free RAM, and the variables source declares, to go in it.
+        self.ram:list[free_space.Free] = []
+        self.declared:dict[str, constants.DeclaredVariable] = {}
+        self._source_variables:list[values.Variable] = []
+        # The bodies that set what those variables start with.
+        self._setters:set[str] = set()
         # The modules' arrays that code names as places.
         self.tables:dict[str, constants.PlacedTable] = {}
         self.symbols:dict[str, Address] = {}
@@ -354,7 +361,11 @@ class Project:
         self.lowered:lowering.Lowering = lowering.Lowering(
             platform.instruction_set,
             self.symbols,
-            [*self.variables, *self._table_variables()],
+            [
+                *self.variables,
+                *self._source_variables,
+                *self._table_variables(),
+            ],
             [*self.functions, *self.new_functions],
             self.bodies,
             self._replacements(),
@@ -928,7 +939,12 @@ class Project:
         for entry in loader.free:
             stretch:free_space.Free|None = self._reader.free(entry)
 
-            if (stretch is not None):
+            if (stretch is None):
+                continue
+
+            if (stretch.get("ram", False)):
+                self.ram.append(stretch)
+            else:
                 self.free.append(stretch)
 
     def _warn_of_keys(self, entry:Entry) -> None:
@@ -989,7 +1005,7 @@ class Project:
         """
         places:list[tuple[AddressRange, str]] = self._known_entries()
 
-        for stretch in self.free:
+        for stretch in [*self.free, *self.ram]:
             places.append((stretch["span"], stretch["where"]))
 
         # A label may be as broad as a whole machine, so it is not asked.
@@ -1103,7 +1119,7 @@ class Project:
         """
         known:list[tuple[AddressRange, str]] = self._known_places()
 
-        for stretch in self.free:
+        for stretch in [*self.free, *self.ram]:
             for span, where in known:
                 if (stretch["span"].overlaps(span)):
                     raise ValueError(
@@ -1154,6 +1170,8 @@ class Project:
                 except (NotImplementedError, SyntaxError, ValueError) as error:
                     raise ValueError(f"{path.name}: {error}") from error
 
+        source_variables.make_starts(trees, self.platform.instruction_set.name)
+
         # Choices and constants are worked out once every name is written
         # in full, choices first, as an argument may be a constant.
         self._diagnostics.extend(modules.resolve(
@@ -1163,7 +1181,14 @@ class Project:
             set(self._instances()),
             self._map_names(),
         ))
-        classes.expand(trees, self._instances())
+        typed:dict[str, tuple[str, int, str]] = dict(self._instances())
+
+        for module, tree in trees.items():
+            for variable in tree.variables:
+                full:str = f"{module}{names.SOURCE_MARK}{variable.name}"
+                typed[full] = (variable.type, 0, full)
+
+        classes.expand(trees, typed)
         self.env_read, dropped = inline.expand(trees, self.settings)
         self._diagnostics.extend(dropped)
         isa:InstructionSet = self.platform.instruction_set
@@ -1172,7 +1197,9 @@ class Project:
             {isa.name: isa.places},
             self._instances(),
             self.tables,
+            self.declared,
         ))
+        self._setters = source_variables.put_starts(trees)
 
         for module, tree in trees.items():
             for function in tree.body:
@@ -2044,6 +2071,8 @@ class Project:
                     wanted.add(each)
                     waiting.append(each)
 
+        self._take_variables(bound | wanted)
+
         # The arrays that what is built names go before all of it.
         tables:list[str] = self._take_tables(bound | wanted)
         ordered:list[str] = []
@@ -2147,6 +2176,64 @@ class Project:
             ret.append(name)
 
         return ret
+
+    def _take_variables(self, built:set[str]) -> None:
+        """
+        Give each variable that something built names a place in free RAM.
+
+        Args:
+            built: the full names, in source, of the bodies that are built
+
+        Raises:
+            ValueError: when there is no room, or a variable starts with a
+                        value and nothing built sets it
+        """
+        named:set[str] = set()
+
+        for name in built:
+            named.update(source_variables.named_in(
+                self.bodies[name].body, self.declared,
+            ))
+
+        sets:bool = any(
+            (name.replace(names.NAMESPACE_MARK, names.SOURCE_MARK)
+             in self._setters)
+            for name in built
+        )
+
+        for name in sorted(named):
+            variable:constants.DeclaredVariable = self.declared[name]
+
+            if ((variable["starts"]) and (not sets)):
+                raise ValueError(
+                    f"{name} starts with a value, and nothing built calls " +
+                    f"{source_variables.START_WORD}() to set it"
+                )
+
+        found:dict[str, AddressRange] = source_variables.placed(
+            self.declared, named, self.ram,
+        )
+
+        for name, span in found.items():
+            variable = self.declared[name]
+
+            if (name in self.symbols):
+                raise ValueError(
+                    f"{name} is a variable of source and a name in the map"
+                )
+
+            self.symbols[name] = span.start
+            self._source_variables.append(values.Variable(
+                name=names.qualified(variable["module"], variable["name"]),
+                symbol=name,
+                span=span,
+                format=variable["format"],
+                byte_order=self.platform.instruction_set.byte_order,
+                values={},
+                guards=[],
+                where=name,
+                type=variable["type"],
+            ))
 
     def _table_variables(self) -> list[values.Variable]:
         """

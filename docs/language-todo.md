@@ -93,8 +93,10 @@ kept on the node (`ASTConstant.marked`) and printed back. It is not part of
 is assigned to. **Not done:** "without it nothing is checked". Today an
 unmarked top level assignment is still a constant, and still has to be upper
 case, because there is nothing else it could be until variables are declared in
-source ("Arrays, declarations, literals"). When they are, the unmarked ones
-become variables and the checks above apply to the marked ones alone.
+source ("Arrays, declarations, literals"). **They are since 2026-12-19** (see
+"Variables declared in source"), so an unmarked top level declaration is a
+variable and only a marked one is a constant. A static in a class is still a
+constant with no mark.
 
 **The todo.** A smaller job than it looks, as the language is young: no
 `.glorp` file in the repo names a type yet.
@@ -472,7 +474,8 @@ Not built, and each says so when met:
 
 ### Variables, maps and platforms (the author, 2026-12-18)
 
-Written down as they were agreed, a nibble at a time. Nothing here is built.
+Written down as they were agreed, a nibble at a time. Source variables are
+built (below); the platform map and the annotations are not.
 
 **Decided.**
 
@@ -493,6 +496,37 @@ Written down as they were agreed, a nibble at a time. Nothing here is built.
   **Preferred way to hint a range:** a decorator on the thing, like a tag on
   a Python method. The same mechanism carries any metadata that matters in
   some places and not others.
+
+**Variables declared in source: built 2026-12-19.** `name:Type` or
+`name:Type = value` at a module's top level is a variable that glorp puts in
+free RAM. It is read and written like a variable of the map, from portable code
+and as an operand, and imported from other modules like any name. Integers,
+`Bool`, structs, and arrays of any of them (text of a charset included) may be
+declared. A function's local of the same name covers it.
+
+- **Free RAM** is a stretch of the map's `regions: free:` with `ram: true`.
+  Code is never put there, and variables go nowhere else. Only those that built
+  code names get a place.
+- **Start values** are set where `start_variables()` is written, which sets
+  every module's, in the order of the modules' names. A variable with a value
+  that is used, with `start_variables()` written nowhere that is built, is an
+  error. It is a statement of portable code; machine code calls a portable
+  function that says it.
+
+Rules made while building, for the author to review:
+
+- `ram: true` is how free RAM is told from free space for code.
+- The values are written out at each `start_variables()`, on every platform. A
+  PSX executable could hold them in the image instead, which is not done.
+- Nothing hooks `start_variables()` in for you: where a game starts is yours to
+  choose and patch.
+- A struct variable takes no value, and its fields' defaults are not applied.
+- A type has to be said.
+
+**Left:** annotations (zero page and the like), a declaration in the body of a
+machine level function, `Char` and fixed-point variables, naming a variable of
+source in the project's patches, and an unbound helper function on the 65816
+(nothing says whether it returns by `rts` or `rtl`, which predates this).
 
 **Annotations (the author, 2026-12-18).** Metadata can belong to a whole
 item or to a part of one, and a decorator cannot name a part (one parameter

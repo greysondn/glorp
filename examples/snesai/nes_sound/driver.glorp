@@ -16,23 +16,38 @@
 # each is written as asar built it.
 
 # Where each NES register's state is, in each channel's structure.
+@constant()
 REGISTER0 = 0
+@constant()
 REGISTER1 = 1
+@constant()
 TIMER_LOW = 2
+@constant()
 TIMER_HIGH = 3
+@constant()
 LENGTH = 4
+@constant()
 ENVELOPE_START = 5
+@constant()
 ENVELOPE_DIVIDER = 6
+@constant()
 ENVELOPE_LEVEL = 7
+@constant()
 SWEEP_DIVIDER = 8
+@constant()
 SWEEP_RELOAD = 9
+@constant()
 ENABLED = 10
+@constant()
 DUTY = 11
 # The triangle's own, in place of the envelope's.
+@constant()
 LINEAR_COUNTER = 5
+@constant()
 LINEAR_RELOAD = 6
 
 # The DSP's main volume, both sides (snesai's apu_consts.asm).
+@constant()
 MASTER_VOLUME = 27
 
 @inline

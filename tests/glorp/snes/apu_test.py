@@ -43,6 +43,7 @@ A project of nothing but made sound RAM, with a program at 0x200.
 """
 
 DRIVER:str = """
+@constant()
 STEPS = 4
 
 def driver():

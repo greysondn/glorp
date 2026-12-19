@@ -54,7 +54,7 @@ def test_text_is_the_bytes_of_its_charset(
     if (declared.startswith("@static")):
         source:str = f"class Holder:\n    {declared}\n\n"
     else:
-        source = f"{declared}\n\n"
+        source = f"@constant()\n{declared}\n\n"
 
     assert (constants_test.built(
         CHARSET + source + f"def f():\n    asm.mov(reg.a, imm8({at}))\n"
@@ -62,12 +62,12 @@ def test_text_is_the_bytes_of_its_charset(
 
 
 @pytest.mark.parametrize("source, message", [
-    ("NAME:Text[] = \"AZ\"\n", "not in the charset Text"),
-    ("NAME:Text[3] = \"AB\"\n", "no padding and no zero fill"),
-    ("NAME:Text[] = \"\"\n", "cannot be text"),
-    ("NAME:U8[] = \"AB\"\n", "no charset"),
-    ("class Box:\n    n:U8\n\nNAME:Box[] = \"AB\"\n", "no charset"),
-    ("class Box:\n    n:U8\n\nNAME:Box[2] = [1, 2]\n", "no type of"),
+    ("@constant()\nNAME:Text[] = \"AZ\"\n", "not in the charset Text"),
+    ("@constant()\nNAME:Text[3] = \"AB\"\n", "no padding and no zero fill"),
+    ("@constant()\nNAME:Text[] = \"\"\n", "cannot be text"),
+    ("@constant()\nNAME:U8[] = \"AB\"\n", "no charset"),
+    ("class Box:\n    n:U8\n\n@constant()\nNAME:Box[] = \"AB\"\n", "no charset"),
+    ("class Box:\n    n:U8\n\n@constant()\nNAME:Box[2] = [1, 2]\n", "no type of"),
     ("class Box:\n    n:U8\n\nclass Holder:\n    held:Box[2] = 0\n",
      "takes no value of its own"),
 ])
@@ -182,7 +182,7 @@ def test_a_text_declaration_prints_as_it_was_written() -> None:
     text:str = (
         CHARSET +
         "struct Named:\n    name:Text[2] = \"AB\"\n\n"
-        "NAME:Text[2][1] = [\"A\", \"B\"]\n\n"
+        "@constant()\nNAME:Text[2][1] = [\"A\", \"B\"]\n\n"
         "def f():\n    a:Text[] = \"CAB\"\n    a = \"BAC\"\n"
     )
     first:str = lexparse.Printer().print_tree(modules_test.read({"main": text})["main"])

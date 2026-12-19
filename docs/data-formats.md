@@ -70,6 +70,8 @@ meta:
   design.md, "How sure free space is"). None is `doubtful`.
 - `load_extra` names further sets of definitions to bring in: a processor's
   conventions, a middleware library's functions, a BIOS.
+- A `free` stretch with `ram: true` is memory for the variables that source
+  declares. Code is not put there.
 - `workspaces` are the places memory lives in (RAM, ROM). `regions` split
   one into stretches. **`labeled`** regions are known to hold something and
   **`free`** regions may be written over. An `end` is exclusive, one past

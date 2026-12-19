@@ -294,7 +294,7 @@ def test_a_label_that_hides_another_name_is_warned_of() -> None:
     trees:dict[str, Any] = read({
         "m": (
             "from other import thing\n"
-            "LIMIT = 4\n"
+            "@constant()\nLIMIT = 4\n"
             "def other_fn():\n"
             "    pass\n"
             "def f(arg):\n"
