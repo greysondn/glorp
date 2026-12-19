@@ -1,34 +1,90 @@
 # The language: what is wanted next
 
-Written 2026-12-17 from the author's list, and kept up to date as it was
-built (2026-12-18): the running list below says what each item came to, and
-the sections say how. Where the author has ruled, it says **Decided**; the
-rest is **Proposed** or **Open**, in the words the other pages use (see
-`docs/intermediate-language.md`, "The portable level, first version").
+Written 2026-12-17 from the author's list. Checked against the code on
+2026-12-19, by building small made-up programs and searching the source:
+"What is left" is the one list of what is missing, and the sections after it
+say what was wanted, what the author ruled and how it was built. Where the
+author has ruled, it says **Decided**; the rest is **Proposed** or **Open**,
+in the words the other pages use (see `docs/intermediate-language.md`, "The
+portable level, first version").
 
-The order below is the suggested order of work, not the order the author gave
-(which is the numbers). 1 before 2, because 2 reads what 1 keeps; 3 before 4,
-because a class is a struct.
+## What is left
 
-## The running list (the author, 2026-12-18)
+Keep this list, and not the sections, up to date. A build that meets one of
+these refuses it, mostly by name. Portable code was tried on MIPS I, on the
+trace; where something is said of the 65816 it was tried or read there.
 
-What is still wanted of the language, after structs and `@static` constants.
-Each has no section of its own yet unless it says so. The author's ranking:
-**`label` is the lowest hanging fruit; literals are the highest value.**
+### Faults
 
-| Item | Notes | Ranking |
-|---|---|---|
-| classes | **Built 2026-12-18** (section 4): their own keyword, methods with a written `self`, multiple inheritance in Python's order; a method is a function of its own for each (type, definer, method), placed in free space where no patch binds it; works in portable code and across modules; structs are taken by `&` reference. Left: see "Not built" in section 4 | |
-| pointers | **Built 2026-12-18** (see "Pointers: what is built" under "Arrays: the meaning"): `Pointer[T]`, `*` on a value and on a pointer, `to_pointer(T, address)`, stepping by the pointee's size. Left: pointers in struct fields and the map, pointer to pointer, `p[i]`, `p - q` | |
-| arrays | **Built 2026-12-18 (see "Arrays: the meaning" and the lowering notes under it)**: in a struct, in the map, as locals, passed by value and by `&`, rows, elements, struct fields. Left: array results, arrays that are not integers, a struct from another module as a field | |
-| `label` | **Built 2026-12-18**: a keyword; `label wait`, no quotes, an identifier in its function, hiding another name is a warning (see intermediate-language.md); also allowed among portable statements, 2026-12-18, at the top of a body only | lowest hanging fruit |
-| `goto` | **Built 2026-12-18**: an unconditional jump to a label, and nothing else; lowered to each processor's short or long jump, lifted by the decoder (see "goto and conditionals" below and intermediate-language.md); also allowed among portable statements, 2026-12-18 | |
-| proper conditionals | **Built 2026-12-18**: a branch is `if <condition>: goto label`, and a compare and branch is `if reg.a >= imm8(5): goto label`; both lowered to and lifted from each processor's own instructions; a branch out of reach is made long (see "Conditionals: the first step" and "Conditionals: compare and long" below). `while` loops built too (see "Conditionals: while" below). Left: other loop shapes, and a compare that is not directly before its branch | |
-| literals | **Built 2026-12-18** (a charset class; see "Charsets" under "Arrays, declarations, literals"). Typed text (`NAME:Text[] = "CREDITS"`) **built 2026-12-19** (see "Typed text" under "Charsets"). Constant arrays, text or not, are **put in the image since 2026-12-19** (see "Arrays in the image"). Left: a charset call on a whole text outside data | highest value |
+- Arithmetic on a charset lookup in an operand (`imm8(Text("B") + 1)`) is
+  refused with an internal object's name ("... is not a value node") and not
+  with what is wrong.
 
-Every item above is built, each with its meaning written down in the section
-it points to, and with its limits stated there. What remains is in the
-"Left" and "Not built" of each, and the open questions below.
+### Portable code
+
+- **Multiply and divide.** Ruled to be calls to named functions, so their
+  cost shows (`intermediate-language.md`). No such function exists, so there
+  is no way to do either. There is no `+=` or its like.
+- **Loops.** `for`, `break` and `continue` are left out of the first version
+  by the same page, and `while True` is refused (a condition is a
+  comparison). Listed here because ordinary code runs into them.
+- **Scalar locals** are integers only: no `Bool`, `Char` or fixed point
+  (arrays of them work, and so do variables declared in source). No
+  arithmetic knows about fixed point, and no number with a fraction or
+  `Char`'s text can be written.
+
+### Structs and classes
+
+- A struct or class by value, as a local, a parameter or a result (write
+  `&`), and so no local array of structs.
+- A child struct given where its parent struct is taken (a child class is
+  fine).
+- A parent from another module (a struct from another module as a field is
+  fine).
+- A constant worked out of a field's offset (`N = Pair.y + 1`), the `Offset`
+  class that is to replace the offset forms, and declared statics.
+- `@inline` on a method.
+- A method called on a class held in a struct field, or on an element of an
+  array of classes declared in source (an array in the map works).
+- A method bound to an existing translated routine, and calling conventions:
+  the functions made take the compiler's own.
+- Method placement on the 65816 was tried for one method in one bank; other
+  banks were not.
+
+### Pointers
+
+- In a struct field or a variable; a pointer to a pointer; to an array.
+- `p[i]`, `p - q`, and stepping a pointer to a struct.
+- A local array of pointers.
+- Tried on MIPS only.
+
+### Arrays and text
+
+- An array result (ruled: nothing to build until use shows what is wanted).
+- A whole constant array given to a function, by value or by `&`.
+- A charset call on a whole text outside a declaration (`v = Text("AB")`),
+  and one character's type (`c:Text = "B"`).
+- Saying which bank a placed array goes in.
+- `data(...)` is ruled to go and is still accepted.
+
+### Machine level
+
+- A bottom-tested loop (`do ... while`), and lifting other loop shapes.
+- A compare that is not directly before its branch, and signed relations.
+- A label inside an `if` or `while` in portable code, and the short `bra` for
+  a portable `goto`.
+- Assembly mixed into a portable body on the 65816 (MIPS I takes it).
+
+### Larger pieces, not started
+
+- One name for what is the same on every machine (section 5).
+- Optimization (section 6).
+- The documentation generator (section 2), and doc comments on map entries.
+- A map for each platform, with a set of vectors that can be hooked
+  ("Variables, maps and platforms"). Not checked: whether a patch can already
+  write over a vector.
+- Longer type names (`Uint8`, `Int16`), and bringing the data format hints up
+  to the types (section 0).
 
 **For the author to review:** the spellings and rulings I made while
 building, which were marked "not decided" or not discussed: `Pointer[T]`,
@@ -39,11 +95,13 @@ format naming it, `Text("A")` as the lookup); the branch condition spellings
 unsigned compares only, `>` and `<=` made by a constant one more or two
 branches; and the machine-level `while` as a top-tested loop. Each is in its
 section, and each is cheap to change now.
+The sections on variables and typed text each list rules of their own to
+review.
 
 ## 0. Types start with a capital
 
-**Decided (the author, 2026-12-18). Built 2026-12-18, except `@constant()`
-and the longer names (below).** Every type
+**Decided (the author, 2026-12-18). Built 2026-12-18, except the
+longer names (below).** Every type
 name starts with a capital, including the ones that are hints to the
 compiler, so that a type used raw reads as a type (a typed initializer) and
 not as a magic function. A breaking change, taken at once: the lowercase
@@ -75,56 +133,26 @@ spelling stops being a type and says what it is now.
 - Data format hints (`"uint"`, `"ascii"`, YAML `format:`) stay as they are
   for now. When the types are settled they are brought up to match: deferred.
 
-**Built:** items 1 to 3 and 5 below, and item 4 for `load` and `store`
-(`Pad` was already capitalised). The lower case spellings fail in the parser
-and the checker with "now written ...". `load` and `store` keep their type on
-the call (`ASTFunctionCall.type`), apart from the arguments, so the compilers
-read the same arguments as before, and the printer writes it back first. The
-type name is checked as an integer type there. `F32`/`F64` are not types in
-the code (nothing used them).
+**Built:** the capitalised types, `load(T, ...)` and `store(T, ...)`, and
+`Pad(n)`. A lower case spelling is refused with "now written ...". `load` and
+`store` keep their type on the call (`ASTFunctionCall.type`), apart from the
+arguments. `F32` and `F64` are not types in the code (nothing used them).
 
 **`@constant()` built (2026-12-18).** The author's ruling: an upper case name
 is only a convention, and `@constant()` is the explicit marker that opts in to
 compile time checking that the thing really is a constant. It goes alone on the
-line above a top level assignment, `@constant()` then `TICK:U8 = 4`, and is
-kept on the node (`ASTConstant.marked`) and printed back. It is not part of
-`meaning()`. A marked constant is refused if its name is not all upper case, or
-(as every constant is when building) if its value cannot be worked out, or it
-is assigned to. **Not done:** "without it nothing is checked". Today an
-unmarked top level assignment is still a constant, and still has to be upper
-case, because there is nothing else it could be until variables are declared in
-source ("Arrays, declarations, literals"). **They are since 2026-12-19** (see
-"Variables declared in source"), so an unmarked top level declaration is a
-variable and only a marked one is a constant. A static in a class is still a
-constant with no mark.
-
-**The todo.** A smaller job than it looks, as the language is young: no
-`.glorp` file in the repo names a type yet.
-
-1. `ast.py`: `INTEGER_TYPES`, `BOOL_TYPE`, `TEXT_TYPES`, `CONSTANT_TYPES`,
-   `FIXED_TYPE` (the pattern, and `fixed_parts`), `_check_type`, and the
-   error texts that list them.
-2. A lowercase type is an error that says what it was meant to be
-   (`u8 is no type, did you mean U8`), in the parser, so that old text fails
-   loudly and tells the author the fix.
-3. `portable/` (checker, integers, scope), `lowering.py` and both
-   compilers, `constants.py`, `modules.py` (the language's own words that a
-   module may not take), `printer.py` (it prints type names), `parser.py`.
-4. `load_u16`, `store_u16`, `load_u32` become `load(U16, ...)`,
-   `store(U16, ...)`, `load(U32, ...)`; the old names are refused with the
-   new spelling in the message. Add `@constant()` (its checks above).
-5. Tests: the type names in text inside tests, about 60 across
-   `constants_test.py`, `random_program.py`, the lowering tests and the
-   parser and printer tests; the snesai example tests if they print types.
-6. Docs: `intermediate-language.md` (the types table, the fixed point
-   spelling, the constants rules), `command.md`, this page and the handoff.
-7. Structs (3) and classes (4) are written with capitals from the start.
+line above a top level assignment, is kept on the node (`ASTConstant.marked`)
+and printed back, and is not part of `meaning()`. A marked constant is refused
+if its name is not all upper case, if its value cannot be worked out, or if it
+is assigned to. Since variables are declared in source (2026-12-19), an
+unmarked top level declaration is a variable and only a marked one is a
+constant. A static in a class is still a constant with no mark.
 
 ## 1. Doc comments
 
-**Built for `.glorp` files (2026-12-18), on a module and on a function.**
-Structs and classes take them when they exist. YAML (map entries) and the
-generator are deferred by the author. What is built:
+**Built for `.glorp` files**, on a module, a function, a struct, a field and a
+class. Map entries (YAML) and the generator are deferred by the author. What
+is built:
 
 - The lexer reads `"""..."""` as one `DOC` token, over lines, raw: no
   escapes, so a backslash is an error, and it closes at the first three
@@ -182,13 +210,9 @@ The format is not chosen.
 
 - A field's offset is the sum of the sizes of the fields before it. There is
   no padding that the author did not write.
-- **Proposed:** a struct gives `sizeof` and an offset constant for each
-  field, usable wherever a constant is (`direct(P1 + Player.speed)`), so the
-  hand-written offsets (`ram_c17e2c`, `pd_straight`) go. A struct describes
-  RAM, ROM tables, or both: the map says where one is placed.
-- **Open:** field types (the portable integers, with their byte order taken
-  from the machine, or stated); arrays of structs; bit fields; whether a
-  struct is checked against the map's lengths.
+- A struct gives `SIZE` and an offset for each field, usable in a machine
+  operand (`direct(P1 + Player.speed)`), so hand-written offsets go. A struct
+  describes RAM, ROM tables, or both: the map says where one is placed.
 
 ### Built (2026-12-18)
 
@@ -221,17 +245,18 @@ name constants, also imported ones. A struct's own constants are not
 reported as unused, may not be assigned to, and are a warning if used as a
 place, as any constant is.
 
-**Built (instance form):** a map variable may say `type: driver::Channel`; its
-length must be the struct's size, and `game.my_channel.duty` in a machine
-operand is the variable's address with the field's offset added (an
-addend). Portable code cannot read a field yet (refused, with the reason).
+**Built (instance form):** a map variable may say `type: driver::Channel`, or
+`driver::Channel[3]`; its length must be the struct's size times the lengths,
+and `game.my_channel.duty` in a machine operand is the variable's address with
+the field's offset added (an addend). Portable code reads and writes fields
+too, of an instance, of an element of an array, and through `&` or a pointer.
 The map's `type` is checked only when a build reads source.
 
-**Not built yet:** a constant worked out of a struct's
-constant (`NEXT = Channel.duty + 1` is refused, and says why: the structs'
-layouts wait on the constants, so the order has to be worked out); a struct
-and its parent in different modules; fields of another struct's type, arrays
-and bit fields; a default of text; declared statics (below).
+**Fields** may be another struct's type, an array, or an array of arrays
+(`main:Voice`, `backing:Voice[2]`, `table:U8[4]`), imported from another
+module or not. Layout takes the size times the lengths, and the starting bytes
+come from the held struct's own defaults. A struct that holds itself, directly
+or through others, is refused with the chain. There are no bit fields.
 
 ### Instance and static members (the author, 2026-12-18)
 
@@ -271,9 +296,8 @@ The NES and Game Boy sound drivers' channel records became structs with no
 change to the built bytes. The Mario physics block (44 bytes at
 `engine_physics`) did **not** fit: it is nine tables of seven or so bytes each,
 read as `engine_physics + 31` (a table's start plus an index) and indexed by Y.
-Naming it needs **arrays** (`vertical_force:u8[7]`), so a table's start has a
-name and `engine_physics.max_left + 1` or `absolute_y(...)` reads an element.
-Until arrays are built, those stay numbers.
+Naming it needed arrays, which are built now; not checked whether snesai has
+moved it over.
 
 ### Iterated form (the author, 2026-12-18)
 
@@ -352,8 +376,6 @@ where they differ.
 
 **Open, to be worked out.**
 
-- `docs/intermediate-language.md` says the lexer forbids `class`; that line
-  changes when this is built.
 - `docs/design.md` ("Wanted: an object-oriented face on the new code") says
   where classes sit relative to translated routines: they wrap them, and
   never replace a translated routine by re-deriving a quirk. That rule stays.
@@ -454,28 +476,14 @@ class: `v.f`, `v.table[i]`, `v.sub.f` read and write through the address;
 `&phys`, `&voices[i]` and `&v` are given. A reference to a struct is checked
 for the struct (the same one, as written in full).
 
-Routes (design): 1 is `@inline` (not on methods yet); 2 and 3 are the made
-functions above; 4 is a build error, now only where a function **bound to an
-address** takes a class and calls a method on it ("the type of v is not
-known here"), as it is one function for every type.
-
-Not built, and each says so when met:
-
-- a struct or class **by value** (parameter, local or result): write `&`;
-- a child struct given where a parent **struct** is taken (a class is made
-  for the type given, so a child class is fine);
-- a method bound to an existing translated routine, and conventions: the
-  made functions take the compiler's own;
-- receivers that are a field of a struct holding a class (a map variable
-  named `game.c` is fine);
-- placement was run on MIPS only: the 65816's `jsr` and `jsl` and banks of
-  free space are not tried;
-- `@inline` on a method.
+What is not built of classes is in "What is left". A function **bound to an
+address** that takes a class and calls a method on it is a build error ("the
+type of v is not known here"), as it is one function for every type.
 
 ### Variables, maps and platforms (the author, 2026-12-18)
 
 Written down as they were agreed, a nibble at a time. Source variables are
-built (below); the platform map and the annotations are not.
+and annotations are built (below); the platform map is not.
 
 **Decided.**
 
@@ -548,8 +556,7 @@ author's ruling: it is only read when building. They are kept in the tree and
 printed back, and change nothing that is built; only a variable's are read, to
 pick its range. A constant with no type written cannot be annotated.
 
-**Left:** portable arithmetic that knows about fixed point; naming a source variable in a
-patch's `when`.
+A variable declared in source cannot be named in a patch's `when`.
 
 **Annotations (the author, 2026-12-18).** Metadata can belong to a whole
 item or to a part of one, and a decorator cannot name a part (one parameter
@@ -583,8 +590,8 @@ yet and will probably come.
   use cross-platform words; if it belongs to one platform, use that platform's
   words. Nobody can list them in advance; they are named as they are hit.
 - A range is declared in the map as an annotated array of a declared size,
-  which gives the range. A variable (or whatever needs a place) then says by
-  annotation what it needs there. **Waits on arrays.**
+  which gives the range. A variable (or whatever needs a place) then says
+  by annotation what it needs there. (Built: see above.)
 - **A string's charset goes on a type** (a class that owns it), not in the
   map.
 
@@ -615,8 +622,7 @@ before designing the platform map.
 - **Constants are marked, not guessed.** `@constant()` (section 0) marks a
   constant. So `x:U8 = 5` without it is a variable with a start value, and
   there is nothing to settle about ROM against RAM here. A data table in a
-  routine is a constant array with that decorator. (`@constant()` is decided
-  in section 0; not checked here whether it is built.)
+  routine is a constant array with that decorator.
 - **Static constants may not name a field offset.** `VOLUME_AT =
   Channel.volume` reads like the value of the field, and sugaring a pointer
   is a trap. Offsets are wanted, so the way is a dedicated class, `Offset`,
@@ -657,9 +663,7 @@ or constant arithmetic of the machine level; and `Text("B")` in portable
 code, a `U8`. A character the charset lacks is an error ("cannot be
 resolved"), and so is text of more than one character where a number goes. A
 name found in more than one module is taken from the caller's own module, or
-is an error. **Left:** `Text("CREDITS")` as an array value, arithmetic on a
-lookup in an operand (`imm8(Text("A") + 1)`, which the operand rules refuse),
-and one character's type (`c:Text = "A"`, with no brackets).
+is an error. What a charset call cannot do is in "What is left".
 
 **Typed text: built 2026-12-19.** Where an array of a charset is declared,
 quoted text is the list of its characters' bytes: `NAME:Text[] = "CREDITS"` (the
@@ -704,9 +708,6 @@ Rules made while building, for the author to review:
   `["MAIN MENU", 0]` is how a terminator is written.
 - A module's array is placed in free space, never at a chosen address. One
   that must be at an address is written in a body.
-
-**Left:** a bare array given whole to a function, and saying which bank a
-placed array goes in.
 
 ### Arrays: the meaning (the author, 2026-12-18; written down before building)
 
@@ -776,8 +777,8 @@ placed array goes in.
   changing the original during the call; for an array in the map that is only
   where nothing that runs then writes it), so what is written is a copy and
   what is compiled is the cheaper form.
-- **Held:** an array in a module level declaration with a start value and no
-  `@constant()` waits on the variable design ("Variables, maps and platforms").
+- **An array declared at the top of a module** with no `@constant()` is a
+  variable ("Variables declared in source").
 
 **What the printer writes (the implementer's call).** One layout: `U8[7]`,
 `U8[]`, `U8[3][4]`; a list literal as `[0, 1, 2, 3]` on one line, with a
@@ -795,198 +796,31 @@ stores; a `@constant()` array is a table in the image, read with the same
 loads. A struct field of an array type takes its whole size in the layout and
 `Name.field` is where its first element is.
 
-**Built so far (2026-12-18, step 1, part one): array fields in structs.**
-The lexer reads `[` and `]` (`LBRACKET`, `RBRACKET`, which join lines as
-brackets do). A struct field may be `name:Type[n]`, `Type[n][m]` or
-`Type[]`, with a list (`[1, 2, 3]`, nested for more dimensions, a comma may
-trail, lines may run on) or a fill (`= 7`) as its start value. The tree has
-`ASTList` and `ASTField.dims`; layout gives an array field its whole size
-(`Slot.size`), its dimensions (`Slot.dims`) and its starting values
-(`Slot.values`), `initial()` writes them element by element in the machine's
-byte order, and `Name.field` is where its first element is. A list of the
-wrong length is an error that says there is no padding and no zero fill; so
-are a list at the wrong depth, a length below one, a length left out anywhere
-but first or with no list, a `Pad` array, a value that does not fit, and a list
-given to what is no array. A type followed by `[` anywhere else (a parameter, a
-constant, a local) is not read yet. **Not built:** the subscript in an operand
-and its index error, `copy`, arrays as parameters, arrays in portable code,
-inference, and the map's `type:`.
+**As built.**
 
-**Built so far (2026-12-18, step 1, part two): arrays wherever a type is
-written.** A type may now be followed by lengths in a parameter, a result, a
-local and a constant (`U8[4]`, `U8[2][2]`, `U8[]`). It is kept as the
-text it was written as, and `array_parts("U8[2][2]")` takes it apart (lengths
-here are numbers; a struct field's may name a constant). A list is an
-expression: `[1, n + 1]`, nested for more dimensions, and a fill is the plain
-value (`fill:U8[] = 0`). A constant may be an array (`@constant()` then
-`TABLE:U8[3] = [1, 2, 3]`), checked when constants are worked out, used or not:
-its length against its list, the depth, each element against the element's
-type, a fill with its length known, and a list with no declared type is
-refused with "could not be inferred, please declare it". Naming an array
-constant as a number is an error that says to write which element. **The
-portable level refuses an array** (parameter, result, local or list) with
-"not lowered by either compiler yet", so nothing is silently wrong. Still
-not built: the subscript (in an expression, as a target and in an operand,
-with its index error), `copy`, passing by reference (arrays and, as ruled,
-scalar variables), lowering in both compilers, inference, the map's `type:`,
-and elements that are text.
-
-**Built so far (2026-12-18, step 1, part three): subscripts.** `name[i]`
-is read in an expression, as a target (`a[i] = v`) and in a machine operand,
-and nests for arrays of arrays (`g[row][column]`); the tree has `ASTSubscript`
-(`base`, `index`, and `name` of the array under all its indexes), and the
-printer writes it back as written. When building, an element is worked out
-where the array is known then: an element of an array constant is its number
-(in an operand, in another constant, and in portable code), and an element of
-an array field of a struct is a place: of an instance, `game.physics.force[2]`
-is the variable with the field's offset plus the index times the element's
-size as its addend; of the struct, `Physics.force[2]` is that offset as a
-number. Fewer indexes than lengths give where a row starts (for a field; an
-array constant's element must be one number). **An index outside the array is
-an `ArrayIndexError`**, which is both a `ValueError` and an `IndexError`, so
-nothing that catches either misses it. An index that is not worked out when
-building, or a name that is no array known then, is refused with that said.
-Portable code refuses any subscript still left (an index known only at run
-time, or an array that is a local) with "not lowered by either compiler yet".
-**A map variable may be an array (2026-12-18):** `type: U8[7]`, `U16[3][2]`
-or `U16[]` in the map (see data-formats.md). The element is an integer, `Bool`,
-`Char` or fixed point; the lengths must make the variable's `length`, the first
-may be left out and is worked out from it; and `game.table[3]` in source is the
-variable's address plus 3 elements, with the same index error. Tested from a real
-map file.
-
-**Arrays of structs (2026-12-18):** `type: driver::Voice[3]` in the map. Its
-length must be the lengths times the struct's size (the first length may be
-left out). A field after an index is read, `voices[2].volume`, and may be
-followed by an index of an array field, `voices[1].table[0]` (the tree has
-`ASTMember`, in expressions, as a target and in operands). When building, an
-element is the variable's address plus index times the struct's size, and a
-field adds its offset; an index past the end is the same index error. A field
-the struct lacks, an index where no array is and a field where no struct is are
-each refused with that said. Tested from real files. Not built: those
-lowerings, `copy`, passing by reference and inference.
-
-**Structs in structs (2026-12-18).** A field may be another struct's type,
-singly (`main:Voice`), in an array (`backing:Voice[2]`) or in an array of
-arrays. Layout takes the struct's size times the lengths, and the initial bytes
-come from the held struct's own defaults. Nested names are flattened
-(`Channel.main.volume`), and a map instance resolves `game.c.main.pitch`,
-`game.c.backing[1].volume` and `game.c.backing[0].table[1]`, with the same index
-error. A struct that holds itself, directly or through others, is refused with
-the chain (`Ant > Bee > Ant`). **A struct from another module as a field (built, 2026-12-18, as Python does
-it: import it, then use it).** `from .voice import Voice` and `main:Voice`, or
-`from . import voice` and `backing:voice.Voice[2]`; one not imported is
-"not imported". Its parent and the structs it holds are its own module's.
-Not built: a parent from another module.
-
-**Lowering, first piece: map arrays (2026-12-18).** An element of an array
-in the map, read or written in a portable body, is lowered by both compilers,
-with any index: a number (checked against the length when building, and folded
-into the address), or any expression worked out when running. The constants
-pass notes where the element is (the array's start, the bytes of each step) and
-the portable checker writes it out, in a copy of the body, as the access it
-means: `load(T, address_of(a) + offset)` for a read, `store(T, ..., v)` for
-`a[i] = v`, each run time index as `PointerType(i)` shifted for each bit set
-in its step and added. So nothing is new in either compiler: what they do for
-a load and a store (random programs, on the trace) is what an element does.
-`grid[r][c]` steps a row for the first index. Tested on MIPS I on the trace,
-with a lowering to the 65816 checked to lay out. The element must be an
-integer; a struct as an element is refused in portable code. A step that is
-not a power of two needs its index worked out more than once, so the index
-must be a plain expression (a local, a number, arithmetic): a call or another
-element in it is refused, with "write it in a local first". **Not built:** a
-list or a fill assigned to a map array in portable code, an element of a
-struct's array field, `copy`, passing by reference and inference.
-
-**Lowering, second piece: local arrays (2026-12-18).** A local array,
-`a:U8[4] = [5, 6, 7, 8]`, `g:U16[2][3] = 0`, or one whose first length is left
-out and worked out from its list, lives in the function's frame, in both
-compilers (MIPS I: whole slots in a row; 65816: words in a row). Checking
-writes it the same way as a map array: `local_address(a)` (a call checking
-writes, no word of source) is where it is, and an element is a load or store
-at that plus the scaled index, so the compilers add only the address: MIPS
-`addiu` from `sp`, the 65816 `tsc` and an add, in bank 0 (the offset moves
-with what is pushed at that moment). A list is a store for each element, in
-memory order; a fill of 16 elements or fewer is stores, and a longer one a
-loop on a counter. An index known when building is checked then, past the end
-is the index error. A list of the wrong length or depth is refused (no padding,
-no zero fill). **A whole array named as a value** (`b = a`, `f(a)`, `return a`)
-is refused with "write which element": passing and copying wait for `copy` and
-by-reference. Only arrays of integers are local for now. Tested on both traces
-(a list, a fill, a fill as a loop, signed elements, arrays of arrays, run time
-and number indexes). **Not built:** an array as a parameter or result, `copy`,
-by reference, a fill with no length, and inference.
-
-**Passing by value and by reference (2026-12-18, built as the author ruled
-it).** A parameter is a copy unless its type is `&Type`: `x:&U8`, `a:&U8[4]`,
-`a:&U8[]`. The call site says so as well and has to: `f(&x)`, `f(&table)`. A
-missing `&` where a reference is taken, one where a value is, and a reference
-of another element, type or length are each an error saying which. `&` is
-written before a variable's name and nothing else (a number, a calculation or
-a field is no variable), and a reference is a parameter's type only: `n:&U8 =
-1` is refused. In the tree `&name` is a call, `reference_of(name)`, which
-cannot be written by hand, and the printer writes it back as `&name`.
-**What is passed is an address** in both compilers (two words on the 65816, in
-A and X, bank 0 for the stack; one register on MIPS I), whichever way: a
-reference is the variable's own, and an array by value is the address of a copy
-that the caller makes first (a store for each element, or a loop beyond 16),
-so the callee's writes reach only the copy; the callee cannot tell. A scalar
-by value stays a value in a register, which is what keeps the ABI of what the
-map describes. Inside, a reference scalar is read and written through its
-address, with no `*` written, and a reference may be passed on (`g(&x)` where
-`x` is a reference). A local scalar whose reference is given away lives in the
-frame, as an array of one, since a register has no address, and a parameter
-that is one is stored on entry. The variable may be a local, a parameter, a
-variable in the map or an array in the map. Tested on the MIPS I trace (a
-callee writing a local array, an array of the map and a scalar local through a
-reference, a copy leaving the original) and the 65816 trace (an array and a
-scalar given in, each with its length stated or left out), and every refusal
-through the project's build. `copy` is deleted and the name released.
-**The copy is skipped where nobody could tell (built, same day).** An array
-given by value is given as it is, with no copy, only when it is the body's own
-(a local, or one that was itself given by value: nothing else holds its
-address) *and* the callee's body is known and never writes it (no assignment
-to it or its elements, no asm, and where it passes it by reference, to a body
-that never does either, taken as far as bodies go) *and* no `&` of the same
-array is anywhere in the same statement, as that could change it between the
-copy and the call. Anything else is copied: an array in the map, one given by
-reference (what else runs, an interrupt included, could change it), a callee
-that is not a body glorp has (a game function), anything that cannot be shown.
-**What is allowed never depends on the skip:** a length that is not known, or a
-copy in a condition, is refused whether or not it would have been skipped.
-Tested on the code checking writes (a store for each element of a copy, or not,
-for each way above) and on the MIPS I trace (the same answers either way).
-
-**Rows, elements and fields (built, same day).** A row of an array of arrays
-(`g[1]` of a `U8[2][3]`, a local, one passed in, or the map's) is an argument
-by value (copied, or shared as above) or, written `&g[1]`, by reference; an
-element is a reference as `&a[2]`, `&table[i]`, `&grid[1][2]`. A row has the
-element and the lengths that are left, so `put(g[1])` is checked as a `U8[3]`.
-A row anywhere else is "a row, no value". Its index is worked out more than
-once (the copy goes by element), so one with a run time index must be plain:
-"write it in a local first". A list or a fill may be assigned to a whole array
-in the map (`table = [1, 2]`, `grid = 9`), by the same stores a local's are.
-The array fields of a struct in the map (`phys.force[i]`, `phys.grid[1][2]`,
-`phys.force = 7`, `&phys.force`) are read, written and given on as the map's
-own arrays are; their element type is the field's. A list with no type
-(`a = [4, 5, 6]`) takes its element type from its first use: given to a
-function that takes an array (by value, by `&`, or as a row), or read into a
-declared variable; with none, "could not be inferred, please declare it".
-Tested on the MIPS I trace.
-
-**Structs and the other element types in portable code (built, same day).**
-The map's places are now followed the way the machine level follows them, with
-run time indexes as well: a scalar field of an instance (`phys.mode`), an
-element of an array of structs and its fields (`voices[i].volume`,
-`voices[1].table[j]`, `voices[i].main.volume`), read, written or given by
-`&`. A struct as a whole, or an array of structs as one, is still no value
-("name a field of it"). A `Bool`, `Char` or fixed point array (a local, a
-parameter, the map's or a struct field's) is loaded and stored as the integer
-that holds it (`U8`, or the fixed point's integer), so `Bool[3]` and `U8[3]`
-are one shape to a call. Portable code has no `Bool`, `Char` or fixed point
-scalar, only these arrays. An odd place for a word is the processor's to
-refuse (MIPS does not load an unaligned halfword). Still refused: a local
-array or parameter of structs, as portable code has no struct value.
+- **Types and layout.** Lengths are written on a parameter, a result, a local,
+  a constant, a struct field (where they may name a constant) and a map
+  variable's `type:` (`U8[7]`, `U16[3][2]`, `U16[]`). A list is an expression,
+  nested for more dimensions, and a fill is the plain value. A list of the
+  wrong length or depth is an error. A list with no type takes its element
+  type from its first use, or is "could not be inferred, please declare it".
+- **Subscripts and fields** (`a[i]`, `g[row][column]`, `voices[i].volume`,
+  `voices[1].table[j]`) are read, written and given on by `&`, in portable code
+  and, where known when building, in a machine operand. **An index outside the
+  array is an `ArrayIndexError`**, both a `ValueError` and an `IndexError`.
+- **Portable code** loads and stores an element at the array's address plus
+  the scaled index, so the compilers add only the address. A local array lives
+  in the frame; a fill of more than 16 elements is a loop. A step that is not
+  a power of two needs a plain index ("write it in a local first"). `Bool`,
+  `Char` and fixed point arrays are held as the integers of their width. A
+  struct, or an array of structs, as a whole is no value. An odd place for a
+  word is the processor's to refuse.
+- **Passing.** `&Type` takes a reference and the call says `&` too; an array
+  given by value is copied by the caller. A row (`g[1]`) is given by value or
+  by `&`. The copy is skipped only when the array is the body's own, the
+  callee's body is known and never writes it, and no `&` of it is in the same
+  statement; what is allowed never depends on the skip. What is passed is an
+  address (two words on the 65816, one register on MIPS I).
 
 **Array results (the author, 2026-12-18): nothing to build.** An array is not
 a result; where one can be, an address is what is handed back (the natural way
@@ -1003,22 +837,13 @@ pointer to it (the local is boxed, as for `&`), on a pointer it is a place
 `==` and `!=` compare pointers; a struct pointer is reached by `p.field`, and
 `&*p` passes the pointee by reference. Checked: a number is no pointer, a
 pointer is no number, pointees must match at assignments, returns and calls.
-Written as the address type underneath (no run time cost). **Limits:** no
-pointer in a struct field or map variable, no pointer to a pointer, no `p[i]`,
-no `p - q`, no stepping a struct pointer, no pointer to an array; the
-pointee type is not checked past an entry that declares only integer
-arguments; tried on MIPS only.
+Written as the address type underneath (no run time cost). The pointee type is
+not checked past an entry that declares only integer arguments. The limits are
+in "What is left".
 
-**Not built.** *a parent from
-another module;* *a skip for what is given by reference or lives in the map*
-(it needs what runs alongside, which glorp does not know).
-
-**Order of building.** 1: the type, the literal and the subscript in the
-language (lexer, tree, parser, printer), array fields in structs (layout,
-offsets, `Name.field`), and a subscript with a constant index in a machine
-operand, with the index error. 2: arrays as parameters, by value and by reference. 3: arrays
-in portable code (declaring, assigning, indexing with a run time index) in the
-two compilers. 4: inference, nested arrays in every place, and the map's `type:`.
+**Order of building** (done): the type, literal and subscript with struct
+fields and operands; parameters by value and by reference; arrays in portable
+code; inference and the map's `type:`.
 
 ### goto and conditionals (the author, 2026-12-18)
 
@@ -1108,8 +933,7 @@ branch it sees). **Not done:** a compare that is not
 directly before its branch (with other instructions between, which means
 knowing each one's flag effects and that it does not move the register or the
 operand); signed relations (a signed `>` is a different compare of the overflow and
-negative flags); loops, which come after this (inferring them and
-defining the basic ones).
+negative flags).
 
 **Conditionals: while (built 2026-12-18).** A loop at the machine level is
 `while <test>: <block>`, the test being what a branch or compare and branch
@@ -1134,23 +958,19 @@ bottom-tested loop (`do ... while`), which is the form compilers of this
 machine's code likeliest write, is the next shape, and it needs its own
 statement; a loop gets no counter or for-form.
 
-**Proposed, not agreed: the smallest first step of conditionals.** A
-conditional goto written `if <comparison>: goto label` already lowers today,
-as it is an `if` holding a `goto`. What is not built is lifting a decoded
-branch into that form. The thought was to start with MIPS I, whose `beq` and
-`bne` compare two registers and read no flags, and then take the 65816's
-`cmp` followed directly by its branch. The author said (2026-12-18) that
-building out the whole conditional graph is not wanted yet, so nothing here
-is begun; it is written only so it is not lost. Open: how decoded code gets
-locals, so a lifted condition for now would name registers and addresses.
+The author said (2026-12-18) that building out the whole conditional graph is
+not wanted yet. Open: how decoded code gets locals, so a lifted condition for
+now would name registers and addresses.
 
 ## 5. One name for what is the same on every machine
 
 **Wanted.** Consolidated names, such as `add()` for all adds.
 
-- `add(a, b)` is already in the portable level (`intermediate-language.md`,
-  "The gap"). What is missing is the rest of the family, and the rule that
-  says what each name expands to.
+- Portable code has `+`, `-`, the bitwise operators and shifts, which mean the
+  same on every machine. `add(a, b)`, which `intermediate-language.md` asks
+  for, is not built, nor is any name of the family, nor the rule that says
+  what each expands to.
+
 - **Proposed:** write the expansion down before building: for `add`, what it
   does with the carry on each machine (clear it first or not), which operand
   forms it takes (immediate, absolute, long), and what it does with a width
@@ -1171,8 +991,7 @@ and off is the default.
    removed.
 2. **Compile time calculation.** Constant folding (constants are already
    worked out in operands and data), then evaluating code that builds a
-   table. A `*` for constants is missing (see "Constants, types and choices
-   made when building").
+   table. A `*` for constants is missing.
 3. **Optimization per platform.** After the first two. Peephole passes
    written by each machine's package, from rules such as a store of zero, a
    needless `sep`/`rep`, or a load that follows a store of the same place.

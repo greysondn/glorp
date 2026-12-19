@@ -675,7 +675,7 @@ in.
 - A length, offset, size or value is worked out of numbers and constants.
 
 Built in `lexparse` (the tree, text and printer) and `glorp.structs` (the
-layout); see `language-todo.md`, section 3, for what is not built.
+layout); see `language-todo.md`, "What is left", for what is not built.
 
 ## The verifier
 
