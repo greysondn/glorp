@@ -500,6 +500,10 @@ class Expressions(LabelMaker):
 
             if (operator in SHIFTS):
                 self._shift(operator, ret, first, second, type_)
+            elif (operator == Operator.MODULO):
+                self._divide(first, second, type_)
+                # The remainder of values in their range is in it too.
+                self._out.op("mfhi", ret)
             else:
                 self._out.op(ON_REGISTERS[operator], ret, first, second)
 
@@ -732,22 +736,35 @@ class Expressions(LabelMaker):
             where it is
         """
         type_:str = callee["type"]
-        # The low word of a product is the same with signs or without.
-        mnemonic:str = "multu"
+        left, right = self._pair(node.arguments[0], node.arguments[1])
 
         if (callee["kind"] == Kind.DIVIDE):
-            mnemonic = "divu"
+            self._divide(left, right, type_)
+        else:
+            # The low word of a product is the same with signs or without.
+            self._out.op("multu", left, right)
 
-            if (integers.is_signed(type_)):
-                mnemonic = "div"
-
-        left, right = self._pair(node.arguments[0], node.arguments[1])
-        self._out.op(mnemonic, left, right)
         ret:str = self._destination(into, left, right)
         self._out.op("mflo", ret)
         self._extend(ret, ret, type_)
 
         return ret
+
+    def _divide(self, left:str, right:str, type_:str) -> None:
+        """
+        Divide into LO, with the remainder in HI.
+
+        Args:
+            left: the register of the dividend
+            right: the register of the divisor
+            type_: their type
+        """
+        mnemonic:str = "divu"
+
+        if (integers.is_signed(type_)):
+            mnemonic = "div"
+
+        self._out.op(mnemonic, left, right)
 
     def _conversion(
         self,
@@ -948,7 +965,7 @@ def _takes_constant(operator:Operator, right:ASTNode) -> bool:
     """
     ret:bool = False
 
-    if (isinstance(right, ASTNumber)):
+    if ((isinstance(right, ASTNumber)) and (operator != Operator.MODULO)):
         if (operator in SHIFTS):
             ret = True
         elif (operator == Operator.ADD):

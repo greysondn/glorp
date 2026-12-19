@@ -279,6 +279,10 @@ class Expressions:
 
         if (node.operator in SHIFTS):
             ret = self._shift(node, left, type_)
+        elif (node.operator == Operator.MODULO):
+            right = self.evaluate(node.right)
+            ret = self._divided(left, right, type_, True)
+            self._frame.release(right)
         else:
             right:Value = self.evaluate(node.right)
             ret = self._frame.acquire(words_in(type_))
@@ -405,18 +409,65 @@ class Expressions:
         left:Value = self.evaluate(node.arguments[0])
         right:Value = self.evaluate(node.arguments[1])
         count:int = words_in(type_)
-        ret:Value = self._frame.acquire(count)
-        working:list[Value] = []
+        ret:Value = ()
 
         if (self._checked.calls[node]["kind"] == Kind.MULTIPLY):
-            working = [self._frame.acquire(count) for _ in range(2)]
+            ret = self._frame.acquire(count)
+            working:list[Value] = [
+                self._frame.acquire(count) for _ in range(2)
+            ]
             self.operations.multiply(ret, left, right, type_, *working)
-        else:
-            working = [self._frame.acquire(count) for _ in range(3)]
-            working.append(self._frame.acquire(1))
-            self.operations.divide(ret, left, right, type_, *working)
 
-        for value in (*working, left, right):
+            for value in working:
+                self._frame.release(value)
+        else:
+            ret = self._divided(left, right, type_, False)
+
+        for value in (left, right):
+            self._frame.release(value)
+
+        return ret
+
+    def _divided(
+        self,
+        left:Value,
+        right:Value,
+        type_:str,
+        wants_remainder:bool,
+    ) -> Value:
+        """
+        Write the loop that divides, which finds the quotient and what is
+        left over at once.
+
+        Args:
+            left: the dividend
+            right: the divisor
+            type_: their type
+            wants_remainder: whether what is left over is asked for, and not
+                             the quotient
+
+        Returns:
+            the words asked for
+        """
+        count:int = words_in(type_)
+        quotient:Value = self._frame.acquire(count)
+        divisor:Value = self._frame.acquire(count)
+        remainder:Value = self._frame.acquire(count)
+        trial:Value = self._frame.acquire(count)
+        sign:Value = self._frame.acquire(1)
+
+        self.operations.divide(
+            quotient, left, right, type_, divisor, remainder, trial, sign,
+            wants_remainder,
+        )
+        ret:Value = quotient
+        unwanted:Value = remainder
+
+        if (wants_remainder):
+            ret = remainder
+            unwanted = quotient
+
+        for value in (unwanted, divisor, trial, sign):
             self._frame.release(value)
 
         return ret

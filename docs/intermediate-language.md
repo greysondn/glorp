@@ -416,18 +416,27 @@ and to prove the toolchain on MIPS I and then the 65816:
 - memory at a computed address only through named calls that state the
   width (`load(U16, address)`, `store(U16, address, value)`);
 - arguments and one result, placed by the convention;
-- calls, assignment, add, subtract, bitwise, shifts, compare, `if`, `elif`,
-  `else`, `while`, `return` and `pass`;
+- calls, assignment, add, subtract, `%`, bitwise, shifts, compare, `if`,
+  `elif`, `else`, `while`, `return` and `pass`;
 - a comparison is only a condition, and `and`, `or` and `not` join only
   conditions, short-circuiting as in Python;
 - no recursion and no re-entry from an interrupt, so locals can have fixed
   slots where the stack is poor;
-- no heap, floats, closures, and no `for`, `break` or `continue`. Strings
+- no `+=` or its like, and no `break` or `continue`: **by design** (the
+  author, 2026-12-19), not only for now;
+- no heap, floats, closures, and no `for`. Strings
   are only the bytes of a charset (`Text("A")`, a byte, or
   `name:Text[] = "CAB"`, an array of them); classes, structs, arrays and
   pointers (`Pointer[T]`) are in, as `language-todo.md` says;
 - multiply and divide are calls to named functions, so their cost shows:
   `multiply(a, b)` and `divide(a, b)` (below).
+
+**`%`** (built 2026-12-19, at the author's word) is what is left of a
+division, in portable code and in the arithmetic of constants and operands.
+It is what `divide` leaves over, so it has the dividend's sign: -7 % 2 is -1,
+where Python says 1. It binds tighter than `+`, as in Python. Both values are
+of one type, and a divisor of 0 is as for `divide`. It costs what a division
+does.
 
 **Multiply and divide** (built 2026-12-19). Each takes two values of one
 integer type and gives that type. A bare number takes the other's type, and

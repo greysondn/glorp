@@ -394,6 +394,7 @@ class Operator(Enum):
     SHIFT_RIGHT = ">>"
     ADD = "+"
     SUBTRACT = "-"
+    MODULO = "%"
     INVERT = "~"
 
 
@@ -417,6 +418,7 @@ ARITHMETIC:frozenset[Operator] = frozenset((
     Operator.BIT_AND,
     Operator.SHIFT_LEFT,
     Operator.SHIFT_RIGHT,
+    Operator.MODULO,
 ))
 """
 The operators an operand's value may use, worked out when building.
@@ -446,6 +448,7 @@ BINARY_BINDING:dict[Operator, int] = {
     Operator.SHIFT_RIGHT:   8,
     Operator.ADD:           9,
     Operator.SUBTRACT:      9,
+    Operator.MODULO:        10,
 }
 """
 How tightly each operator between two values binds. It is Python's order,
@@ -454,8 +457,8 @@ and more is tighter.
 
 UNARY_BINDING:dict[Operator, int] = {
     Operator.NOT:      3,
-    Operator.SUBTRACT: 10,
-    Operator.INVERT:   10,
+    Operator.SUBTRACT: 11,
+    Operator.INVERT:   11,
 }
 """
 How tightly each operator before one value binds.
@@ -3415,6 +3418,31 @@ def _is_worked_out(node:ASTNode) -> bool:
             ret = (_is_worked_out(node.left) and _is_worked_out(node.right))
         case _:
             pass
+
+    return ret
+
+def remainder_of(left:int, right:int) -> int:
+    """
+    Work out what % gives: what is left of a division that rounds toward
+    zero, as the processors do it, so it has the dividend's sign.
+
+    Args:
+        left: the dividend
+        right: the divisor
+
+    Returns:
+        the remainder
+
+    Raises:
+        ValueError: when the divisor is zero
+    """
+    if (right == 0):
+        raise ValueError("Nothing divides by zero")
+
+    ret:int = abs(left) % abs(right)
+
+    if (left < 0):
+        ret = -ret
 
     return ret
 

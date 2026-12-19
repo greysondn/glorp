@@ -16,12 +16,10 @@ trace; where something is said of the 65816 it was tried or read there.
 
 ### Portable code
 
-- **The remainder** of a division has no call of its own:
-  `a - multiply(divide(a, b), b)` is it, at the cost of both. There is no
-  `+=` or its like.
-- **Loops.** `for`, `break` and `continue` are left out of the first version
-  by the same page, and `while True` is refused (a condition is a
-  comparison). Listed here because ordinary code runs into them.
+- **Loops.** `for` is left out of the first version by the same page, and
+  `while True` is refused (a condition is a comparison). `break`,
+  `continue`, `+=` and its like are not wanted, by design, and are no part of
+  this list.
 - **Scalar locals** are integers only: no `Bool`, `Char` or fixed point
   (arrays of them work, and so do variables declared in source). No
   arithmetic knows about fixed point, and no number with a fraction or

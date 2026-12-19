@@ -1,5 +1,6 @@
 """
-Tests for multiply and divide, the portable level's named calls for them.
+Tests for multiply and divide, the portable level's named calls for them,
+and for %.
 
 That what they give is right, on both processors, is the random programs'
 to show (lowering_test.py and w65816_lowering_test.py). These are the edges
@@ -73,6 +74,16 @@ def seen(
     ("U16(divide(U32(0x30000), 3) >> 4)", 0x1000),
     ("U16(divide(U32(0xFFFFFFFF), 0x80000001))", 1),
     ("divide(multiply(U16(9), 9), multiply(U16(3), 3))", 9),
+    ("U16(2100) % 16", 4),
+    ("U16(0xFFFF) % 0x8001", 0x7FFE),
+    ("U16(6) % 7", 6),
+    # It has the dividend's sign, as the quotient rounds toward zero.
+    ("U16(S16(-7) % 2)", 0x10000 - 1),
+    ("U16(S16(7) % -2)", 1),
+    ("U16(S8(-128) % -1)", 0),
+    ("U16(U32(0x30005) % 0x10000)", 5),
+    # It binds tighter than a sum, as in Python.
+    ("U16(10) + 7 % 4", 13),
 ))
 def test_the_edges_of_each_width(
     tmp_path:pathlib.Path,
@@ -87,6 +98,7 @@ def test_the_edges_of_each_width(
 @pytest.mark.parametrize("statements, why", (
     ("seen = multiply(3, 4)", "Two bare numbers give multiply no type"),
     ("seen = divide(seen, 0)", "Nothing divides by zero"),
+    ("seen = seen % 0", "Nothing divides by zero"),
     ("seen = multiply(seen)", "multiply takes 2 and is given 1"),
     ("multiply(seen, seen)", "by itself does nothing"),
     ("a:U8 = 1\nseen = multiply(seen, a)", "U8 where U16 is wanted"),

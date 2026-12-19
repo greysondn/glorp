@@ -82,7 +82,7 @@ Assembly that changes nothing the program means.
 """
 
 VALUE_OPERATORS:tuple[str, ...] = (
-    "+", "-", "&", "|", "^", "<<", ">>", "multiply", "divide",
+    "+", "-", "&", "|", "^", "<<", ">>", "%", "multiply", "divide",
 )
 """
 The operators that make values.
@@ -375,7 +375,7 @@ class Generator:
                 unsigned:str = self._random.choice(("U8", "U16", "U32"))
                 right = self._typed(self._value(unsigned, depth))
 
-        if (operator == "divide"):
+        if (operator in ("divide", "%")):
             # No program here divides by zero.
             right = ("binary", type_, "|", right, ("number", type_, 1))
 
@@ -1052,6 +1052,12 @@ def _operated(operator:str, left:int, right:int) -> int:
             ret = left + right
         case "-":
             ret = left - right
+        case "%":
+            # What is left has the dividend's sign, unlike Python's.
+            ret = abs(left) % abs(right)
+
+            if (left < 0):
+                ret = -ret
         case "multiply":
             ret = left * right
         case "divide":

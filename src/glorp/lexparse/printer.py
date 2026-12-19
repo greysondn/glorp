@@ -84,7 +84,7 @@ Numbers nearer zero than this print in decimal when nothing says how they
 were written. The rest print in hex, as most are masks or addresses.
 """
 
-ATOM_BINDING:int = 11
+ATOM_BINDING:int = 12
 """
 How tightly a name, number or call binds, which is tighter than any
 operator.

@@ -78,6 +78,7 @@ from glorp.lexparse.ast import (
     field_bytes,
     fixed_parts,
     Operator,
+    remainder_of,
     PAD_TYPE,
     Part,
 )
@@ -109,6 +110,7 @@ WORKED_OUT:dict[Operator, Callable[[int, int], int]] = {
     Operator.BIT_AND:     operator.and_,
     Operator.SHIFT_LEFT:  operator.lshift,
     Operator.SHIFT_RIGHT: operator.rshift,
+    Operator.MODULO:      remainder_of,
 }
 """
 How each operator of arithmetic in an operand is worked out.
@@ -3026,7 +3028,7 @@ def _unary(operator_:Operator, value:int) -> int:
     else:
         raise ValueError(
             f"{operator_.value} is no arithmetic of an operand: it is " +
-            "worked out with + - | ^ & << >> and ~"
+            "worked out with + - % | ^ & << >> and ~"
         )
 
     return ret
@@ -3069,7 +3071,7 @@ def _between(
     if (operator_ not in WORKED_OUT):
         raise ValueError(
             f"{operator_.value} is no arithmetic of an operand: it is " +
-            "worked out with + - | ^ & << >> and ~"
+            "worked out with + - % | ^ & << >> and ~"
         )
 
     if (has_fraction):

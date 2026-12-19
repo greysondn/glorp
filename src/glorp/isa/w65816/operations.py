@@ -316,6 +316,7 @@ class Operations(LabelMaker):
         remainder:Value,
         trial:Value,
         sign:Value,
+        wants_remainder:bool,
     ) -> None:
         """
         Divide by shifting and taking away, rounding toward zero.
@@ -328,7 +329,10 @@ class Operations(LabelMaker):
             divisor: slots for the divisor's size
             remainder: slots for what is left over
             trial: slots for a subtraction that may not be kept
-            sign: a slot whose top bit says the quotient is below zero
+            sign: a slot whose top bit says the answer is below zero
+            wants_remainder: whether the answer is what is left over, which
+                             goes where `remainder` says, and not the
+                             quotient
         """
         whole:str = f"U{len(into) * WORD_BITS}"
         is_signed:bool = integers.is_signed(type_)
@@ -345,7 +349,11 @@ class Operations(LabelMaker):
 
         if (is_signed):
             self._out.on_word("lda", into[-1])
-            self._out.on_word("eor", divisor[-1])
+
+            # What is left over has the dividend's sign alone.
+            if (not wants_remainder):
+                self._out.on_word("eor", divisor[-1])
+
             self._out.on_word("sta", sign[0])
             self._negate_below_zero(into, into[-1])
             self._negate_below_zero(divisor, divisor[-1])
@@ -380,10 +388,15 @@ class Operations(LabelMaker):
         self._out.op("dex")
         self._out.branch("bne", again)
 
-        if (is_signed):
-            self._negate_below_zero(into, sign[0])
+        answer:Value = into
 
-        self._extend_slot(into, type_)
+        if (wants_remainder):
+            answer = remainder
+
+        if (is_signed):
+            self._negate_below_zero(answer, sign[0])
+
+        self._extend_slot(answer, type_)
 
     def _take_away(self, into:Value, left:Value, right:Value) -> None:
         """

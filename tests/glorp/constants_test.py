@@ -444,6 +444,22 @@ def test_arithmetic_on_a_character_is_worked_out(
         f"def f():\n    asm.mov(reg.a, imm8({operand}))\n"
     ) == bytes.fromhex("e8" + byte))
 
+def test_a_remainder_of_constants_is_worked_out() -> None:
+    """
+    Checks that % is worked out in a constant and in an operand, with the
+    dividend's sign, and that dividing by zero is refused.
+    """
+    assert (built(
+        "@constant()\nLEFT = 17 % 5\n"
+        "@constant()\nBELOW = -7 % 2\n"
+        "def f():\n"
+        "    asm.mov(reg.a, imm8(LEFT))\n"
+        "    asm.mov(reg.a, imm8((BELOW + 3) % 8))\n"
+    ) == bytes.fromhex("e802" + "e802"))
+
+    with pytest.raises(ValueError, match="Nothing divides by zero"):
+        built("@constant()\nA = 1 % 0\ndef f():\n    asm.nop()\n")
+
 def test_arithmetic_on_a_word_that_is_no_charset_is_refused() -> None:
     """
     Checks that text in brackets after another word is no number to add to,

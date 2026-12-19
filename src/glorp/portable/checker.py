@@ -2561,6 +2561,13 @@ class Checker(PointerMixin):
                     self._count(node.right, wanted)
                 else:
                     self._value(node.right, wanted)
+
+                if (
+                    (node.operator == Operator.MODULO) and
+                    (isinstance(node.right, ASTNumber)) and
+                    (node.right.value == 0)
+                ):
+                    raise ValueError("Nothing divides by zero")
             case ASTFunctionCall():
                 self._arguments(node, self._callee(node))
             case _:

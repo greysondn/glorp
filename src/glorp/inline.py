@@ -37,6 +37,7 @@ from glorp.lexparse.ast import (
     ASTUnaryOperation,
     ASTWhile,
     Operator,
+    remainder_of,
     Part,
 )
 
@@ -69,6 +70,7 @@ WORKED_OUT:dict[Operator, Callable[[int, int], int]] = {
     Operator.BIT_AND:       operator.and_,
     Operator.ADD:           operator.add,
     Operator.SUBTRACT:      operator.sub,
+    Operator.MODULO:        remainder_of,
 }
 """
 How each operator between two numbers of a condition is worked out. Shifts

@@ -35,6 +35,7 @@ PYTHON_OPERATORS:dict[str, str] = {
     "And":    "and",
     "BitAnd": "&",
     "BitOr":  "|",
+    "Mod":    "%",
     "BitXor": "^",
     "Eq":     "==",
     "Gt":     ">",
