@@ -1077,6 +1077,9 @@ and off is the default.
    or touch machine level code that a person wrote (their instructions are
    theirs; see "Actions" in `design.md`).
 
+What each compiler writes today, and the passes that would take the waste
+out, are in `optimization-ideas.md` (none built).
+
 **Open:** whether a pass runs on the portable tree, the machine tree, or
 both; how a test proves a pass changes the cost and not the meaning (the
 traces in `tests/glorp` are the way, since there is no emulator).
