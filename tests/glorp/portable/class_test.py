@@ -41,7 +41,7 @@ CLASSES:str = (
 Classes held by variables in the map.
 """
 
-SIZES:dict[str, int] = {"Voice":5, "Loud":6, "Counter":1, "Both":7, "Ticker":1, "Tally":1, "Clock":1, "Meter":1, "Gauge":1, "Wide":1}
+SIZES:dict[str, int] = {"Voice":5, "Loud":6, "Counter":1, "Both":7, "Ticker":1, "Tally":1, "Clock":1, "Meter":1, "Gauge":1, "Wide":1, "Worker":1}
 """
 How big each class is.
 """
@@ -743,3 +743,24 @@ def test_star_and_slash_call_mult_and_div_on_a_class(
         )
 
         assert trace.registers[2] == expected
+
+def test_a_method_calls_an_overloaded_function(tmp_path:pathlib.Path) -> None:
+    """
+    Checks that a method's body picks among the overloads of a plain
+    function as any body does.
+    """
+    trace:mips_trace.Trace = array_test.ran(
+        built_with_classes(
+            tmp_path,
+            "def twice(a:UInt8) -> UInt32:\n    return UInt32(a) * 2\n\n" +
+            "def twice(a:UInt16) -> UInt32:\n    return UInt32(a) * 3\n\n" +
+            "def it() -> UInt32:\n    rig.n = 5\n    return rig.work()\n",
+            "Worker",
+            "class Worker:\n    n:UInt8\n\n" +
+            "    def work(self) -> UInt32:\n" +
+            "        return twice(UInt8(self.n)) + twice(300)\n\n",
+        ),
+        {},
+    )
+
+    assert trace.registers[2] == 910

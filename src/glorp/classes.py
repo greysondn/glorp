@@ -20,9 +20,9 @@ from collections.abc import Mapping
 
 from glorp import (
     names,
+    overloads,
     primitives,
 )
-from glorp.portable import integers
 from glorp.lexparse.ast import (
     AST,
     SELF_NAME,
@@ -42,9 +42,6 @@ from glorp.lexparse.ast import (
     ASTSubscript,
     ASTUnaryOperation,
     ASTWhile,
-    BOOL_TYPE,
-    CHAR_TYPE,
-    INTEGER_TYPES,
     REFERENCE_MARK,
     Operator,
     REFERENCE_WORD,
@@ -741,82 +738,6 @@ class _Expander:
 
         return ret
 
-    def _argument_type(self, node:ASTNode, ctx:_Context) -> str|None:
-        """
-        Say what type an argument is, as far as it can be told here. A
-        written number is the portable type that holds it, `UInt8` for 3.
-
-        Args:
-            node: the argument
-            ctx: what the function is
-
-        Returns:
-            the type, or None when it is not known here
-        """
-        ret:str|None = None
-
-        match node:
-            case ASTNumber():
-                ret = primitives.literal_type(node.value)
-            case ASTFunctionCall() if (
-                (node.name in INTEGER_TYPES) or
-                (node.name in (BOOL_TYPE, CHAR_TYPE))
-            ):
-                ret = node.name
-            case ASTReference():
-                ret = ctx.scalars.get(node.name)
-
-                if (ret is None):
-                    ret = self._type_of_place(node, ctx)
-            case ASTSubscript():
-                ret = self._type_of_place(node, ctx)
-            case ASTUnaryOperation():
-                ret = self._argument_type(node.operand, ctx)
-            case ASTBinaryOperation():
-                ret = self._argument_type(node.left, ctx)
-
-                if (ret is None):
-                    ret = self._argument_type(node.right, ctx)
-            case _:
-                pass
-
-        return ret
-
-    def _accepts(
-        self,
-        parameter:str|None,
-        argument:ASTNode,
-        ctx:_Context,
-    ) -> int:
-        """
-        Say how well an argument fits a parameter.
-
-        Args:
-            parameter: the parameter's type as written
-            argument: the argument
-            ctx: what the function is
-
-        Returns:
-            2 for the same type, 1 for a written number the type can hold,
-            0 for a type that is not, and -1 when it is not known here
-        """
-        held:str|None = (parameter or "").removeprefix(REFERENCE_MARK)
-        found:str|None = self._argument_type(argument, ctx)
-        ret:int = 0
-
-        if (found is None):
-            ret = -1
-        elif (found == held):
-            ret = 2
-        elif (
-            (isinstance(argument, ASTNumber)) and
-            (primitives.is_integer(held)) and
-            (integers.fits(argument.value, held))
-        ):
-            ret = 1
-
-        return ret
-
     def _pick(
         self,
         found:list[tuple[str, ASTFunctionDef, bool]],
@@ -826,10 +747,7 @@ class _Expander:
     ) -> tuple[str, ASTFunctionDef, bool]|None:
         """
         Choose which of the overloads of a method a call runs, by the types
-        of its arguments. One method alone is the one, as before. Nothing
-        converts by itself, so a written number is the portable type that
-        holds it, and fits another integer type only where no overload takes
-        its own.
+        of its arguments (`glorp.overloads` says how).
 
         Args:
             found: the candidates, from `candidates`
@@ -841,89 +759,26 @@ class _Expander:
             the one that runs, or None when there is none
 
         Raises:
-            ValueError: when none takes these arguments, which cannot be
-                        told, or more than one fits
+            ValueError: as `overloads.pick` says
         """
-        ret:tuple[str, ASTFunctionDef, bool]|None = None
-
-        if (len(found) == 1):
-            ret = found[0]
-        elif (len(found) > 1):
-            same:list[tuple[str, ASTFunctionDef, bool]] = [
-                each for each in found
-                if (len(each[1].parameters) - (0 if (each[2]) else 1) ==
-                    len(arguments))
-            ]
-            graded:list[tuple[list[int], tuple[str, ASTFunctionDef, bool]]] = []
-
-            for each in same:
-                own:list[str|None] = [
+        candidates:list[tuple[list[str|None], tuple]] = [
+            (
+                [
                     parameter.type
                     for parameter in each[1].parameters[(0 if (each[2]) else 1):]
-                ]
-                graded.append((
-                    [
-                        self._accepts(own[place], argument, ctx)
-                        for place, argument in enumerate(arguments)
-                    ],
-                    each,
-                ))
-
-            ret = self._best(graded, ctx, what)
-
-        return ret
-
-    def _best(
-        self,
-        graded:list[tuple[list[int], tuple[str, ASTFunctionDef, bool]]],
-        ctx:_Context,
-        what:tuple[str, str],
-    ) -> tuple[str, ASTFunctionDef, bool]|None:
-        """
-        Take the one overload that fits best.
-
-        Args:
-            graded: each candidate with how well each argument fits it
-            ctx: what the function is
-            what: the actual type and method's name, for an error
-
-        Returns:
-            the one, or None when no candidate takes this many arguments
-
-        Raises:
-            ValueError: when none fits, the types cannot be told, or more
-                        than one fits equally
-        """
-        ret:tuple[str, ASTFunctionDef, bool]|None = None
-        name:str = f"{_short(what[0])}.{what[1]}"
-
-        if (len(graded) > 0):
-            fits:list = [
-                each for each in graded if (min(each[0], default=2) != 0)
-            ]
-
-            if (len(fits) == 0):
-                raise ValueError(
-                    f"{ctx.name}: no overload of {name} takes these " +
-                    "arguments: nothing converts by itself, so convert one, " +
-                    "as in UInt16(3)"
-                )
-
-            unknown:bool = any(-1 in each[0] for each in fits)
-            best:int = max(sum(each[0]) for each in fits)
-            top:list = [each for each in fits if (sum(each[0]) == best)]
-
-            if ((len(fits) > 1) and (unknown or (len(top) > 1))):
-                raise ValueError(
-                    f"{ctx.name}: which overload of {name} runs cannot be " +
-                    "told: " +
-                    ("the type of an argument is not known here, so " +
-                     "convert it, as in UInt16(x)") if (unknown) else (
-                    "more than one takes these arguments equally, so " +
-                    "convert one, as in UInt16(3)")
-                )
-
-            ret = top[0][1]
+                ],
+                each,
+            )
+            for each in found
+        ]
+        ret:tuple[str, ASTFunctionDef, bool]|None = overloads.pick(
+            candidates,
+            arguments,
+            ctx.scalars,
+            lambda node: self._type_of_place(node, ctx),
+            ctx.name,
+            f"{_short(what[0])}.{what[1]}",
+        )
 
         return ret
 

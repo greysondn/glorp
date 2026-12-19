@@ -34,6 +34,7 @@ from glorp import (
     lowering,
     modules,
     names,
+    overloads,
     sites,
     source_variables,
     values,
@@ -1196,6 +1197,13 @@ class Project:
                 full:str = f"{module}{names.SOURCE_MARK}{variable.name}"
                 typed[full] = (variable.type, 0, full)
 
+        named:set[str] = set()
+
+        for symbol, bodies in self._replaced_by().items():
+            named.add(symbol)
+            named.update(bodies)
+
+        overloads.expand(trees, typed, named)
         classes.expand(trees, typed)
         self.env_read, dropped = inline.expand(trees, self.settings)
         self._diagnostics.extend(dropped)

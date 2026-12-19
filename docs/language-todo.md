@@ -1056,9 +1056,21 @@ Where more than one fits equally, or the type of an argument is not known (a
 map variable, a call), the build says which and asks for a conversion; no
 overload fitting is an error; nothing converts by itself. One method of a name
 is chosen as before, whatever the arguments, and the checker then judges them.
-Built for methods and so for operators; **not built** for a plain function
-(a patch names a body by its name, so that needs the types said), nor for
-static functions, which are still one to a name.
+Built for methods and so for operators.
+
+**Plain functions are overloaded the same way (2026-12-19)** (`glorp/overloads.py`,
+run after names are written in full and before the class expansion, which uses
+the same choice for methods). A module may hold several functions of one name
+that take different parameter types or a different number of arguments; two
+alike are an error. Each is made a function of its own, named by its name and
+its parameter types (`f_UInt8`), and each call is written with the name of the
+one it runs, chosen as for a method: by type, a written number being the
+narrowest type that holds it. A call inside a method of a class is chosen too.
+**A map entry or a patch that names an overloaded function or body by its name
+alone is refused**, as the name does not say which; naming one by its types in
+YAML is not built (so an overloaded function cannot be bound or replaced, only
+called). The result's type never picks. Static functions of a class are still
+one to a name.
 
 **Not in the registry (from the first paragraph of this section):**
 fixed point classes (open, below), and `pow`, as `**` is not an operator
