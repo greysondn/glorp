@@ -13,6 +13,7 @@ from glorp.isa.w65816.frame import (
 )
 from glorp.lexparse.ast import Operator
 from glorp.portable import integers
+from glorp.portable.labels import LabelMaker
 
 BYTE_SIGN:int = 0x80
 """
@@ -70,7 +71,7 @@ What holds exactly when each comparison does not.
 """
 
 
-class Operations:
+class Operations(LabelMaker):
     """
     Writes the operations of one body.
     """
@@ -82,37 +83,8 @@ class Operations:
         Args:
             out: where instructions are written
         """
+        super().__init__()
         self._out:emitter.Emitter = out
-        self._labels:int = 0
-        self._reserved:set[str] = set()
-
-    def reserve(self, names:set[str]) -> None:
-        """
-        Keep some names for labels the body names itself.
-
-        Args:
-            names: the names
-        """
-        self._reserved.update(names)
-
-    def new_label(self, word:str) -> str:
-        """
-        Name a label that nothing else is called.
-
-        Args:
-            word: what it is for
-
-        Returns:
-            the name
-        """
-        self._labels += 1
-        ret:str = f"{word}_{self._labels}"
-
-        while (ret in self._reserved):
-            self._labels += 1
-            ret = f"{word}_{self._labels}"
-
-        return ret
 
     def extend(self, type_:str) -> None:
         """

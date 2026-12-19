@@ -29,6 +29,7 @@ from glorp.lexparse.ast import (
     Operator,
 )
 from glorp.portable import integers
+from glorp.portable.labels import LabelMaker
 from glorp.portable.checker import (
     Callee,
     Checked,
@@ -107,7 +108,7 @@ What holds exactly when each comparison does not.
 """
 
 
-class Expressions:
+class Expressions(LabelMaker):
     """
     Lowers the expressions of one checked body.
     """
@@ -126,39 +127,10 @@ class Expressions:
             frame: hands out its registers
             out: where instructions are written
         """
+        super().__init__()
         self._checked:Checked = checked
         self._frame:Frame = frame
         self._out:emitter.Emitter = out
-        self._labels:int = 0
-        self._reserved:set[str] = set()
-
-    def reserve(self, names:set[str]) -> None:
-        """
-        Keep some names for labels the body names itself.
-
-        Args:
-            names: the names
-        """
-        self._reserved.update(names)
-
-    def new_label(self, word:str) -> str:
-        """
-        Name a label that nothing else is called.
-
-        Args:
-            word: what it is for
-
-        Returns:
-            the name
-        """
-        self._labels += 1
-        ret:str = f"{word}_{self._labels}"
-
-        while (ret in self._reserved):
-            self._labels += 1
-            ret = f"{word}_{self._labels}"
-
-        return ret
 
     def assign(self, target:ASTReference, value:ASTNode) -> None:
         """
