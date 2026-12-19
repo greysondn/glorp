@@ -3389,7 +3389,8 @@ def _is_array_of_class(type_:str) -> bool:
 
 def _is_worked_out(node:ASTNode) -> bool:
     """
-    Say whether a node is a number, a name, or arithmetic on those.
+    Say whether a node is a number, a name, a character looked up in a
+    charset, or arithmetic on those.
 
     Args:
         node: the node
@@ -3400,6 +3401,8 @@ def _is_worked_out(node:ASTNode) -> bool:
     ret:bool = isinstance(node, (ASTNumber, ASTDecimal, ASTReference))
 
     match node:
+        case _ if (_is_lookup(node)):
+            ret = True
         case ASTSubscript():
             ret = _is_worked_out(node.index)
         case ASTMember():

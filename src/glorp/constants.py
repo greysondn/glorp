@@ -3357,6 +3357,17 @@ def _refuse_place(operator_:Operator, value:ASTNode) -> None:
     """
     what:str = type(value).__name__
 
+    # A lookup is left as it was written only when no charset has its name.
+    if (
+        (isinstance(value, ASTOperand)) and
+        (len(value.values) == 1) and
+        (isinstance(value.values[0], ASTText))
+    ):
+        raise ValueError(
+            f"{value.kind} is no charset, so " +
+            f"{value.kind}(\"{value.values[0].text}\") is no number"
+        )
+
     if (isinstance(value, ASTReference)):
         what = value.name
 

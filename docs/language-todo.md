@@ -14,12 +14,6 @@ Keep this list, and not the sections, up to date. A build that meets one of
 these refuses it, mostly by name. Portable code was tried on MIPS I, on the
 trace; where something is said of the 65816 it was tried or read there.
 
-### Faults
-
-- Arithmetic on a charset lookup in an operand (`imm8(Text("B") + 1)`) is
-  refused with an internal object's name ("... is not a value node") and not
-  with what is wrong.
-
 ### Portable code
 
 - **The remainder** of a division has no call of its own:

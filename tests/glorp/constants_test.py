@@ -422,6 +422,39 @@ def test_a_character_outside_the_charset_is_refused(
     with pytest.raises(ValueError, match=message):
         built(CHARSET + text)
 
+@pytest.mark.parametrize("operand, byte", [
+    ("Text(\"B\") + 1", "82"),
+    ("1 + Text(\"B\")", "82"),
+    ("Text(\"C\") - Text(\"A\")", "02"),
+    ("~Text(\"A\") & 0xFF", "7f"),
+    ("(Text(\"A\") | 1) << 0", "81"),
+    ("SHIFTED", "82"),
+])
+def test_arithmetic_on_a_character_is_worked_out(
+    operand:str,
+    byte:str,
+) -> None:
+    """
+    Checks that a looked up character is a number in arithmetic, in an
+    operand and in a constant.
+    """
+    assert (built(
+        CHARSET +
+        "@constant()\nSHIFTED = Text(\"B\") + 1\n" +
+        f"def f():\n    asm.mov(reg.a, imm8({operand}))\n"
+    ) == bytes.fromhex("e8" + byte))
+
+def test_arithmetic_on_a_word_that_is_no_charset_is_refused() -> None:
+    """
+    Checks that text in brackets after another word is no number to add to,
+    and that the error names the word.
+    """
+    with pytest.raises(ValueError, match="Nothing is no charset"):
+        built(
+            CHARSET +
+            "def f():\n    asm.mov(reg.a, imm8(Nothing(\"B\") + 1))\n"
+        )
+
 def test_fixed_point_constants_are_their_bits() -> None:
     """
     Checks that a fixed-point constant is its value times two to its
