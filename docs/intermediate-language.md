@@ -103,7 +103,7 @@ Portable level:
 | unary and binary operation | an operator and its values, comparisons among them |
 | if | a condition, a body, and what is otherwise (an `elif` is an if in that) |
 | while | a condition and a body |
-| repeat | a while that tests at the bottom: the condition for going round, and a body |
+| do while | a while that tests at the bottom: the condition for going round, and a body |
 | return | a value, or none |
 
 A constant is a number node and a variable is a reference.
@@ -418,7 +418,7 @@ and to prove the toolchain on MIPS I and then the 65816:
   width (`load(UInt16, address)`, `store(UInt16, address, value)`);
 - arguments and one result, placed by the convention;
 - calls, assignment, add, subtract, `%`, bitwise, shifts, compare, `if`,
-  `elif`, `else`, `while`, `for`, `repeat`/`until`, `match`/`case`, `return`
+  `elif`, `else`, `while`, `for`, `do while`, `match`/`case`, `return`
   and `pass`;
 - a comparison is only a condition, and `and`, `or` and `not` join only
   conditions, short-circuiting as in Python;

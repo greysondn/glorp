@@ -22,7 +22,7 @@ from .ast import (
     ASTFunctionCall,
     ASTFunctionDef,
     ASTIf,
-    ASTRepeat,
+    ASTDoWhile,
     ASTInstruction,
     ASTBranch,
     ASTLoop,
@@ -1576,12 +1576,10 @@ class Parser:
         line:int = self.current_token.line
 
         match self.current_token.type:
-            case TokenType.IF | TokenType.WHILE:
+            case TokenType.IF | TokenType.WHILE | TokenType.DO:
                 ret = self._read_compound(definition)
             case TokenType.FOR:
                 ret = self._read_for(definition)
-            case TokenType.REPEAT:
-                ret = self._read_repeat(definition)
             case TokenType.MATCH:
                 ret = self._read_match(definition)
             case (
@@ -1609,10 +1607,6 @@ class Parser:
                 raise ValueError(
                     f"There is no match for {self._describe_current()}"
                 )
-            case TokenType.UNTIL:
-                raise ValueError(
-                    f"There is no repeat for {self._describe_current()}"
-                )
             case TokenType.DOC:
                 raise ValueError(
                     "A doc comment has to be the first thing in a " +
@@ -1631,7 +1625,7 @@ class Parser:
 
     def _read_compound(self, definition:ASTFunctionDef) -> ASTNode:
         """
-        Read an if or a while, or an if from its elif.
+        Read an if, a while or a do while, or an if from its elif.
 
         Args:
             definition: the function it is in
@@ -1652,6 +1646,9 @@ class Parser:
             )
 
         self._advance()
+
+        if (word.type == TokenType.DO):
+            self._expect(TokenType.WHILE)
 
         # Only the line's own errors get its line: a block's have theirs.
         try:
@@ -1674,7 +1671,9 @@ class Parser:
             if (not is_wrapped):
                 raise ValueError(WRAPPING)
 
-            if (word.type == TokenType.WHILE):
+            if (word.type == TokenType.DO):
+                ret = ASTDoWhile(condition)
+            elif (word.type == TokenType.WHILE):
                 ret = ASTWhile(condition)
             else:
                 ret = ASTIf(condition)
@@ -1705,7 +1704,7 @@ class Parser:
 
         if (isinstance(ret, ASTIf)):
             ret = self._branch_of(ret, registers, word.line)
-        elif (isinstance(ret, ASTWhile)):
+        elif (type(ret) is ASTWhile):
             ret = self._loop_of(ret, registers)
 
         return ret
@@ -1832,54 +1831,6 @@ class Parser:
 
         if (start is not None):
             self._before.append(start)
-
-        return ret
-
-    def _read_repeat(self, definition:ASTFunctionDef) -> ASTNode:
-        """
-        Read `repeat:`, its block and the `until (condition)` that ends it.
-
-        Args:
-            definition: the function it is in
-
-        Returns:
-            the loop, which goes round for as long as the condition does not
-            hold
-
-        Raises:
-            ValueError: when it is misshapen or nested too deep
-        """
-        word:Token = self.current_token
-        body:list[tuple[int, ASTNode]] = []
-
-        self._enter_block(word)
-        self._advance()
-        body = self._read_block(definition)
-        self._blocks -= 1
-
-        try:
-            self._expect(TokenType.UNTIL)
-            condition:ASTNode = self._read_going_round()
-            self._expect(TokenType.NEWLINE)
-        except (TypeError, ValueError) as error:
-            raise ValueError(
-                f"A repeat is ended by an until, in parentheses: {error} " +
-                f"(in the statement at line {word.line})"
-            ) from error
-
-        if (
-            (isinstance(condition, ASTUnaryOperation)) and
-            (condition.operator == Operator.NOT)
-        ):
-            going:ASTNode = condition.operand
-        else:
-            going = ASTUnaryOperation(Operator.NOT, condition)
-
-        ret:ASTRepeat = ASTRepeat(going)
-        ret.annotations[LINE] = word.line
-
-        for _, statement in body:
-            ret.add_node(statement)
 
         return ret
 

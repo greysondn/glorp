@@ -111,55 +111,47 @@ def test_a_for_may_leave_out_its_start_and_its_step() -> None:
     assert after == (4, 0)
 
 
-def test_a_repeat_runs_its_block_before_it_tests() -> None:
+def test_a_do_while_runs_its_block_before_it_tests() -> None:
     after:tuple[int, int] = run(
-        "    repeat:\n"
-        "        seen_u16 = seen_u16 + 1\n"
-        "    until (seen_u8 == 0)\n",
+        "    do while (seen_u8 != 0):\n"
+        "        seen_u16 = seen_u16 + 1\n",
     )
 
     assert after == (0, 1)
 
 
-def test_a_repeat_goes_round_until_its_condition_holds() -> None:
+def test_a_do_while_goes_round_while_its_condition_holds() -> None:
     after:tuple[int, int] = run(
-        "    repeat:\n"
+        "    do while (seen_u8 != 4):\n"
         "        seen_u8 = seen_u8 + 1\n"
-        "        seen_u16 = seen_u16 + 10\n"
-        "    until (seen_u8 == 4)\n",
+        "        seen_u16 = seen_u16 + 10\n",
     )
 
     assert after == (4, 40)
 
 
-def test_a_repeat_prints_as_it_is_written() -> None:
+def test_a_do_while_prints_as_it_is_written() -> None:
     tree:ast.AST = lexparse.Parser().parse(
         Lexer().tokenize(
             "def tried():\n"
-            "    repeat:\n"
+            "    do while (seen_u8 != 4):\n"
             "        seen_u8 = seen_u8 + 1\n"
-            "    until (seen_u8 == 4)\n"
         ),
         namespace="main",
     )
     text:str = lexparse.Printer().print_tree(tree)
 
-    assert "    repeat:\n" in text
-    assert "    until (seen_u8 == 4)\n" in text
+    assert "    do while (seen_u8 != 4):\n" in text
 
 
-def test_a_repeat_wants_its_until_in_parentheses() -> None:
+def test_a_do_wants_its_while() -> None:
+    with pytest.raises(ValueError, match="WHILE"):
+        parse("    do:\n        seen_u8 = seen_u8 + 1\n")
+
+
+def test_a_do_while_wants_its_condition_in_parentheses() -> None:
     with pytest.raises(ValueError, match="parenthes"):
-        parse(
-            "    repeat:\n"
-            "        seen_u8 = seen_u8 + 1\n"
-            "    until seen_u8 == 4\n",
-        )
-
-
-def test_an_until_with_no_repeat_is_refused() -> None:
-    with pytest.raises(ValueError, match="no repeat"):
-        parse("    until (seen_u8 == 4)\n")
+        parse("    do while seen_u8 != 4:\n        seen_u8 = 1\n")
 
 
 MATCHED:str = (

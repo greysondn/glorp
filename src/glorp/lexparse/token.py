@@ -95,8 +95,7 @@ class TokenType(Enum):
     STRUCT = "struct"
     LABEL = "label"
     GOTO = "goto"
-    REPEAT = "repeat"
-    UNTIL = "until"
+    DO = "do"
 
     # Types proper. These are still Python's.
     IDENTIFIER = "identifier"

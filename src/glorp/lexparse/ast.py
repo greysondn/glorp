@@ -1834,15 +1834,13 @@ class ASTLoop(ASTWhile):
         self.test:ASTNode = test
 
 
-class ASTRepeat(ASTWhile):
+class ASTDoWhile(ASTWhile):
     """
-    A block done once, and again until a condition holds:
-    `repeat:`, the block, then `until (condition)`.
+    A block done once, and again for as long as a condition holds:
+    `do while (condition):` and the block.
 
     It is a while that tests at the bottom, so its block runs at least once.
-    Its condition is the one for going round, as a while's is, which is the
-    reverse of what the source says after `until`: the parser negates it and
-    the printer gives it back.
+    Its condition is read as a while's is.
     """
 
     MEANING:tuple[str, ...] = ("condition", "body")

@@ -9,7 +9,7 @@ from typing import Protocol
 from glorp.lexparse.ast import (
     ASTBinaryOperation,
     ASTNode,
-    ASTRepeat,
+    ASTDoWhile,
     ASTWhile,
     Operator,
 )
@@ -125,13 +125,13 @@ def lower_while(
     test:str = expressions.new_label("test")
 
     # A repeat goes in first, and so does not jump to its test.
-    if (not isinstance(node, ASTRepeat)):
+    if (not isinstance(node, ASTDoWhile)):
         out.jump(test)
 
     out.label(again)
     block(node.body)
     out.begin(node, first_line)
 
-    if (not isinstance(node, ASTRepeat)):
+    if (not isinstance(node, ASTDoWhile)):
         out.label(test)
     expressions.jump_if(node.condition, again, True)

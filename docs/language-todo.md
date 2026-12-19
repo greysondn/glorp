@@ -17,7 +17,7 @@ trace; where something is said of the 65816 it was tried or read there.
 ### Portable code
 
 - **Loops.** Built (2026-12-19): `for (start; condition; step):`,
-  `repeat:` ending in `until (condition)`, and `match`/`case` (below).
+  `do while (condition):`, and `match`/`case` (below).
   `while True` is refused (a condition is a comparison). `break`,
   `continue`, `+=` and its like, and `do ... while`, are not wanted, by
   design, and are no part of this list.
@@ -28,15 +28,13 @@ trace; where something is said of the 65816 it was tried or read there.
     (`for (i:UInt8 = 0; (i < 10); i = i + 1):`), and the condition is in the
     parentheses the header already has. There is no `ASTFor`: the printer
     shows the two statements, as `elif` is shown as nested ifs.
-  - `repeat:` and `until (condition)` is the bottom-tested loop the author
-    asked for in place of `do ... while`. It is spelt so that the test sits
-    at the end where the reader finds it, and so that `until` after a
-    block cannot be mistaken for a `while` before one. The block runs
-    once at least; it goes round while the condition does not hold. It is
-    an `ASTRepeat`, a kind of `ASTWhile` whose condition is the one for
-    going round (the parser negates the `until`, the printer gives it
-    back), so each pass that knows a `while` knows it. Lowering is the
-    while's, without the jump in to the test.
+  - `do while (condition):` is the bottom-tested loop. The block runs once
+    at least, then goes round while the condition holds. The author chose
+    the spelling: it is a `while` header with a `do` before it, so the
+    condition is read, wrapped and checked as a `while`'s. It is an
+    `ASTDoWhile`, a kind of `ASTWhile`, so each pass that knows a `while`
+    knows it. Lowering is the while's, without the jump in to the test. `do`
+    is a reserved word now.
   - `match (subject):` with `case 1, 2:` and `case _:` reads as an `if`
     with an `elif` for each case, `==` against each value joined by `or`,
     tried in order with the first that holds done alone, and no falling
@@ -87,7 +85,7 @@ trace; where something is said of the 65816 it was tried or read there.
 
 ### Machine level
 
-- Lifting loop shapes to `repeat` where a function has one (the decoder
+- Lifting loop shapes to `do while` where a function has one (the decoder
   gives a `while` at the machine level only).
 - A compare that is not directly before its branch, and signed relations.
 - A label inside an `if` or `while` in portable code, and the short `bra` for
