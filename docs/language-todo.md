@@ -1074,7 +1074,7 @@ dunders. Not built: today `multiply` and `divide` are the built words.
 | `a / b` | `div(self, other)` | `~a` | `invert(self)` |
 | `a % b` | `mod(self, other)` | `a << b` | `bit_lshift(self, other)` |
 | `a ** b` | `pow(self, other)` | `a >> b` | `bit_rshift(self, other)` |
-| `-a` | `not(self)` | `a < b` | `less(self, other)` |
+| `-a` | `neg(self)` | `a < b` | `less(self, other)` |
 | `a == b` | `is_eq(self, other)` | `x = a`, a's side | `give(self)` |
 | `x = b`, x's side | `assign(self, other)` | | |
 
@@ -1083,7 +1083,6 @@ yet.
 
 **Open:**
 
-- `not(self)` for `-a` is a word the language already has, for `not x`.
 - `and`, `or` and `not` would take each side as a `Bool` and work on that;
   how a value becomes a `Bool` is not settled.
 
