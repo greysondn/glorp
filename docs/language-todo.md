@@ -501,8 +501,9 @@ built (below); the platform map and the annotations are not.
 `name:Type = value` at a module's top level is a variable that glorp puts in
 free RAM. It is read and written like a variable of the map, from portable code
 and as an operand, and imported from other modules like any name. Integers,
-`Bool`, structs, and arrays of any of them (text of a charset included) may be
-declared. A function's local of the same name covers it.
+`Bool`, `Char`, fixed point, structs, and arrays of any of them (text of a
+charset included) may be declared. A function's local of the same name covers
+it.
 
 - **Free RAM** is a stretch of the map's `regions: free:` with `ram: true`.
   Code is never put there, and variables go nowhere else. Only those that built
@@ -523,10 +524,25 @@ Rules made while building, for the author to review:
 - A struct variable takes no value, and its fields' defaults are not applied.
 - A type has to be said.
 
-**Left:** annotations (zero page and the like), a declaration in the body of a
-machine level function, `Char` and fixed-point variables, naming a variable of
-source in the project's patches, and an unbound helper function on the 65816
-(nothing says whether it returns by `rts` or `rtl`, which predates this).
+**Added the same day:**
+
+- **`Char` and fixed point** are held as integers of their width. A start value
+  is worked out to those bits when building, and code reads the bits. Portable
+  code still cannot write a number with a fraction, or a `Char`'s text.
+- **In a machine level function**, `name:Type` on its own line is storage that
+  only that function's text names. It takes no value. In portable code it is an
+  error: a local there says what it starts with.
+- **A patch** `{name: n, what: 'module::var', to: 3}` gives the variable's
+  start value in place of the declared one. It takes `name`, `what` and `to`
+  only, and is part of the build, not a change listed when applying.
+- **Annotations.** A map array of type `Annotated(U8[256], zero_page)` is a
+  range, which nothing else of the map may be in. `x:Annotated(U8, zero_page)`
+  is put in a range that provides every word it asks for, and only there.
+- **An unbound helper on the 65816** is placed and called by `jsl`.
+
+**Left:** `@annotate` on whole units and annotations on parameters and fields;
+portable arithmetic that knows about fixed point; naming a source variable in a
+patch's `when`.
 
 **Annotations (the author, 2026-12-18).** Metadata can belong to a whole
 item or to a part of one, and a decorator cannot name a part (one parameter
