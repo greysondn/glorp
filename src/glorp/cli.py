@@ -304,6 +304,9 @@ def decode_command(options:argparse.Namespace) -> None:
             for variable in found.variables
         }
 
+        for symbol, bits in found.field_variables().values():
+            widths[symbol] = bits
+
         if (not decoder.raise_function(
             body,
             found.platform.instruction_set,

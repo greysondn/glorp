@@ -262,6 +262,15 @@ class Vocabulary(IndexVocabulary):
 
         return ret
 
+    def width_state(self) -> int|None:
+        """
+        Say what width is noted, which a block must not change.
+
+        Returns:
+            the m flag as last set, or None when it is not known
+        """
+        return self._m
+
     def is_no_work(self, node:ASTNode, is_last:bool) -> bool:
         """
         Say whether a statement is no work: a `sep` or `rep` of the widths,

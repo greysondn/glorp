@@ -1163,6 +1163,33 @@ now would name registers and addresses.
   bit address reaches it, whichever is smaller (`x - 3` on a word is three
   `dec a`, and `x - 1000` the subtract). A 32 bit value and an expression of
   more is still the general form.
+- **Built (2026-12-19): loops, branches and fields.** `glorp decode
+  --portable` now raises a function that branches, where all of it is
+  fragments and structures (`raising.py`). A load of a variable, a compare
+  with a number or a variable and the branch on it, with its labels, is:
+  - `if (x < 5):` where the branch skips a block, and its `else:` where the
+    block ends in a jump over another;
+  - `while (x < 5):` where a label at the top, the test, the block and a
+    jump back to the label make the loop;
+  - `do while (x < 5):` where the test is at the bottom and jumps back;
+  - a branch on zero after a load (`beq`, `bne`) is `x == 0` or `x != 0`.
+  Each label has to be gone to the way its structure says, so the jumps
+  nest; a structure that ends where another does (an `if` holding a loop
+  that exits where it ends) shares the label. A block may not change the
+  width the processor has noted (a `sep` or `rep` inside it), as it is done
+  or not done. Anything else, a jump out of the middle, a signed branch, a
+  branch not directly after a load, keeps the function as instructions. It
+  works on the 65816 (raised and lowered, run on the trace against the
+  original bytes), and is read-only on the 6502, Game Boy and SPC700, whose
+  tests read the text. MIPS I is not raised to variables.
+  The fields of a map variable that is an instance of a struct are named
+  where the decoder reads them (`Project.field_variables`): `player.hp`, and
+  `player.pos.x` for a struct in it, each one number; an array field is not
+  one. A function of them is raised as `player.hp = player.hp + 5`.
+  **Methods are not built**: a method takes its instance as `self` by
+  reference, which a function the game wrote for one fixed instance does not,
+  so raising it as a method would be another function. What it needs is the
+  map to say the function is a method, and which `self` the calls pass.
 
 ## 6. Optimization
 

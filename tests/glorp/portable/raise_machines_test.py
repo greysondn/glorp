@@ -198,3 +198,41 @@ def test_a_function_with_a_variable_of_the_wrong_width_is_left_whole() -> None:
 
     assert (not was), written
     assert ("asm.lda(" in written), written
+
+
+@pytest.mark.parametrize("isa, start, code, names, expected", [
+    # A 6502 while: lda, cmp #5, bcs out, inc, jmp back, rts.
+    (glorp.isa.mos6502.Reader(), NES,
+     "a510" + "c905" + "b005" + "e610" + "4c0080" + "60",
+     NAMES, "while (first < 5):"),
+    # A Game Boy while: ld a,[], cp 5, jr nc out, ld a,[]; inc a; ld [],a;
+    # jr back, ret.
+    (glorp.isa.sm83.Reader(), GAME_BOY,
+     "fa00c0" + "fe05" + "3009" + "fa00c0" + "3c" + "ea00c0" + "18f0" + "c9",
+     {0xC000: "main.first", 0xC001: "main.second"}, "while (first < 5):"),
+    # An SPC700 while: mov a,!, cmp a,#5, bcs out, mov a,!, inc a, mov !,a,
+    # bra back, ret.
+    (glorp.isa.spc700.InstructionSet(), goto_test.APU_START,
+     "e50003" + "6805" + "b009" + "e50003" + "bc" + "c50003" + "2ff0" + "6f",
+     {0x300: "main.first", 0x301: "main.second"}, "while (first < 5):"),
+    # A 6502 if, over a step of memory.
+    (glorp.isa.mos6502.Reader(), NES,
+     "a510" + "c905" + "b002" + "e610" + "60",
+     NAMES, "if (first < 5):"),
+])
+def test_a_function_that_loops_or_branches_is_raised_by_each_reader(
+    isa:Any,
+    start:Any,
+    code:str,
+    names:dict[int, str],
+    expected:str,
+) -> None:
+    """
+    Checks that the 6502 and the Game Boy write a compare of a variable and
+    the branch on it as the `while` or `if` it is, as the 65816 does.
+    """
+    written, was = raised(isa, start, code, names, BYTES)
+
+    assert (was), written
+    assert (expected in written), written
+    assert ("goto" not in written), written

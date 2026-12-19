@@ -23,12 +23,19 @@ are in them (`Vocabulary`):
 - what a processor says is no work, such as setting a width, which the
   compiler does for itself, and the return that ends the function.
 
-Anything else, a label, a branch or a call, is not one, and the function is
-left as it is.
+- a compare of a variable and a branch on it, with the labels they go to,
+  as the structure of a statement, where each label is gone to once and the
+  jumps nest: `if (x < 5):` and its `else`, `while (x != 0):` and
+  `do while (x < 5):`. The processor's compare and branch read what the
+  condition is; it is the same for each processor that has the fragments.
+
+Anything else, a call, a jump that is not one of those, a label that is
+gone to otherwise, is not one, and the function is left as it is.
 """
 
 from collections.abc import Sequence
 from typing import (
+    Any,
     NamedTuple,
     Protocol,
 )
@@ -36,8 +43,16 @@ from typing import (
 from glorp.lexparse.ast import (
     ASTAssignment,
     ASTBinaryOperation,
+    ASTBranch,
+    ASTCompareBranch,
+    ASTDoWhile,
+    ASTGoto,
+    ASTIf,
+    ASTLabel,
+    ASTLoop,
     ASTNode,
     ASTNumber,
+    ASTWhile,
     Operator,
 )
 
@@ -168,6 +183,39 @@ class Vocabulary(Protocol):
         ...
 
 
+COMPARES:dict[str, Operator] = {
+    "==": Operator.EQUAL,
+    "!=": Operator.NOT_EQUAL,
+    "<": Operator.LESS,
+    ">=": Operator.GREATER_EQUAL,
+    ">": Operator.GREATER,
+    "<=": Operator.LESS_EQUAL,
+}
+"""
+How a compare and branch reads, as the operator it is.
+"""
+
+REVERSED:dict[Operator, Operator] = {
+    Operator.EQUAL: Operator.NOT_EQUAL,
+    Operator.NOT_EQUAL: Operator.EQUAL,
+    Operator.LESS: Operator.GREATER_EQUAL,
+    Operator.GREATER_EQUAL: Operator.LESS,
+    Operator.GREATER: Operator.LESS_EQUAL,
+    Operator.LESS_EQUAL: Operator.GREATER,
+}
+"""
+The comparison that holds exactly when another does not: a branch is taken
+when its condition holds, and the statement it skips is done when it does not.
+"""
+
+ZERO_CONDITIONS:dict[str, Operator] = {
+    "flags.zero": Operator.EQUAL,
+    "not flags.zero": Operator.NOT_EQUAL,
+}
+"""
+The branches that read a load as a variable that is, or is not, zero.
+"""
+
 Raised = tuple[ASTNode|None, int]
 """
 A statement, or None for what is no work, and how many statements it was.
@@ -208,12 +256,43 @@ class Raiser:
 
         Returns:
             the statements they are, or None where any is not in a fragment
+            or a structure
+        """
+        ret:list[ASTNode]|None = None
+
+        # A loop of the machine level is one block with its own test: it is
+        # not read here.
+        if (not any(isinstance(node, ASTLoop) for node in body)):
+            self._body:list[ASTNode] = list(body)
+            self._jumps:dict[str, list[int]] = {}
+            self._labels:dict[str, int] = {}
+
+            for number, node in enumerate(self._body):
+                if (isinstance(node, ASTLabel)):
+                    self._labels[node.name] = number
+                elif (isinstance(node, (ASTGoto, ASTBranch, ASTCompareBranch))):
+                    self._jumps.setdefault(node.target.name, []).append(number)
+
+            ret = self._block(0, len(self._body))
+
+        return ret
+
+    def _block(self, start:int, end:int) -> list[ASTNode]|None:
+        """
+        Raise the statements from one place up to another.
+
+        Args:
+            start: the first
+            end: one past the last
+
+        Returns:
+            the statements they are, or None where any is not raised
         """
         ret:list[ASTNode]|None = []
-        number:int = 0
+        number:int = start
 
-        while ((ret is not None) and (number < len(body))):
-            found:Raised|None = self._next(body, number)
+        while ((ret is not None) and (number < end)):
+            found:Raised|None = self._statement(number, end)
 
             if (found is None):
                 ret = None
@@ -225,42 +304,360 @@ class Raiser:
 
         return ret
 
-    def _next(self, body:Sequence[ASTNode], number:int) -> Raised|None:
+    def _statement(self, number:int, end:int) -> Raised|None:
         """
-        Read what is at a place.
+        Read what is at a place: a structure, or a fragment.
 
         Args:
-            body: the statements
             number: where
+            end: one past the last statement of the block it is in
+
+        Returns:
+            what it is and how many statements, or None where it is neither
+        """
+        ret:Raised|None = None
+        node:ASTNode = self._body[number]
+
+        if (self._words.is_no_work(node, number == len(self._body) - 1)):
+            ret = (None, 1)
+        elif (isinstance(node, ASTLabel)):
+            ret = self._labelled(number, end)
+        elif (self._is_test(number, end)):
+            ret = self._if(number, end)
+        else:
+            ret = self._fragment(number, end)
+
+        return ret
+
+    def _is_test(self, number:int, end:int) -> bool:
+        """
+        Say whether a load and a branch on it are at a place.
+
+        Args:
+            number: where
+            end: one past the last statement of the block
+
+        Returns:
+            True when a conditional jump follows the statement
+        """
+        ret:bool = (
+            (number + 1 < end) and
+            (isinstance(self._body[number + 1], (
+                ASTBranch,
+                ASTCompareBranch,
+            )))
+        )
+
+        return ret
+
+    def _condition(self, number:int) -> ASTNode|None:
+        """
+        Read a load and the jump after it as the condition it jumps on.
+
+        Args:
+            number: where the load is
+
+        Returns:
+            the comparison that holds when the jump is taken, or None where
+            it is no comparison of a variable
+        """
+        ret:ASTNode|None = None
+        token:Token|None = self._words.token(self._body[number])
+        jump:ASTNode = self._body[number + 1]
+        variable:ASTNode|None = None
+
+        if ((token is not None) and (token.kind == LOAD)):
+            variable = self._words.variable(token.written)
+
+        if (variable is None):
+            pass
+        elif (isinstance(jump, ASTCompareBranch)):
+            value:ASTNode|None = self._words.value(jump.operand)
+
+            if ((jump.register == "a") and (value is not None)):
+                ret = ASTBinaryOperation(
+                    COMPARES[jump.operator],
+                    variable,
+                    value,
+                )
+        elif (jump.condition in ZERO_CONDITIONS):
+            ret = ASTBinaryOperation(
+                ZERO_CONDITIONS[jump.condition],
+                variable,
+                ASTNumber(0),
+            )
+
+        return ret
+
+    def _labelled(self, number:int, end:int) -> Raised|None:
+        """
+        Read a label: the top of a loop, where one jump goes back to it, or
+        the place structures end, where only jumps from before it go.
+
+        Args:
+            number: where the label is
+            end: one past the last statement of the block
+
+        Returns:
+            the loop and how many statements it is, or None where it is not
+            one; a label gone to from before only is no work
+        """
+        ret:Raised|None = None
+        jumps:list[int] = self._jumps.get(self._body[number].name, [])
+
+        later:list[int] = [jump for jump in jumps if (jump > number)]
+
+        # What jumps to it is all before it: the structures that did have
+        # read it, and it is only where they end.
+        if (len(later) == 0):
+            ret = (None, 1)
+        elif (len(later) == 1):
+            if (isinstance(self._body[later[0]], ASTGoto)):
+                ret = self._while(number, later[0], end)
+            else:
+                ret = self._do_while(number, later[0], end)
+
+        return ret
+
+    def _only_inside(self, label:str, start:int, end:int) -> bool:
+        """
+        Say whether a structure's jump to a label is one of those to it,
+        and all of them are from before it: the others are from structures
+        that hold this one, which end at the same label.
+
+        Args:
+            label: the label's name
+            start: where the structure's jump is
+            end: where the label is
+
+        Returns:
+            True when it is, and no jump to the label is from after it
+        """
+        jumps:list[int] = self._jumps.get(label, [])
+        ret:bool = (
+            (start in jumps) and
+            (all((jump < end) for jump in jumps))
+        )
+
+        return ret
+
+    def _state(self) -> object:
+        """
+        Say what the processor has noted that a block could change.
+
+        Returns:
+            it, to compare with what it is after
+        """
+        taker:Any = getattr(self._words, "width_state", None)
+        ret:object = taker() if (taker is not None) else None
+
+        return ret
+
+    def _inner(self, start:int, end:int) -> list[ASTNode]|None:
+        """
+        Raise a block that is in a structure, which has to leave the
+        processor as it found it, as it may or may not be done.
+
+        Args:
+            start: the first statement
+            end: one past the last
+
+        Returns:
+            the statements, or None where any is not raised, or the block
+            is empty, or it changes what the processor has noted
+        """
+        before:object = self._state()
+        ret:list[ASTNode]|None = self._block(start, end)
+
+        if ((ret is not None) and ((len(ret) == 0) or (
+            self._state() != before
+        ))):
+            ret = None
+
+        return ret
+
+    def _if(self, number:int, end:int) -> Raised|None:
+        """
+        Read a load and a branch forward over what is done when it does not
+        jump, and its else where the block ends in a jump over another.
+
+        Args:
+            number: where the load is
+            end: one past the last statement of the block
+
+        Returns:
+            the if and how many statements, or None
+        """
+        ret:Raised|None = None
+        condition:ASTNode|None = self._condition(number)
+        jump:ASTNode = self._body[number + 1]
+        skipped:int|None = self._labels.get(jump.target.name)
+
+        if ((condition is not None) and (skipped is not None) and (
+            (number + 2 < skipped <= end) and
+            (self._only_inside(jump.target.name, number + 1, skipped))
+        )):
+            ret = self._made_if(number, condition, skipped, end)
+
+        return ret
+
+    def _made_if(
+        self,
+        number:int,
+        condition:ASTNode,
+        skipped:int,
+        end:int,
+    ) -> Raised|None:
+        """
+        Make an if of the statements between a branch and its label.
+
+        Args:
+            number: where the load is
+            condition: when the branch is taken
+            skipped: where the label it goes to is
+            end: one past the last statement of the block
+
+        Returns:
+            the if and how many statements, or None
+        """
+        ret:Raised|None = None
+        last:ASTNode = self._body[skipped - 1]
+        other:int|None = None
+        then_end:int = skipped
+        otherwise:list[ASTNode]|None = []
+
+        if (isinstance(last, ASTGoto)):
+            other = self._labels.get(last.target.name)
+
+            # A jump over the else, past the label of it.
+            if ((other is not None) and (skipped < other <= end) and (
+                self._only_inside(last.target.name, skipped - 1, other)
+            )):
+                then_end = skipped - 1
+            else:
+                other = None
+
+        taken:list[ASTNode]|None = self._inner(number + 2, then_end)
+
+        if (other is not None):
+            otherwise = self._inner(skipped + 1, other)
+
+        if ((taken is not None) and (otherwise is not None)):
+            made:ASTIf = ASTIf(_reversed(condition))
+
+            for statement in taken:
+                made.add_node(statement)
+
+            for statement in otherwise:
+                made.add_otherwise(statement)
+
+            count:int = (other if (other is not None) else skipped)
+            ret = (made, _through(count, end) - number)
+
+        return ret
+
+    def _while(self, number:int, back:int, end:int) -> Raised|None:
+        """
+        Read a label, a load and a branch out, a block, and the jump back.
+
+        Args:
+            number: where the label is
+            back: where the jump back to it is
+            end: one past the last statement of the block it is in
+
+        Returns:
+            the while and how many statements, or None
+        """
+        ret:Raised|None = None
+        condition:ASTNode|None = None
+        out:int|None = None
+
+        if (self._is_test(number + 1, end)):
+            condition = self._condition(number + 1)
+            out = self._labels.get(self._body[number + 2].target.name)
+
+        if ((condition is not None) and (out == back + 1) and (
+            (out <= end) and
+            (self._only_inside(
+                self._body[number + 2].target.name, number + 2, out,
+            ))
+        )):
+            inner:list[ASTNode]|None = self._inner(number + 3, back)
+
+            if (inner is not None):
+                made:ASTWhile = ASTWhile(_reversed(condition))
+
+                for statement in inner:
+                    made.add_node(statement)
+
+                ret = (made, _through(out, end) - number)
+
+        return ret
+
+    def _do_while(self, number:int, test:int, end:int) -> Raised|None:
+        """
+        Read a label, a block, and a load and a branch back to the label.
+
+        Args:
+            number: where the label is
+            test: where the branch back is
+            end: one past the last statement of the block it is in
+
+        Returns:
+            the do while and how many statements, or None
+        """
+        ret:Raised|None = None
+        inner:list[ASTNode]|None = None
+
+        if ((test < end) and (test - 1 > number + 1)):
+            inner = self._inner(number + 1, test - 1)
+
+        condition:ASTNode|None = None
+
+        if (inner is not None):
+            condition = self._condition(test - 1)
+
+        if ((inner is not None) and (condition is not None)):
+            made:ASTDoWhile = ASTDoWhile(condition)
+
+            for statement in inner:
+                made.add_node(statement)
+
+            ret = (made, test + 1 - number)
+
+        return ret
+
+    def _fragment(self, number:int, end:int) -> Raised|None:
+        """
+        Read what is at a place as a fragment.
+
+        Args:
+            number: where
+            end: one past the last statement of the block it is in
 
         Returns:
             what it is and how many statements, or None where it is no
             fragment
         """
         ret:Raised|None = None
-        node:ASTNode = body[number]
+        tokens:list[Token] = []
 
-        if (self._words.is_no_work(node, number == len(body) - 1)):
-            ret = (None, 1)
-        else:
-            tokens:list[Token] = []
+        for each in self._body[number:min(end, number + LONGEST)]:
+            token:Token|None = self._words.token(each)
 
-            for each in body[number:number + LONGEST]:
-                token:Token|None = self._words.token(each)
+            if (token is None):
+                break
 
-                if (token is None):
-                    break
+            tokens.append(token)
 
-                tokens.append(token)
-
-            for matcher in (
-                self._summed,
-                self._stepped,
-                self._in_memory,
-                self._copied,
-            ):
-                if (ret is None):
-                    ret = matcher(tokens)
+        for matcher in (
+            self._summed,
+            self._stepped,
+            self._in_memory,
+            self._copied,
+        ):
+            if (ret is None):
+                ret = matcher(tokens)
 
         return ret
 
@@ -443,6 +840,41 @@ class Raiser:
                 ret = (ASTAssignment(into, value), 2)
 
         return ret
+
+
+def _through(label:int, end:int) -> int:
+    """
+    Say where what is read ends, past the label it goes to where that label
+    is this block's own, and at the label where it is the end of the block
+    that holds this one: its structures end there too.
+
+    Args:
+        label: where the label is
+        end: one past the last statement of the block
+
+    Returns:
+        where to read on from
+    """
+    return label + 1 if (label < end) else label
+
+
+def _reversed(condition:ASTNode) -> ASTNode:
+    """
+    Give the condition that holds when a comparison does not.
+
+    Args:
+        condition: a comparison
+
+    Returns:
+        the comparison that is its reverse
+    """
+    ret:ASTNode = ASTBinaryOperation(
+        REVERSED[condition.operator],
+        condition.left,
+        condition.right,
+    )
+
+    return ret
 
 
 def _again(place:ASTNode) -> ASTNode:

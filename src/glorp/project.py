@@ -39,6 +39,7 @@ from glorp import (
     overloads,
     sites,
     source_variables,
+    structs,
     values,
 )
 from glorp.address import (
@@ -74,6 +75,11 @@ The key by which one patch accepts what only may be jumps.
 POINTERS_KEY:str = "accept_possible_pointers"
 """
 The key by which a move accepts numbers that only may name what moves.
+"""
+
+BYTE_BITS:int = 8
+"""
+How many bits a byte has.
 """
 
 PATCH_KEYS:tuple[str, ...] = (
@@ -285,6 +291,68 @@ class Patch(TypedDict):
     vector:NotRequired[Vector]
 
 
+def _field_slots(
+    trees:Mapping[str, lexparse.ast.AST],
+) -> dict[str, tuple[structs.Slot, ...]]:
+    """
+    Lay out each module's structs, for the fields of an instance of one.
+
+    Args:
+        trees: each module's text, its names written in full
+
+    Returns:
+        each struct's fields, by its full name in source; a module whose
+        structs cannot be laid out by themselves, as they take another
+        module's or a constant, has none
+    """
+    ret:dict[str, tuple[structs.Slot, ...]] = {}
+
+    for module, tree in trees.items():
+        if (len(tree.structs) == 0):
+            continue
+
+        try:
+            laid:dict[str, structs.StructLayout] = structs.layouts(
+                tree.structs,
+            )
+        except ValueError:
+            continue
+
+        for layout in laid.values():
+            ret[f"{module}{names.SOURCE_MARK}{layout.name}"] = layout.fields
+
+    return ret
+
+
+def _flatten_fields(
+    ret:dict[Address, tuple[str, int]],
+    prefix:str,
+    start:Address,
+    slots:tuple[structs.Slot, ...],
+) -> None:
+    """
+    Add the fields of one instance that are one number, and of the structs
+    in it.
+
+    Args:
+        ret: each field's address, name and bits, which this adds to
+        prefix: the instance's name, or its field's, with the dots before
+        start: where the instance is
+        slots: its fields
+    """
+    for slot in slots:
+        where:Address = start.plus(slot.offset)
+        name:str = f"{prefix}{names.SOURCE_MARK}{slot.name}"
+
+        if (len(slot.dims) > 0):
+            continue
+
+        if (slot.inner is not None):
+            _flatten_fields(ret, name, where, slot.inner)
+        else:
+            ret[where] = (name, slot.size * BYTE_BITS)
+
+
 class Project:
     """
     A project for one release, given the user's own copy of it.
@@ -359,6 +427,7 @@ class Project:
         self._copies:list[Copied] = []
         self._image_of:dict[str, str] = {}
         self._layouts:dict[str, str] = {}
+        self._field_slots:dict[str, tuple[structs.Slot, ...]] = {}
         self._symbol_owner:dict[str, str] = {}
         self._reader:entries.Reader = entries.Reader(
             platform,
@@ -464,6 +533,35 @@ class Project:
 
         return ret
 
+    def field_variables(self) -> dict[Address, tuple[str, int]]:
+        """
+        List the fields of the map's instances of a struct that are one
+        number, each where it is.
+
+        Returns:
+            each field's address, and its name in source (`player.hp`) and
+            its bits; an array field is not one, and a field that is a
+            struct is its own fields
+        """
+        ret:dict[Address, tuple[str, int]] = {}
+
+        for variable in self.variables:
+            written:str|None = variable.get("type")
+            slots:tuple[structs.Slot, ...]|None = None
+
+            if (written is not None):
+                slots = self._field_slots.get(names.as_source(written))
+
+            if (slots is not None):
+                _flatten_fields(
+                    ret,
+                    variable["symbol"],
+                    variable["span"].start,
+                    slots,
+                )
+
+        return ret
+
     def names_by_address(self) -> dict[Address, str]:
         """
         List what is known to be where, for the decoder to write.
@@ -475,6 +573,11 @@ class Project:
 
         for variable in self.variables:
             ret.setdefault(variable["span"].start, variable["symbol"])
+
+        # An instance's first field is where the instance is: the field is
+        # what code reads there, and the instance is not a number.
+        for address, (symbol, _) in self.field_variables().items():
+            ret[address] = symbol
 
         for annotation in self.annotations:
             if (annotation["symbol"] is not None):
@@ -1290,6 +1393,7 @@ class Project:
             set(self._instances()),
             self._map_names(),
         ))
+        self._field_slots = _field_slots(trees)
         typed:dict[str, tuple[str, int, str]] = dict(self._instances())
 
         for module, tree in trees.items():
