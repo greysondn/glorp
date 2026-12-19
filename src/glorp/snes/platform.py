@@ -20,6 +20,7 @@ from glorp.isa.w65816.instruction_set import InstructionSet
 from glorp.snes import (
     header,
     memory,
+    registers,
 )
 
 NAME:str = "snes"
@@ -199,6 +200,21 @@ class Platform:
         else:
             # What else is there is the cartridge's own affair.
             ret = number
+
+        return ret
+
+    def hardware(self) -> list[dict[str, int|str]]:
+        """
+        List the registers as variables of a map, which every program for
+        the SNES may name without a map saying where they are.
+
+        Returns:
+            each as a map writes a variable: its name, address and length
+        """
+        ret:list[dict[str, int|str]] = []
+
+        for name, address, length in registers.variables():
+            ret.append({"name": name, "address": address, "length": length})
 
         return ret
 

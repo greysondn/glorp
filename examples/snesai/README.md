@@ -26,8 +26,10 @@ where it came from) and snesai's NES Excitebike port.
 
 ## How the asm was written
 
-- asar's defines for the zero page and the chip's registers are variables
-  of the map, and the offsets in a channel's structure are constants.
+- asar's defines for the zero page are variables of the map, and the offsets
+  in a channel's structure are constants. The chip's registers are the
+  platform's, by the manual's names in lowercase (`inidisp`, `vmadd`); the map
+  gives only `dmap0`, which this code writes as one word.
 - asar picks a direct (8-bit) address for a define under 0x100 and a whole
   one for a label. glorp says which: `direct(...)` and `absolute(...)`.
 - Labels inside a function are strings. Anonymous labels (`-`, `+`) and

@@ -73,9 +73,9 @@ trace; where something is said of the 65816 it was tried or read there.
 - One name for what is the same on every machine (section 5).
 - Optimization (section 6).
 - The documentation generator (section 2), and doc comments on map entries.
-- A map for each platform ("Variables, maps and platforms"). Its vectors can
-  be hooked since 2026-12-19 (`vector:` patch); its registers, RAM ranges and
-  the like are not offered as names yet.
+- A map for each platform ("Variables, maps and platforms"). The SNES's
+  vectors and registers are built (2026-12-19). Its RAM ranges (zero page and
+  the like) and the other platforms' registers are not.
 - Bringing the data format hints up to the types (section 0).
 
 **For the author to review:** the spellings and rulings I made while
@@ -510,6 +510,18 @@ reaches, ends in `rti`, and cannot be called. A made image that owns its
 vectors needs the map for free space only, then, apart from the registers and
 RAM it names (the platform map, not built). Placed code is always called by
 `jsl`; calling by `jsr` where both are in one bank is not done.
+
+**The SNES's registers are the platform's: built 2026-12-19.** Every program
+for the SNES may name the picture chip's, the sound ports', the work RAM
+port's, the CPU's and each DMA channel's registers without a map: by the
+manual's name in lowercase (`inidisp`, `bg1hofs`, `mdmaen`, `dmap0`), one
+byte each, and the wider ones also by their stem as one word (`vmadd` is
+`vmaddl` and `vmaddh`, `joy1`, `a1t0`, `das0`; `wmadd` and `mpy` are three
+bytes). The map is surer than the platform: a register whose name or place a
+variable or function of the map uses is left out, so a map may give one
+another width (snesai's `dmap0` is the control byte and the register it goes
+to, as one word). Not built: the names of a register's bits, the NES's and
+Game Boy's registers, and the SNES's RAM ranges.
 
 **`Main` says it, in source (the author, 2026-12-19; built the same day).** The
 `vector:` patch is the low form. A program says how it is entered by one class

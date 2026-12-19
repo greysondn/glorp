@@ -964,6 +964,8 @@ class Project:
             if (labeled is not None):
                 self.labeled.append(labeled)
 
+        self._take_hardware()
+
         for entry in loader.free:
             stretch:free_space.Free|None = self._reader.free(entry)
 
@@ -974,6 +976,43 @@ class Project:
                 self.ram.append(stretch)
             else:
                 self.free.append(stretch)
+
+    def _take_hardware(self) -> None:
+        """
+        Add the variables the platform has by its own right: its registers.
+
+        What the project's map says is surer than the platform, so a
+        register whose name the map uses, or whose place it gives to
+        another variable, is left out.
+        """
+        hardware:Any = getattr(self.platform, "hardware", None)
+
+        if (hardware is not None):
+            taken:set[str] = set()
+            spans:list[AddressRange] = []
+
+            for variable in self.variables:
+                taken.update((variable["name"], variable["symbol"]))
+                spans.append(variable["span"])
+
+            for function in self.functions:
+                taken.update((function["name"], function["symbol"]))
+
+            for block in hardware():
+                entry:Entry = Entry(
+                    value=block,
+                    where=f"{self.platform.name}'s registers",
+                )
+                variable = self._reader.variable(entry)
+
+                if (
+                    (variable is not None) and
+                    (variable["name"] not in taken) and
+                    (not any(
+                        variable["span"].overlaps(each) for each in spans
+                    ))
+                ):
+                    self.variables.append(variable)
 
     def _warn_of_keys(self, entry:Entry) -> None:
         """

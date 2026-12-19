@@ -176,6 +176,104 @@ the source address and A1B its bank, DAS the byte count.
 """
 
 
+DMA_WIDE:tuple[str, ...] = ("A1T", "DAS", "A2A")
+"""
+The stems of a DMA channel's two byte registers: the source address, the
+byte count and the HDMA table's address. Each has an L byte and an H byte.
+"""
+
+WIDE_PARTS:tuple[tuple[str, ...], ...] = (
+    ("L", "M", "H"),
+    ("L", "H"),
+)
+"""
+The endings of the bytes that make up one wider register, longest first: a
+24 bit one such as WMADD, then a 16 bit one such as VMADD.
+"""
+
+
+def variables() -> list[tuple[str, int, int]]:
+    """
+    List every register as a name a program may use: each byte by the
+    manual's name, in lowercase, and each of the wider ones whose bytes are
+    next to each other (vmaddl and vmaddh, and vmadd of both) by its stem.
+
+    Returns:
+        each name, its address and its length in bytes, by address
+    """
+    named:dict[str, int] = {}
+
+    for table in (
+        PPU_REGISTERS,
+        APU_PORTS,
+        WORK_RAM_PORT,
+        CPU_REGISTERS,
+    ):
+        for name, address in table.items():
+            named[name.lower()] = address
+
+    for channel in range(DMA_CHANNEL_COUNT):
+        for name in DMA_REGISTER_OFFSETS:
+            named[f"{name.lower()}{channel}"] = dma_register(channel, name)
+
+    ret:dict[str, tuple[int, int]] = {}
+
+    for name, address in named.items():
+        ret[name] = (address, 1)
+
+    for name, address in named.items():
+        for parts in WIDE_PARTS:
+            _widen(named, ret, name, address, parts)
+
+    for channel in range(DMA_CHANNEL_COUNT):
+        for stem in DMA_WIDE:
+            ret[f"{stem.lower()}{channel}"] = (
+                dma_register(channel, f"{stem}L"),
+                2,
+            )
+
+    ordered:list[tuple[str, int, int]] = sorted(
+        ((name, held[0], held[1]) for name, held in ret.items()),
+        key=lambda each: (each[1], each[2], each[0]),
+    )
+
+    return ordered
+
+
+def _widen(
+    named:dict[str, int],
+    ret:dict[str, tuple[int, int]],
+    name:str,
+    address:int,
+    parts:tuple[str, ...],
+) -> None:
+    """
+    Add the wider register that a byte starts, if the bytes after it are the
+    rest of one.
+
+    Args:
+        named: every byte's name and address
+        ret: the registers so far, by name: address and length
+        name: a byte
+        address: its address
+        parts: the endings of the bytes of one register, lowest first
+    """
+    low:str = parts[0].lower()
+    stem:str = name[:-len(low)]
+    is_first:bool = ((name.endswith(low)) and (len(stem) > 0))
+
+    if (is_first):
+        wanted:list[str] = [f"{stem}{each.lower()}" for each in parts]
+        is_whole:bool = True
+
+        for place, each in enumerate(wanted):
+            if (named.get(each) != address + place):
+                is_whole = False
+
+        if ((is_whole) and (stem not in named)):
+            ret[stem] = (address, len(parts))
+
+
 def dma_register(channel:int, name:str) -> int:
     """
     Find the address of one of a DMA channel's registers.
