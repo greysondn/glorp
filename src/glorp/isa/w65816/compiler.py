@@ -28,7 +28,6 @@ from glorp.lexparse.ast import (
     ASTNode,
     ASTReturn,
     ASTWhile,
-    LINE,
     statements_in,
 )
 from glorp.lexparse.printer import Printer
@@ -84,7 +83,7 @@ class Compiler:
         for node in statements_in(checked.function.body):
             if (isinstance(node, ASTInstruction)):
                 raise NotImplementedError(
-                    f"{self._place(node)}asm among portable statements is " +
+                    f"{self._checked.place(node)}asm among portable statements is " +
                     "not built on the 65816. Put it in a body that is all " +
                     "asm, and call that"
                 )
@@ -256,13 +255,13 @@ class Compiler:
 
         if (ret.e == 1):
             raise NotImplementedError(
-                f"{self._place(node)}{node.name} is in emulation, and " +
+                f"{self._checked.place(node)}{node.name} is in emulation, and " +
                 "calls into that are not built"
             )
 
         if ((ret.m is None) or (ret.x is None)):
             raise ValueError(
-                f"{self._place(node)}how wide {node.name} takes A, X and " +
+                f"{self._checked.place(node)}how wide {node.name} takes A, X and " +
                 "Y is not known. Say it: {address: " +
                 f"{address.offset:#x}, kind: entry_state, " +
                 "state: {m: 0, x: 0}}, each 0 for a word or 1 for a byte"
@@ -320,23 +319,6 @@ class Compiler:
                     f"{whose} is entered with x 1, so a word cannot be " +
                     "passed or given back in X or Y"
                 )
-
-    def _place(self, node:ASTNode) -> str:
-        """
-        Say where a statement is, for an error.
-
-        Args:
-            node: the statement
-
-        Returns:
-            the body's name, and the line where that is known
-        """
-        ret:str = f"{self._checked.name}: "
-
-        if (LINE in node.annotations):
-            ret = f"{self._checked.name}, line {node.annotations[LINE]}: "
-
-        return ret
 
     def _block(self, body:list[ASTNode], is_last:bool=False) -> bool:
         """

@@ -28,8 +28,6 @@ from glorp.lexparse.ast import (
     ASTUnaryOperation,
     ASTWhile,
     ARRAY_PLACE,
-    BOOL_TYPE,
-    CHAR_TYPE,
     COMPARISONS,
     INTEGER_TYPES,
     LOAD_WORD,
@@ -40,7 +38,6 @@ from glorp.lexparse.ast import (
     STAR_MARK,
     STAR_WORD,
     STORE_WORD,
-    fixed_parts,
     is_struct_type,
     pointer_to,
     statements_in,
@@ -564,7 +561,7 @@ class PointerMixin:
                 "steps is not: declare a pointer, as p:Pointer[U8] = ..."
             )
 
-        held:str = _held(pointee)
+        held:str = integers.integer_holding(pointee)
 
         if (held not in INTEGER_TYPES):
             raise ValueError(
@@ -613,7 +610,7 @@ class PointerMixin:
             ret = ASTFunctionCall(
                 ASTReference(LOAD_WORD),
                 [self._elements_loaded(node.arguments[0])],
-                _held(pointee),
+                integers.integer_holding(pointee),
             )
 
         return ret
@@ -648,7 +645,7 @@ class PointerMixin:
                 self._elements_loaded(pointer),
                 self._elements_loaded(node.value),
             ],
-            _held(pointee),
+            integers.integer_holding(pointee),
         )
 
         return ret
@@ -683,27 +680,6 @@ class PointerMixin:
 
         return ret
 
-
-def _held(type_:str) -> str:
-    """
-    Say which integer type holds what is pointed at: a bool and a char are
-    a byte, and a fixed point number is its integer.
-
-    Args:
-        type_: the type
-
-    Returns:
-        the integer type, or the type itself when it is none of those
-    """
-    ret:str = type_
-    parts:tuple[str, int]|None = fixed_parts(type_)
-
-    if (parts is not None):
-        ret = parts[0]
-    elif (type_ in (BOOL_TYPE, CHAR_TYPE)):
-        ret = "U8"
-
-    return ret
 
 
 def _rewritten(node:ASTNode, change:Rewrite) -> ASTNode:

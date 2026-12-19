@@ -1519,27 +1519,6 @@ class _Known:
 
         return ret
 
-    def _held(self, type_:str) -> str:
-        """
-        Say which integer type holds a type's bytes: a bool and a char are
-        one byte, and a fixed point number is its integer's.
-
-        Args:
-            type_: the type
-
-        Returns:
-            the integer type, or the type itself when it is none of those
-        """
-        ret:str = type_
-        parts:tuple[str, int]|None = fixed_parts(type_)
-
-        if (parts is not None):
-            ret = parts[0]
-        elif (type_ in (BOOL_TYPE, CHAR_TYPE)):
-            ret = BYTE_TYPE
-
-        return ret
-
     def _path_start(self, name:str) -> tuple[ASTReference, tuple]|None:
         """
         Say whether a name starts a place that portable code reads and
@@ -1702,7 +1681,7 @@ class _Known:
 
         node.annotations[ARRAY_PLACE] = (
             ASTReference(origin.name, delta),
-            self._held(shape[-1]),
+            integers.integer_holding(shape[-1]),
             terms,
         )
 

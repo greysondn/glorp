@@ -6,7 +6,12 @@ docs/intermediate-language.md, "The portable level, first version".
 """
 
 from glorp import values
-from glorp.lexparse.ast import INTEGER_TYPES
+from glorp.lexparse.ast import (
+    BOOL_TYPE,
+    CHAR_TYPE,
+    INTEGER_TYPES,
+    fixed_parts,
+)
 
 SIGNED:str = "S"
 """
@@ -146,5 +151,28 @@ def type_of(format_:str, length:int, where:str) -> str:
             f"{where}: the portable level has no integer of {length} " +
             f"bytes. Its types are {', '.join(INTEGER_TYPES)}"
         )
+
+    return ret
+
+
+def integer_holding(type_:str) -> str:
+    """
+    Say which integer type holds a type's bytes: a bool and a char are one
+    byte, and a fixed point number is its integer. They are loaded and
+    stored as those integers, which is all portable code has.
+
+    Args:
+        type_: the type
+
+    Returns:
+        the integer type, or the type itself when it is none of those
+    """
+    ret:str = type_
+    parts:tuple[str, int]|None = fixed_parts(type_)
+
+    if (parts is not None):
+        ret = parts[0]
+    elif (type_ in (BOOL_TYPE, CHAR_TYPE)):
+        ret = "U8"
 
     return ret

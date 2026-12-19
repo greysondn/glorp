@@ -50,8 +50,6 @@ from glorp.lexparse.ast import (
     ASTUnaryOperation,
     ASTWhile,
     COMPARISONS,
-    BOOL_TYPE,
-    CHAR_TYPE,
     INTEGER_TYPES,
     LINE,
     LOAD_WORD,
@@ -62,7 +60,6 @@ from glorp.lexparse.ast import (
     expression_nodes,
     array_parts,
     expressions_of,
-    fixed_parts,
     reference_to,
     spelled_before,
     statements_in,
@@ -198,6 +195,23 @@ class Checked:
             its namespace and name, with dots
         """
         ret:str = names.qualified(self.function.namespace, self.function.name)
+
+        return ret
+
+    def place(self, node:ASTNode) -> str:
+        """
+        Say where a statement is, for an error.
+
+        Args:
+            node: the statement
+
+        Returns:
+            the body's name, and the line where that is known
+        """
+        ret:str = f"{self.name}: "
+
+        if (LINE in node.annotations):
+            ret = f"{self.name}, line {node.annotations[LINE]}: "
 
         return ret
 
@@ -599,7 +613,7 @@ class Checker(PointerMixin):
 
             parts:tuple[str, tuple[int|None, ...]] = array_parts(node.type)
             element, counts = parts
-            element = _underlying(element)
+            element = integers.integer_holding(element)
             name:str = node.target.name
 
             if (element not in INTEGER_TYPES):
@@ -2039,7 +2053,7 @@ class Checker(PointerMixin):
 
         if (known != node.type):
             raise ValueError(
-                f"{self._place(node)}{name} is {known} already, and " +
+                f"{self._checked.place(node)}{name} is {known} already, and " +
                 f"cannot be {node.type} as well"
             )
 
@@ -2060,7 +2074,7 @@ class Checker(PointerMixin):
             if (isinstance(node, ASTLabel)):
                 if (node.name in top):
                     raise ValueError(
-                        f"{self._place(node)}the label {node.name} is " +
+                        f"{self._checked.place(node)}the label {node.name} is " +
                         "there twice"
                     )
 
@@ -2069,14 +2083,14 @@ class Checker(PointerMixin):
         for node in statements_in(self._function.body):
             if ((isinstance(node, ASTLabel)) and (node.name not in top)):
                 raise NotImplementedError(
-                    f"{self._place(node)}the label {node.name} is inside " +
+                    f"{self._checked.place(node)}the label {node.name} is inside " +
                     "an if or while, and a jump into a block is not built: " +
                     "put it at the top of the body"
                 )
 
             if ((isinstance(node, ASTGoto)) and (node.target.name not in top)):
                 raise ValueError(
-                    f"{self._place(node)}goes to {node.target.name}, which " +
+                    f"{self._checked.place(node)}goes to {node.target.name}, which " +
                     "the body has not"
                 )
 
@@ -2182,23 +2196,6 @@ class Checker(PointerMixin):
 
         return ret
 
-    def _place(self, node:ASTNode) -> str:
-        """
-        Say where a statement is, for an error.
-
-        Args:
-            node: the statement
-
-        Returns:
-            the body's name, and the line where that is known
-        """
-        ret:str = f"{self._checked.name}: "
-
-        if (LINE in node.annotations):
-            ret = f"{self._checked.name}, line {node.annotations[LINE]}: "
-
-        return ret
-
     def _block(
         self,
         body:list[ASTNode],
@@ -2257,13 +2254,13 @@ class Checker(PointerMixin):
             self._check_names(node, assigned)
             self._check_line(node, assigned)
         except LookupError as error:
-            raise LookupError(f"{self._place(node)}{error}") from error
+            raise LookupError(f"{self._checked.place(node)}{error}") from error
         except NotImplementedError as error:
             raise NotImplementedError(
-                f"{self._place(node)}{error}"
+                f"{self._checked.place(node)}{error}"
             ) from error
         except ValueError as error:
-            raise ValueError(f"{self._place(node)}{error}") from error
+            raise ValueError(f"{self._checked.place(node)}{error}") from error
 
         match node:
             case ASTAssignment():
@@ -3062,13 +3059,14 @@ def _passing_of(type_:str|None, name:str) -> Passing|None:
         parts:tuple[str, tuple[int|None, ...]]|None = array_parts(written)
 
         if (parts is not None):
-            if (_underlying(parts[0]) not in INTEGER_TYPES):
+            if (integers.integer_holding(parts[0]) not in INTEGER_TYPES):
                 raise NotImplementedError(
                     f"{name} is {type_}: only an array of integers, bools, " +
                     "chars and fixed point numbers can be passed for now"
                 )
 
-            ret = (mode, ("array", _underlying(parts[0]), parts[1]))
+            held:str = integers.integer_holding(parts[0])
+            ret = (mode, ("array", held, parts[1]))
         elif ((inner is not None) and (_is_struct(inner))):
             ret = (mode, ("struct", inner))
         elif (_is_struct(written)):
@@ -3097,7 +3095,7 @@ def _is_struct(name:str) -> bool:
     """
     ret:bool = (
         (is_struct_type(name)) and
-        (_underlying(name) not in INTEGER_TYPES)
+        (integers.integer_holding(name) not in INTEGER_TYPES)
     )
 
     return ret
@@ -3164,28 +3162,6 @@ def _is_local_array(node:ASTNode) -> bool:
         (array_parts(node.type) is not None) and
         (isinstance(node.target, ASTReference))
     )
-
-    return ret
-
-def _underlying(type_:str) -> str:
-    """
-    Say which integer type holds an array element's bytes: a bool and a char
-    are one byte, and a fixed point number is its integer's. They are
-    loaded and stored as those integers, which is all portable code has.
-
-    Args:
-        type_: the element's type
-
-    Returns:
-        the integer type, or the type itself when it is none of those
-    """
-    ret:str = type_
-    parts:tuple[str, int]|None = fixed_parts(type_)
-
-    if (parts is not None):
-        ret = parts[0]
-    elif (type_ in (BOOL_TYPE, CHAR_TYPE)):
-        ret = "U8"
 
     return ret
 

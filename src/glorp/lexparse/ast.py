@@ -663,6 +663,26 @@ class ASTList(ASTNode):
         self.elements:list[ASTNode] = list(elements)
 
 
+def _array_name(node:ASTNode) -> str:
+    """
+    Find the name of the array under a chain of subscripts and fields.
+
+    Args:
+        node: a subscript or a member
+
+    Returns:
+        the array's name
+    """
+    root:ASTNode = node
+
+    while (isinstance(root, (ASTSubscript, ASTMember))):
+        root = root.base
+
+    ret:str = root.name
+
+    return ret
+
+
 class ASTSubscript(ASTNode):
     """
     One element of an array: a name or another subscript, and an index in
@@ -714,12 +734,7 @@ class ASTSubscript(ASTNode):
         Returns:
             the name
         """
-        root:ASTNode = self.base
-
-        while (isinstance(root, (ASTSubscript, ASTMember))):
-            root = root.base
-
-        ret:str = root.name
+        ret:str = _array_name(self)
 
         return ret
 
@@ -768,12 +783,7 @@ class ASTMember(ASTNode):
         Returns:
             the name
         """
-        root:ASTNode = self.base
-
-        while (isinstance(root, (ASTSubscript, ASTMember))):
-            root = root.base
-
-        ret:str = root.name
+        ret:str = _array_name(self)
 
         return ret
 

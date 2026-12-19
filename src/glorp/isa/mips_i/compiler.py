@@ -27,7 +27,6 @@ from glorp.lexparse.ast import (
     ASTNode,
     ASTReturn,
     ASTWhile,
-    LINE,
     blocks_of,
     statements_in,
 )
@@ -253,7 +252,7 @@ class Compiler:
 
         if (why != ""):
             raise NotImplementedError(
-                f"{self._place(node)}asm.{node.spelled} among portable " +
+                f"{self._checked.place(node)}asm.{node.spelled} among portable " +
                 f"statements {why}. Or put it in a body that is all asm"
             )
 
@@ -280,29 +279,12 @@ class Compiler:
                 (self._instruction(node).definition.flow == Flow.CALL)
             ):
                 raise ValueError(
-                    f"{self._place(node)}write the delay slot of " +
+                    f"{self._checked.place(node)}write the delay slot of " +
                     f"asm.{node.spelled} straight after it"
                 )
 
             for block in blocks_of(node):
                 self._check_slots(block)
-
-    def _place(self, node:ASTNode) -> str:
-        """
-        Say where a statement is, for an error.
-
-        Args:
-            node: the statement
-
-        Returns:
-            the body's name, and the line where that is known
-        """
-        ret:str = f"{self._checked.name}: "
-
-        if (LINE in node.annotations):
-            ret = f"{self._checked.name}, line {node.annotations[LINE]}: "
-
-        return ret
 
     def _block(self, body:list[ASTNode], is_last:bool=False) -> None:
         """
