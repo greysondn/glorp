@@ -288,6 +288,91 @@ list, because it changes how two functions meet: do it only behind a
 per-callee map flag, and only after 3 and 4 have shown how much of the
 cost is really there.
 
+## Measured: snesai's four small states, portable against handwritten
+
+The first real comparison. snesai's credits, title, menu and options states
+were written twice, once in asm and once in portable code, and checked
+frame by frame in an emulator to behave the same. Shipped blobs: 1787 bytes
+by hand, 3915 portable. The 3505 bytes of lowered functions were listed
+and each kind of waste counted. Counts are over all four states; "saves" is
+bytes, counted from the listing, not guessed.
+
+| Waste in the listing | Seen | Saves | Idea |
+|---|---|---|---|
+| `address_of(x)` split into low word and bank by a 16 step shift loop (about 27 bytes each, 21 loops), though the address is a constant | 21 | about 600 | 1, 13 |
+| A byte store of a constant written `rep / lda #imm16 / sep / sta` (5 bytes more than `lda #imm8 / sta`) | 62 | 310 | 2, 7 |
+| Frame: `php rep phy phx pha tsc sec sbc tcs` ... `tsc clc adc tcs pla plx ply plp rtl`, on every function | 11 | 253, more with 4 | 4 |
+| `bne over / brl far` where a short `beq` reaches | 36 | 108 | 5 |
+| `rep` after a `jsl` and `sep` before one, the callee's exit width not known | 62 | 124 | 7 |
+| `and #$ffff` on a 16 bit value | 21 | 63 | 2 |
+| `cmp #0` straight after an op that set the flags | 19 | 57 | 9 |
+| `sta X ; lda X` | 7 | 14 | 3 |
+| Every local lives in a stack slot: 374 `lda/sta stack(n)` | 374 | 748 bytes spent, perhaps half saved | 3 |
+| Variables in bank $7E reached with a 4 byte long address | 114 | up to 114 | 8 |
+
+Adding the first nine rows: about 1500 of 3915, which would leave about
+2400 against 1787. The two rows with the most still in them are the stack
+slots and the long addresses. The handwritten code keeps `cursor` in the
+accumulator or a direct page word and reads `mailbox_*` through absolute
+addressing with the data bank set to zero.
+
+What each does, and what it needs:
+
+1. **Fold the constant `address_of`** (idea 1, 13). `UInt16(text & 0xFFFF)`
+   and `UInt8(text >> 16)` of a symbol are known once the layout is
+   fixed. Treat `address_of` as a link-time constant with a known low word
+   and bank, so `& 0xFFFF` and `>> 16` become the two parts directly. This
+   is the biggest single item and is the only one that needs a new idea:
+   the value is not known to the portable level but is known to the
+   machine level, so the fold belongs after layout, or the portable level
+   gets `low(...)` and `bank(...)` as operations on an address (the asm
+   level has them already).
+2. **Narrow a constant store** (idea 2, 7). A value stored into a `UInt8`
+   needs no 16 bit register. Keep an eight bit mode across a run of
+   byte stores and write `lda #imm8` once.
+3. **Frames only when needed** (idea 4). A frame that holds one or two
+   words can be `pha pha` and `pla pla`; a function that never calls and
+   uses no locals needs none. Saving `php/phy/phx/pha` is only needed for
+   registers the body really changes and the caller expects kept, which
+   the convention can say.
+4. **Say how a function leaves its registers** (idea 7). `entry_state` says
+   how the callee is entered. A matching exit width in the yaml
+   (`exit_state`) would remove the `rep` after every call to the bootstrap.
+5. **Branch layout** (idea 5): already in the notes; this is the third most
+   common waste, and it is mechanical.
+6. **A value stays in the accumulator** (idea 3), with the stack slot only
+   when two values are live across a call. `choice(cursor)` is the
+   clearest case: `sta stack1; lda #1; sta stack3` written, then
+   `lda stack1; cmp #0`, where the compare could be `cmp` straight on the
+   argument.
+7. **Long addresses to absolute** (idea 8). The bootstrap's mailbox is at
+   $7E1E.. and the glorp convention for it is data bank 0, where the
+   absolute form is a byte shorter. Needs a statement of the data bank at
+   entry (`assume(db(0))` exists in asm; the portable level has no way to
+   say it).
+
+Language features that are missing, as far as this experiment found:
+
+- **Asm among portable statements** is refused on the 65816, so every state
+  needs an asm `entry` and an asm-only function for anything like `wai`.
+  An `asm_block` statement the lowering treats as an opaque, register
+  clobbering call would let a portable function use `wai`, `sei` and
+  `rep/sep` where it really needs them.
+- **`low(x)`, `bank(x)` on an address** at the portable level (above).
+- **A `UInt8` multiply or shift by a constant** that uses `asl` repeated,
+  not a loop (`item << 7`, `item + item + item`).
+- **A statement of the data bank** and of exit register widths.
+- **Function lengths** are pinned in the yaml and had to be found by running
+  the build and reading the error. A mode where a function with no pinned
+  length takes the next free address would remove the repacking loop.
+
+The target the author gave, equal to or smaller than the handwritten code,
+is plausible for these states once items 1 to 7 are in: the handwritten
+code does not do anything the compiler could not (it keeps values in
+registers, uses absolute addressing, and sets the width once), and the
+portable source has fewer places to be clever. The unknown is the stack
+slot traffic; whether it reaches parity depends on item 6.
+
 ## Order and cost
 
 | Order | Idea | Level | Effort | Risk |
