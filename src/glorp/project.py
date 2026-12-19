@@ -2099,6 +2099,12 @@ class Project:
 
         made:list[Patch] = []
 
+        # What glorp places, only what glorp wrote calls, so where a
+        # processor returns in more ways than one it is glorp's to choose.
+        convention:str|None = getattr(
+            self.platform.instruction_set, "placed_convention", None,
+        )
+
         for index, name in enumerate([*tables, *ordered]):
             here:Address = Address("new", None, index)
             function:entries.Function = entries.Function(
@@ -2111,7 +2117,7 @@ class Project:
                 copy_to=None,
                 args=None,
                 returns=None,
-                convention=None,
+                convention=convention,
                 where=name,
             )
             self.new_functions.append(function)

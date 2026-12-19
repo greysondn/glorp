@@ -99,6 +99,8 @@ class InstructionSet:
         self.alignment:int = 1
         self.longest:int = LONGEST
         self.byte_order:str = "little"
+        # A function placed wherever there is room is called from any bank.
+        self.placed_convention:str = "jsl"
         self.pointer_type:str = POINTER_TYPE
         self.places:dict[str, tuple[int, ...]] = definitions.make_places()
         self.registry:definitions.Registry = definitions.make_registry()

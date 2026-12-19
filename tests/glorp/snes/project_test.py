@@ -6,6 +6,7 @@ trace. Every address, name and instruction is invented.
 """
 
 import pathlib
+import sys
 from typing import Any
 
 import pytest
@@ -692,3 +693,29 @@ def test_mirrors_are_one_place(number:int, place:int) -> None:
     platform:Any = glorp.snes.platform.Platform()
 
     assert platform.address(number).offset == place
+
+
+def test_an_unbound_helper_is_placed_and_called(
+    tmp_path:pathlib.Path,
+    monkeypatch:pytest.MonkeyPatch,
+) -> None:
+    """
+    Checks that functions that nothing binds, which call one another, are
+    placed in free space and called there.
+    """
+    monkeypatch.setattr(sys.modules[__name__], "MAP", MAP.replace(
+        "variables:\n",
+        "    regions:\n        rom:\n            free:\n"
+        "                -   {{start: 0x809000, end: 0x809400, " +
+        "grade: certain, evidence: e}}\n"
+        "variables:\n",
+    ))
+
+    image:bytes = applied(tmp_path, CALLING_PATCH, bodies=(
+        "from main import seen\n\n"
+        "def add(a:U16, b:U16) -> U16:\n    return a + b\n\n"
+        "def keep():\n    seen = add(0x1000, 0x234)\n\n"
+        "def rewritten():\n    keep()\n    seen = add(seen, 1)\n"
+    ))
+
+    assert outcome(image)[0] == 0x1235
