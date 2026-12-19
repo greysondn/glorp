@@ -5,6 +5,7 @@ It is made from glorp.isa.w65816.table and has no opcodes of its own, so
 that encode and decode cannot drift apart from that table or each other.
 """
 
+import functools
 from collections.abc import Collection
 from enum import Enum
 from typing import (
@@ -210,6 +211,21 @@ class Registry:
         self._by_shape:dict[tuple[str, str|None], Definition] = {}
         self.mnemonics:set[str] = set()
 
+    def copy(self) -> "Registry":
+        """
+        Make a registry of the same opcodes, to add to apart from this one.
+
+        Returns:
+            the new registry
+        """
+        ret:Registry = Registry()
+
+        ret._by_opcode = dict(self._by_opcode)
+        ret._by_shape = dict(self._by_shape)
+        ret.mnemonics = set(self.mnemonics)
+
+        return ret
+
     def add(self, definition:Definition) -> None:
         """
         Register an opcode.
@@ -296,9 +312,28 @@ def make_registry(opcodes:Optional[Collection[int]]=None) -> Registry:
     """
     ret:Registry = Registry()
 
+    if (opcodes is None):
+        ret = _whole_table().copy()
+    else:
+        for operation in table.ISA.operations:
+            if (operation["opcode"] in opcodes):
+                ret.add(_defined(operation))
+
+    return ret
+
+@functools.cache
+def _whole_table() -> Registry:
+    """
+    Make the registry of the whole table, once, as a back end is made often
+    and its definitions never change. It is only ever copied.
+
+    Returns:
+        the registry
+    """
+    ret:Registry = Registry()
+
     for operation in table.ISA.operations:
-        if ((opcodes is None) or (operation["opcode"] in opcodes)):
-            ret.add(_defined(operation))
+        ret.add(_defined(operation))
 
     return ret
 
