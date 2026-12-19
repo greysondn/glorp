@@ -18,6 +18,7 @@ from .ast import (
     ASTConstant,
     ASTVariable,
     ANNOTATED_WORD,
+    ANNOTATE_WORD,
     ASTList,
     ASTMember,
     ASTSubscript,
@@ -170,6 +171,43 @@ class Printer:
 
         return ret
 
+    @staticmethod
+    def _annotated(type_:str, annotated:tuple[str, ...]) -> str:
+        """
+        Print a type with its annotations.
+
+        Args:
+            type_: the type as it is printed
+            annotated: the words, which may be none
+
+        Returns:
+            the type, or Annotated(type, words)
+        """
+        ret:str = type_
+
+        if (len(annotated) > 0):
+            ret = f"{ANNOTATED_WORD}({type_}, {', '.join(annotated)})"
+
+        return ret
+
+    @staticmethod
+    def _annotate(annotated:tuple[str, ...]) -> list[str]:
+        """
+        Print the decorator of a whole unit's annotations.
+
+        Args:
+            annotated: the words, which may be none
+
+        Returns:
+            its line, or nothing
+        """
+        ret:list[str] = []
+
+        if (len(annotated) > 0):
+            ret.append(f"@{ANNOTATE_WORD}({', '.join(annotated)})")
+
+        return ret
+
     def _variable(self, node:ASTVariable) -> str:
         """
         Print one variable of the module.
@@ -180,11 +218,7 @@ class Printer:
         Returns:
             its line, with no line break
         """
-        ret:str = f"{node.name}:{node.type}"
-
-        if (len(node.needs) > 0):
-            words:str = ", ".join(node.needs)
-            ret = f"{node.name}:{ANNOTATED_WORD}({node.type}, {words})"
+        ret:str = f"{node.name}:{self._annotated(node.type, node.annotated)}"
 
         if (node.value is not None):
             ret = f"{ret} = {self._worked_out(node.value, 0)}"
@@ -258,6 +292,7 @@ class Printer:
         """
         lines:list[str] = self._comments(struct, "")
         name:str = struct.name
+        lines.extend(self._annotate(struct.annotated))
 
         if (struct.size is not None):
             lines.append(
@@ -348,7 +383,10 @@ class Printer:
         for count in field.dims:
             type_ += f"[{'' if count is None else self._worked_out(count, 0)}]"
 
-        line:str = f"{INDENT}{field.name}:{type_}"
+        line:str = (
+            f"{INDENT}{field.name}:" +
+            self._annotated(type_, field.annotated)
+        )
 
         if (field.default is not None):
             line += f" = {self._worked_out(field.default, 0)}"
@@ -372,7 +410,9 @@ class Printer:
         """
         lines:list[str] = self._comments(function, "")
 
-        # Decorators come before the def, inline first.
+        # Decorators come before the def, annotations and then inline first.
+        lines.extend(self._annotate(function.annotated))
+
         if (function.inline):
             lines.append(f"@{INLINE_WORD}")
 
@@ -434,7 +474,10 @@ class Printer:
             if (parameter.type is None):
                 texts.append(parameter.name)
             else:
-                texts.append(f"{parameter.name}:{parameter.type}")
+                texts.append(
+                    f"{parameter.name}:" +
+                    self._annotated(parameter.type, parameter.annotated)
+                )
 
         ret:str = f"({', '.join(texts)})"
 
@@ -593,7 +636,10 @@ class Printer:
                 target:str = self._expression(node.target)
 
                 if (node.type is not None):
-                    target = f"{target}:{node.type}"
+                    target = (
+                        f"{target}:" +
+                        self._annotated(node.type, node.annotated)
+                    )
 
                 ret = f"{target} = {self._expression(node.value)}"
             case ASTReturn():

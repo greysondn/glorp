@@ -540,8 +540,14 @@ Rules made while building, for the author to review:
   is put in a range that provides every word it asks for, and only there.
 - **An unbound helper on the 65816** is placed and called by `jsl`.
 
-**Left:** `@annotate` on whole units and annotations on parameters and fields;
-portable arithmetic that knows about fixed point; naming a source variable in a
+**Annotations on the rest: built 2026-12-19.** `@annotate(word, ...)` goes on a
+function, method, struct or class, and `Annotated(type, word, ...)` on a
+parameter, a struct field and a local, as well as on a variable. They are kept
+in the tree and printed back, and change nothing that is built: only a
+variable's words are read, to pick its range. An annotation is a plain word (no
+numbers or calls), and a result's type and a constant take none.
+
+**Left:** portable arithmetic that knows about fixed point; naming a source variable in a
 patch's `when`.
 
 **Annotations (the author, 2026-12-18).** Metadata can belong to a whole

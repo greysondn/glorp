@@ -221,6 +221,7 @@ class Translator:
             isa=self.target.name,
         )
         made.doc = function.doc
+        made.annotated = function.annotated
         made.annotations[ORIGIN] = (
             f"translated from {self.source.name} to {self.target.name}"
         )

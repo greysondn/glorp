@@ -121,6 +121,11 @@ ANNOTATED_WORD:str = "Annotated"
 What a variable's type is written inside of to say more of it.
 """
 
+ANNOTATE_WORD:str = "annotate"
+"""
+The decorator that says more of a whole function, struct or class.
+"""
+
 POINTER_TYPE:str = "Pointer"
 """
 The type of a pointer, written Pointer[U8] with the type it points at.
@@ -1112,7 +1117,7 @@ class ASTAssignment(ASTNode):
     A value put in a local or in one of the map's variables.
     """
 
-    MEANING:tuple[str, ...] = ("target", "type", "value")
+    MEANING:tuple[str, ...] = ("target", "type", "value", "annotated")
     """
     It is where, the type if it says one, and what.
     """
@@ -1169,6 +1174,7 @@ class ASTAssignment(ASTNode):
         self.target:ASTReference|ASTSubscript|ASTMember = target
         self.type:str|None = type_
         self.value:ASTNode = value
+        self.annotated:tuple[str, ...] = ()
 
 
 class ASTReturn(ASTNode):
@@ -1204,7 +1210,7 @@ class ASTParameter(ASTNode):
     One of a function's parameters.
     """
 
-    MEANING:tuple[str, ...] = ("name", "type")
+    MEANING:tuple[str, ...] = ("name", "type", "annotated")
     """
     It is its name, and its type where the text says it.
     """
@@ -1235,6 +1241,7 @@ class ASTParameter(ASTNode):
 
         self.name:str = name
         self.type:str|None = type_
+        self.annotated:tuple[str, ...] = ()
 
 
 class ASTText(ASTNode):
@@ -1709,6 +1716,7 @@ class ASTFunctionDef(ASTNodeWithBody):
         "isa",
         "inline",
         "env_if",
+        "annotated",
         "body",
     )
     """
@@ -1774,6 +1782,7 @@ class ASTFunctionDef(ASTNodeWithBody):
         self.result:str|None = result
         self.inline:bool = inline
         self.env_if:ASTNode|None = env_if
+        self.annotated:tuple[str, ...] = ()
         self.doc:str|None = None
 
     def set_doc(self, text:str|None) -> None:
@@ -1996,10 +2005,10 @@ class ASTVariable(ASTNode):
     A variable of a module: storage that glorp puts in free RAM.
     """
 
-    MEANING:tuple[str, ...] = ("name", "type", "value", "needs")
+    MEANING:tuple[str, ...] = ("name", "type", "value", "annotated")
     """
-    A variable is its name, its type, the value it starts with and what it
-    needs of the memory it is in.
+    A variable is its name, its type, the value it starts with and its
+    annotations, which say what it needs of the memory it is in.
     """
 
     def __init__(
@@ -2007,7 +2016,7 @@ class ASTVariable(ASTNode):
         name:str,
         type_:str,
         value:Optional[ASTNode]=None,
-        needs:tuple[str, ...]=(),
+        annotated:tuple[str, ...]=(),
     ) -> None:
         """
         Make a variable.
@@ -2016,7 +2025,7 @@ class ASTVariable(ASTNode):
             name: its name
             type_: its type
             value: what it starts with, or None for nothing
-            needs: the words of its annotations, as zero_page
+            annotated: the words of its annotations, as zero_page
 
         Raises:
             TypeError: when the value is not arithmetic on numbers and names
@@ -2032,7 +2041,7 @@ class ASTVariable(ASTNode):
         self.name:str = name
         self.type:str = type_
         self.value:ASTNode|None = value
-        self.needs:tuple[str, ...] = needs
+        self.annotated:tuple[str, ...] = annotated
 
 
 class ASTField(ASTNode):
@@ -2049,6 +2058,7 @@ class ASTField(ASTNode):
         "offset",
         "reserved",
         "dims",
+        "annotated",
     )
     """
     A field is its name, type, the length of a pad, its starting value, the
@@ -2159,6 +2169,7 @@ class ASTField(ASTNode):
             if (value is not None):
                 _check_constant_terms(name, value)
 
+        self.annotated:tuple[str, ...] = ()
         self.name:str = name
         self.type:str = type_
         self.default:ASTNode|None = default
@@ -2191,7 +2202,9 @@ class ASTStruct(ASTNode):
     may be a child of another, which comes first.
     """
 
-    MEANING:tuple[str, ...] = ("name", "parent", "size", "fields", "statics")
+    MEANING:tuple[str, ...] = (
+        "name", "parent", "size", "fields", "statics", "annotated",
+    )
     """
     A struct is its name, its parent, the size it says it is, its fields and
     its statics.
@@ -2244,6 +2257,7 @@ class ASTStruct(ASTNode):
         self.fields:list[ASTField] = []
         self.statics:list[ASTConstant] = []
         self.doc:str|None = None
+        self.annotated:tuple[str, ...] = ()
 
     def add_static(self, constant:ASTConstant) -> None:
         """
@@ -2308,6 +2322,7 @@ class ASTClass(ASTStruct):
         "statics",
         "methods",
         "static_functions",
+        "annotated",
     )
     """
     A class is its name, its bases in order, the size it says it is, its

@@ -829,7 +829,7 @@ class _Known:
             align=align,
             format=format_,
             starts=(variable.value is not None),
-            needs=variable.needs,
+            needs=variable.annotated,
         )
 
         return ret

@@ -43,6 +43,7 @@ from .ast import (
     ASTText,
     ASTVariable,
     ANNOTATED_WORD,
+    ANNOTATE_WORD,
     ENV_IF_WORD,
     INLINE_WORD,
     PACK_INTO_WORD,
@@ -690,7 +691,7 @@ class Parser:
                 )
 
             self._advance()
-            type_, needs = self._take_variable_type()
+            type_, annotated = self._take_annotated_type()
             value:ASTNode|None = None
 
             if (self.current_token.type == TokenType.ASSIGN):
@@ -703,7 +704,7 @@ class Parser:
                 )
                 self._strings_are_text = False
 
-            variable:ASTVariable = ASTVariable(name, type_, value, needs)
+            variable:ASTVariable = ASTVariable(name, type_, value, annotated)
 
             if (self.current_token.type == TokenType.NEWLINE):
                 self._advance()
@@ -767,6 +768,36 @@ class Parser:
 
         self.ast.constants.append(constant)
 
+    def _read_annotate(self, annotated:tuple[str, ...]) -> tuple[str, ...]:
+        """
+        Read what follows @annotate: its words in brackets.
+
+        Args:
+            annotated: what an earlier one said
+
+        Returns:
+            the words
+
+        Raises:
+            ValueError: when there was one already, or it names nothing
+        """
+        if (len(annotated) > 0):
+            raise ValueError(
+                f"@{ANNOTATE_WORD} is there twice at line " +
+                f"{self.current_token.line}: give it every word at once"
+            )
+
+        self._expect(TokenType.LPAREN)
+        ret:list[str] = [self._take(TokenType.IDENTIFIER).value]
+
+        while (self.current_token.type == TokenType.COMMA):
+            self._advance()
+            ret.append(self._take(TokenType.IDENTIFIER).value)
+
+        self._expect(TokenType.RPAREN)
+
+        return tuple(ret)
+
     def _handle_decorated(self) -> None:
         """
         Read decorators, each on its own line, then the definition they are
@@ -781,6 +812,7 @@ class Parser:
         env_if:ASTNode|None = None
         size:ASTNode|None = None
         marked:bool = False
+        annotated:tuple[str, ...] = ()
         line:int = self.current_token.line
 
         while (self.current_token.type == TokenType.AT):
@@ -801,19 +833,26 @@ class Parser:
                 self._expect(TokenType.LPAREN)
                 size = self._read_worked_out()
                 self._expect(TokenType.RPAREN)
+            elif (word == ANNOTATE_WORD):
+                annotated = self._read_annotate(annotated)
             else:
                 raise ValueError(
                     f"@{word} at line {line} is no decorator, or is there " +
                     f"twice: they are @{INLINE_WORD}, " +
-                    f"@{ENV_IF_WORD}(condition), @{SIZE_WORD}(bytes) and " +
-                    f"@{CONSTANT_WORD}()"
+                    f"@{ENV_IF_WORD}(condition), @{SIZE_WORD}(bytes), " +
+                    f"@{ANNOTATE_WORD}(word) and @{CONSTANT_WORD}()"
                 )
 
             self._expect(TokenType.NEWLINE)
             line = self.current_token.line
 
         if (marked):
-            if ((inline) or (env_if is not None) or (size is not None)):
+            if (
+                (inline) or
+                (env_if is not None) or
+                (size is not None) or
+                (len(annotated) > 0)
+            ):
                 raise ValueError(
                     f"@{CONSTANT_WORD}() goes alone: it is of an assignment"
                 )
@@ -836,6 +875,8 @@ class Parser:
                 self._handle_class(size)
             else:
                 self._handle_struct(size)
+
+            self.ast.structs[-1].annotated = annotated
         elif (self.current_token.type == TokenType.DEF):
             if (size is not None):
                 raise ValueError(
@@ -843,7 +884,7 @@ class Parser:
                     f"line {self.current_token.line}"
                 )
 
-            self._handle_def(inline, env_if)
+            self._handle_def(inline, env_if).annotated = annotated
         else:
             raise ValueError(
                 "A decorator is of a definition, found " +
@@ -969,13 +1010,18 @@ class Parser:
         """
         index:int = self.position
 
+        # Each decorator is a line of its own, however long.
         while (
-            (index + 2 < len(self.source)) and
-            (self.source[index].type == TokenType.AT) and
-            (self.source[index + 1].type == TokenType.IDENTIFIER) and
-            (self.source[index + 2].type == TokenType.NEWLINE)
+            (index < len(self.source)) and
+            (self.source[index].type == TokenType.AT)
         ):
-            index += 3
+            while (
+                (index < len(self.source)) and
+                (self.source[index].type != TokenType.NEWLINE)
+            ):
+                index += 1
+
+            index += 1
 
         ret:bool = (
             (index < len(self.source)) and
@@ -996,6 +1042,7 @@ class Parser:
                         class cannot have
         """
         static:bool = False
+        annotated:tuple[str, ...] = ()
         line:int = self.current_token.line
 
         while (self.current_token.type == TokenType.AT):
@@ -1004,16 +1051,20 @@ class Parser:
 
             if ((word == STATIC_WORD) and (not static)):
                 static = True
+            elif (word == ANNOTATE_WORD):
+                annotated = self._read_annotate(annotated)
             else:
                 raise ValueError(
                     f"@{word} at line {line} is no decorator of a method, " +
-                    f"or is there twice: it is @{STATIC_WORD}"
+                    f"or is there twice: they are @{STATIC_WORD} and " +
+                    f"@{ANNOTATE_WORD}(word)"
                 )
 
             self._expect(TokenType.NEWLINE)
             line = self.current_token.line
 
         method:ASTFunctionDef = self._handle_def(attach=False)
+        method.annotated = annotated
 
         try:
             cls.add_method(method, static)
@@ -1092,6 +1143,7 @@ class Parser:
 
         name:str = self._take(TokenType.IDENTIFIER).value
         self._expect(TokenType.COLON)
+        opened:bool = self._open_annotated()
         type_:str = self._take_type(False)
         length:ASTNode|None = None
         default:ASTNode|None = None
@@ -1102,6 +1154,7 @@ class Parser:
             self._expect(TokenType.RPAREN)
 
         dims:list[ASTNode|None] = self._read_dims()
+        annotated:tuple[str, ...] = self._close_annotated(opened)
 
         if (self.current_token.type == TokenType.ASSIGN):
             self._advance()
@@ -1130,6 +1183,7 @@ class Parser:
                 reserved,
                 dims,
             )
+            field.annotated = annotated
             struct.add_field(field)
         except ValueError as error:
             raise ValueError(
@@ -1363,12 +1417,15 @@ class Parser:
         while (self.current_token.type != TokenType.RPAREN):
             name:str = self._take(TokenType.IDENTIFIER).value
             type_:str|None = None
+            annotated:tuple[str, ...] = ()
 
             if (self.current_token.type == TokenType.COLON):
                 self._advance()
-                type_ = self._take_type(reference=True)
+                type_, annotated = self._take_annotated_type(reference=True)
 
-            ret.append(ASTParameter(name, type_))
+            parameter:ASTParameter = ASTParameter(name, type_)
+            parameter.annotated = annotated
+            ret.append(parameter)
 
             if (self.current_token.type != TokenType.RPAREN):
                 self._expect(TokenType.COMMA)
@@ -1814,42 +1871,74 @@ class Parser:
 
         return ret
 
-    def _take_variable_type(self) -> tuple[str, tuple[str, ...]]:
+    def _open_annotated(self) -> bool:
         """
-        Eat a variable's type, which may be Annotated(type, word, ...).
+        Eat "Annotated(" where it is next.
 
         Returns:
-            the type, and the words of its annotations
+            True when it was
+        """
+        ret:bool = (
+            (self.current_token.value == ANNOTATED_WORD) and
+            (self.position + 1 < len(self.source)) and
+            (self.source[self.position + 1].type == TokenType.LPAREN)
+        )
+
+        if (ret):
+            self._advance()
+            self._advance()
+
+        return ret
+
+    def _close_annotated(self, opened:bool) -> tuple[str, ...]:
+        """
+        Eat what follows the type in an Annotated: the words and the bracket.
+
+        Args:
+            opened: whether there was an Annotated
+
+        Returns:
+            the words, or none where there was none
 
         Raises:
             ValueError: when an Annotated names no annotation
         """
-        needs:list[str] = []
+        ret:list[str] = []
 
-        if (
-            (self.current_token.value == ANNOTATED_WORD) and
-            (self.position + 1 < len(self.source)) and
-            (self.source[self.position + 1].type == TokenType.LPAREN)
-        ):
-            self._advance()
-            self._advance()
-            type_:str = self._take_type()
-
+        if (opened):
             while (self.current_token.type == TokenType.COMMA):
                 self._advance()
-                needs.append(self._take(TokenType.IDENTIFIER).value)
+                ret.append(self._take(TokenType.IDENTIFIER).value)
 
             self._expect(TokenType.RPAREN)
 
-            if (len(needs) == 0):
+            if (len(ret) == 0):
                 raise ValueError(
                     f"{ANNOTATED_WORD} takes a type and then what is said " +
                     "of it"
                 )
-        else:
-            type_ = self._take_type()
 
-        ret:tuple[str, tuple[str, ...]] = (type_, tuple(needs))
+        return tuple(ret)
+
+    def _take_annotated_type(
+        self,
+        reference:bool=False,
+    ) -> tuple[str, tuple[str, ...]]:
+        """
+        Eat a type, which may be Annotated(type, word, ...).
+
+        Args:
+            reference: whether it may start with &
+
+        Returns:
+            the type, and the words of its annotations
+        """
+        opened:bool = self._open_annotated()
+        type_:str = self._take_type(reference=reference)
+        ret:tuple[str, tuple[str, ...]] = (
+            type_,
+            self._close_annotated(opened),
+        )
 
         return ret
 
@@ -1889,8 +1978,8 @@ class Parser:
         """
         name:str = self._take(TokenType.IDENTIFIER).value
         self._expect(TokenType.COLON)
-        type_, needs = self._take_variable_type()
-        ret:ASTVariable = ASTVariable(name, type_, needs=needs)
+        type_, annotated = self._take_annotated_type()
+        ret:ASTVariable = ASTVariable(name, type_, annotated=annotated)
 
         return ret
 
@@ -2014,12 +2103,13 @@ class Parser:
             ValueError: when it is misshapen
         """
         type_:str|None = None
+        annotated:tuple[str, ...] = ()
         target:ASTNode = ASTReference(".".join(words))
 
         # A colon declares a local, and brackets give an element.
         if (self.current_token.type == TokenType.COLON):
             self._advance()
-            type_ = self._take_type()
+            type_, annotated = self._take_annotated_type()
         elif (self.current_token.type == TokenType.LBRACKET):
             target = self._read_subscripts(target, False)
 
@@ -2033,6 +2123,7 @@ class Parser:
             self._read_assigned(),
             type_,
         )
+        ret.annotated = annotated
 
         return ret
 

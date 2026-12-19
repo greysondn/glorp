@@ -401,3 +401,27 @@ def test_variables_on_a_cartridge(
     )
 
     assert project_test.outcome(image)[0] == 0x1235
+
+
+def test_annotated_code_builds_and_runs(ran) -> None:
+    """
+    Checks that annotations on a class, its method and field, a function, a
+    parameter and a local leave what runs as it was.
+    """
+    trace:mips_trace.Trace = ran(
+        "@annotate(wire)\n"
+        "class Pair:\n"
+        "    x:Annotated(U16, odd)\n"
+        "    @annotate(reader)\n"
+        "    def doubled(self) -> U32:\n"
+        "        return U32(self.x) + U32(self.x)\n\n"
+        "one:Pair\n\n"
+        "@annotate(hot)\n"
+        "def it(a:Annotated(U32, left)) -> U32:\n"
+        "    one.x = 20\n"
+        "    b:Annotated(U32, kept) = a\n"
+        "    return one.doubled() + b\n",
+        {4: 2},
+    )
+
+    assert trace.registers[2] == 42
