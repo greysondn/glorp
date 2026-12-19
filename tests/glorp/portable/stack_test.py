@@ -255,14 +255,26 @@ def test_the_stack_class_lays_out_a_push_and_a_pull_where_it_is_called(
     assert (bytes.fromhex("68" + "8f00207e") in image)
 
 
-def test_inline_is_of_a_static_function_only() -> None:
+def test_inline_is_read_on_a_method_with_a_self() -> None:
     """
-    Checks that a method with a self is still refused @inline.
+    Checks that a method with a self may be @inline, and a second @inline is
+    still refused.
     """
-    with pytest.raises(ValueError, match="no decorator of a method"):
+    tree:glorp.lexparse.AST = glorp.lexparse.Parser().parse(
+        glorp.lexparse.Lexer().tokenize(
+            "class Voice:\n    n:UInt8\n\n    @inline\n"
+            "    def set(self):\n        pass\n",
+        ),
+        namespace="main",
+        main_isa="w65816",
+    )
+
+    assert (tree.structs[0].methods[0].inline)
+
+    with pytest.raises(ValueError, match="or is there twice"):
         glorp.lexparse.Parser().parse(
             glorp.lexparse.Lexer().tokenize(
-                "class Voice:\n    n:UInt8\n\n    @inline\n"
+                "class Voice:\n    n:UInt8\n\n    @inline\n    @inline\n"
                 "    def set(self):\n        pass\n",
             ),
             namespace="main",

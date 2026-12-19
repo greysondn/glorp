@@ -764,3 +764,58 @@ def test_a_method_calls_an_overloaded_function(tmp_path:pathlib.Path) -> None:
     )
 
     assert trace.registers[2] == 910
+
+INLINE_CLASSES:str = (
+    "class Ticker:\n"
+    "    n:UInt8\n\n"
+    "    @inline\n"
+    "    def bump(self, by:UInt8):\n"
+    "        self.n = self.n + by\n\n"
+    "    @inline\n"
+    "    def twice(self):\n"
+    "        self.bump(2)\n\n"
+)
+"""
+A class whose methods are laid out where they are called.
+"""
+
+@pytest.mark.parametrize("source, expected", [
+    ("def it() -> UInt32:\n    rig.bump(3)\n    return UInt32(rig.n)\n", 43),
+    # An inline method calls another on the same self.
+    ("def it() -> UInt32:\n    rig.twice()\n    rig.twice()\n" +
+     "    return UInt32(rig.n)\n", 44),
+])
+def test_an_inline_method_is_laid_out_where_it_is_called(
+    tmp_path:pathlib.Path,
+    source:str,
+    expected:int,
+) -> None:
+    """
+    Checks that a method marked @inline takes the called instance's place for
+    its self, and no function of its own is made.
+    """
+    trace:mips_trace.Trace = array_test.ran(
+        built_with_classes(tmp_path, source, "Ticker", INLINE_CLASSES),
+        {},
+    )
+
+    assert trace.registers[2] == expected
+
+def test_an_inline_method_on_an_element_of_an_array_of_classes(
+    tmp_path:pathlib.Path,
+) -> None:
+    """
+    Checks that an inline method called on `voices[i]` writes that element.
+    """
+    trace:mips_trace.Trace = array_test.ran(
+        built_with_classes(
+            tmp_path,
+            "def it(i:UInt32):\n    voices[i].bump(1)\n",
+            "Ticker",
+            classes=INLINE_CLASSES,
+            types=("better::Ticker", "better::Ticker[6]", 1),
+        ),
+        {4: 1},
+    )
+
+    assert trace.peek(0x80100341, 1) == bytes([62])

@@ -25,15 +25,18 @@ from glorp.diagnostic import (
 from glorp.lexparse.ast import (
     AST,
     ENV_ROOT,
+    REFERENCE_WORD,
     ASTBinaryOperation,
     ASTFunctionCall,
     ASTFunctionDef,
     ASTIf,
     ASTLabel,
     ASTLabelReference,
+    ASTMember,
     ASTNode,
     ASTNumber,
     ASTReference,
+    ASTSubscript,
     ASTUnaryOperation,
     ASTWhile,
     Operator,
@@ -436,6 +439,13 @@ def _refuse_held(name:str, function:ASTFunctionDef) -> None:
     Raises:
         ValueError: when it has one
     """
+    if (function.result is not None):
+        raise ValueError(
+            f"{name} is @inline and gives back {function.result}: a call is " +
+            "laid out as statements, which have no value to give; write it " +
+            "to a parameter taken by reference"
+        )
+
     types:list[str|None] = [
         parameter.type for parameter in function.parameters
     ]
@@ -534,10 +544,95 @@ def _replaced(
             (node.name in given)
         ):
             ret = _argument_for(node, given[node.name])
+        case ASTReference() if (
+            (not isinstance(node, ASTLabelReference)) and
+            (node.name.partition(SEPARATOR)[0] in given) and
+            (SEPARATOR in node.name)
+        ):
+            head, _, rest = node.name.partition(SEPARATOR)
+            ret = _field_of(given[head], rest, node)
+        case ASTFunctionCall() if (
+            (node.name == REFERENCE_WORD) and
+            (len(node.arguments) == 1) and
+            (isinstance(node.arguments[0], ASTReference)) and
+            (node.arguments[0].name in given) and
+            (_is_address(given[node.arguments[0].name]))
+        ):
+            # The address of a parameter that is an address is that address.
+            ret = copy.deepcopy(given[node.arguments[0].name])
         case ASTNode():
             _put_in(node, given, labels, count)
         case _:
             pass
+
+    return ret
+
+
+def _is_address(node:ASTNode) -> bool:
+    """
+    Say whether a node is `reference_of(place)`.
+
+    Args:
+        node: the node
+
+    Returns:
+        whether it is
+    """
+    ret:bool = (
+        (isinstance(node, ASTFunctionCall)) and
+        (node.name == REFERENCE_WORD)
+    )
+
+    return ret
+
+
+def _field_of(
+    argument:ASTNode,
+    rest:str,
+    written:ASTReference,
+) -> ASTNode:
+    """
+    Make a field of what a parameter stands for, where the body wrote
+    `parameter.field`: the field of the place whose address is the
+    argument, or of the pointer it is.
+
+    Args:
+        argument: the call's argument: `reference_of(place)`, or a name
+        rest: the field's path, after the parameter's name
+        written: the name as written, whose addend and part carry over
+
+    Returns:
+        the place of the field
+
+    Raises:
+        ValueError: when the argument is neither an address nor a name
+    """
+    place:ASTNode = argument
+
+    if (
+        (isinstance(argument, ASTFunctionCall)) and
+        (argument.name == REFERENCE_WORD) and
+        (len(argument.arguments) == 1)
+    ):
+        place = argument.arguments[0]
+
+    ret:ASTNode
+
+    if (isinstance(place, ASTReference)):
+        ret = copy.deepcopy(place)
+        ret.name = f"{place.name}{SEPARATOR}{rest}"
+        ret.addend = written.addend
+        ret.part = written.part
+    elif (isinstance(place, (ASTMember, ASTSubscript))):
+        ret = copy.deepcopy(place)
+
+        for field in rest.split(SEPARATOR):
+            ret = ASTMember(ret, field)
+    else:
+        raise ValueError(
+            f"{written.name} is a field of what is given where the " +
+            "parameter is, which is no place or address"
+        )
 
     return ret
 

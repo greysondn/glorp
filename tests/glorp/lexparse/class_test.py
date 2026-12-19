@@ -111,8 +111,8 @@ def test_a_class_may_have_only_methods() -> None:
      "a field and a method"),
     ("class Voice(Voice):\n    pitch:UInt8\n", "its own parent"),
     ("class Voice(Base, Base):\n    pitch:UInt8\n", "twice"),
-    ("class Voice:\n    @inline\n    def set(self):\n        pass\n",
-     "no decorator of a method"),
+    ("class Voice:\n    @inline\n    @inline\n    def set(self):\n" +
+     "        pass\n", "no decorator of a method"),
     ("class voice:\n    pitch:UInt8\n", "no struct name|no class name|name"),
 ])
 def test_a_class_that_cannot_be_is_refused(

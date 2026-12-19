@@ -59,8 +59,7 @@ trace; where something is said of the 65816 it was tried or read there.
   works: `intermediate-language.md`, "Classes by value".)
 - A constant worked out of a field's offset (`N = Pair.y + 1`), the `Offset`
   class that is to replace the offset forms, and declared statics.
-- `@inline` on a method that has a self. (On a `@static` function it is built:
-  see the stack.)
+- `@inline` that gives a value (refused: a call is laid out as statements).
 - A method called on a class held in a struct field, or on an element of an
   array of classes declared in source (an array in the map works).
 - A method bound to an existing translated routine, and calling conventions:
@@ -835,6 +834,11 @@ Rules made while building, for the author to review:
 
 A text constant is like any array constant, so it reaches the image the same
 way (below). `data("Text", n, "...")` still works.
+
+**`@inline` on a method with a self (built 2026-12-19).** The call's instance
+(`rig`, `voices[i]`, or a pointer) takes the place of `self` in the copy, so
+`self.n` is `rig.n`; an inline method may call another on the same self. A
+function marked `@inline` that has a result is refused, saying why.
 
 **Charset calls, finished (built 2026-12-19).** In a portable body
 `Text("AB")` is the list of the bytes of its characters wherever a value is
