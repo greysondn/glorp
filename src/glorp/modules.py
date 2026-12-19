@@ -9,6 +9,7 @@ and imports".
 """
 
 from collections.abc import (
+    Callable,
     Collection,
     Mapping,
 )
@@ -362,10 +363,10 @@ class _Bindings:
         for parameter in function.parameters:
             taken[parameter.name] = "a parameter"
 
-        for name in _locals(function):
+        for name in _declared(function, _local_of):
             taken[name] = "a local"
 
-        for label in _labels(function):
+        for label in _declared(function, _label_of):
             if (label in taken):
                 ret.append(Diagnostic(
                     f"{self._module}: {function.name}: the label {label} " +
@@ -619,52 +620,67 @@ def _walk(node:Any, own:set[str], full:Any) -> None:
             _walk(getattr(node, attribute), own, full)
 
 
-def _labels(node:Any) -> list[str]:
+def _declared(node:Any, found:Callable[[ASTNode], str|None]) -> list[str]:
     """
-    List the labels declared under a node.
+    List the names a node's tree declares, in the order they come.
 
     Args:
         node: a node, or a list or tuple of them
+        found: gives the name a node declares, or None where it declares
+               none
 
     Returns:
-        each label's name
+        each name
     """
     ret:list[str] = []
 
     if (isinstance(node, (list, tuple))):
         for item in node:
-            ret.extend(_labels(item))
+            ret.extend(_declared(item, found))
     elif (isinstance(node, ASTNode)):
-        if (isinstance(node, ASTLabel)):
-            ret.append(node.name)
+        name:str|None = found(node)
+
+        if (name is not None):
+            ret.append(name)
 
         for attribute in type(node).MEANING:
-            ret.extend(_labels(getattr(node, attribute)))
+            ret.extend(_declared(getattr(node, attribute), found))
 
     return ret
 
 
-def _locals(node:Any) -> list[str]:
+def _label_of(node:ASTNode) -> str|None:
     """
-    List the locals declared under a node, as `name:type = value`.
+    Name the label a node declares.
 
     Args:
-        node: a node, or a list or tuple of them
+        node: the node
 
     Returns:
-        each local's name
+        its name, or None when it is no label
     """
-    ret:list[str] = []
+    ret:str|None = None
 
-    if (isinstance(node, (list, tuple))):
-        for item in node:
-            ret.extend(_locals(item))
-    elif (isinstance(node, ASTNode)):
-        if ((isinstance(node, ASTAssignment)) and (node.type is not None)):
-            ret.append(node.target.name)
+    if (isinstance(node, ASTLabel)):
+        ret = node.name
 
-        for attribute in type(node).MEANING:
-            ret.extend(_locals(getattr(node, attribute)))
+    return ret
+
+
+def _local_of(node:ASTNode) -> str|None:
+    """
+    Name the local a node declares, as `name:type = value`.
+
+    Args:
+        node: the node
+
+    Returns:
+        its name, or None when it declares none
+    """
+    ret:str|None = None
+
+    if ((isinstance(node, ASTAssignment)) and (node.type is not None)):
+        ret = node.target.name
 
     return ret
 

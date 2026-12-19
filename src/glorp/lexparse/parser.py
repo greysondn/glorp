@@ -106,6 +106,29 @@ BLOCK_ENDS:tuple[TokenType, ...] = (TokenType.DEDENT, TokenType.EOF)
 What ends the statements of a block.
 """
 
+def _named_under(part:ASTNode, prefix:str) -> str|None:
+    """
+    Name what a node refers to, where it is a plain reference under a prefix.
+
+    Args:
+        part: the node
+        prefix: what the name starts with, such as "flags."
+
+    Returns:
+        the name, or None when the node is not such a reference
+    """
+    ret:str|None = None
+
+    if (
+        (isinstance(part, ASTReference)) and
+        (part.name.startswith(prefix)) and
+        (part.addend == 0)
+    ):
+        ret = part.name
+
+    return ret
+
+
 def _machine_condition(node:ASTNode) -> str|None:
     """
     Write an if's condition as a branch's, where it is one: a flag, a flag
@@ -119,47 +142,23 @@ def _machine_condition(node:ASTNode) -> str|None:
     """
     ret:str|None = None
 
-    def flag(part:ASTNode) -> str|None:
-        found:str|None = None
-
-        if (
-            (isinstance(part, ASTReference)) and
-            (part.name.startswith("flags.")) and
-            (part.addend == 0)
-        ):
-            found = part.name
-
-        return found
-
-    def register(part:ASTNode) -> str|None:
-        found:str|None = None
-
-        if (
-            (isinstance(part, ASTReference)) and
-            (part.name.startswith("reg.")) and
-            (part.addend == 0)
-        ):
-            found = part.name
-
-        return found
-
-    if (flag(node) is not None):
-        ret = flag(node)
+    if (_named_under(node, "flags.") is not None):
+        ret = _named_under(node, "flags.")
     elif (
         (isinstance(node, ASTUnaryOperation)) and
         (node.operator == Operator.NOT) and
-        (flag(node.operand) is not None)
+        (_named_under(node.operand, "flags.") is not None)
     ):
-        ret = f"not {flag(node.operand)}"
+        ret = f"not {_named_under(node.operand, 'flags.')}"
     elif (
         (isinstance(node, ASTBinaryOperation)) and
         (node.operator in (Operator.EQUAL, Operator.NOT_EQUAL)) and
-        (register(node.left) is not None) and
-        (register(node.right) is not None)
+        (_named_under(node.left, "reg.") is not None) and
+        (_named_under(node.right, "reg.") is not None)
     ):
         ret = (
-            f"{register(node.left)} {node.operator.value} " +
-            f"{register(node.right)}"
+            f"{_named_under(node.left, 'reg.')} {node.operator.value} " +
+            f"{_named_under(node.right, 'reg.')}"
         )
 
     return ret
