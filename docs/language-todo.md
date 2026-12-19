@@ -71,6 +71,8 @@ trace; where something is said of the 65816 it was tried or read there.
 
 ### Larger pieces, not started
 
+- Everything a class, and overloading (section 7). This comes first: it
+  changes what a type is.
 - One name for what is the same on every machine (section 5).
 - Optimization (section 6).
 - The documentation generator (section 2), and doc comments on map entries.
@@ -388,7 +390,8 @@ where they differ.
   parent's; a method bound to an existing translated routine takes that
   routine's. **Not checked:** whether the map has a place for this today.
 - **An override cannot change the convention, the parameters or their types.**
-  Only the code differs.
+  Only the code differs. (With overloading, section 7, other parameter types
+  add an overload and are no override.)
 - **`Super` is a reserved class name.** `Super.foo(self, ...)` calls the
   next class's `foo` in the order below; `self` is passed explicitly. It
   means nothing at run time. If nothing later in the order has a `foo` (a
@@ -998,3 +1001,84 @@ out, are in `optimization-ideas.md` (none built).
 **Open:** whether a pass runs on the portable tree, the machine tree, or
 both; how a test proves a pass changes the cost and not the meaning (the
 traces in `tests/glorp` are the way, since there is no emulator).
+
+## 7. Everything is a class (the author, 2026-12-19)
+
+None of this is built. Portable code today has types that are names the
+compiler knows, `struct` beside `class`, and no overloading.
+
+### The model
+
+**Decided.**
+
+- The compiler's internal model is class based. Everything is a class: a type
+  has to be a class to exist. That includes the integers and functions.
+- A method is a function over a struct, always, as section 4 has it.
+- Only what is used is compiled: values, functions and methods. A class with a
+  hundred methods of which eight are used puts eight in the build.
+- **`Function` is a primitive**, with its own rules. There is no `Callable`
+  above it: that would be an abstract class, and abstracts are not supported
+  yet.
+
+**Proposed**, the rules of `Function`:
+
+- It can be called, and what that means is the compiler's: a call cannot be
+  written as a method call, which would be a call again, without end.
+- It is known at build time, so a call names its target. A function chosen at
+  run time stays out, as virtual calls do.
+- It carries no data, so a method of an instance that is known only at run
+  time cannot be held as a value.
+- It cannot be inherited from. A class of one's own may be callable, with
+  `__call__`, which is an ordinary function.
+- It costs nothing unless used.
+
+### Overloading
+
+**Decided.** Operators are overloaded as C++ does it, not found at run time as
+Python does: the dunder methods are overloaded, and the compiler picks by the
+types when building. Any function may be overloaded, not only a dunder. Unlike
+C++:
+
+- Nothing converts by itself, so candidates are not ranked: one fits, or it is
+  an error.
+- A child class's method does not hide the parent's others of that name.
+- Nothing is searched for by the arguments' types beyond what is in scope and,
+  for an operator, the two operands' classes.
+
+**Proposed:**
+
+- A written number takes the other operand's type where an overload allows
+  it, and otherwise exactly one overload has to fit. `speed * 2` on a fixed
+  point number is times 2.0.
+- There is no `__radd__`. A dunder taking both operands may stand in either
+  operand's class, as in C#.
+- The result's type never picks the overload.
+- A patch names a body by its name, so an overloaded one needs the types
+  said, or is refused.
+- A child class's method with the parent's parameter types overrides it;
+  other types add an overload.
+
+### What has to change for it
+
+**Proposed**, in this order:
+
+1. A class by value, as a local, a parameter and a result: a class holding one
+   `U16` has to sit in a register.
+2. Types as classes, in place of names the compiler has special cases for
+   (`held_values.py` among them).
+3. The primitives, classes whose methods the compiler supplies: the integers
+   of stated width, `Bool`, `Pointer[T]`, `T[n]` and `Function`. `Char`,
+   `Str`, charsets and fixed point are then classes built on them.
+4. `multiply`, `divide`, `load`, `store` and the conversions as methods or
+   overloads.
+
+The search for what is used follows ordinary calls only, not the operands of
+assembly or `address_of`. Not tried: what a function reached only that way
+does.
+
+### Open
+
+- Whether `struct` goes, a class being allowed no methods.
+- Which types are primitives: the list above has not been agreed.
+- Templates: not discussed yet.
+
