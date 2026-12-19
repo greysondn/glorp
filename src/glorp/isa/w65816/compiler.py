@@ -162,6 +162,7 @@ class Compiler:
             entries,
             conventions,
             entered.db,
+            entered.dp,
         )
         self._expressions.operations.reserve(checked.labels())
         self._exit:str = self._expressions.operations.new_label("return")

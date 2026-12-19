@@ -178,6 +178,7 @@ class Expressions:
         entered:Mapping[ASTNode, states.State],
         conventions:Mapping[ASTNode, str],
         data_bank:int|None=None,
+        direct_page:int|None=None,
     ) -> None:
         """
         Get ready to lower.
@@ -190,6 +191,8 @@ class Expressions:
             conventions: how each call is made
             data_bank: the data bank the body is entered in, or None where
                        it is not said, so that a long address is used
+            direct_page: where the direct page is, or None where it is not
+                         said, so that it is not used
         """
         self._checked:Checked = checked
         self._frame:Frame = frame
@@ -197,6 +200,7 @@ class Expressions:
         self._entered:Mapping[ASTNode, states.State] = entered
         self._conventions:Mapping[ASTNode, str] = conventions
         self._data_bank:int|None = data_bank
+        self._direct_page:int|None = direct_page
         self.operations:operations.Operations = operations.Operations(out)
         # The arrays whose address is taken as a number.
         self.taken:set[str] = set()
@@ -322,7 +326,7 @@ class Expressions:
 
         if (
             (isinstance(right, ASTNumber)) and
-            (place.kind == "absolute") and
+            (place.kind in ("absolute", "direct")) and
             (value.operator in (Operator.ADD, Operator.SUBTRACT)) and
             (1 <= right.value <= STEP_MOST)
         ):
@@ -1380,13 +1384,56 @@ class Expressions:
 
                 seen:str|None = self._seen_from_bank(place)
 
-                if (seen is not None):
+                if (self._is_in_direct_page(place, offset)):
+                    # Two bytes less than a long one and one less than an
+                    # absolute one, and a cycle faster than either.
+                    ret = ASTOperand("direct", [named])
+                elif (seen is not None):
                     # In the data bank, or in the low RAM that its bank
                     # shows, so the bank is not written.
                     if (seen == MIRRORED):
                         named.mirror = self._data_bank
 
                     ret = ASTOperand("absolute", [named])
+
+        return ret
+
+    def _is_in_direct_page(self, place:ASTReference, offset:int) -> bool:
+        """
+        Say whether a variable is in the direct page, which is in bank 0, so
+        that the work RAM's first 8 KB, which that bank shows, is reached by
+        one byte. The page has to start on a whole page, or each is a cycle
+        slower, and has room for the word after the byte.
+
+        Args:
+            place: the variable, as an access names it
+            offset: how many bytes into it
+
+        Returns:
+            whether it is
+        """
+        variable:Any = self._checked.variables.get(place)
+        ret:bool = False
+
+        if (
+            (self._direct_page is not None) and
+            (variable is not None) and
+            ((self._direct_page & 0xFF) == 0)
+        ):
+            where:int = variable["span"].start.offset + place.addend + offset
+            bank:int = where >> BANK_BITS
+            low:int = where & BANK_MASK
+            shown:bool = (
+                (bank == WORK_RAM_BANK) or
+                (bank < MIRRORING_BANKS) or
+                (0x80 <= bank < 0x80 + MIRRORING_BANKS)
+            )
+
+            ret = (
+                (shown) and
+                (low < LOW_RAM_SIZE) and
+                (self._direct_page <= low < self._direct_page + 0xFF)
+            )
 
         return ret
 
@@ -1540,6 +1587,9 @@ class Expressions:
         if (entered.dp is not None):
             self._out.op("pld")
             self._out.pushed -= WORD_BYTES
+
+            if (self._direct_page is not None):
+                self._out.assume({"dp": self._direct_page})
 
         if (self._sets_bank(entered)):
             self._out.op("plb")

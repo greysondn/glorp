@@ -5,7 +5,35 @@ section of `language-todo.md` (section 6) with the detail behind it: what the
 compilers write today, where the waste is, and what could take it out
 before the program runs.
 
-The ground rules are the ones in section 6 and do not change:
+**Status, 2026-12-19: what is built since.** The 65816 compiler has a tidying
+pass (`isa/w65816/tidy.py`: forwarding, dead writes, joined mode switches,
+`inc`/`dec`, shorter jumps), and these on top of it, all on by default, as the
+tidying pass is, and each run on the trace against Python's reading of the
+program:
+
+- **Registers tracked** (`isa/w65816/registers.py`): A, X and Y a byte at a
+  time and the carry, through a run of instructions. A load of a number or a
+  `clc` or `sec` that is so already is left out, a store of zero is `stz`
+  where the operand allows one, and a load of a number that another register
+  holds is a transfer (idea 9, in part).
+- **Constants** (idea 1, in part): a product by a power of two is a shift; by
+  a number with few bits set it is shifts and adds from the top bit; an
+  unsigned quotient or remainder by a power of two is a shift or a mask. Each
+  is used only when it is no bigger than the loop that multiplies. A division
+  by another number, and a signed one, is still the loop.
+- **Direct page** (idea 8, in part): where a body is entered with `dp` known
+  to be on a whole page, a variable of the low RAM in that page is reached by
+  a one byte address, and stepped in place (`inc`, `dec`) as an absolute one
+  is. Nothing says `dp` or `db` to a body the map gives no `entry_state`, so a
+  project turns it on by saying them.
+
+Not built from this list: calls by `jsr` within a bank, indexed forms for an
+array walked in a loop, and the passes that are not about addressing.
+
+The ground rules are the ones in section 6 and do not change, but the first
+did not hold for the tidying pass and these (they are on); snesai's
+byte-for-byte checks are of what a person wrote as `asm.*`, which no pass
+touches:
 
 - **Every pass is opt-in and off by default.** snesai compares its builds
   byte for byte with shipped blobs (`tools/glorp_check.py`), so no pass may
