@@ -115,6 +115,7 @@ class _Values:
             f"{module}.{each.name}": each
             for module, tree in trees.items()
             for each in tree.structs
+            if (not _is_charset(each))
         }
         self.signatures:dict[str, Signature] = {}
 
@@ -472,6 +473,26 @@ class _Values:
         ]
 
         return ret
+
+
+def _is_charset(class_:ASTClass) -> bool:
+    """
+    Say whether a class is a charset: no fields and no parent, and a static
+    `CHARS`. Its value is a byte, which is not a class's to copy.
+
+    Args:
+        class_: the class
+
+    Returns:
+        whether it is
+    """
+    ret:bool = (
+        (len(class_.fields) == 0) and
+        (class_.parent is None) and
+        (any(static.name == "CHARS" for static in class_.statics))
+    )
+
+    return ret
 
 
 def _copied(target:str, source:str, class_:str) -> ASTNode:

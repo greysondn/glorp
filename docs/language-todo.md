@@ -79,8 +79,6 @@ trace; where something is said of the 65816 it was tried or read there.
 
 - An array result (ruled: nothing to build until use shows what is wanted).
 - A whole constant array given to a function, by value or by `&`.
-- A charset call on a whole text outside a declaration (`v = Text("AB")`),
-  and one character's type (`c:Text = "B"`).
 - Saying which bank a placed array goes in.
 - `data(...)` is ruled to go and is still accepted.
 
@@ -837,6 +835,13 @@ Rules made while building, for the author to review:
 
 A text constant is like any array constant, so it reaches the image the same
 way (below). `data("Text", n, "...")` still works.
+
+**Charset calls, finished (built 2026-12-19).** In a portable body
+`Text("AB")` is the list of the bytes of its characters wherever a value is
+(`v = Text("AB")`, `v:Text[2] = Text("AB")`), and one character is its byte.
+`c:Text = "B"` (or `Text("B")`) is a variable of the charset's type: one byte,
+held as a `UInt8`. A class with `CHARS` and no fields is never a value class,
+so it is not copied or given a space as other classes are.
 
 **Arrays in the image: built 2026-12-19.** A `@constant()` array is bytes in the
 built image, in the machine's byte order.

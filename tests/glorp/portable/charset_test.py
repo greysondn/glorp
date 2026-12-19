@@ -63,3 +63,32 @@ def test_a_character_outside_the_charset_is_refused_in_portable_code(
     )
 
     assert "not in the charset" in message
+
+@pytest.mark.parametrize("source, expected", [
+    ("def it() -> UInt32:\n    v:UInt8[2] = Text(\"AB\")\n" +
+    "    return UInt32(v[1])\n", 0x81),
+    ("def it() -> UInt32:\n    v:Text[2] = \"AB\"\n" +
+    "    v = Text(\"CA\")\n    return UInt32(v[0])\n", 0x82),
+    ("def it() -> UInt32:\n    c:Text = \"B\"\n    return UInt32(c)\n",
+     0x81),
+    ("def it() -> UInt32:\n    c:Text = Text(\"C\")\n" +
+    "    return UInt32(c) + 1\n", 0x83),
+    ("def it() -> UInt32:\n    c:Text = \"A\"\n    c = Text(\" \")\n" +
+    "    return UInt32(c)\n", 0xFF),
+])
+def test_a_charset_call_takes_a_whole_text_and_a_character_has_its_type(
+    tmp_path:pathlib.Path,
+    source:str,
+    expected:int,
+) -> None:
+    """
+    Checks that a charset call on several characters gives their bytes
+    outside a declaration, and that a variable of the charset's type is one
+    byte of it.
+    """
+    trace:mips_trace.Trace = array_test.ran(
+        array_test.built_with_struct(tmp_path, CHARSET + source),
+        {},
+    )
+
+    assert trace.registers[2] == expected

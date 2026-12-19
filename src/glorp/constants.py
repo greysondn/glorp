@@ -1926,6 +1926,12 @@ class _Known:
         ret:ASTNode = value
 
         match value:
+            case ASTFunctionCall() if (
+                (value.name == charset) and
+                (len(value.arguments) == 1) and
+                (isinstance(value.arguments[0], ASTText))
+            ):
+                ret = self._spelled(value.arguments[0], charset, module)
             case ASTText():
                 if (value.text == ""):
                     raise ValueError(
@@ -2089,9 +2095,15 @@ class _Known:
         if (function.result is not None):
             function.result = self._bytes_type(function.result, module)[0]
 
+        singles:dict[str, str] = {}
+
         # Every declaration first, as a name is one for all of the body.
         for node in statements_in(function.body):
             if ((isinstance(node, ASTAssignment)) and (node.type)):
+                if (self._element_charset(node.type, module) is not None):
+                    singles[node.target.name] = node.type
+                    node.type = BYTE_TYPE
+
                 node.type, charset = self._bytes_type(node.type, module)
 
                 if (charset is not None):
@@ -2105,6 +2117,15 @@ class _Known:
 
             if (isinstance(node.target, ASTReference)):
                 charset = self._target_charset(node.target.name, locals_)
+
+            if (
+                (isinstance(node.target, ASTReference)) and
+                (node.target.name in singles) and
+                (isinstance(node.value, ASTText))
+            ):
+                node.value = ASTFunctionCall(
+                    ASTReference(singles[node.target.name]), [node.value],
+                )
 
             node.value = self._spell_value(
                 node.value, charset, module, node.target.name,
@@ -2235,6 +2256,31 @@ class _Known:
             )
 
         ret:ASTNumber = _typed(self._code(name, text), BYTE_TYPE)
+
+        return ret
+
+    def _characters(self, name:str, text:str) -> ASTNode:
+        """
+        Make what a charset call on a text gives: the code of one character,
+        or the list of the codes of several, in a portable body.
+
+        Args:
+            name: the charset's name
+            text: the text
+
+        Returns:
+            a byte for one character, a list of bytes for more
+
+        Raises:
+            ValueError: when the text is empty or has a character the
+                        charset lacks
+        """
+        ret:ASTNode
+
+        if (len(text) > 1):
+            ret = ASTList([self._character(name, one) for one in text])
+        else:
+            ret = self._character(name, text)
 
         return ret
 
@@ -2411,7 +2457,7 @@ class _Known:
                 (isinstance(node.arguments[0], ASTText)) and
                 (self._charset(node.name) is not None)
             ):
-                ret = self._character(node.name, node.arguments[0].text)
+                ret = self._characters(node.name, node.arguments[0].text)
             case ASTUnaryOperation():
                 node.operand = self._portable(node.operand)
             case ASTBinaryOperation():
