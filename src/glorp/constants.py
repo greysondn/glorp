@@ -49,6 +49,7 @@ from glorp.lexparse.ast import (
     ASTCompareBranch,
     ASTLoop,
     ASTField,
+    ASTFunctionDef,
     ASTStruct,
     ASTInstruction,
     ASTList,
@@ -166,7 +167,7 @@ def fold(
     """
     known:_Known = _Known(trees, places or {}, instances or {})
 
-    for tree in trees.values():
+    for module, tree in trees.items():
         for function in tree.body:
             known.function = function.name
 
@@ -198,6 +199,7 @@ def fold(
                         pointed[each.target.name] = inner
 
             known.take(taken, pointed)
+            known._spell_function(function, module)
             known.put_in(function.body)
             known.take({})
 
@@ -208,6 +210,24 @@ def fold(
             f"{name} is a constant that nothing uses",
             Level.ALL,
         ))
+
+    return ret
+
+
+def _holds_text(value:ASTNode) -> bool:
+    """
+    Say whether a value is text, or a list with text in it.
+
+    Args:
+        value: the value
+
+    Returns:
+        True when it is
+    """
+    ret:bool = isinstance(value, ASTText)
+
+    if (isinstance(value, ASTList)):
+        ret = any(_holds_text(element) for element in value.elements)
 
     return ret
 
@@ -401,6 +421,12 @@ class _Known:
         self._exact:dict[str, Fraction] = {}
         self._working_out:bool = False
         self._charsets:dict[str, dict[str, int]] = {}
+        # Which charset each array field that had one was declared with, by
+        # its struct's own name and its own, by its path, and each map
+        # array's.
+        self._charset_fields:dict[tuple[str, str], str] = {}
+        self._charset_paths:dict[str, str] = {}
+        self._charset_arrays:dict[str, str] = {}
         self._places:Mapping[str, Mapping[str, tuple[int, ...]]] = places
         self.function:str = ""
         self.warnings:list[Diagnostic] = []
@@ -432,7 +458,15 @@ class _Known:
             for module, tree in trees.items()
             for struct in tree.structs
         }
+        # Those an instance of which has bytes of its own.
+        self._fielded:set[str] = {
+            _full_name(module, struct.name)
+            for module, tree in trees.items()
+            for struct in tree.structs
+            if ((len(struct.fields) > 0) or (struct.parent is not None))
+        }
 
+        self._spell_declarations(trees)
         self._work_out_all()
         self._add_structs(trees)
         self._add_instances(instances or {})
@@ -521,6 +555,14 @@ class _Known:
                         length
         """
         element, dims = counted
+        charset:str|None = self._element_charset(
+            element.replace(NAMESPACE_MARK, "."), "",
+        )
+
+        if (charset is not None):
+            self._charset_arrays[symbol] = charset
+            element = BYTE_TYPE
+
         size:int|None = field_bytes(element)
         kept:int|str = 0
 
@@ -665,6 +707,12 @@ class _Known:
         for slot in fields:
             name:str = f"{prefix}.{slot.name}"
             self._field_types[_full_name(module, name)] = slot.type
+            charset:str|None = self._charset_fields.get(
+                (slot.owner.rpartition(".")[2], slot.name)
+            )
+
+            if (charset is not None):
+                self._charset_paths[_full_name(module, name)] = charset
 
             if ((slot.inner is not None) and (len(slot.dims) == 0)):
                 self._holders[_full_name(module, name)] = (
@@ -1148,6 +1196,30 @@ class _Known:
             ValueError: when two classes of that name are charsets, or the
                         statics are not written plainly or do not agree
         """
+        chars:str|None = self._chars_name(name)
+        ret:dict[str, int]|None = None
+
+        if (chars is not None):
+            if (chars not in self._charsets):
+                self._charsets[chars] = self._charset_of(chars)
+
+            ret = self._charsets[chars]
+
+        return ret
+
+    def _chars_name(self, name:str) -> str|None:
+        """
+        Find the `CHARS` of a charset by the class's name as written.
+
+        Args:
+            name: the class's name
+
+        Returns:
+            the full name of its `CHARS`, or None when the name is no charset
+
+        Raises:
+            ValueError: when two classes of that name are charsets
+        """
         found:list[str] = sorted(
             full for full in self._defined
             if (
@@ -1162,7 +1234,7 @@ class _Known:
         near:list[str] = [
             full for full in found if (full == f"{here}.{name}.{CHARS_STATIC}")
         ]
-        ret:dict[str, int]|None = None
+        ret:str|None = None
 
         if ((len(near) == 0) and (len(found) > 1)):
             raise ValueError(
@@ -1171,14 +1243,307 @@ class _Known:
             )
 
         if (len(found) > 0):
-            full:str = (near or found)[0]
-
-            if (full not in self._charsets):
-                self._charsets[full] = self._charset_of(full)
-
-            ret = self._charsets[full]
+            ret = (near or found)[0]
 
         return ret
+
+    def _element_charset(self, element:str, module:str) -> str|None:
+        """
+        Say which charset an array's element type is: a class that is a
+        charset and has no fields, so that an element is a byte of it.
+
+        Args:
+            element: the element's type, as written
+            module: the module that wrote it, whose own class comes first
+
+        Returns:
+            the charset's name, or None when the element is no charset
+        """
+        ret:str|None = None
+        before:str = self.function
+        self.function = f"{module}."
+        chars:str|None = self._chars_name(element)
+        self.function = before
+
+        if (
+            (chars is not None) and
+            (chars[:-len(CHARS_STATIC) - 1] not in self._fielded)
+        ):
+            ret = element
+
+        return ret
+
+    def _bytes_type(
+        self,
+        type_:str,
+        module:str,
+    ) -> tuple[str, str|None]:
+        """
+        Write a type that is an array of a charset as the array of bytes it
+        is.
+
+        Args:
+            type_: a type, which may be a reference
+            module: the module that wrote it
+
+        Returns:
+            the type, and the charset it named; the type unchanged and None
+            when it named none
+        """
+        inner:str = type_.removeprefix(REFERENCE_MARK)
+        parts:tuple[str, tuple[int|None, ...]]|None = array_parts(inner)
+        ret:tuple[str, str|None] = (type_, None)
+
+        if (parts is not None):
+            charset:str|None = self._element_charset(parts[0], module)
+
+            if (charset is not None):
+                mark:str = type_[:len(type_) - len(inner)]
+                ret = (mark + BYTE_TYPE + inner[len(parts[0]):], charset)
+
+        return ret
+
+    def _spelled(self, value:ASTNode, charset:str, module:str) -> ASTNode:
+        """
+        Write each text of a value as the list of its characters' bytes.
+
+        Args:
+            value: a value of an array of a charset
+            charset: the charset's name
+            module: the module that wrote it
+
+        Returns:
+            the value with no text in it
+
+        Raises:
+            ValueError: when a text is empty or has a character the charset
+                        lacks
+        """
+        ret:ASTNode = value
+
+        match value:
+            case ASTText():
+                if (value.text == ""):
+                    raise ValueError(
+                        f"Text of no characters is no array of {charset}"
+                    )
+
+                before:str = self.function
+                self.function = f"{module}."
+                ret = ASTList([
+                    _typed(self._code(charset, character), BYTE_TYPE)
+                    for character in value.text
+                ])
+                self.function = before
+            case ASTList():
+                ret = ASTList([
+                    self._spelled(element, charset, module)
+                    for element in value.elements
+                ])
+            case _:
+                pass
+
+        return ret
+
+    def _spell_value(
+        self,
+        value:ASTNode,
+        charset:str|None,
+        module:str,
+        what:str,
+    ) -> ASTNode:
+        """
+        Spell a value that is given to a charset's array, and refuse text
+        given to anything else that is an array.
+
+        Args:
+            value: the value
+            charset: the charset of what it is given to, or None
+            module: the module that wrote it
+            what: what it is given to, for an error
+
+        Returns:
+            the value, with no text where a charset spelled it
+
+        Raises:
+            ValueError: when there is text and no charset
+        """
+        ret:ASTNode = value
+
+        if (charset is not None):
+            ret = self._spelled(value, charset, module)
+        elif (_holds_text(value)):
+            raise ValueError(
+                f"{what} is given text, and no charset says what its bytes " +
+                "are: declare it as an array of one, as Name[] with a class " +
+                "that is a charset"
+            )
+
+        return ret
+
+    def _spell_constant(
+        self,
+        constant:ASTConstant,
+        module:str,
+        name:str,
+    ) -> None:
+        """
+        Spell a constant or static that is an array of a charset.
+
+        Args:
+            constant: the constant, changed where it stands
+            module: its module
+            name: its full name
+
+        Raises:
+            ValueError: when its type is an array of a class that is no
+                        charset, or it is given text with no charset
+        """
+        parts:tuple[str, tuple[int|None, ...]]|None = None
+        charset:str|None = None
+
+        if (constant.type is not None):
+            constant.type, charset = self._bytes_type(constant.type, module)
+            parts = array_parts(constant.type)
+
+        # Text with no array for a type is a constant of text, as it was.
+        if ((parts is not None) or (isinstance(constant.value, ASTList))):
+            constant.value = self._spell_value(
+                constant.value, charset, module, name,
+            )
+
+        if ((parts is not None) and (is_struct_type(parts[0]))):
+            raise ValueError(
+                f"{name}: {parts[0]} is no type of a constant's elements"
+            )
+
+    def _spell_fields(self, struct:ASTStruct, module:str) -> None:
+        """
+        Spell each array field of a struct that is of a charset.
+
+        Args:
+            struct: the struct, changed where it stands
+            module: its module
+
+        Raises:
+            ValueError: when a field of a struct has a value of its own, or
+                        text is given to what is no charset
+        """
+        for field in struct.fields:
+            if (len(field.dims) == 0):
+                continue
+
+            charset:str|None = self._element_charset(field.type, module)
+            what:str = f"{struct.name}.{field.name}"
+
+            if (charset is not None):
+                field.type = BYTE_TYPE
+                self._charset_fields[(struct.name, field.name)] = charset
+
+            if (field.default is not None):
+                if ((is_struct_type(field.type)) and (charset is None)):
+                    raise ValueError(
+                        f"{what} is a {field.type}, which takes no value of " +
+                        "its own: its fields have theirs"
+                    )
+
+                field.default = self._spell_value(
+                    field.default, charset, module, what,
+                )
+
+    def _spell_function(self, function:ASTFunctionDef, module:str) -> None:
+        """
+        Spell a function's declarations of charset arrays, and what is
+        assigned to them and to the map's.
+
+        Args:
+            function: the function, changed where it stands
+            module: its module
+
+        Raises:
+            ValueError: when text is given to what is no array of a charset
+        """
+        locals_:dict[str, str] = {}
+
+        for parameter in function.parameters:
+            if (parameter.type is not None):
+                parameter.type = self._bytes_type(parameter.type, module)[0]
+
+        if (function.result is not None):
+            function.result = self._bytes_type(function.result, module)[0]
+
+        # Every declaration first, as a name is one for all of the body.
+        for node in statements_in(function.body):
+            if ((isinstance(node, ASTAssignment)) and (node.type)):
+                node.type, charset = self._bytes_type(node.type, module)
+
+                if (charset is not None):
+                    locals_[node.target.name] = charset
+
+        for node in statements_in(function.body):
+            if (not isinstance(node, ASTAssignment)):
+                continue
+
+            charset:str|None = None
+
+            if (isinstance(node.target, ASTReference)):
+                charset = self._target_charset(node.target.name, locals_)
+
+            node.value = self._spell_value(
+                node.value, charset, module, node.target.name,
+            )
+
+    def _target_charset(
+        self,
+        name:str,
+        locals_:Mapping[str, str],
+    ) -> str|None:
+        """
+        Say which charset a whole array that is assigned to is of.
+
+        Args:
+            name: what is assigned to
+            locals_: each local array of a charset, and the charset
+
+        Returns:
+            the charset, or None
+        """
+        ret:str|None = locals_.get(name, self._charset_arrays.get(name))
+
+        if (ret is None):
+            for instance, field in self._splits(name):
+                key:str = _full_name(self._instances[instance], field)
+
+                if (key in self._charset_paths):
+                    ret = self._charset_paths[key]
+
+        return ret
+
+    def _spell_declarations(self, trees:Mapping[str, AST]) -> None:
+        """
+        Spell every constant, static and field that is an array of a charset,
+        before anything is worked out of them.
+
+        Args:
+            trees: each module's text, read, by its full name
+        """
+        for module, tree in trees.items():
+            for constant in tree.constants:
+                self._spell_constant(
+                    constant, module, _full_name(module, constant.name),
+                )
+
+            for struct in tree.structs:
+                for static in struct.statics:
+                    # The statics that make a charset are not one's arrays.
+                    if (static.name not in (CHARS_STATIC, CODES_STATIC)):
+                        self._spell_constant(
+                            static,
+                            module,
+                            _full_name(module, f"{struct.name}.{static.name}"),
+                        )
+
+                self._spell_fields(struct, module)
 
     def _charset_of(self, chars_name:str) -> dict[str, int]:
         """

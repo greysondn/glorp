@@ -419,8 +419,9 @@ and to prove the toolchain on MIPS I and then the 65816:
 - no recursion and no re-entry from an interrupt, so locals can have fixed
   slots where the stack is poor;
 - no heap, floats, closures, and no `for`, `break` or `continue`. Strings
-  are only looked up in a charset (`Text("A")`, a byte); classes, structs,
-  arrays and pointers (`Pointer[T]`) are in, as `language-todo.md` says;
+  are only the bytes of a charset (`Text("A")`, a byte, or
+  `name:Text[] = "CAB"`, an array of them); classes, structs, arrays and
+  pointers (`Pointer[T]`) are in, as `language-todo.md` says;
 - multiply and divide are calls to named functions, so their cost shows.
 
 Classes (each method a function of its own, placed in free space where no

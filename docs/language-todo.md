@@ -24,7 +24,7 @@ Each has no section of its own yet unless it says so. The author's ranking:
 | `label` | **Built 2026-12-18**: a keyword; `label wait`, no quotes, an identifier in its function, hiding another name is a warning (see intermediate-language.md); also allowed among portable statements, 2026-12-18, at the top of a body only | lowest hanging fruit |
 | `goto` | **Built 2026-12-18**: an unconditional jump to a label, and nothing else; lowered to each processor's short or long jump, lifted by the decoder (see "goto and conditionals" below and intermediate-language.md); also allowed among portable statements, 2026-12-18 | |
 | proper conditionals | **Built 2026-12-18**: a branch is `if <condition>: goto label`, and a compare and branch is `if reg.a >= imm8(5): goto label`; both lowered to and lifted from each processor's own instructions; a branch out of reach is made long (see "Conditionals: the first step" and "Conditionals: compare and long" below). `while` loops built too (see "Conditionals: while" below). Left: other loop shapes, and a compare that is not directly before its branch | |
-| literals | **Built 2026-12-18** (a charset class; see "Charsets" under "Arrays, declarations, literals"). Left: `credits:Text[] = "CREDITS"` as a typed declaration, and a charset call on a whole text outside data | highest value |
+| literals | **Built 2026-12-18** (a charset class; see "Charsets" under "Arrays, declarations, literals"). Typed text (`NAME:Text[] = "CREDITS"`) **built 2026-12-19** (see "Typed text" under "Charsets"). Left: a charset call on a whole text outside data, and placing a text constant in the image by its declaration | highest value |
 
 Every item above is built, each with its meaning written down in the section
 it points to, and with its limits stated there. What remains is in the
@@ -600,10 +600,33 @@ or constant arithmetic of the machine level; and `Text("B")` in portable
 code, a `U8`. A character the charset lacks is an error ("cannot be
 resolved"), and so is text of more than one character where a number goes. A
 name found in more than one module is taken from the caller's own module, or
-is an error. **Left:** `Text("CREDITS")` as an array value, a typed
-declaration (`credits:Text[] = "CREDITS"`), arithmetic on a lookup in an
-operand (`imm8(Text("A") + 1)`, which the operand rules refuse), and a charset
-as a parameter or field type.
+is an error. **Left:** `Text("CREDITS")` as an array value, arithmetic on a
+lookup in an operand (`imm8(Text("A") + 1)`, which the operand rules refuse),
+and one character's type (`c:Text = "A"`, with no brackets).
+
+**Typed text: built 2026-12-19.** Where an array of a charset is declared,
+quoted text is the list of its characters' bytes: `NAME:Text[] = "CREDITS"` (the
+length from the text), `NAME:Text[7] = "CREDITS"` (checked: no padding, no
+zero fill), rows as `Text[2][4] = ["ABCD", "EFGH"]`, a static, a struct field's
+start value, a local in portable code, and an assignment to a whole local,
+map array (`type: Text[3]`) or array field of a map instance. A parameter may be
+`Text[2]` or `&Text[]`. After the constants pass the type is `U8` of the same
+lengths, so there is no run time cost and a charset's array and a byte array
+pass for each other.
+
+Rules made while building, for the author to review:
+
+- A quoted string is always the characters written, never a fill: `Text[8] =
+  " "` is a length error. A fill is one character as a number, `Text[8] =
+  Text(" ")`.
+- A terminator is not implied and cannot be written inside the quotes unless
+  the charset has it.
+- A charset used this way is a class with `CHARS` and no fields. Text for any
+  other array is an error ("no charset").
+
+A text constant is like any array constant: its elements are numbers when
+building, and nothing places it in the image. `data("Text", n, "...")` is still
+how text gets into the ROM.
 
 ### Arrays: the meaning (the author, 2026-12-18; written down before building)
 

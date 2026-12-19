@@ -624,6 +624,14 @@ def _add(
         inner:tuple[Slot, ...]|None = None
 
         if (field_bytes(field.type) is None):
+            # A charset's array is bytes by the time it is laid out, so this
+            # holds a struct.
+            if (field.default is not None):
+                raise ValueError(
+                    f"{who} is a {field.type}, which takes no value of its " +
+                    "own: its fields have theirs"
+                )
+
             inside:_State = _inner(
                 struct, field, constants, by_name, built, chain, who,
             )

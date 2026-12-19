@@ -628,6 +628,8 @@ class Printer:
         binding:int = ATOM_BINDING
 
         match node:
+            case ASTText():
+                ret = f"\"{node.text}\""
             case ASTList():
                 ret = "[" + ", ".join(
                     self._expression(element) for element in node.elements
@@ -818,6 +820,8 @@ class Printer:
         binding:int = ATOM_BINDING
 
         match node:
+            case ASTText():
+                ret = f"\"{node.text}\""
             case ASTList():
                 ret = "[" + ", ".join(
                     self._worked_out(element, 0) for element in node.elements

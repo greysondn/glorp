@@ -657,8 +657,8 @@ class ASTList(ASTNode):
 
         for element in elements:
             # What is worked out when building may name a place and add to it.
-            if (not _is_worked_out(element)):
-                _check_expression(element)
+            if (not _is_written(element)):
+                _check_written(element)
 
         self.elements:list[ASTNode] = list(elements)
 
@@ -1147,7 +1147,7 @@ class ASTAssignment(ASTNode):
         else:
             _check_plain(target)
 
-        _check_expression(value)
+        _check_written(value)
 
         if (type_ is not None):
             _check_type(type_)
@@ -1961,7 +1961,7 @@ class ASTConstant(ASTNode):
                 "in the map"
             )
 
-        if ((not _is_worked_out(value)) and (not isinstance(value, ASTText))):
+        if (not _is_written(value)):
             raise TypeError(
                 f"{name} is {type(value).__name__}: a constant is worked " +
                 "out of numbers and other constants, or is text"
@@ -1969,7 +1969,13 @@ class ASTConstant(ASTNode):
 
         _check_constant_terms(name, value)
 
-        if ((type_ is not None) and (not is_constant_type(type_))):
+        # An array of a class may be a charset's, which the constants pass
+        # knows and this cannot.
+        if (
+            (type_ is not None) and
+            (not is_constant_type(type_)) and
+            (not _is_array_of_class(type_))
+        ):
             raise ValueError(
                 f"{type_!r} is no type of constant. They are " +
                 ", ".join(CONSTANT_TYPES) + ", and fixed point, as U16F8"
@@ -2053,7 +2059,13 @@ class ASTField(ASTNode):
                 f", fixed point as U16F8, {PAD_TYPE}(bytes), and a struct"
             )
 
-        if ((is_struct_type(type_)) and (default is not None)):
+        # An array of a class may be a charset's, and have a value; the
+        # constants pass refuses it for any other.
+        if (
+            (is_struct_type(type_)) and
+            (default is not None) and
+            (len(dims or []) == 0)
+        ):
             raise ValueError(
                 f"{name} is a {type_}, which takes no value of its own: " +
                 "its fields have theirs"
@@ -2090,7 +2102,7 @@ class ASTField(ASTNode):
         _check_dims(name, type_, counts, default)
 
         for value in (length, default, offset, *counts):
-            if ((value is not None) and (not _is_worked_out(value))):
+            if ((value is not None) and (not _is_written(value))):
                 raise ValueError(
                     f"{name}: a length, value or offset is worked out of " +
                     "numbers and constants"
@@ -2671,15 +2683,7 @@ def _check_term(node:ASTNode) -> None:
             f"\"{node.text}\" is text: there is no arithmetic on text"
         )
 
-    # A charset's name called on text is a number once it is looked up.
-    is_lookup:bool = (
-        (isinstance(node, ASTOperand)) and
-        (node.kind[:1].isupper()) and
-        (len(node.values) == 1) and
-        (isinstance(node.values[0], ASTText))
-    )
-
-    if ((not is_lookup) and (not isinstance(
+    if ((not _is_lookup(node)) and (not isinstance(
         node,
         (
             ASTBinaryOperation,
@@ -2945,7 +2949,10 @@ def _check_type(name:str) -> None:
         # An array of these is one of the integers that hold them.
         held = (
             (name in (BOOL_TYPE, CHAR_TYPE)) or
-            (fixed_parts(name) is not None)
+            (fixed_parts(name) is not None) or
+            # A class's name may be a charset's, which is bytes. The
+            # constants pass knows; what is none is refused when lowered.
+            (is_struct_type(name))
         )
 
     if ((name not in INTEGER_TYPES) and (not held)):
@@ -3214,6 +3221,88 @@ def _check_dims(
         raise ValueError(
             f"{name} has no length, and no list to give it one"
         )
+
+def _is_written(node:ASTNode) -> bool:
+    """
+    Say whether a node may be the value of a declaration: worked out, text,
+    or a list of those.
+
+    Args:
+        node: the node
+
+    Returns:
+        True if it may
+    """
+    ret:bool = False
+
+    if (isinstance(node, ASTText)):
+        ret = True
+    elif (isinstance(node, ASTList)):
+        ret = all(_is_written(element) for element in node.elements)
+    elif (_is_lookup(node)):
+        ret = True
+    else:
+        ret = _is_worked_out(node)
+
+    return ret
+
+def _is_lookup(node:ASTNode) -> bool:
+    """
+    Say whether a node is a charset's name called on text, which is a number
+    once it is looked up.
+
+    Args:
+        node: the node
+
+    Returns:
+        True when it is
+    """
+    ret:bool = (
+        (isinstance(node, ASTOperand)) and
+        (node.kind[:1].isupper()) and
+        (len(node.values) == 1) and
+        (isinstance(node.values[0], ASTText))
+    )
+
+    return ret
+
+def _check_written(node:ASTNode) -> None:
+    """
+    Refuse what is no value to declare or assign: a portable expression,
+    text, or a list of those. Text is only a value on its own or in a list,
+    never a term of arithmetic.
+
+    Args:
+        node: the node
+
+    Raises:
+        TypeError: when it is none
+        ValueError: when a name in it has something on it
+    """
+    match node:
+        case ASTText():
+            pass
+        case ASTList():
+            for element in node.elements:
+                _check_written(element)
+        case _:
+            _check_expression(node)
+
+def _is_array_of_class(type_:str) -> bool:
+    """
+    Say whether a type is an array whose element is written as a class's
+    name, which a charset is.
+
+    Args:
+        type_: the type's name
+
+    Returns:
+        True when it is
+    """
+    parts:tuple[str, tuple[int|None, ...]]|None = array_parts(type_)
+    ret:bool = ((parts is not None) and (is_struct_type(parts[0])))
+
+    return ret
 
 def _is_worked_out(node:ASTNode) -> bool:
     """

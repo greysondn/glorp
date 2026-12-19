@@ -1053,10 +1053,18 @@ class Parser:
         if (self.current_token.type == TokenType.ASSIGN):
             self._advance()
 
+            # A string is text only as the whole value or in a list.
+            self._strings_are_text = (self.current_token.type in (
+                TokenType.STRING,
+                TokenType.LBRACKET,
+            ))
+
             if (self.current_token.type == TokenType.LBRACKET):
                 default = self._read_list()
             else:
                 default = self._read_worked_out()
+
+            self._strings_are_text = False
 
         try:
             field:ASTField = ASTField(
@@ -1828,9 +1836,34 @@ class Parser:
 
         ret:ASTAssignment = ASTAssignment(
             target,
-            self._read_expression(),
+            self._read_assigned(),
             type_,
         )
+
+        return ret
+
+    def _read_assigned(self) -> ASTNode:
+        """
+        Read what is assigned: an expression, or text or a list with text in
+        it, for an array of a charset.
+
+        Returns:
+            the value
+
+        Raises:
+            ValueError: when it is none of those
+        """
+        ret:ASTNode|None = None
+        before:bool = self._strings_are_text
+
+        if (self.current_token.type == TokenType.STRING):
+            ret = ASTText(self._read_text())
+        else:
+            self._strings_are_text = (
+                before or (self.current_token.type == TokenType.LBRACKET)
+            )
+            ret = self._read_expression()
+            self._strings_are_text = before
 
         return ret
 
