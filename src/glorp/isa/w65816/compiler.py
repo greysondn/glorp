@@ -121,6 +121,13 @@ class Compiler:
 
         for node, callee in checked.calls.items():
             if (callee["kind"] == Kind.CALL):
+                if (callee["convention"] == frame.INTERRUPT):
+                    raise ValueError(
+                        f"{checked.name} calls {node.name}, which is " +
+                        "entered by a vector and ends in rti: nothing " +
+                        "calls it"
+                    )
+
                 conventions[node] = self._convention_of(
                     callee["convention"],
                     node.name,

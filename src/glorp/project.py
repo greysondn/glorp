@@ -13,6 +13,7 @@ from collections.abc import (
 )
 from typing import (
     Any,
+    NotRequired,
     Optional,
     TypedDict,
 )
@@ -76,6 +77,7 @@ PATCH_KEYS:tuple[str, ...] = (
     "accept",
     POSSIBLE_KEY,
     POINTERS_KEY,
+    "bank",
     "copy",
     "description",
     "entry",
@@ -84,6 +86,7 @@ PATCH_KEYS:tuple[str, ...] = (
     "overwrite",
     "site",
     "to",
+    "vector",
     "what",
     "when",
     "write",
@@ -225,6 +228,21 @@ class Writing(TypedDict):
     fill:int
 
 
+class Vector(TypedDict):
+    """
+    An interrupt vector that is to enter a body of source.
+
+    Keys:
+        name: the vector, as the platform names it
+        bank: the image it is in, or None
+        body: the body's full name in source
+    """
+
+    name:str
+    bank:str|None
+    body:str
+
+
 class Patch(TypedDict):
     """
     What to do, resolved against the map.
@@ -244,6 +262,7 @@ class Patch(TypedDict):
         writing: the given bytes it writes, or None
         overwrites: whether it may write over what earlier patches wrote
         where: where it was written
+        vector: the vector it points at a body, when it is one
     """
 
     name:str
@@ -260,6 +279,7 @@ class Patch(TypedDict):
     writing:Writing|None
     overwrites:bool
     where:str
+    vector:NotRequired[Vector]
 
 
 class Project:
@@ -315,6 +335,7 @@ class Project:
         self.bodies:dict[str, ASTFunctionDef] = {}
         self.patches:list[Patch] = []
         self.new_functions:list[entries.Function] = []
+        self.vector_bodies:set[str] = set()
         # Free RAM, and the variables source declares, to go in it.
         self.ram:list[free_space.Free] = []
         self.declared:dict[str, constants.DeclaredVariable] = {}
@@ -1526,11 +1547,16 @@ class Project:
             raise ValueError(f"{where}: {OLD_PATCH}")
 
         fields.known_keys(block, PATCH_KEYS, where)
+
+        if (("bank" in block) and ("vector" not in block)):
+            raise ValueError(f"{where}: bank is for a vector patch")
+
         name:str = fields.text(fields.needed(block, "name", where), where)
         site:sites.Site|None = None
         copied:Copied|None = None
         moving:Moving|None = None
         writing:Writing|None = None
+        vector:Vector|None = None
         variable:values.Variable|None = None
         function:entries.Function|None = None
 
@@ -1549,6 +1575,8 @@ class Project:
             function, moving = self._move(block, where)
         elif ("write" in block):
             writing = self._writing(block, where)
+        elif ("vector" in block):
+            vector = self._vector(block, where)
         else:
             what:str = fields.text(fields.needed(block, "what", where), where)
             variable, function = self._target(what, where)
@@ -1561,6 +1589,12 @@ class Project:
         if (site is not None):
             # A site's change is in it.
             pass
+        elif (vector is not None):
+            if ("accept" in block):
+                needs = free_space.grade_named(
+                    fields.text(block["accept"], where),
+                    where,
+                )
         elif (
             (copied is not None) or
             (moving is not None) or
@@ -1611,6 +1645,54 @@ class Project:
                 f"{where}, overwrite",
             ),
             where=where,
+        )
+
+        if (vector is not None):
+            ret["vector"] = vector
+
+        return ret
+
+    def _vector(self, block:dict[Any, Any], where:str) -> Vector:
+        """
+        Read a patch that points an interrupt vector at a body.
+
+        Args:
+            block: the patch
+            where: where it was written
+
+        Returns:
+            the vector
+
+        Raises:
+            LookupError: when there is no such body
+            ValueError: when it is misshapen, or names no body
+        """
+        for key in ("what", "site", "copy", "move", "write"):
+            if (key in block):
+                raise ValueError(
+                    f"{where}: a vector patch says its vector and a body " +
+                    f"to enter, not {key}"
+                )
+
+        bank:str|None = None
+
+        if ("bank" in block):
+            bank = fields.text(block["bank"], f"{where}, bank")
+
+        body:str = names.as_source(
+            fields.text(fields.needed(block, "to", where), where),
+        )
+
+        if (body not in self.bodies):
+            raise LookupError(
+                f"{where}: no file of bodies has {body}. They have " +
+                (", ".join(self.bodies) or "none")
+            )
+
+        ret:Vector = Vector(
+            name=fields.text(block["vector"], f"{where}, vector"),
+            bank=bank,
+            body=body,
         )
 
         return ret
@@ -2083,10 +2165,17 @@ class Project:
         Each is given an address that stands for it until it is placed.
         """
         bound:set[str] = set()
+        entered:set[str] = set()
 
         for patch in self.patches:
             if (patch["body"] is not None):
                 bound.add(patch["body"])
+
+            if ("vector" in patch):
+                entered.add(patch["vector"]["body"])
+
+        # What a vector enters is placed too, if no function binds it.
+        self.vector_bodies = entered - bound
 
         calls:dict[str, set[str]] = {}
 
@@ -2107,7 +2196,13 @@ class Project:
             calls[name] = found
 
         wanted:set[str] = set()
-        waiting:list[str] = [name for name in self.bodies if (name in bound)]
+        waiting:list[str] = [
+            name for name in self.bodies if (name in bound | entered)
+        ]
+
+        for name in sorted(self.vector_bodies):
+            if (self.bodies[name].needs_lowering):
+                wanted.add(name)
 
         while (len(waiting) > 0):
             for each in calls[waiting.pop()]:
@@ -2153,8 +2248,17 @@ class Project:
             self.platform.instruction_set, "placed_convention", None,
         )
 
+        interrupt:str|None = getattr(
+            self.platform.instruction_set, "interrupt_convention", None,
+        )
+
         for index, name in enumerate([*tables, *ordered]):
             here:Address = Address("new", None, index)
+            said:str|None = convention
+
+            if ((name in self.vector_bodies) and (interrupt is not None)):
+                said = interrupt
+
             function:entries.Function = entries.Function(
                 name=name,
                 symbol=name,
@@ -2165,7 +2269,7 @@ class Project:
                 copy_to=None,
                 args=None,
                 returns=None,
-                convention=convention,
+                convention=said,
                 where=name,
             )
             self.new_functions.append(function)

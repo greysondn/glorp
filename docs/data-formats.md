@@ -818,6 +818,35 @@ to be all free space of the grade the patch accepts. A build not given the
 name, or given more bytes than `length`, is refused. Each build of one
 analysis may be given different bytes.
 
+### Vectors
+
+A patch may point an interrupt vector at a body of source (built for the
+SNES):
+
+```yaml
+patches:
+    -   name: own the frame interrupt
+        vector: native_nmi        # as the header names it
+        bank: rom                 # the image; left out for the only one
+        to: engine::on_frame      # a body
+```
+
+The body is put in free space like any body no function binds (and what it
+calls with it), and the two bytes of the vector are written to where it
+went. No address is written anywhere. The names are the header's:
+`native_cop`, `native_brk`, `native_abort`, `native_nmi`, `native_irq`,
+`emulation_cop`, `emulation_abort`, `emulation_nmi`, `emulation_reset` and
+`emulation_irq`.
+
+- A vector holds two bytes, so the body is put only in free space in the
+  first bank, from 0x8000. A map with none there is refused, as one with no
+  room is.
+- The body ends in `rti`, and saves what it uses. Nothing may call it: a
+  call to it is a build error. A body that several vectors name is one body.
+- The patch writes the vector, so it is refused over bytes an earlier patch
+  wrote, unless it says `overwrite: true`.
+- `accept` says the weakest free space that will do, as for any body.
+
 ### Moves
 
 A patch may move a function (built for the 65816):

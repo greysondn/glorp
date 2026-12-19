@@ -189,6 +189,68 @@ class Platform:
 
         return ret
 
+    def vector_at(self, name:str, bank:Optional[str]=None) -> Address:
+        """
+        Find the two bytes of one of the interrupt vectors.
+
+        Args:
+            name: the vector, as header.VECTOR_OFFSETS names it
+            bank: the image it is in, whose layout says where its header is
+
+        Returns:
+            where the vector is held
+
+        Raises:
+            ValueError: when there is no such vector, or the image has no
+                        layout yet
+        """
+        if (name not in header.VECTOR_OFFSETS):
+            raise ValueError(
+                f"{name!r} is no vector. They are " +
+                ", ".join(header.VECTOR_OFFSETS)
+            )
+
+        if (bank not in self.layouts):
+            raise ValueError(f"the image {bank!r} has no layout yet")
+
+        layout:header.MapLayout = self.layouts[bank]
+        position:int = (
+            header.HEADER_OFFSETS[layout] + header.VECTOR_OFFSETS[name]
+        )
+        number:int = memory.address_of(position, layout, is_fast=True)
+        ret:Address = self.address(number, bank=bank)
+
+        return ret
+
+    def vector_holds(self, target:Address) -> int:
+        """
+        Say what a vector holds to enter a place.
+
+        A vector is two bytes, so the processor enters the first bank, where
+        the cartridge shows ROM from 0x8000.
+
+        Args:
+            target: the place
+
+        Returns:
+            the two bytes' number
+
+        Raises:
+            ValueError: when a vector cannot reach it
+        """
+        inside:int = target.offset & 0xFFFF
+        number_bank:int = (target.offset >> 16) & ~memory.FAST_BANK_BIT
+
+        if (((number_bank & 0x3F) != 0) or (inside < ROM_START)):
+            raise ValueError(
+                f"{target} is not in the first bank's ROM, which is all a " +
+                "vector's two bytes reach"
+            )
+
+        ret:int = inside
+
+        return ret
+
     def entries(
         self,
         data:bytes,

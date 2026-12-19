@@ -73,9 +73,9 @@ trace; where something is said of the 65816 it was tried or read there.
 - One name for what is the same on every machine (section 5).
 - Optimization (section 6).
 - The documentation generator (section 2), and doc comments on map entries.
-- A map for each platform, with a set of vectors that can be hooked
-  ("Variables, maps and platforms"). Not checked: whether a patch can already
-  write over a vector.
+- A map for each platform ("Variables, maps and platforms"). Its vectors can
+  be hooked since 2026-12-19 (`vector:` patch); its registers, RAM ranges and
+  the like are not offered as names yet.
 - Bringing the data format hints up to the types (section 0).
 
 **For the author to review:** the spellings and rulings I made while
@@ -501,6 +501,15 @@ and annotations are built (below); the platform map is not.
   **Preferred way to hint a range:** a decorator on the thing, like a tag on
   a Python method. The same mechanism carries any metadata that matters in
   some places and not others.
+
+**Own code needs no address: built 2026-12-19.** Free space and a placer were
+already there; the last fixed address a program of its own had to name was
+where the processor enters it. A `vector:` patch (data-formats.md, "Vectors")
+points an interrupt vector at a body, which is placed in free space the vector
+reaches, ends in `rti`, and cannot be called. A made image that owns its
+vectors needs the map for free space only, then, apart from the registers and
+RAM it names (the platform map, not built). Placed code is always called by
+`jsl`; calling by `jsr` where both are in one bank is not done.
 
 **Variables declared in source: built 2026-12-19.** `name:Type` or
 `name:Type = value` at a module's top level is a variable that glorp puts in

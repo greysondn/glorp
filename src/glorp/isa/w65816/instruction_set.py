@@ -101,6 +101,8 @@ class InstructionSet:
         self.byte_order:str = "little"
         # A function placed wherever there is room is called from any bank.
         self.placed_convention:str = "jsl"
+        # What a vector enters returns by rti.
+        self.interrupt_convention:str = "rti"
         self.pointer_type:str = POINTER_TYPE
         self.places:dict[str, tuple[int, ...]] = definitions.make_places()
         self.registry:definitions.Registry = definitions.make_registry()

@@ -23,9 +23,15 @@ FAR:str = "jsl"
 The convention of what is called from any bank and ends in rtl.
 """
 
+INTERRUPT:str = "rti"
+"""
+The convention of what a vector enters, which ends in rti. Nothing calls it.
+"""
+
 RETURNS:dict[str, str] = {
     NEAR: "rts",
     FAR:  "rtl",
+    INTERRUPT: "rti",
 }
 """
 Each convention, and what ends a function of it.

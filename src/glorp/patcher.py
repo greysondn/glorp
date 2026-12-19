@@ -36,6 +36,7 @@ from glorp.address import (
 )
 from glorp.contract import (
     InstructionSet,
+    Platform,
     Read,
 )
 from glorp.isa.w65816 import relocate
@@ -47,9 +48,15 @@ from glorp.project import (
     Copied,
     Moving,
     Patch,
+    Vector,
     Writing,
     Project,
 )
+
+VECTOR_BYTES:int = 2
+"""
+How long an interrupt vector is: the processor enters its first bank.
+"""
 
 VARIABLE:str = "variable"
 """
@@ -546,6 +553,8 @@ class Patcher:
                 outcome = self._apply_copy(patch, patch["copied"])
             elif (patch["writing"] is not None):
                 outcome = self._apply_write(patch, patch["writing"])
+            elif ("vector" in patch):
+                outcome = self._apply_vector(patch, patch["vector"])
             elif (patch["moving"] is not None):
                 outcome, grade = self._apply_move(
                     patch,
@@ -815,6 +824,44 @@ class Patcher:
 
         if (self._current.read(to) != code):
             self._write_checked(self._titled(patch), DATA, to, code)
+            ret = APPLIED
+
+        return ret
+
+    def _apply_vector(self, patch:Patch, vector:Vector) -> str:
+        """
+        Point an interrupt vector at where a body is.
+
+        Args:
+            patch: the patch
+            vector: the vector, and the body it enters
+
+        Returns:
+            what became of it
+
+        Raises:
+            ValueError: when the body is nowhere yet, or the vector cannot
+                        reach it
+        """
+        ret:str = UNCHANGED
+        machine:Platform = self._project.machine_of(vector["bank"])
+
+        if (not hasattr(machine, "vector_at")):
+            raise ValueError(f"{machine.name} has no vectors built")
+
+        if (vector["body"] not in self._project.symbols):
+            raise ValueError(
+                f"{vector['body']} is nowhere: it is placed by no patch " +
+                "and bound to no function"
+            )
+
+        held:int = machine.vector_holds(self._project.symbols[vector["body"]])
+        at:Address = machine.vector_at(vector["name"], vector["bank"])
+        span:AddressRange = AddressRange(at, at.offset + VECTOR_BYTES)
+        code:bytes = held.to_bytes(VECTOR_BYTES, "little")
+
+        if (self._current.read(span) != code):
+            self._write_checked(self._titled(patch), DATA, span, code)
             ret = APPLIED
 
         return ret
@@ -1779,7 +1826,10 @@ class Patcher:
         # They go at the far end of free space, as a function written over
         # another grows into the space just after it.
         for stretch in self._project.free:
-            if (stretch["grade"] >= patch["needs"]):
+            if (
+                (stretch["grade"] >= patch["needs"]) and
+                (self._is_enterable(patch, stretch["span"]))
+            ):
                 top:int = stretch["span"].end
 
                 for written in self._state.written:
@@ -1819,6 +1869,30 @@ class Patcher:
             grade = used.name.lower()
 
         ret:tuple[str, str|None] = (APPLIED, grade)
+
+        return ret
+
+    def _is_enterable(self, patch:Patch, span:AddressRange) -> bool:
+        """
+        Tell whether a body may be put in a stretch of space: one that a
+        vector enters has to be where the vector reaches.
+
+        Args:
+            patch: the patch that places the body
+            span: the space
+
+        Returns:
+            True unless a vector enters the body and cannot reach the space
+        """
+        ret:bool = True
+
+        if (patch["body"] in self._project.vector_bodies):
+            machine:Platform = self._project.machine_of(span.start.bank)
+
+            try:
+                machine.vector_holds(span.start)
+            except ValueError:
+                ret = False
 
         return ret
 
