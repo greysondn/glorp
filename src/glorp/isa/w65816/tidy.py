@@ -32,9 +32,13 @@ from glorp.isa.w65816.emitter import (
     LOWERED_FROM,
     ORIGIN,
 )
+from glorp import branches
 from glorp.lexparse.ast import (
+    ASTBranch,
+    ASTGoto,
     ASTInstruction,
     ASTLabel,
+    ASTLabelReference,
     ASTNode,
     ASTNumber,
     ASTOperand,
@@ -660,5 +664,108 @@ def unframed(nodes:list[ASTNode], size:int) -> list[ASTNode]|None:
                 node = _with_operand(line, None, line.slot - size)
 
             ret.append(node)
+
+    return ret
+
+def relaxed(nodes:list[ASTNode]) -> list[ASTNode]:
+    """
+    Leave the length of each jump to layout: a `brl` is a goto, which is
+    the short jump where the label is near, and a branch over a `brl` is
+    the opposite branch straight to the label, which layout writes as the
+    pair again only where the label is out of its reach.
+
+    Args:
+        nodes: a body's instructions and labels, all of it
+
+    Returns:
+        the nodes that do the same
+    """
+    uses:dict[str, int] = {}
+
+    for node in nodes:
+        if (isinstance(node, ASTInstruction)):
+            for operand in node.operands:
+                if (
+                    isinstance(operand, ASTOperand) and
+                    (operand.kind == "relative") and
+                    isinstance(operand.values[0], ASTLabelReference)
+                ):
+                    name:str = operand.values[0].name
+                    uses[name] = uses.get(name, 0) + 1
+
+    ret:list[ASTNode] = []
+    place:int = 0
+
+    while (place < len(nodes)):
+        node:ASTNode = nodes[place]
+        condition:tuple[str, str]|None = None
+        far:str|None = None
+
+        if (isinstance(node, ASTInstruction)):
+            condition = branches.relative_condition(node)
+            far = _long_jump_to(node)
+
+        # Labels that nothing goes to may stand between the two.
+        unused:int = place + 1
+
+        while (
+            (unused < len(nodes)) and
+            isinstance(nodes[unused], ASTLabel) and
+            (uses.get(nodes[unused].name, 0) == 0)
+        ):
+            unused += 1
+
+        over:str|None = None
+
+        if (unused + 1 < len(nodes)):
+            over = _long_jump_to(nodes[unused])
+
+        if (
+            (condition is not None) and
+            (over is not None) and
+            isinstance(nodes[unused + 1], ASTLabel) and
+            (nodes[unused + 1].name == condition[1]) and
+            (uses[condition[1]] == 1)
+        ):
+            made:ASTNode = ASTBranch(
+                branches.inverse_of(condition[0]),
+                ASTLabelReference(over),
+            )
+            made.annotations.update(node.annotations)
+            ret.append(made)
+            ret.extend(nodes[place + 1:unused])
+            place = unused + 2
+        elif (far is not None):
+            made = ASTGoto(ASTLabelReference(far))
+            made.annotations.update(node.annotations)
+            ret.append(made)
+            place += 1
+        else:
+            ret.append(node)
+            place += 1
+
+    return ret
+
+def _long_jump_to(node:ASTNode) -> str|None:
+    """
+    Read a `brl` to a label of the body.
+
+    Args:
+        node: a node
+
+    Returns:
+        the label, or None when it is no such jump
+    """
+    ret:str|None = None
+
+    if (
+        isinstance(node, ASTInstruction) and
+        (node.mnemonic == "brl") and
+        (len(node.operands) == 1) and
+        isinstance(node.operands[0], ASTOperand) and
+        isinstance(node.operands[0].values[0], ASTLabelReference) and
+        (node.operands[0].values[0].addend == 0)
+    ):
+        ret = node.operands[0].values[0].name
 
     return ret

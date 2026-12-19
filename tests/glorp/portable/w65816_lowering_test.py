@@ -745,6 +745,31 @@ def test_a_run_of_byte_stores_of_numbers_stays_in_byte_mode() -> None:
     assert shown.count("asm.lda(imm8(") == 3
     assert trace.peek(WORLD.variables["seen_u8"][1], 1) == 3
 
+def test_a_condition_that_jumps_is_one_branch_where_it_reaches() -> None:
+    """
+    A jump on a comparison is a branch to its label and a jump to a label is
+    a goto, which layout makes as short as the distance allows, and the
+    function still does what it says.
+    """
+    source:str = (
+        "def tried(given:UInt16) -> UInt16:\n" +
+        "    while (given != 5):\n" +
+        "        given = given + 1\n" +
+        "    return given\n"
+    )
+    machine:Any = lowered(source)
+    kinds:set[str] = {type(node).__name__ for node in machine.body}
+    memory:dict[int, int] = dict.fromkeys(reachable(), 0)
+    trace, before = ran(built(machine), [2, 0, 0], memory, 0, False, 1)
+
+    assert "ASTBranch" in kinds
+    assert "ASTGoto" in kinds
+    assert "brl" not in {
+        node.mnemonic for node in machine.body
+        if (type(node).__name__ == "ASTInstruction")
+    }
+    check_kept(trace, before, 5, "UInt16")
+
 def test_convention_is_never_guessed() -> None:
     """
     With none said it is refused, as rts and rtl are not the same.

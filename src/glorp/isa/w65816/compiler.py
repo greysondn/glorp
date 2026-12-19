@@ -47,6 +47,13 @@ LOWERED_ENTRY:states.State = states.State(m=0, x=0)
 The state to call a lowered body in, as it takes any and these lose nothing.
 """
 
+
+PUSHED_FRAME:int = 10
+"""
+The most bytes of frame that are made, and dropped, a word at a time by
+pushes and pulls: each is a byte, and the stack pointer is moved in six.
+"""
+
 
 class Compiler:
     """
@@ -210,7 +217,7 @@ class Compiler:
         ret.doc = source.doc
         ret.annotations[emitter.LOWERED_FROM] = source
 
-        for node in nodes + closing.nodes:
+        for node in tidy.relaxed(nodes + closing.nodes):
             ret.add_node(node)
 
         return ret
@@ -535,7 +542,12 @@ class Compiler:
         out.op("phx")
         out.op("pha")
 
-        if (size > 0):
+        if (0 < size <= PUSHED_FRAME):
+            # A push is a byte for each word, where the stack pointer takes
+            # six to move.
+            for _ in range(size // frame.WORD_BYTES):
+                out.op("pha")
+        elif (size > 0):
             out.op("tsc")
             out.op("sec")
             out.immediate("sbc", size)
@@ -588,7 +600,11 @@ class Compiler:
         """
         out.begin(self._checked.function, "back to the caller")
 
-        if (size > 0):
+        if (0 < size <= PUSHED_FRAME):
+            # What is pulled is written over by the three pulls after.
+            for _ in range(size // frame.WORD_BYTES):
+                out.op("pla")
+        elif (size > 0):
             out.op("tsc")
             out.op("clc")
             out.immediate("adc", size)
