@@ -1013,7 +1013,9 @@ compiler knows, `struct` beside `class`, and no overloading.
 
 - The compiler's internal model is class based. Everything is a class: a type
   has to be a class to exist. That includes the integers and functions.
-- A method is a function over a struct, always, as section 4 has it.
+- A method is a function that takes its instance first. A function over a
+  struct is the usual form of that and not the only one: a `U8`'s instance is
+  its raw value, not a struct holding one.
 - Only what is used is compiled: values, functions and methods. A class with a
   hundred methods of which eight are used puts eight in the build.
 - **`Function` is a primitive**, with its own rules. There is no `Callable`
@@ -1078,6 +1080,8 @@ does.
 
 ### Open
 
+- How `self` is passed: by value, which needs no address, or by reference,
+  as section 4 has it now, which a method that writes it needs.
 - Whether `struct` goes, a class being allowed no methods.
 - Which types are primitives: the list above has not been agreed.
 - Templates: not discussed yet.
