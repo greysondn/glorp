@@ -2392,13 +2392,23 @@ class ASTClass(ASTNode):
             static: whether it belongs to the class itself, with no instance
 
         Raises:
-            ValueError: when the class has a method, static function, field
-                        or static constant of that name, a method takes
+            ValueError: when the class has a static function, field or static
+                        constant of that name, a method of that name that
+                        takes the same parameter types, a method takes
                         nothing to be the instance, or a static function's
                         first parameter is called self
         """
         for have in [*self.methods, *self.static_functions]:
-            if (have.name == method.name):
+            # A method may be overloaded: it is a second of one name only
+            # where it takes the same parameter types as the first.
+            is_overload:bool = (
+                (have in self.methods) and
+                (not static) and
+                ([each.type for each in have.parameters[1:]] !=
+                 [each.type for each in method.parameters[1:]])
+            )
+
+            if ((have.name == method.name) and (not is_overload)):
                 raise ValueError(f"{self.name} has {method.name} twice")
 
         if (any(field.name == method.name for field in self.fields)):

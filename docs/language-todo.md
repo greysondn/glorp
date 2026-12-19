@@ -389,9 +389,9 @@ where they differ.
   conventions differ and it cannot simply use the hook's. A child inherits its
   parent's; a method bound to an existing translated routine takes that
   routine's. **Not checked:** whether the map has a place for this today.
-- **An override cannot change the convention, the parameters or their types.**
-  Only the code differs. (With overloading, section 7, other parameter types
-  add an overload and are no override.)
+- **An override cannot change the convention, the parameters or their types,
+  or the result.** Only the code differs. Other parameter types add an overload
+  and are no override (built 2026-12-19, section 7).
 - **`Super` is a reserved class name.** `Super.foo(self, ...)` calls the
   next class's `foo` in the order below; `self` is passed explicitly. It
   means nothing at run time. If nothing later in the order has a `foo` (a
@@ -1031,15 +1031,36 @@ operator matching is how the primitive methods are built.
 operator whose left operand is a name or an array element of the map that is an
 instance of a class becomes a call of the method in the table: `a + b` is
 `a.add(b)`, `-a` is `a.neg()`, found in the class's order as any method is. The
-four comparisons with no method are made of `is_eq` and `less`, and a method
-that compares has to give back a `Bool`; the call is then tested against 0, as
-a condition. A class with no such method is a build error that names it. Not
-built: `>` and `<=` swap their operands, so they need an instance on the right
-too (the class on the left cannot be asked, as the method is `less`; `a > 3`
-is an error until a number may take the other operand's type); a field as the
-operand (`one.x + 1` is not looked at); an operand that is an expression; the
-method taking a class by value; and several overloads of one name picked by the
-other operand's type, which is the next step. Not in the registry:
+comparisons are asked of the left operand's class through `is_eq` and `less`:
+`==` and `<` are those, `!=` and `>=` their answers negated, `>` is neither
+`less` nor equal and `<=` is either, so a class writes two methods and `a > 3`
+works with a number on the right. (This replaces the swapped form, which needed
+an instance on the right.) A method that compares has to give back a `Bool`,
+and the call is tested against 0, as a condition. A class with no such method
+is a build error that names it. The right operand of `>` and `<=` is written
+twice, so it should have no effect of its own. Not built: a field as the
+operand (`one.x + 1` is not looked at); an operand that is an expression; and
+the method taking a class by value.
+
+**Overloads of a method are built (2026-12-19).** A class may hold several
+methods of one name that take different parameter types after `self`; a second
+of the same types is an error. A child's method that takes the parent's types
+overrides it, and one that takes others adds an overload; an override must give
+back the same type. Which one runs is told from the arguments' types, known
+here when the argument is a written number, a conversion (`UInt16(x)`), a
+parameter or a local with its type written, a class instance, or an operation
+of those. **A written number is the portable type that holds it** (3 is
+`UInt8`, 300 is `UInt16`, -3 is `Int8`): an overload that takes that type wins,
+and failing that, one integer type it fits is taken only if it is the only one.
+Where more than one fits equally, or the type of an argument is not known (a
+map variable, a call), the build says which and asks for a conversion; no
+overload fitting is an error; nothing converts by itself. One method of a name
+is chosen as before, whatever the arguments, and the checker then judges them.
+Built for methods and so for operators; **not built** for a plain function
+(a patch names a body by its name, so that needs the types said), nor for
+static functions, which are still one to a name.
+
+**Not in the registry (from the first paragraph of this section):**
 fixed point classes (open, below), and `mult`, `div` and `pow`, which wait for
 `multiply` and `divide` to become methods. **Proposed, and built that way:** the
 four comparisons with no method in the table (`!=`, `>`, `<=`, `>=`) are made

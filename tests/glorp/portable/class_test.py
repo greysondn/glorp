@@ -41,7 +41,7 @@ CLASSES:str = (
 Classes held by variables in the map.
 """
 
-SIZES:dict[str, int] = {"Voice":5, "Loud":6, "Counter":1, "Both":7, "Ticker":1, "Tally":1, "Clock":1, "Meter":1}
+SIZES:dict[str, int] = {"Voice":5, "Loud":6, "Counter":1, "Both":7, "Ticker":1, "Tally":1, "Clock":1, "Meter":1, "Gauge":1, "Wide":1}
 """
 How big each class is.
 """
@@ -587,12 +587,35 @@ def test_a_comparison_has_to_give_back_a_bool(tmp_path:pathlib.Path) -> None:
 
     assert "gives back a Bool" in found
 
-def test_a_greater_than_needs_the_class_on_the_right(
+def test_greater_and_not_greater_are_made_of_less_and_is_eq(
     tmp_path:pathlib.Path,
 ) -> None:
     """
-    Checks that `>`, made of `less` with the operands swapped, says so when
-    the right operand is no instance of a class.
+    Checks that `>` and `<=` are asked of the left operand with a written
+    number on the right, as `>` is neither less nor equal and `<=` is either.
+    """
+    for source, expected in (
+        ("    if (rig > 3):\n        return 1\n    return 2\n", 1),
+        ("    if (rig > 5):\n        return 1\n    return 2\n", 2),
+        ("    if (rig <= 5):\n        return 1\n    return 2\n", 1),
+        ("    if (rig <= 4):\n        return 1\n    return 2\n", 2),
+    ):
+        trace:mips_trace.Trace = array_test.ran(
+            built_with_classes(
+                tmp_path / f"{expected}{abs(hash(source))}",
+                "def it() -> UInt32:\n    rig.n = 5\n" + source,
+                "Meter",
+                METER,
+            ),
+            {},
+        )
+
+        assert trace.registers[2] == expected, source
+
+def test_greater_than_needs_both_methods(tmp_path:pathlib.Path) -> None:
+    """
+    Checks that `>` on a class that has `less` and no `is_eq` says which
+    method is missing.
     """
     found:str = refused(
         tmp_path,
@@ -605,4 +628,92 @@ def test_a_greater_than_needs_the_class_on_the_right(
         "    return 2\n",
     )
 
-    assert "the class on its right is the one asked" in found
+    assert "Counter has no method is_eq, so > is not defined on it" in found
+
+GAUGE:str = (
+    "class Gauge:\n" +
+    "    n:UInt8\n\n" +
+    "    def add(self, other:UInt8) -> UInt32:\n" +
+    "        return UInt32(self.n) + UInt32(other)\n\n" +
+    "    def add(self, other:UInt16) -> UInt32:\n" +
+    "        return UInt32(self.n) + UInt32(other) + 1000\n\n" +
+    "class Wide(Gauge):\n" +
+    "    def add(self, other:UInt8) -> UInt32:\n" +
+    "        return UInt32(self.n) + UInt32(other) + 50\n\n"
+)
+"""
+A class with two overloads of `add`, and a child that overrides one.
+"""
+
+@pytest.mark.parametrize("rig, source, expected", [
+    # A written number is the narrowest type that holds it.
+    ("Gauge", "UInt32(rig + 3)", 8),
+    ("Gauge", "UInt32(rig + 300)", 1305),
+    # A conversion says the type.
+    ("Gauge", "UInt32(rig + UInt16(3))", 1008),
+    ("Gauge", "UInt32(rig.add(UInt8(3)))", 8),
+    # A child's method with the same types overrides, and the other stays.
+    ("Wide", "UInt32(rig + 3)", 58),
+    ("Wide", "UInt32(rig + 300)", 1305),
+])
+def test_an_overload_is_picked_by_the_type_of_the_argument(
+    tmp_path:pathlib.Path,
+    rig:str,
+    source:str,
+    expected:int,
+) -> None:
+    """
+    Checks that the overload that runs is the one whose parameter type the
+    argument is, on the trace, and that a child's method of the same types
+    overrides its parent's while one of other types is another overload.
+    """
+    trace:mips_trace.Trace = array_test.ran(
+        built_with_classes(
+            tmp_path,
+            f"def it() -> UInt32:\n    rig.n = 5\n    return {source}\n",
+            rig,
+            GAUGE,
+        ),
+        {},
+    )
+
+    assert trace.registers[2] == expected
+
+@pytest.mark.parametrize("source, message", [
+    # Two overloads take a 3 and neither is its own type.
+    (
+        "def it() -> UInt32:\n    return UInt32(rig + 3)\n",
+        "more than one takes these arguments equally",
+    ),
+    # The type of the argument is not known here.
+    (
+        "def it() -> UInt32:\n    return UInt32(rig + seen_u8)\n",
+        "the type of an argument is not known here",
+    ),
+    # Nothing takes it.
+    (
+        "def it() -> UInt32:\n    return UInt32(rig + -3)\n",
+        "no overload of Counter.add takes these arguments",
+    ),
+])
+def test_an_overload_that_cannot_be_picked_is_refused(
+    tmp_path:pathlib.Path,
+    source:str,
+    message:str,
+) -> None:
+    """
+    Checks that an ambiguous call, one whose argument type is not known, and
+    one no overload takes are each refused with the reason.
+    """
+    two:str = "Int16" if ("+ 3" in source) else "UInt32"
+    found:str = refused(
+        tmp_path,
+        "class Counter:\n    n:UInt8\n\n" +
+        "    def add(self, other:UInt16) -> UInt32:\n" +
+        "        return UInt32(other)\n\n" +
+        f"    def add(self, other:{two}) -> UInt32:\n" +
+        "        return 0\n\n",
+        source,
+    )
+
+    assert message in found

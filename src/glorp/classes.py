@@ -22,6 +22,7 @@ from glorp import (
     names,
     primitives,
 )
+from glorp.portable import integers
 from glorp.lexparse.ast import (
     AST,
     SELF_NAME,
@@ -41,6 +42,9 @@ from glorp.lexparse.ast import (
     ASTSubscript,
     ASTUnaryOperation,
     ASTWhile,
+    BOOL_TYPE,
+    CHAR_TYPE,
+    INTEGER_TYPES,
     REFERENCE_MARK,
     Operator,
     REFERENCE_WORD,
@@ -268,32 +272,34 @@ class _Hierarchy:
 
     def _check_agree(self, name:str) -> None:
         """
-        Check that the methods of one name that a class's order holds take
-        the same parameters, types and result.
+        Check that the methods of one name that a class's order holds, and
+        take the same parameter types, give back the same type. A method that
+        takes other types is another overload, and no override of it.
 
         Args:
             name: the class
 
         Raises:
-            ValueError: when two differ
+            ValueError: when two that take the same differ in their result
         """
-        seen:dict[str, tuple[str, tuple]] = {}
+        seen:dict[tuple, tuple[str, tuple]] = {}
 
         for each in self.order(name):
             struct:ASTClass = self.by_name[each]
 
             for method in struct.methods:
                 shape:tuple = _shape_of(method)
+                key:tuple = (method.name, shape[0])
 
-                if (method.name not in seen):
-                    seen[method.name] = (each, shape)
-                elif (seen[method.name][1] != shape):
+                if (key not in seen):
+                    seen[key] = (each, shape)
+                elif (seen[key][1] != shape):
                     raise ValueError(
-                        f"{seen[method.name][0]}.{method.name} and " +
+                        f"{seen[key][0]}.{method.name} and " +
                         f"{each}.{method.name} are both found in " +
-                        f"{name}, and take {_describe(seen[method.name][1])} " +
+                        f"{name}, and take {_describe(seen[key][1])} " +
                         f"and {_describe(shape)}: an override cannot change " +
-                        "the parameters, their types or the result"
+                        "the result"
                     )
 
     def find(
@@ -335,6 +341,56 @@ class _Hierarchy:
                 for function in struct.static_functions:
                     if ((function.name == name) and (ret is None)):
                         ret = (each, function, True)
+
+        return ret
+
+    def candidates(
+        self,
+        concrete:str,
+        name:str,
+        after:str|None=None,
+    ) -> list[tuple[str, ASTFunctionDef, bool]]:
+        """
+        Find every method a name may be, in the order of a class: a method
+        that takes the same parameter types as one found before it is that
+        one's override and is left out, and a method that takes others is
+        another overload. A static function is found once, by its name.
+
+        Args:
+            concrete: the actual type, a class's full name
+            name: the method's name
+            after: a class to start after in the order, or None for the
+                   start of it
+
+        Returns:
+            each one's class, function and whether it is a static function,
+            the nearest class's first
+        """
+        ret:list[tuple[str, ASTFunctionDef, bool]] = []
+        taken:set[tuple] = set()
+        started:bool = (after is None)
+
+        for each in self.order(concrete):
+            if (not started):
+                started = (each == after)
+
+                continue
+
+            struct:ASTClass = self.by_name[each]
+
+            for method in struct.methods:
+                key:tuple = _shape_of(method)[0]
+
+                if ((method.name == name) and (key not in taken)):
+                    taken.add(key)
+                    ret.append((each, method, False))
+
+            for function in struct.static_functions:
+                if (
+                    (function.name == name) and
+                    (not any(found[2] for found in ret))
+                ):
+                    ret.append((each, function, True))
 
         return ret
 
@@ -461,6 +517,10 @@ class _Context:
         self.definer:str|None = definer
         self.types:Mapping[str, str] = types
         self.name:str = name
+        self.scalars:dict[str, str] = {}
+        """
+        The type of each parameter and annotated local that is not a class.
+        """
 
 
 class _Expander:
@@ -681,6 +741,192 @@ class _Expander:
 
         return ret
 
+    def _argument_type(self, node:ASTNode, ctx:_Context) -> str|None:
+        """
+        Say what type an argument is, as far as it can be told here. A
+        written number is the portable type that holds it, `UInt8` for 3.
+
+        Args:
+            node: the argument
+            ctx: what the function is
+
+        Returns:
+            the type, or None when it is not known here
+        """
+        ret:str|None = None
+
+        match node:
+            case ASTNumber():
+                ret = primitives.literal_type(node.value)
+            case ASTFunctionCall() if (
+                (node.name in INTEGER_TYPES) or
+                (node.name in (BOOL_TYPE, CHAR_TYPE))
+            ):
+                ret = node.name
+            case ASTReference():
+                ret = ctx.scalars.get(node.name)
+
+                if (ret is None):
+                    ret = self._type_of_place(node, ctx)
+            case ASTSubscript():
+                ret = self._type_of_place(node, ctx)
+            case ASTUnaryOperation():
+                ret = self._argument_type(node.operand, ctx)
+            case ASTBinaryOperation():
+                ret = self._argument_type(node.left, ctx)
+
+                if (ret is None):
+                    ret = self._argument_type(node.right, ctx)
+            case _:
+                pass
+
+        return ret
+
+    def _accepts(
+        self,
+        parameter:str|None,
+        argument:ASTNode,
+        ctx:_Context,
+    ) -> int:
+        """
+        Say how well an argument fits a parameter.
+
+        Args:
+            parameter: the parameter's type as written
+            argument: the argument
+            ctx: what the function is
+
+        Returns:
+            2 for the same type, 1 for a written number the type can hold,
+            0 for a type that is not, and -1 when it is not known here
+        """
+        held:str|None = (parameter or "").removeprefix(REFERENCE_MARK)
+        found:str|None = self._argument_type(argument, ctx)
+        ret:int = 0
+
+        if (found is None):
+            ret = -1
+        elif (found == held):
+            ret = 2
+        elif (
+            (isinstance(argument, ASTNumber)) and
+            (primitives.is_integer(held)) and
+            (integers.fits(argument.value, held))
+        ):
+            ret = 1
+
+        return ret
+
+    def _pick(
+        self,
+        found:list[tuple[str, ASTFunctionDef, bool]],
+        arguments:list[ASTNode],
+        ctx:_Context,
+        what:tuple[str, str],
+    ) -> tuple[str, ASTFunctionDef, bool]|None:
+        """
+        Choose which of the overloads of a method a call runs, by the types
+        of its arguments. One method alone is the one, as before. Nothing
+        converts by itself, so a written number is the portable type that
+        holds it, and fits another integer type only where no overload takes
+        its own.
+
+        Args:
+            found: the candidates, from `candidates`
+            arguments: the call's arguments
+            ctx: what the function is
+            what: the actual type and method's name, for an error
+
+        Returns:
+            the one that runs, or None when there is none
+
+        Raises:
+            ValueError: when none takes these arguments, which cannot be
+                        told, or more than one fits
+        """
+        ret:tuple[str, ASTFunctionDef, bool]|None = None
+
+        if (len(found) == 1):
+            ret = found[0]
+        elif (len(found) > 1):
+            same:list[tuple[str, ASTFunctionDef, bool]] = [
+                each for each in found
+                if (len(each[1].parameters) - (0 if (each[2]) else 1) ==
+                    len(arguments))
+            ]
+            graded:list[tuple[list[int], tuple[str, ASTFunctionDef, bool]]] = []
+
+            for each in same:
+                own:list[str|None] = [
+                    parameter.type
+                    for parameter in each[1].parameters[(0 if (each[2]) else 1):]
+                ]
+                graded.append((
+                    [
+                        self._accepts(own[place], argument, ctx)
+                        for place, argument in enumerate(arguments)
+                    ],
+                    each,
+                ))
+
+            ret = self._best(graded, ctx, what)
+
+        return ret
+
+    def _best(
+        self,
+        graded:list[tuple[list[int], tuple[str, ASTFunctionDef, bool]]],
+        ctx:_Context,
+        what:tuple[str, str],
+    ) -> tuple[str, ASTFunctionDef, bool]|None:
+        """
+        Take the one overload that fits best.
+
+        Args:
+            graded: each candidate with how well each argument fits it
+            ctx: what the function is
+            what: the actual type and method's name, for an error
+
+        Returns:
+            the one, or None when no candidate takes this many arguments
+
+        Raises:
+            ValueError: when none fits, the types cannot be told, or more
+                        than one fits equally
+        """
+        ret:tuple[str, ASTFunctionDef, bool]|None = None
+        name:str = f"{_short(what[0])}.{what[1]}"
+
+        if (len(graded) > 0):
+            fits:list = [
+                each for each in graded if (min(each[0], default=2) != 0)
+            ]
+
+            if (len(fits) == 0):
+                raise ValueError(
+                    f"{ctx.name}: no overload of {name} takes these " +
+                    "arguments: nothing converts by itself, so convert one, " +
+                    "as in UInt16(3)"
+                )
+
+            unknown:bool = any(-1 in each[0] for each in fits)
+            best:int = max(sum(each[0]) for each in fits)
+            top:list = [each for each in fits if (sum(each[0]) == best)]
+
+            if ((len(fits) > 1) and (unknown or (len(top) > 1))):
+                raise ValueError(
+                    f"{ctx.name}: which overload of {name} runs cannot be " +
+                    "told: " +
+                    ("the type of an argument is not known here, so " +
+                     "convert it, as in UInt16(x)") if (unknown) else (
+                    "more than one takes these arguments equally, so " +
+                    "convert one, as in UInt16(3)")
+                )
+
+            ret = top[0][1]
+
+        return ret
+
     def _operand_class(self, operand:ASTNode, ctx:_Context) -> str|None:
         """
         Say which class an operand is an instance of, when it is a name or
@@ -708,10 +954,13 @@ class _Expander:
     ) -> ASTNode|None:
         """
         Make an operator on an instance of a class a call of the method it
-        stands for: `a + b` is `a.add(b)`, and the comparisons that have no
-        method of their own are made of `is_eq` and `less`. The left
-        operand's class is the one that is asked. A comparison is a test of
-        what the method gives back, which has to be a `Bool`.
+        stands for: `a + b` is `a.add(b)`. The left operand's class is the
+        one that is asked, and which of its overloads runs is told by the
+        other operand's type, a written number being the portable type that
+        holds it. A comparison is a test of what its method gives back,
+        which has to be a `Bool`: `==` and `<` are `is_eq` and `less`, `!=`
+        and `>=` their answers negated, `>` is neither of them and `<=` is
+        either, both asked of the left operand.
 
         Args:
             node: the operation
@@ -722,9 +971,8 @@ class _Expander:
             instance of a class
 
         Raises:
-            ValueError: when the class has no such method, a method that
-                        compares gives back no `Bool`, or an operator that
-                        swaps its operands has no class on its right
+            ValueError: when the class has no such method, or a method that
+                        compares gives back no `Bool`
         """
         ret:ASTNode|None = None
         method:primitives.OperatorMethod|None = None
@@ -743,54 +991,143 @@ class _Expander:
         concrete:str|None = self._operand_class(operand, ctx)
 
         if ((method is not None) and (concrete is not None)):
-            receiver:ASTNode = operand
             given:list[ASTNode] = []
 
             if (isinstance(node, ASTBinaryOperation)):
                 given = [node.right]
 
-                if (method.swapped):
-                    receiver = node.right
-                    given = [node.left]
-                    concrete = self._operand_class(receiver, ctx)
-
-                    if (concrete is None):
-                        raise ValueError(
-                            f"{ctx.name}: {node.operator.value} is made of " +
-                            f"{method.name} with its operands the other way " +
-                            "round, so the class on its right is the one " +
-                            "asked: write it with the class on the left"
-                        )
-
-            found:tuple[str, ASTFunctionDef, bool]|None = self.h.find(
-                concrete, method.name
-            )
-
-            if ((found is None) or (found[2])):
-                raise ValueError(
-                    f"{ctx.name}: {_short(concrete)} has no method " +
-                    f"{method.name}, so {node.operator.value} is not " +
-                    "defined on it"
+            if (node.operator in primitives.COMPARING):
+                ret = self._comparison(node, concrete, ctx)
+            else:
+                ret = self._method_call(
+                    node, method.name, operand, given, concrete, ctx
                 )
 
-            call:ASTFunctionCall = ASTFunctionCall(
-                ASTReference(method.name), given
-            )
-            call.annotations[RECEIVER] = receiver
-            ret = self._call(call, ctx)
+        return ret
 
-            if (node.operator in primitives.COMPARING):
+    def _method_call(
+        self,
+        node:ASTNode,
+        name:str,
+        receiver:ASTNode,
+        given:list[ASTNode],
+        concrete:str,
+        ctx:_Context,
+    ) -> ASTNode:
+        """
+        Make a call of a method of an operator, on a copy of its operands.
+
+        Args:
+            node: the operation, for its operator in an error
+            name: the method
+            receiver: what it is called on
+            given: the arguments
+            concrete: the receiver's class
+            ctx: what the function is
+
+        Returns:
+            the call, as it is to be
+
+        Raises:
+            ValueError: when the class has no method of that name
+        """
+        if (len(self.h.candidates(concrete, name)) == 0):
+            raise ValueError(
+                f"{ctx.name}: {_short(concrete)} has no method " +
+                f"{name}, so {node.operator.value} is not " +
+                "defined on it"
+            )
+
+        call:ASTFunctionCall = ASTFunctionCall(
+            ASTReference(name),
+            [copy.deepcopy(each) for each in given],
+        )
+        call.annotations[RECEIVER] = copy.deepcopy(receiver)
+        ret:ASTNode = self._call(call, ctx)
+
+        return ret
+
+    def _tested(
+        self,
+        call:ASTNode,
+        concrete:str,
+        name:str,
+        is_set:bool,
+    ) -> ASTNode:
+        """
+        Make what a comparison's method gives back a test.
+
+        Args:
+            call: the call, as it is to be
+            concrete: the class it is of
+            name: the method
+            is_set: whether the test is that the answer is true
+
+        Returns:
+            the condition
+        """
+        ret:ASTNode = ASTBinaryOperation(
+            Operator.NOT_EQUAL if (is_set) else Operator.EQUAL,
+            call,
+            ASTNumber(0),
+        )
+
+        return ret
+
+    def _comparison(
+        self,
+        node:ASTBinaryOperation,
+        concrete:str,
+        ctx:_Context,
+    ) -> ASTNode:
+        """
+        Make a comparison of an instance a test of `is_eq` and `less`.
+
+        Args:
+            node: the comparison
+            concrete: the left operand's class
+            ctx: what the function is
+
+        Returns:
+            the condition
+
+        Raises:
+            ValueError: as `_operator_call` says
+        """
+        operator:Operator = node.operator
+        wants:dict[Operator, list[tuple[str, bool]]] = {
+            Operator.EQUAL: [("is_eq", True)],
+            Operator.NOT_EQUAL: [("is_eq", False)],
+            Operator.LESS: [("less", True)],
+            Operator.GREATER_EQUAL: [("less", False)],
+            Operator.GREATER: [("less", False), ("is_eq", False)],
+            Operator.LESS_EQUAL: [("less", True), ("is_eq", True)],
+        }
+        tests:list[ASTNode] = []
+
+        for name, is_set in wants[operator]:
+            call:ASTNode = self._method_call(
+                node, name, node.left, [node.right], concrete, ctx
+            )
+
+            for found in self.h.candidates(concrete, name):
                 if (found[1].result != "Bool"):
                     raise ValueError(
-                        f"{ctx.name}: {method.name} of {_short(concrete)} " +
-                        "makes a comparison, so it gives back a Bool"
+                        f"{ctx.name}: {name} of {_short(concrete)} makes " +
+                        "a comparison, so it gives back a Bool"
                     )
 
-                ret = ASTBinaryOperation(
-                    Operator.EQUAL if (method.negated) else Operator.NOT_EQUAL,
-                    ret,
-                    ASTNumber(0),
-                )
+            tests.append(self._tested(call, concrete, name, is_set))
+
+        ret:ASTNode = tests[0]
+
+        if (len(tests) == 2):
+            ret = ASTBinaryOperation(
+                Operator.OR if (operator == Operator.LESS_EQUAL)
+                else Operator.AND,
+                tests[0],
+                tests[1],
+            )
 
         return ret
 
@@ -858,10 +1195,11 @@ class _Expander:
 
         if (target is not None):
             place, concrete, name, after = target
-            found:tuple[str, ASTFunctionDef, bool]|None = self.h.find(
-                concrete,
-                name,
-                after,
+            found:tuple[str, ASTFunctionDef, bool]|None = self._pick(
+                self.h.candidates(concrete, name, after),
+                node.arguments,
+                ctx,
+                (concrete, name),
             )
 
             if (found is None):
@@ -1130,7 +1468,7 @@ class _Expander:
         Returns:
             the made function's full name
         """
-        key:tuple = (concrete, definer, method.name)
+        key:tuple = (concrete, definer, method.name, _shape_of(method)[0])
         module:str = self.h.module_of[definer]
 
         if (key not in self._clones):
@@ -1200,6 +1538,21 @@ class _Expander:
             )
         })
         ctx.types = {**ctx.types, **known}
+        ctx.scalars = {
+            parameter.name: parameter.type
+            for parameter in function.parameters
+            if ((parameter.type is not None) and (parameter.type not in known))
+        }
+        ctx.scalars.update({
+            node.target.name: node.type
+            for node in statements_in(function.body)
+            if (
+                (isinstance(node, ASTAssignment)) and
+                (node.type is not None) and
+                (isinstance(node.target, ASTReference)) and
+                (node.type not in self.h.classes)
+            )
+        })
         self._work(module, function, ctx)
         self._current_parameters = before
         self._pointers = before_pointers

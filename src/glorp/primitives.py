@@ -360,3 +360,38 @@ def method_of(name:str, method:str) -> str|None:
             ret = candidate
 
     return ret
+
+
+def literal_type(value:int) -> str:
+    """
+    Say which portable type a written number is: the narrowest integer that
+    holds it, unsigned when it is not below zero.
+
+    Args:
+        value: the number
+
+    Returns:
+        the type's name
+
+    Raises:
+        ValueError: when no integer type holds it
+    """
+    ret:str|None = None
+    root:str = SIGNED_ROOT if (value < 0) else UNSIGNED_ROOT
+
+    for width in INTEGER_WIDTHS:
+        name:str = f"{root}{width}"
+        end:int = 1 << width
+        lowest:int = 0
+
+        if (value < 0):
+            end = end >> 1
+            lowest = -end
+
+        if ((ret is None) and (lowest <= value < end)):
+            ret = name
+
+    if (ret is None):
+        raise ValueError(f"{value} does not fit in any integer type")
+
+    return ret
