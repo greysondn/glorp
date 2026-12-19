@@ -32,6 +32,7 @@ from .ast import (
     ASTInstruction,
     ASTBranch,
     ASTCompareBranch,
+    ASTRegisterOperation,
     ASTGoto,
     ASTLabel,
     ASTLoop,
@@ -541,6 +542,13 @@ class Printer:
                     ret.append(
                         f"{indent}{INDENT}{GOTO_WORD} " +
                         statement.target.name
+                    )
+                case ASTRegisterOperation():
+                    ret.append(
+                        f"{indent}{REGISTER_ROOT}.{statement.register} = " +
+                        f"{REGISTER_ROOT}.{statement.register} " +
+                        f"{statement.operator} " +
+                        self._values([statement.operand])
                     )
                 case ASTBranch():
                     ret.append(f"{indent}if {self._test(statement)}:")

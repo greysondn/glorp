@@ -32,6 +32,7 @@ from glorp.lexparse.ast import (
     ASTBranch,
     ASTLoop,
     ASTCompareBranch,
+    ASTRegisterOperation,
     ASTGoto,
     ASTInstruction,
     ASTLabel,
@@ -499,6 +500,13 @@ class Decoder:
 
         return ret
 
+OPERATION_LONGEST:int = 2
+"""
+The most statements an operation is read from: the carry set, then the
+instruction.
+"""
+
+
 def lift_jumps(function:ASTFunctionDef, instruction_set:Reader) -> None:
     """
     Write each unconditional jump to a label of the function as a goto,
@@ -529,6 +537,7 @@ def lift_jumps(function:ASTFunctionDef, instruction_set:Reader) -> None:
             )
 
     function.body[:] = _compared(function.body, instruction_set)
+    function.body[:] = _operated(function.body, instruction_set)
     function.body[:] = _looped(function.body)
 
 
@@ -704,6 +713,85 @@ def _compared(
             ret.append(node)
         else:
             ret[-1] = joined
+
+    return ret
+
+
+def _operated(
+    body:list[ASTNode],
+    instruction_set:Reader,
+) -> list[ASTNode]:
+    """
+    Write each add, subtract, and, or or exclusive or of a register as the
+    operation it does, `reg.a = reg.a + imm8(5)`, where layout would give
+    back exactly the instructions that were there. An add is the carry
+    cleared and then the add: the carry cleared by something else, or not
+    at all, is not an add, and stays as it is.
+
+    A branch on the carry or the zero after it still reads what it sets, as
+    the operation is those same instructions.
+
+    Args:
+        body: the statements, their jumps and compares lifted
+        instruction_set: the processor
+
+    Returns:
+        the statements
+    """
+    ret:list[ASTNode] = []
+    number:int = 0
+
+    while (number < len(body)):
+        found:tuple[ASTNode, int]|None = _operation_at(
+            body,
+            number,
+            instruction_set,
+        )
+
+        if (found is None):
+            ret.append(body[number])
+            number += 1
+        else:
+            ret.append(found[0])
+            number += found[1]
+
+    return ret
+
+
+def _operation_at(
+    body:list[ASTNode],
+    number:int,
+    instruction_set:Reader,
+) -> tuple[ASTNode, int]|None:
+    """
+    Read the statements at a place as an operation, where layout would give
+    them back exactly.
+
+    Args:
+        body: the statements
+        number: where to read
+        instruction_set: the processor
+
+    Returns:
+        the operation and how many statements it is, or None
+    """
+    ret:tuple[ASTNode, int]|None = None
+    found:tuple[str, str, Any, int]|None = instruction_set.operated(
+        body[number:number + OPERATION_LONGEST],
+    )
+
+    if (found is not None):
+        register, operator, operand, count = found
+        written:list[ASTNode] = body[number:number + count]
+
+        if (_same(written, instruction_set.operate(
+            register,
+            operator,
+            operand,
+        ))):
+            joined:ASTNode = ASTRegisterOperation(register, operator, operand)
+            joined.annotations.update(written[0].annotations)
+            ret = (joined, count)
 
     return ret
 

@@ -52,6 +52,7 @@ from glorp.lexparse.ast import (
     ASTFunctionCall,
     ASTIf,
     ASTCompareBranch,
+    ASTRegisterOperation,
     ASTLoop,
     ASTField,
     ASTFunctionDef,
@@ -1709,7 +1710,7 @@ class _Known:
                         statement.target = self._portable(statement.target)
 
                     statement.value = self._portable(statement.value)
-                case ASTCompareBranch():
+                case ASTCompareBranch() | ASTRegisterOperation():
                     # It has no instruction set of its own: that only says
                     # which values are places, for a warning.
                     statement.operand = self._machine(statement.operand, "")

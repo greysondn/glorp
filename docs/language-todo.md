@@ -1077,6 +1077,26 @@ now would name registers and addresses.
   predictable from that page.
 - **Open:** which names (`sub`, `and`, `or`, `xor`, shifts, compare, `inc`,
   `dec`, `neg`), and whether `asm.adc` and `add` may mix in one function.
+- **Built (2026-12-19): the machine's own operations read as sums.** The
+  author asked for the add, subtract and the rest to be transparent: raised
+  to something as plain as `x = x + 1`, and lowered back. At the machine
+  level, where the operand is the processor's and no variable is, that is
+  `reg.a = reg.a + imm8(5)` (`ASTRegisterOperation`), the same step as
+  `if (reg.a >= imm8(5)): goto top` already is for a compare and a branch.
+  `+` is the carry cleared and then the add (`clc`, `adc`), `-` the carry
+  set and then the subtract (`sec`, `sbc`), and `&`, `|`, `^` are `and`,
+  `ora`, `eor`. Layout gives the instructions (`Reader.operate`) and the
+  decoder reads them back (`Reader.operated`) only where layout would give
+  exactly the same instructions, so the raise is never a guess: an `adc`
+  with no `clc` directly before it, or with a label between, stays an
+  `asm.adc`, as it takes in whatever carry arrived. A branch on the carry
+  after it still reads what the operation set. Built for the 65816 and the
+  6502, which share the accumulator's operations.
+  **Not built:** the Game Boy (`add a`), the SPC700 (`adc a,`) and MIPS I (three
+  registers, no carry) give no operation yet; there is no multiply or divide
+  on these machines to raise (they are calls); and the raise is to the
+  register, not yet to a variable: `x = x + 1` over a named place needs the
+  loads and stores around it read too.
 
 ## 6. Optimization
 

@@ -26,6 +26,7 @@ as it is, and one in page 1 as low(name), to say that P is set there.
 from collections.abc import (
     Collection,
     Mapping,
+    Sequence,
 )
 from typing import (
     Any,
@@ -454,6 +455,40 @@ class InstructionSet:
             ret = (operands[0].name, operands[1])
 
         return ret
+
+    def operate(
+        self,
+        register:str,
+        operator:str,
+        operand:Any,
+    ) -> list[ASTInstruction]:
+        """
+        Refuse an operation of a register, which this reader has none of.
+
+        Args:
+            register: a register
+            operator: an operator
+            operand: what it is worked with
+
+        Raises:
+            ValueError: always
+        """
+        raise ValueError(f"{self.name} has no operation of a register")
+
+    def operated(
+        self,
+        nodes:Sequence[ASTNode],
+    ) -> None:
+        """
+        Read some statements as an operation, which none are.
+
+        Args:
+            nodes: the statements
+
+        Returns:
+            None
+        """
+        return None
 
     def following(self, node:ASTInstruction) -> tuple[bool, list[str]]:
         """

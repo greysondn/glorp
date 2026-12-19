@@ -1,0 +1,162 @@
+"""
+Tests of the operation of a register, `reg.a = reg.a + imm8(5)`: the
+processor's add, subtract, and, or and exclusive or written as the sum they
+are. Layout gives the instructions and the decoder writes one back wherever
+layout would give those same instructions.
+
+Every function here is made up.
+"""
+
+from typing import Any
+
+import pytest
+
+from .. import context
+from . import goto_test
+
+glorp = context.glorp
+
+NES_START:Any = glorp.address.Address("nes", None, 0x8000)
+"""
+Where a 6502 body goes.
+"""
+
+SMALL_A:str = "e230"
+"""
+The 65816's `sep #$30`, which makes a and the index registers one byte.
+"""
+
+
+@pytest.mark.parametrize("code, text", [
+    ("1869" + "05", "reg.a = reg.a + imm8(5)"),
+    ("38e9" + "01", "reg.a = reg.a - imm8(1)"),
+    ("290f", "reg.a = reg.a & imm8(0xf)"),
+    ("09f0", "reg.a = reg.a | imm8(0xf0)"),
+    ("49ff", "reg.a = reg.a ^ imm8(0xff)"),
+    ("186d3412", "reg.a = reg.a + "),
+    ("38ed3412", "reg.a = reg.a - "),
+])
+def test_the_65816_lifts_an_operation_and_lays_it_out_again(
+    code:str,
+    text:str,
+) -> None:
+    """
+    Checks that the add, subtract and logic of the accumulator are one
+    statement each, and lay out as the same bytes.
+    """
+    isa:Any = goto_test.snes_isa()
+    start:Any = goto_test.SNES_START
+    full:str = SMALL_A + code
+    written:str = goto_test.decoded_text(bytes.fromhex(full), isa, start)
+
+    assert (text in written), written
+    assert ("asm.adc" not in written), written
+    assert ("asm.sbc" not in written), written
+    assert (goto_test.laid(
+        goto_test.parsed(written, "w65816"),
+        isa,
+        start,
+    ) == bytes.fromhex(full)), written
+
+
+def test_an_add_is_only_one_after_the_carry_is_cleared() -> None:
+    """
+    Checks that an add on its own, or one after a set carry, stays as the
+    instruction, for it would take in what was left in the carry.
+    """
+    isa:Any = goto_test.snes_isa()
+    start:Any = goto_test.SNES_START
+    lone:str = goto_test.decoded_text(
+        bytes.fromhex(SMALL_A + "6905"),
+        isa,
+        start,
+    )
+    wrong:str = goto_test.decoded_text(
+        bytes.fromhex(SMALL_A + "386905"),
+        isa,
+        start,
+    )
+
+    assert ("asm.adc(" in lone), lone
+    assert ("reg.a" not in lone), lone
+    assert ("asm.adc(" in wrong), wrong
+    assert ("reg.a" not in wrong), wrong
+
+
+def test_the_branch_after_an_operation_still_reads_its_flags() -> None:
+    """
+    Checks that a branch on the carry after an add stays a branch, and the
+    whole lays out as the same bytes.
+    """
+    isa:Any = goto_test.snes_isa()
+    start:Any = goto_test.SNES_START
+    code:bytes = bytes.fromhex(SMALL_A + "186905b0fb")
+    written:str = goto_test.decoded_text(code, isa, start)
+
+    assert ("reg.a = reg.a + imm8(5)" in written), written
+    assert ("flags.carry" in written), written
+    assert (goto_test.laid(
+        goto_test.parsed(written, "w65816"),
+        isa,
+        start,
+    ) == code), written
+
+
+def test_a_label_between_the_carry_and_the_add_keeps_them_apart() -> None:
+    """
+    Checks that where something jumps between a carry cleared and the add,
+    the add is not one, as it may be reached with the carry set.
+    """
+    isa:Any = goto_test.snes_isa()
+    start:Any = goto_test.SNES_START
+    split:str = goto_test.decoded_text(
+        bytes.fromhex(SMALL_A + "d001" + "18" + "6905"),
+        isa,
+        start,
+    )
+
+    assert ("asm.adc(" in split), split
+
+
+def test_the_6502_lifts_an_operation_too() -> None:
+    """
+    Checks that the 6502, which has the same accumulator operations, reads
+    them the same.
+    """
+    isa:Any = glorp.isa.mos6502.Reader()
+    written:str = goto_test.decoded_text(
+        bytes.fromhex("186905"),
+        isa,
+        NES_START,
+    )
+
+    assert ("reg.a = reg.a + imm8(5)" in written), written
+
+
+def test_an_operation_is_written_with_the_register_on_both_sides() -> None:
+    """
+    Checks that the sum is read only as the register worked with an operand,
+    and that anything else is refused with what it should have been.
+    """
+    for line in (
+        "reg.a = 1",
+        "reg.a = reg.x + imm8(1)",
+        "reg.a = reg.a * imm8(1)",
+        "reg.a = reg.a + 1",
+    ):
+        with pytest.raises((TypeError, ValueError)):
+            goto_test.parsed(goto_test.body([line]), "w65816")
+
+
+def test_a_processor_with_no_such_instruction_refuses_one() -> None:
+    """
+    Checks that MIPS, which works three registers, is told it has none.
+    """
+    isa:Any = glorp.isa.mips_i.InstructionSet()
+    node:Any = goto_test.parsed(
+        goto_test.body(["reg.a = reg.a + imm8(1)"]),
+        "mips_i",
+    )
+
+    with pytest.raises(ValueError, match="no operation"):
+        isa.operate("a", "+", node.body[0].operand)

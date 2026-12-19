@@ -6,6 +6,7 @@ import re
 from collections.abc import (
     Collection,
     Mapping,
+    Sequence,
 )
 from typing import (
     Any,
@@ -276,6 +277,40 @@ class InstructionSet:
 
         Args:
             node: the instruction
+
+        Returns:
+            None
+        """
+        return None
+
+    def operate(
+        self,
+        register:str,
+        operator:str,
+        operand:Any,
+    ) -> list[ASTInstruction]:
+        """
+        Refuse an operation of a register, which this reader has none of.
+
+        Args:
+            register: a register
+            operator: an operator
+            operand: what it is worked with
+
+        Raises:
+            ValueError: always
+        """
+        raise ValueError(f"{self.name} has no operation of a register")
+
+    def operated(
+        self,
+        nodes:Sequence[ASTNode],
+    ) -> None:
+        """
+        Read some statements as an operation, which none are.
+
+        Args:
+            nodes: the statements
 
         Returns:
             None

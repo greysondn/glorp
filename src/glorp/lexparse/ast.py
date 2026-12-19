@@ -1481,6 +1481,66 @@ class ASTCompareBranch(ASTNode):
         self.target:ASTLabelReference = target
 
 
+class ASTRegisterOperation(ASTNode):
+    """
+    A register worked on by an operand, as the instructions of the processor
+    that do it: `reg.a = reg.a + imm8(5)`. It is the machine's own add,
+    subtract, and, or or exclusive or, written as the sum it is, with what
+    the instructions do about the carry left out: an add is made with the
+    carry cleared first, and a subtract with it set.
+
+    It is at the machine level. Layout gives the instructions, and the
+    decoder writes one where those instructions are exactly what layout would
+    give back, so that nothing is lost by it.
+    """
+
+    MEANING:tuple[str, ...] = ("register", "operator", "operand")
+    """
+    An operation is the register, what is done and what it is done with.
+    """
+
+    OPERATORS:tuple[str, ...] = ("+", "-", "&", "|", "^")
+    """
+    What may be done: add, subtract, and, or, exclusive or.
+    """
+
+    def __init__(
+        self,
+        register:str,
+        operator:str,
+        operand:ASTNode,
+    ) -> None:
+        """
+        Make an operation.
+
+        Args:
+            register: the register, as `a`
+            operator: +, -, &, | or ^
+            operand: what it is worked with, an operand
+
+        Raises:
+            TypeError: when the operand is not an operand
+            ValueError: when the operator is not one of those
+        """
+        super().__init__()
+
+        if (not isinstance(operand, ASTOperand)):
+            raise TypeError(
+                f"A register is worked with an operand, not a " +
+                type(operand).__name__
+            )
+
+        if (operator not in self.OPERATORS):
+            raise ValueError(
+                f"{operator!r} is no operation of a register: " +
+                ", ".join(self.OPERATORS)
+            )
+
+        self.register:str = register
+        self.operator:str = operator
+        self.operand:ASTNode = operand
+
+
 class ASTGoto(ASTNode):
     """
     An unconditional jump to a label of the function, whichever instruction
@@ -2668,6 +2728,7 @@ def _check_statement(node:ASTNode) -> None:
             ASTAssignment,
             ASTBranch,
             ASTCompareBranch,
+            ASTRegisterOperation,
             ASTConstant,
             ASTData,
             ASTFunctionCall,
@@ -3207,6 +3268,7 @@ def _is_machine_level(node:ASTNode) -> bool:
             ASTGoto,
             ASTBranch,
             ASTCompareBranch,
+            ASTRegisterOperation,
             ASTLoop,
             ASTData,
             ASTVariable,

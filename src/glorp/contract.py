@@ -12,6 +12,7 @@ from collections.abc import (
     Collection,
     Hashable,
     Mapping,
+    Sequence,
 )
 from typing import (
     Any,
@@ -271,6 +272,47 @@ class Reader(Protocol):
 
         Returns:
             the register and what it is compared with, or None
+        """
+        ...
+
+    def operate(
+        self,
+        register:str,
+        operator:str,
+        operand:Any,
+    ) -> list[ASTInstruction]:
+        """
+        Give the instructions that work a register with an operand, as the
+        processor does an add, subtract, and, or or exclusive or: the carry
+        set as it needs, then the operation.
+
+        Args:
+            register: the register
+            operator: +, -, &, | or ^
+            operand: what it is worked with, an operand
+
+        Returns:
+            the instructions
+
+        Raises:
+            ValueError: when it has no such operation
+        """
+        ...
+
+    def operated(
+        self,
+        nodes:Sequence[ASTNode],
+    ) -> tuple[str, str, Any, int]|None:
+        """
+        Read the start of some statements as an operation, the inverse of
+        `operate`.
+
+        Args:
+            nodes: the statements, from where to read
+
+        Returns:
+            the register, the operator, what it is worked with and how many
+            statements it took, or None
         """
         ...
 

@@ -40,6 +40,7 @@ from collections.abc import (
     Callable,
     Collection,
     Mapping,
+    Sequence,
 )
 from typing import (
     Any,
@@ -652,6 +653,40 @@ class Reader:
             ret = ("a", node.operands[1])
 
         return ret
+
+    def operate(
+        self,
+        register:str,
+        operator:str,
+        operand:Any,
+    ) -> list[ASTInstruction]:
+        """
+        Refuse an operation of a register, which this reader has none of.
+
+        Args:
+            register: a register
+            operator: an operator
+            operand: what it is worked with
+
+        Raises:
+            ValueError: always
+        """
+        raise ValueError(f"{self.name} has no operation of a register")
+
+    def operated(
+        self,
+        nodes:Sequence[ASTNode],
+    ) -> None:
+        """
+        Read some statements as an operation, which none are.
+
+        Args:
+            nodes: the statements
+
+        Returns:
+            None
+        """
+        return None
 
     def following(self, node:ASTInstruction) -> tuple[bool, list[str]]:
         """

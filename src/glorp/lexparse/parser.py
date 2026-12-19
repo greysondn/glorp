@@ -25,6 +25,7 @@ from .ast import (
     ASTBranch,
     ASTLoop,
     ASTCompareBranch,
+    ASTRegisterOperation,
     ASTGoto,
     ASTLabel,
     ASTLabelReference,
@@ -2165,6 +2166,12 @@ class Parser:
 
         if (words[0] == ASM_ROOT):
             ret = self._read_instruction(words, definition)
+        elif (
+            (words[0] == REGISTER_ROOT) and
+            (len(words) == 2) and
+            (following == TokenType.ASSIGN)
+        ):
+            ret = self._read_register_operation(words[1])
         elif (following in (
             TokenType.ASSIGN,
             TokenType.COLON,
@@ -2175,6 +2182,54 @@ class Parser:
             ret = self._read_data()
         else:
             ret = self._read_call(words)
+
+        return ret
+
+    def _read_register_operation(self, register:str) -> ASTRegisterOperation:
+        """
+        Read a register worked on by an operand, from its `=`:
+        `reg.a = reg.a + imm8(5)`. The register is on both sides, as the
+        processor's instruction works on it and leaves the answer there.
+
+        Args:
+            register: the register assigned to
+
+        Returns:
+            the operation
+
+        Raises:
+            ValueError: when it is not shaped so
+        """
+        self._expect(TokenType.ASSIGN)
+        again:list[str] = []
+
+        if (
+            (self.current_token.type == TokenType.IDENTIFIER) and
+            (self.current_token.value == REGISTER_ROOT)
+        ):
+            again = self._read_dotted()
+
+        if (again != [REGISTER_ROOT, register]):
+            raise ValueError(
+                f"A register is worked on as {REGISTER_ROOT}.{register} = " +
+                f"{REGISTER_ROOT}.{register} + an operand"
+            )
+
+        operator:str = self.current_token.value
+
+        if (operator not in ASTRegisterOperation.OPERATORS):
+            raise ValueError(
+                f"A register is worked on with " +
+                ", ".join(ASTRegisterOperation.OPERATORS) +
+                f", not {self._describe_current()}"
+            )
+
+        self._advance()
+        ret:ASTRegisterOperation = ASTRegisterOperation(
+            register,
+            operator,
+            self._read_value(),
+        )
 
         return ret
 

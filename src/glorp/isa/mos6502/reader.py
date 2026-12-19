@@ -16,6 +16,7 @@ page's last byte, which the 6502 reads wrongly, is a broken rule.
 from collections.abc import (
     Collection,
     Mapping,
+    Sequence,
 )
 from typing import (
     Any,
@@ -45,6 +46,7 @@ from glorp.isa.w65816.instruction_set import (
 from glorp.lexparse.ast import (
     ASTInstruction,
     ASTLabelReference,
+    ASTNode,
     ASTOperand,
 )
 
@@ -248,6 +250,56 @@ class Reader:
             the register and what it is compared with, or None
         """
         ret:tuple[str, ASTOperand]|None = branches.index_compared(node)
+
+        return ret
+
+    def operate(
+        self,
+        register:str,
+        operator:str,
+        operand:ASTOperand,
+    ) -> list[ASTInstruction]:
+        """
+        Give the instructions that work the accumulator with an operand.
+
+        Args:
+            register: a
+            operator: +, -, &, | or ^
+            operand: what it is worked with
+
+        Returns:
+            the instructions
+
+        Raises:
+            ValueError: when it is not a or no operation of it
+        """
+        ret:list[ASTInstruction] = branches.index_operate(
+            self.name,
+            register,
+            operator,
+            operand,
+        )
+
+        return ret
+
+    def operated(
+        self,
+        nodes:Sequence[ASTNode],
+    ) -> tuple[str, str, ASTOperand, int]|None:
+        """
+        Read the start of some statements as an operation of the
+        accumulator.
+
+        Args:
+            nodes: the statements, from where to read
+
+        Returns:
+            the register, the operator, what it is worked with and how many
+            statements it took, or None
+        """
+        ret:tuple[str, str, ASTOperand, int]|None = branches.index_operated(
+            nodes,
+        )
 
         return ret
 

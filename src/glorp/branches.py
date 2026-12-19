@@ -9,9 +9,12 @@ what set it: finding which instruction set the flag is a later piece, and
 needs an analysis.
 """
 
+from collections.abc import Sequence
+
 from glorp.lexparse.ast import (
     ASTInstruction,
     ASTLabelReference,
+    ASTNode,
     ASTOperand,
 )
 
@@ -261,5 +264,97 @@ def index_compared(node:ASTInstruction) -> tuple[str, ASTOperand]|None:
         (isinstance(node.operands[0], ASTOperand))
     ):
         ret = (names[node.mnemonic], node.operands[0])
+
+    return ret
+
+
+OPERATIONS:dict[str, tuple[str, str|None]] = {
+    "+": ("adc", "clc"),
+    "-": ("sbc", "sec"),
+    "&": ("and", None),
+    "|": ("ora", None),
+    "^": ("eor", None),
+}
+"""
+The instruction of the 6502 family that does each operation of the
+accumulator, and what is done first to the carry that it reads: an add
+needs it clear and a subtract needs it set, and the logic has none.
+"""
+
+
+def index_operate(
+    isa:str,
+    register:str,
+    operator:str,
+    operand:ASTOperand,
+) -> list[ASTInstruction]:
+    """
+    Make the instructions of the 6502 family that work the accumulator with
+    an operand: the carry set as the operation needs it, then the
+    operation.
+
+    Args:
+        isa: the processor's name
+        register: the register, a
+        operator: +, -, &, | or ^
+        operand: what it is worked with
+
+    Returns:
+        the instructions
+
+    Raises:
+        ValueError: when it is not the accumulator, or no operation
+    """
+    if (register != "a"):
+        raise ValueError(f"{isa} works a with an operand, not {register}")
+
+    if (operator not in OPERATIONS):
+        raise ValueError(f"{isa} has no {operator!r} of a register")
+
+    mnemonic, carry = OPERATIONS[operator]
+    ret:list[ASTInstruction] = []
+
+    if (carry is not None):
+        ret.append(ASTInstruction(isa, carry, []))
+
+    ret.append(ASTInstruction(isa, mnemonic, [operand]))
+
+    return ret
+
+
+def index_operated(
+    nodes:Sequence[ASTNode],
+) -> tuple[str, str, ASTOperand, int]|None:
+    """
+    Read the start of some statements as an operation of the accumulator
+    of the 6502 family, the inverse of `index_operate`. An add is only one
+    where the carry is cleared directly before it, as it would otherwise
+    take in what was left there.
+
+    Args:
+        nodes: the statements, from where to read
+
+    Returns:
+        the register, the operation, what it is worked with and how many
+        statements it took, or None
+    """
+    ret:tuple[str, str, ASTOperand, int]|None = None
+    for operator, (mnemonic, carry) in OPERATIONS.items():
+        used:int = 1 if (carry is None) else 2
+        held:list[ASTNode] = nodes[:used]
+
+        if (
+            (ret is None) and
+            (len(held) == used) and
+            (all(isinstance(node, ASTInstruction) for node in held)) and
+            (held[-1].mnemonic == mnemonic) and
+            (len(held[-1].operands) == 1) and
+            (isinstance(held[-1].operands[0], ASTOperand)) and
+            ((carry is None) or (
+                (held[0].mnemonic == carry) and
+                (len(held[0].operands) == 0)
+            ))
+        ):
+            ret = ("a", operator, held[-1].operands[0], used)
 
     return ret

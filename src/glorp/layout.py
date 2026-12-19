@@ -46,6 +46,7 @@ from glorp.lexparse.ast import (
     ASTFunctionDef,
     ASTBranch,
     ASTCompareBranch,
+    ASTRegisterOperation,
     ASTGoto,
     ASTInstruction,
     ASTLabel,
@@ -853,7 +854,10 @@ def expand_gotos(
     Raises:
         ValueError: when one goes to a label the function has not
     """
-    ret:list[ASTNode] = _compared(_looped(body), instruction_set)
+    ret:list[ASTNode] = _operated(
+        _compared(_looped(body), instruction_set),
+        instruction_set,
+    )
     body = ret
     jumpers:list[int] = [
         number for number, node in enumerate(body)
@@ -1023,6 +1027,38 @@ def _short_jump(
         ret = instruction_set.goto(node.target.name, 0)
     elif (instruction_set.LONG_BRANCHES):
         ret = instruction_set.branch(node.condition, node.target.name)
+
+    return ret
+
+
+def _operated(body:list[ASTNode], instruction_set:Reader) -> list[ASTNode]:
+    """
+    Write each operation of a register as the instructions that do it.
+
+    Args:
+        body: the statements
+        instruction_set: their processor
+
+    Returns:
+        the statements, or the same list if there was none
+    """
+    ret:list[ASTNode] = body
+
+    if (any(isinstance(node, ASTRegisterOperation) for node in body)):
+        ret = []
+
+        for node in body:
+            if (isinstance(node, ASTRegisterOperation)):
+                steps:list[ASTInstruction] = instruction_set.operate(
+                    node.register,
+                    node.operator,
+                    copy.deepcopy(node.operand),
+                )
+
+                steps[0].annotations.update(node.annotations)
+                ret.extend(steps)
+            else:
+                ret.append(node)
 
     return ret
 
