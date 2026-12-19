@@ -173,6 +173,16 @@ def test_a_subscript_that_is_not_known_when_building_is_refused_for_now(
         "Bool has no method neg, so - is not defined on it",
     ),
     (
+        "def tried(a:Bool, b:Bool) -> Bool:",
+        "return a * b",
+        "Bool has no method mult, so * is not defined on it",
+    ),
+    (
+        "def tried(a:Char, b:Char) -> Char:",
+        "return a / b",
+        "Char has no method div, so / is not defined on it",
+    ),
+    (
         "def tried(a:Char, b:Char) -> Char:",
         "return a & b",
         "Char has no method bit_and, so & is not defined on it",

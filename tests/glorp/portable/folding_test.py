@@ -53,7 +53,7 @@ def folded(source:str) -> str:
         "seen_s16 = -1",
     ),
     (
-        "    a:UInt16 = 6\n    seen_u16 = multiply(a, divide(a, 4))\n",
+        "    a:UInt16 = 6\n    seen_u16 = a * (a / 4)\n",
         "seen_u16 = 6",
     ),
     # Only the way that is taken is left.

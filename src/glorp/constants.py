@@ -79,6 +79,7 @@ from glorp.lexparse.ast import (
     field_bytes,
     fixed_parts,
     Operator,
+    quotient_of,
     remainder_of,
     PAD_TYPE,
     Part,
@@ -115,6 +116,8 @@ WORKED_OUT:dict[Operator, Callable[[int, int], int]] = {
     Operator.BIT_AND:     operator.and_,
     Operator.SHIFT_LEFT:  operator.lshift,
     Operator.SHIFT_RIGHT: operator.rshift,
+    Operator.MULTIPLY:    operator.mul,
+    Operator.DIVIDE:      quotient_of,
     Operator.MODULO:      remainder_of,
 }
 """

@@ -35,6 +35,8 @@ The class every signed integer inherits from.
 INTEGER_METHODS:tuple[str, ...] = (
     "add",
     "sub",
+    "mult",
+    "div",
     "mod",
     "neg",
     "bit_and",
@@ -47,9 +49,8 @@ INTEGER_METHODS:tuple[str, ...] = (
     "is_eq",
 )
 """
-The methods the compiler supplies to an integer. `mult` and `div` are not
-here: they are the named calls `multiply` and `divide` until they are
-methods, and `**` is not an operator yet.
+The methods the compiler supplies to an integer. `**` is not an operator
+yet, so `pow` is not here.
 """
 
 
@@ -106,6 +107,8 @@ class OperatorMethod:
 OPERATOR_METHODS:dict[Operator, OperatorMethod] = {
     Operator.ADD:         OperatorMethod("add", False, False),
     Operator.SUBTRACT:    OperatorMethod("sub", False, False),
+    Operator.MULTIPLY:    OperatorMethod("mult", False, False),
+    Operator.DIVIDE:      OperatorMethod("div", False, False),
     Operator.MODULO:      OperatorMethod("mod", False, False),
     Operator.BIT_AND:     OperatorMethod("bit_and", False, False),
     Operator.BIT_OR:      OperatorMethod("bit_or", False, False),

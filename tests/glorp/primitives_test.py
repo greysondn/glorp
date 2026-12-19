@@ -132,3 +132,17 @@ def test_an_operator_with_no_method_is_refused() -> None:
     """
     with pytest.raises(ValueError, match="Bool has no method add"):
         primitives.resolve_operator("Bool", Operator.ADD)
+
+def test_multiplying_and_dividing_are_methods_of_an_integer() -> None:
+    """
+    Checks that * and / call `mult` and `div`, which every integer has from
+    its parent, and that a Bool has neither.
+    """
+    for operator, name in ((Operator.MULTIPLY, "mult"), (Operator.DIVIDE, "div")):
+        found = primitives.resolve_operator("Int32", operator)
+
+        assert found is not None
+        assert (found[0], found[1].name) == ("Int", name)
+
+        with pytest.raises(ValueError, match=f"Bool has no method {name}"):
+            primitives.resolve_operator("Bool", operator)

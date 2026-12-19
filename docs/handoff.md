@@ -211,7 +211,7 @@ have had a real jump dismissed. Rebuild it from the originals.
 | Mixed assembly only runs straight on | read |
 | Other byte order, unaligned variables | read: refused by name |
 | No liveness, so lowered code is long and slow | read. It matters to M7's timing bet |
-| Multiply and divide are named functions | decided. Someone has to supply them |
+| Multiply and divide are named functions | superseded 2026-12-19: `*` and `/` are operators, built on both processors (language-todo.md, section 7) |
 
 ### M5: the 65816 and the SNES
 

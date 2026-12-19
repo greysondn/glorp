@@ -366,9 +366,15 @@ class Expressions:
 
         if (node.operator in SHIFTS):
             ret = self._shift(node, left, type_)
-        elif (node.operator == Operator.MODULO):
+        elif (node.operator in (Operator.MODULO, Operator.DIVIDE)):
             right = self.evaluate(node.right)
-            ret = self._divided(left, right, type_, True)
+            ret = self._divided(
+                left, right, type_, (node.operator == Operator.MODULO)
+            )
+            self._frame.release(right)
+        elif (node.operator == Operator.MULTIPLY):
+            right = self.evaluate(node.right)
+            ret = self._multiplied(left, right, type_)
             self._frame.release(right)
         else:
             right:Value = self.evaluate(node.right)
@@ -567,44 +573,32 @@ class Expressions:
                 ))
                 self._out.on_word("sta", ret[0])
                 self._out.copy(ret[1], ASTNumber(0))
-            case Kind.MULTIPLY | Kind.DIVIDE:
-                ret = self._multiplied(node, type_)
             case _:
                 raise TypeError("A store is not a value")
 
         return ret
 
-    def _multiplied(self, node:ASTFunctionCall, type_:str) -> Value:
+    def _multiplied(self, left:Value, right:Value, type_:str) -> Value:
         """
-        Lower a multiplication or a division, which the processor has no
-        instruction for: a loop is written where it stands, a turn for each
-        bit.
+        Lower a multiplication, which the processor has no instruction for:
+        a loop is written where it stands, a turn for each bit.
 
         Args:
-            node: the call
+            left: the first value
+            right: the second
             type_: the type of both values and of the result
 
         Returns:
             its words
         """
-        left:Value = self.evaluate(node.arguments[0])
-        right:Value = self.evaluate(node.arguments[1])
         count:int = words_in(type_)
-        ret:Value = ()
+        ret:Value = self._frame.acquire(count)
+        working:list[Value] = [
+            self._frame.acquire(count) for _ in range(2)
+        ]
+        self.operations.multiply(ret, left, right, type_, *working)
 
-        if (self._checked.calls[node]["kind"] == Kind.MULTIPLY):
-            ret = self._frame.acquire(count)
-            working:list[Value] = [
-                self._frame.acquire(count) for _ in range(2)
-            ]
-            self.operations.multiply(ret, left, right, type_, *working)
-
-            for value in working:
-                self._frame.release(value)
-        else:
-            ret = self._divided(left, right, type_, False)
-
-        for value in (left, right):
+        for value in working:
             self._frame.release(value)
 
         return ret

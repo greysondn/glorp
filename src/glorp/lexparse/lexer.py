@@ -95,7 +95,7 @@ STRING_STOPS:list[str] = [
 Characters that a string's contents cannot run past.
 """
 
-OPERATOR_STARTS:str = "+-=!<>&|^~:*%"
+OPERATOR_STARTS:str = "+-=!<>&|^~:*/%"
 """
 Characters that an operator can start with.
 """
@@ -117,6 +117,9 @@ REFUSED_OPERATORS:frozenset[str] = frozenset((
     "*=",
     "**",
     "**=",
+    "/=",
+    "//",
+    "//=",
 ))
 """
 Operators Python has and glorp has not. Each has to be seen whole, as it

@@ -504,7 +504,11 @@ METER:str = (
     "    def less(self, other:UInt8) -> Bool:\n" +
     "        if (self.n < other):\n" +
     "            return True\n\n" +
-    "        return False\n\n"
+    "        return False\n\n" +
+    "    def mult(self, other:UInt8) -> UInt8:\n" +
+    "        return self.n * other\n\n" +
+    "    def div(self, other:UInt8) -> UInt8:\n" +
+    "        return self.n / other\n\n"
 )
 """
 A class that defines the operators of a number.
@@ -717,3 +721,25 @@ def test_an_overload_that_cannot_be_picked_is_refused(
     )
 
     assert message in found
+
+def test_star_and_slash_call_mult_and_div_on_a_class(
+    tmp_path:pathlib.Path,
+) -> None:
+    """
+    Checks that `rig * 3` and `rig / 2` run the class's `mult` and `div`.
+    """
+    for source, expected in (
+        ("    return UInt32(rig * 3)\n", 15),
+        ("    return UInt32(rig / 2)\n", 2),
+    ):
+        trace:mips_trace.Trace = array_test.ran(
+            built_with_classes(
+                tmp_path / f"{expected}",
+                "def it() -> UInt32:\n    rig.n = 5\n" + source,
+                "Meter",
+                METER,
+            ),
+            {},
+        )
+
+        assert trace.registers[2] == expected

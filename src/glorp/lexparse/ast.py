@@ -317,17 +317,6 @@ STORE_WORD:str = "store"
 The call that writes at a computed address, as store(UInt16, address, value).
 """
 
-MULTIPLY_WORD:str = "multiply"
-"""
-The portable level's named call that multiplies two integers of one type.
-"""
-
-DIVIDE_WORD:str = "divide"
-"""
-The portable level's named call that divides one integer by another of its
-type, rounding toward zero.
-"""
-
 POINTER_WORD:str = "to_pointer"
 """
 The call that makes a pointer of an address, as to_pointer(UInt8, address): the
@@ -425,6 +414,8 @@ class Operator(Enum):
     SHIFT_RIGHT = ">>"
     ADD = "+"
     SUBTRACT = "-"
+    MULTIPLY = "*"
+    DIVIDE = "/"
     MODULO = "%"
     INVERT = "~"
 
@@ -449,6 +440,8 @@ ARITHMETIC:frozenset[Operator] = frozenset((
     Operator.BIT_AND,
     Operator.SHIFT_LEFT,
     Operator.SHIFT_RIGHT,
+    Operator.MULTIPLY,
+    Operator.DIVIDE,
     Operator.MODULO,
 ))
 """
@@ -479,6 +472,8 @@ BINARY_BINDING:dict[Operator, int] = {
     Operator.SHIFT_RIGHT:   8,
     Operator.ADD:           9,
     Operator.SUBTRACT:      9,
+    Operator.MULTIPLY:      10,
+    Operator.DIVIDE:        10,
     Operator.MODULO:        10,
 }
 """
@@ -3492,6 +3487,31 @@ def _is_worked_out(node:ASTNode) -> bool:
             ret = (_is_worked_out(node.left) and _is_worked_out(node.right))
         case _:
             pass
+
+    return ret
+
+def quotient_of(left:int, right:int) -> int:
+    """
+    Work out what / gives: a division that rounds toward zero, as the
+    processors do it.
+
+    Args:
+        left: the dividend
+        right: the divisor
+
+    Returns:
+        the quotient
+
+    Raises:
+        ValueError: when the divisor is zero
+    """
+    if (right == 0):
+        raise ValueError("Nothing divides by zero")
+
+    ret:int = abs(left) // abs(right)
+
+    if ((left < 0) != (right < 0)):
+        ret = -ret
 
     return ret
 

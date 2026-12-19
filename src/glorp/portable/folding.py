@@ -43,6 +43,7 @@ WORKED_OUT:dict[Operator, Callable[[int, int], int]] = {
     Operator.BIT_OR:   lambda left, right:left | right,
     Operator.BIT_XOR:  lambda left, right:left ^ right,
     Operator.BIT_AND:  lambda left, right:left & right,
+    Operator.MULTIPLY: lambda left, right:left * right,
 }
 """
 What an operator on two numbers gives, before it is kept to its type.
@@ -516,8 +517,12 @@ class _Folding:
                 node.operator in (Operator.SHIFT_LEFT, Operator.SHIFT_RIGHT)
             ):
                 ret = shifted(node.operator, first, right.value, type_)
-            elif ((node.operator == Operator.MODULO) and (right.value != 0)):
-                ret = divided(first, wrapped(right.value, type_), type_)[1]
+            elif (
+                (node.operator in (Operator.DIVIDE, Operator.MODULO)) and
+                (right.value != 0)
+            ):
+                place:int = 0 if (node.operator == Operator.DIVIDE) else 1
+                ret = divided(first, wrapped(right.value, type_), type_)[place]
             else:
                 # It is left for the body to do.
                 pass
@@ -560,14 +565,6 @@ class _Folding:
         if (all(isinstance(argument, ASTNumber) for argument in given)):
             if (kind == "CONVERT"):
                 ret = wrapped(given[0].value, call["type"])
-            elif (kind == "MULTIPLY"):
-                ret = wrapped(given[0].value * given[1].value, call["type"])
-            elif ((kind == "DIVIDE") and (given[1].value != 0)):
-                ret = divided(
-                    wrapped(given[0].value, call["type"]),
-                    wrapped(given[1].value, call["type"]),
-                    call["type"],
-                )[0]
             else:
                 # Anything else has to run.
                 pass

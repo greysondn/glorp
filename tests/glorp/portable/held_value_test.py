@@ -65,10 +65,10 @@ def seen_after(folder:pathlib.Path, body:str) -> int:
         ("speed:Fixed16F8 = -1.5\nseen = UInt16(speed)", 0xFE80),
         ("speed:Fixed16F8 = 1.0\nspeed = speed + -0.5\n" +
         "seen = UInt16(speed)", 0x80),
-        ("speed:UFixed16F8 = 1.5\nspeed = multiply(speed, 3)\n" +
+        ("speed:UFixed16F8 = 1.5\nspeed = speed * 3\n" +
         "seen = UInt16(speed)",
          0x480),
-        ("speed:UFixed16F8 = 4.5\nspeed = divide(speed, 3)\n" +
+        ("speed:UFixed16F8 = 4.5\nspeed = speed / 3\n" +
         "seen = UInt16(speed)",
          0x180),
     ),
@@ -96,9 +96,9 @@ def test_local_holds(
         "where UFixed16F4 is wanted"),
         ("speed:UFixed16F8 = 1\nif (speed == \"a\"):\n    seen = 1",
          "which is no UFixed16F8"),
-        ("speed:UFixed16F8 = 1\nspeed = multiply(speed, speed)",
+        ("speed:UFixed16F8 = 1\nspeed = speed * speed",
          "does not know about fixed point"),
-        ("speed:UFixed16F8 = 1\nspeed = divide(speed, speed)",
+        ("speed:UFixed16F8 = 1\nspeed = speed / speed",
          "does not know about fixed point"),
         ("speed:UFixed16F8 = 1\nspeed:UInt16 = 2", "cannot be UInt16 as well"),
         ("count:UInt16 = 1.5", "meets a fixed point type"),

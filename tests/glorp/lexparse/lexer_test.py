@@ -431,3 +431,16 @@ def test_brackets_nest_only_so_far() -> None:
 
     with pytest.raises(SyntaxError):
         types_of(("(" * (deepest + 1)) + (")" * (deepest + 1)))
+
+def test_star_and_slash_are_tokens_between_values() -> None:
+    """
+    Checks that "*" and "/" lex, as a product and a quotient are written
+    with them, and that Python's other spellings of them, which glorp has
+    not, are refused whole.
+    """
+    assert (types_of("a * b")[1] == TokenType.STAR)
+    assert (types_of("a / b")[1] == TokenType.SLASH)
+
+    for source in ("a // b", "a /= b", "a //= b", "a *= b", "a ** b"):
+        with pytest.raises(SyntaxError, match="is not in the language"):
+            types_of(source)

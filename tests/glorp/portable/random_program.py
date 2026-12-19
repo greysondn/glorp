@@ -87,15 +87,16 @@ Assembly that changes nothing the program means.
 """
 
 VALUE_OPERATORS:tuple[str, ...] = (
-    "+", "-", "&", "|", "^", "<<", ">>", "%", "multiply", "divide",
+    "+", "-", "&", "|", "^", "<<", ">>", "%", "*", "/",
 )
 """
 The operators that make values.
 """
 
-CALLED_OPERATORS:tuple[str, ...] = ("multiply", "divide")
+TYPED_OPERATORS:tuple[str, ...] = ("*", "/")
 """
-The value operators that are written as calls.
+The value operators whose left side is written with its type, so that two
+bare numbers never meet.
 """
 
 COMPARED_BY:tuple[str, ...] = ("==", "!=", "<", "<=", ">", ">=")
@@ -382,11 +383,11 @@ class Generator:
                 )
                 right = self._typed(self._value(unsigned, depth))
 
-        if (operator in ("divide", "%")):
+        if (operator in ("/", "%")):
             # No program here divides by zero.
             right = ("binary", type_, "|", right, ("number", type_, 1))
 
-        if (operator in CALLED_OPERATORS):
+        if (operator in TYPED_OPERATORS):
             left = self._typed(left)
 
         ret:Node = ("binary", type_, operator, left, right)
@@ -750,8 +751,6 @@ def _written(node:Node) -> str:
             ret = f"address_of({node[2]})"
         case "unary":
             ret = f"({node[2]}({_written(node[3])}))"
-        case "binary" if (node[2] in CALLED_OPERATORS):
-            ret = f"{node[2]}({_written(node[3])}, {_written(node[4])})"
         case "binary":
             ret = f"({_written(node[3])} {node[2]} {_written(node[4])})"
         case "convert":
@@ -1067,9 +1066,9 @@ def _operated(operator:str, left:int, right:int) -> int:
 
             if (left < 0):
                 ret = -ret
-        case "multiply":
+        case "*":
             ret = left * right
-        case "divide":
+        case "/":
             # Toward zero, as the processors round.
             ret = abs(left) // abs(right)
 

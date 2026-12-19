@@ -37,6 +37,7 @@ from glorp.lexparse.ast import (
     ASTUnaryOperation,
     ASTWhile,
     Operator,
+    quotient_of,
     remainder_of,
     Part,
     is_held_type,
@@ -71,6 +72,8 @@ WORKED_OUT:dict[Operator, Callable[[int, int], int]] = {
     Operator.BIT_AND:       operator.and_,
     Operator.ADD:           operator.add,
     Operator.SUBTRACT:      operator.sub,
+    Operator.MULTIPLY:      operator.mul,
+    Operator.DIVIDE:        quotient_of,
     Operator.MODULO:        remainder_of,
 }
 """

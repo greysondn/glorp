@@ -88,6 +88,16 @@ ON_CONSTANT:dict[Operator, str] = {
 What does each with a constant. A subtraction adds the negative.
 """
 
+NO_CONSTANT:frozenset[Operator] = frozenset((
+    Operator.MULTIPLY,
+    Operator.DIVIDE,
+    Operator.MODULO,
+))
+"""
+The operators with no instruction that holds a number: it is put in a
+register first.
+"""
+
 COMMUTATIVE:frozenset[Operator] = frozenset((
     Operator.ADD,
     Operator.BIT_AND,
@@ -504,6 +514,13 @@ class Expressions(LabelMaker):
                 self._divide(first, second, type_)
                 # The remainder of values in their range is in it too.
                 self._out.op("mfhi", ret)
+            elif (operator == Operator.DIVIDE):
+                self._divide(first, second, type_)
+                self._out.op("mflo", ret)
+            elif (operator == Operator.MULTIPLY):
+                # The low word of a product is the same with signs or without.
+                self._out.op("multu", first, second)
+                self._out.op("mflo", ret)
             else:
                 self._out.op(ON_REGISTERS[operator], ret, first, second)
 
@@ -512,6 +529,8 @@ class Expressions(LabelMaker):
             Operator.ADD,
             Operator.SUBTRACT,
             Operator.SHIFT_LEFT,
+            Operator.MULTIPLY,
+            Operator.DIVIDE,
         )):
             self._extend(ret, ret, type_)
 
@@ -710,43 +729,8 @@ class Expressions(LabelMaker):
                     STACK,
                     self._frame.arrays[node.arguments[0].name],
                 )
-            case Kind.MULTIPLY | Kind.DIVIDE:
-                ret = self._multiplied(node, callee, into)
             case _:
                 raise TypeError("A store is not a value")
-
-        return ret
-
-    def _multiplied(
-        self,
-        node:ASTFunctionCall,
-        callee:Callee,
-        into:str|None,
-    ) -> str:
-        """
-        Lower a multiplication or a division, which the processor does into
-        HI and LO.
-
-        Args:
-            node: the call
-            callee: what it means
-            into: where it has to end, or None
-
-        Returns:
-            where it is
-        """
-        type_:str = callee["type"]
-        left, right = self._pair(node.arguments[0], node.arguments[1])
-
-        if (callee["kind"] == Kind.DIVIDE):
-            self._divide(left, right, type_)
-        else:
-            # The low word of a product is the same with signs or without.
-            self._out.op("multu", left, right)
-
-        ret:str = self._destination(into, left, right)
-        self._out.op("mflo", ret)
-        self._extend(ret, ret, type_)
 
         return ret
 
@@ -965,7 +949,7 @@ def _takes_constant(operator:Operator, right:ASTNode) -> bool:
     """
     ret:bool = False
 
-    if ((isinstance(right, ASTNumber)) and (operator != Operator.MODULO)):
+    if ((isinstance(right, ASTNumber)) and (operator not in NO_CONSTANT)):
         if (operator in SHIFTS):
             ret = True
         elif (operator == Operator.ADD):

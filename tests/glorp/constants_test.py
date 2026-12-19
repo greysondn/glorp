@@ -1262,3 +1262,21 @@ def test_a_class_of_another_module_is_a_base() -> None:
     })
 
     assert [item.value for item in operands(trees["apu.driver"])] == [1, 3]
+
+def test_a_product_and_a_quotient_of_constants_are_worked_out() -> None:
+    """
+    Checks that * and / are worked out in a constant and in an operand, the
+    quotient rounding toward zero, and that dividing by zero is refused.
+    """
+    assert (built(
+        "@constant()\nQUOTIENT = 17 / 5\n"
+        "@constant()\nBELOW = -7 / 2\n"
+        "@constant()\nPRODUCT = QUOTIENT * 4\n"
+        "def f():\n"
+        "    asm.mov(reg.a, imm8(QUOTIENT))\n"
+        "    asm.mov(reg.a, imm8(BELOW + 8))\n"
+        "    asm.mov(reg.a, imm8(PRODUCT + 6 / 3 * 2))\n"
+    ) == bytes.fromhex("e803" + "e805" + "e810"))
+
+    with pytest.raises(ValueError, match="Nothing divides by zero"):
+        built("@constant()\nA = 1 / 0\ndef f():\n    asm.nop()\n")

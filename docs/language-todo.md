@@ -1061,8 +1061,8 @@ Built for methods and so for operators; **not built** for a plain function
 static functions, which are still one to a name.
 
 **Not in the registry (from the first paragraph of this section):**
-fixed point classes (open, below), and `mult`, `div` and `pow`, which wait for
-`multiply` and `divide` to become methods. **Proposed, and built that way:** the
+fixed point classes (open, below), and `pow`, as `**` is not an operator
+yet. **Proposed, and built that way:** the
 four comparisons with no method in the table (`!=`, `>`, `<=`, `>=`) are made
 of `is_eq` and `less`, by swapping the operands, negating the answer, or both,
 so a class writes two methods and not six.
@@ -1123,7 +1123,7 @@ C++:
 ### Operator names
 
 **Decided (the author, 2026-12-19).** Short standard names, not Python's
-dunders. Not built: today `multiply` and `divide` are the built words.
+dunders. All but `**`, `give` and `assign` are built (2026-12-19).
 
 | Written | Method | Written | Method |
 |---|---|---|---|
@@ -1137,8 +1137,10 @@ dunders. Not built: today `multiply` and `divide` are the built words.
 | `a == b` | `is_eq(self, other)` | `x = a`, a's side | `give(self)` |
 | `x = b`, x's side | `assign(self, other)` | | |
 
-`a ** b` is a raised to the b-th power; `**`, `*` and `/` are not operators
-yet.
+`a ** b` is a raised to the b-th power; `**` is not an operator yet. `*` and
+`/` are (2026-12-19): the calls `multiply` and `divide` are gone, a quotient
+rounds toward zero, and `mult` and `div` are the methods a class writes for
+them.
 
 **Open:**
 
@@ -1228,8 +1230,9 @@ bits of fraction. The floating point widths are `Float32` and `Float64`.
    The registry is built, and the integer helpers read it. Still special
    cased by spelling: `INTEGER_TYPES` in the tree, `fixed_parts`, and the
    checks in `held_values.py`, `constants.py` and the checker.
-2. Operators as dunder methods, with overloading. `multiply`, `divide`,
-   `load`, `store` and the conversions become methods or overloads.
+2. Operators as methods, with overloading. Built for the operators (`*` and
+   `/` included). Still to come: `load`, `store` and the conversions as
+   methods or overloads.
 
 The search for what is used follows ordinary calls only, not the operands of
 assembly or `address_of`. Not tried: what a function reached only that way

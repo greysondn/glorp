@@ -33,8 +33,6 @@ from glorp.lexparse.ast import (
     BOOL_TYPE,
     CHAR_TYPE,
     COMPARISONS,
-    DIVIDE_WORD,
-    MULTIPLY_WORD,
     Operator,
     expression_nodes,
     expressions_of,
@@ -551,19 +549,18 @@ def _check_scaled(node:ASTNode, scope:Scope) -> None:
         ValueError: when it is one
     """
     if (
-        (isinstance(node, ASTFunctionCall)) and
-        (node.name in (MULTIPLY_WORD, DIVIDE_WORD)) and
-        (len(node.arguments) == 2)
+        (isinstance(node, ASTBinaryOperation)) and
+        (node.operator in (Operator.MULTIPLY, Operator.DIVIDE))
     ):
-        left:str = _type_in(node.arguments[0], scope) or ""
-        right:str = _type_in(node.arguments[1], scope) or ""
+        left:str = _type_in(node.left, scope) or ""
+        right:str = _type_in(node.right, scope) or ""
         is_wrong:bool = (fixed_parts(right) is not None)
 
-        if (node.name == MULTIPLY_WORD):
+        if (node.operator == Operator.MULTIPLY):
             is_wrong = ((is_wrong) and (fixed_parts(left) is not None))
 
         if (is_wrong):
             raise ValueError(
-                f"{node.name} does not know about fixed point, and would " +
-                "give the wrong number here"
+                f"{node.operator.value} does not know about fixed point, " +
+                "and would give the wrong number here"
             )

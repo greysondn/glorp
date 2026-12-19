@@ -122,6 +122,7 @@ class TokenType(Enum):
     GREATER_EQUAL = ">="
     AMPERSAND = "&"
     STAR = "*"
+    SLASH = "/"
     PERCENT = "%"
     BAR = "|"
     CARET = "^"
