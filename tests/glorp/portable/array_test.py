@@ -488,7 +488,7 @@ def test_a_reference_is_the_callers_own_and_a_value_is_a_copy(
      "no length known"),
     ("def put(a:UInt8[2]) -> UInt8:\n    return a[0]\n" +
      "def it() -> UInt32:\n    a:UInt8[2] = 0\n" +
-     "    while put(a) < 1:\n        a[0] = 1\n    return 1\n",
+     "    while (put(a) < 1):\n        a[0] = 1\n    return 1\n",
      "not allowed in a condition"),
     ("def put():\n    pass\n" +
      "def it() -> UInt32:\n    a:UInt8[2] = 0\n    b:UInt8 = &a\n" +

@@ -103,7 +103,7 @@ def fixture_ran(tmp_path:pathlib.Path, monkeypatch:pytest.MonkeyPatch):
         "    pairs[2].x = 40\n"
         "    pairs[i].x = 2\n"
         "    TOTAL = UInt32(pairs[0].x) + UInt32(pairs[2].x) + UInt32(one.x)\n"
-        "    if flag != 0:\n"
+        "    if (flag != 0):\n"
         "        TOTAL = TOTAL + 1\n"
         "    return TOTAL\n",
         143,

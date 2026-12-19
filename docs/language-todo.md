@@ -1061,6 +1061,40 @@ C++:
 - A child class's method with the parent's parameter types overrides it;
   other types add an overload.
 
+### Operator names
+
+**Decided (the author, 2026-12-19).** Short standard names, not Python's
+dunders. Not built: today `multiply` and `divide` are the built words.
+
+| Written | Method | Written | Method |
+|---|---|---|---|
+| `a + b` | `add(self, other)` | `a & b` | `bit_and(self, other)` |
+| `a - b` | `sub(self, other)` | `a \| b` | `bit_or(self, other)` |
+| `a * b` | `mult(self, other)` | `a ^ b` | `bit_xor(self, other)` |
+| `a / b` | `div(self, other)` | `~a` | `invert(self)` |
+| `a % b` | `mod(self, other)` | `a << b` | `bit_lshift(self, other)` |
+| `a ** b` | `pow(self, other)` | `a >> b` | `bit_rshift(self, other)` |
+| `-a` | `not(self)` | `a < b` | `less(self, other)` |
+| `a == b` | `is_eq(self, other)` | `x = a`, a's side | `give(self)` |
+| `x = b`, x's side | `assign(self, other)` | | |
+
+`a ** b` is a raised to the b-th power; `**`, `*` and `/` are not operators
+yet.
+
+**Open:**
+
+- `not(self)` for `-a` is a word the language already has, for `not x`.
+- `and`, `or` and `not` would take each side as a `Bool` and work on that;
+  how a value becomes a `Bool` is not settled.
+
+### Order of operations and conditions
+
+**Decided (the author, 2026-12-19).** Precedence is Python's, and parentheses
+are needed only to change it. A condition of `if`, `elif` or `while` is in
+parentheses, as each term of an `and` or an `or` is, and what a `not` is on
+unless it is a name or a call; one name or call alone may go bare. The parser
+refuses the rest, and the printer writes them so. (Built.)
+
 ### Generics
 
 **Decided.** Generics are internal: glorp's own types, `Array` among them, may
@@ -1076,8 +1110,8 @@ lists and dicts have, costs too much for these machines.
   static and constant notations. (Built.)
 - Classes are held by value. (Built.)
 - The existing types become classes.
-- Operations become dunder methods, called by their operators by preference
-  (`*`, `/`, `=`, from each side). The dunders need not be Python's.
+- Operations become methods with reserved names, called by their operators
+  by preference. The names are under "Operator names" below.
 - The primitives, none of which is of one platform; an annotation, or
   optimization when compiling, chooses what each platform does:
 

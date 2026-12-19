@@ -172,9 +172,9 @@ def patched_with(folder:pathlib.Path, bodies:str) -> int:
 @pytest.mark.parametrize(
     "bodies, expected",
     (
-        ("def over(speed:UFixed16F8) -> Bool:\n    if speed > 2:\n" +
+        ("def over(speed:UFixed16F8) -> Bool:\n    if (speed > 2):\n" +
          "        return True\n\n    return False\n\n" +
-         "def rewritten():\n    if over(2.5) == True:\n        seen = 1\n",
+         "def rewritten():\n    if (over(2.5) == True):\n        seen = 1\n",
          1),
         ("def more(speed:UFixed16F8) -> UFixed16F8:\n    return speed + 1\n" +
         "\n" +
@@ -183,7 +183,7 @@ def patched_with(folder:pathlib.Path, bodies:str) -> int:
          "def rewritten():\n    speed:UFixed16F8 = half() + 2\n" +
          "    seen = UInt16(speed)\n", 0x280),
         ("def code(letter:Char) -> Char:\n    return letter\n\n" +
-         "def rewritten():\n    if code(\"A\") == \"A\":\n" +
+         "def rewritten():\n    if (code(\"A\") == \"A\"):\n" +
          "        seen = 3\n", 3),
         ("def letter() -> Char:\n    return \"z\"\n\n" +
          "def rewritten():\n    seen = UInt16(letter())\n", 0x7A),
@@ -266,7 +266,7 @@ def held() -> UInt32:
     speed:UFixed16F8 = 1.5
     speed = speed + 1
 
-    if speed == 2.5:
+    if (speed == 2.5):
         return UInt32(speed)
 
     return 0
@@ -287,7 +287,7 @@ def test_printer_writes_them_back() -> None:
     speed = speed + 0.25
     letter:Char = "a"
 
-    if letter == "b":
+    if (letter == "b"):
         speed = 2.0
 """
     tree:Any = glorp.lexparse.Parser().parse(

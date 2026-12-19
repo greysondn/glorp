@@ -211,17 +211,17 @@ def test_a_constant_is_put_in_a_compare_and_branch_and_a_loop() -> None:
         "@constant()\nTICK:UInt8 = 5\n"
         "def f():\n"
         "    label top\n"
-        "    if reg.a == imm8(TICK):\n"
+        "    if (reg.a == imm8(TICK)):\n"
         "        goto top\n"
     ) == bytes.fromhex("6805f0fc"))
     assert (built(
         "@constant()\nTICK:UInt8 = 5\n"
         "def f():\n"
-        "    while reg.a != imm8(TICK):\n"
+        "    while (reg.a != imm8(TICK)):\n"
         "        asm.nop()\n"
     ) == built(
         "def f():\n"
-        "    while reg.a != imm8(5):\n"
+        "    while (reg.a != imm8(5)):\n"
         "        asm.nop()\n"
     ))
 

@@ -721,7 +721,7 @@ def _write_statement(node:Node, indent:str, lines:list[str]) -> None:
                 _write_block(node[3], inside, lines)
         case "while":
             counter:str = node[1]
-            going:str = f"({counter} != 0) and ({_written(node[2])})"
+            going:str = f"(({counter} != 0) and ({_written(node[2])}))"
 
             lines.append(f"{indent}while {going}:")
             lines.append(f"{inside}{counter} = {counter} - 1")

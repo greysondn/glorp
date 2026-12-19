@@ -464,7 +464,7 @@ def step():
     speed = speed + 0.25
     letter:Char = "A"
     done:Bool = False
-    if letter == "A":
+    if (letter == "A"):
         done = True
 ```
 
@@ -534,7 +534,7 @@ the limits.
 ```python
 def add_gems(amount:UInt8) -> UInt32:
     total:UInt32 = gems + UInt32(amount)
-    if total > 9999:
+    if (total > 9999):
         total = 9999
     gems = total
     return total

@@ -58,13 +58,13 @@ How Python's own parser names each operator.
 EVERYTHING:str = """\
 def blend(first:UInt8, second:UInt8, count) -> UInt8:
     total:UInt16 = UInt16(first) + UInt16(second)
-    if count == 0:
+    if (count == 0):
         return first
-    elif not (first < 4 or second >= 0x80) and count != 1:
+    elif ((not ((first < 4) or (second >= 0x80))) and (count != 1)):
         game.flags = game.flags | 0x10
     else:
         game.reset()
-    while count > 0:
+    while (count > 0):
         count = count - 1
         game.tick(count, ~first, -(1))
     store(UInt16, address_of(game.sum) + 2, total >> 1 ^ total & 3)
@@ -387,7 +387,7 @@ def test_what_python_would_read_differently_is_refused() -> None:
         "game.x:UInt8 = 1",
         "UInt8:UInt8 = 1",
         "reg.t0 = 1",
-        "if a < b < c:\n        pass",
+        "if (a < b < c):\n        pass",
         "return low(a) + (",
     ]
 
@@ -412,7 +412,7 @@ def test_too_deep_is_an_error_and_not_a_crash() -> None:
     blocks:str = ""
 
     for depth in range(1, 90):
-        blocks += ("    " * depth) + "if a == 1:\n"
+        blocks += ("    " * depth) + "if (a == 1):\n"
 
     blocks += ("    " * 90) + "pass\n"
 
@@ -420,8 +420,8 @@ def test_too_deep_is_an_error_and_not_a_crash() -> None:
         "    return " + ("(" * 99) + "1" + (")" * 99) + "\n",
         "    return a" + (" + a" * many) + "\n",
         "    return " + ("~" * many) + "a\n",
-        "    if a == 1:\n        pass\n" +
-        ("    elif a == 2:\n        pass\n" * many),
+        "    if (a == 1):\n        pass\n" +
+        ("    elif (a == 2):\n        pass\n" * many),
         blocks,
     ]
 
@@ -435,17 +435,17 @@ def test_an_elif_is_an_if_in_an_else() -> None:
     """
     short:str = (
         "def f():\n" +
-        "    if a == 1:\n" +
+        "    if (a == 1):\n" +
         "        b()\n" +
-        "    elif a == 2:\n" +
+        "    elif (a == 2):\n" +
         "        c()\n"
     )
     long:str = (
         "def f():\n" +
-        "    if a == 1:\n" +
+        "    if (a == 1):\n" +
         "        b()\n" +
         "    else:\n" +
-        "        if a == 2:\n" +
+        "        if (a == 2):\n" +
         "            c()\n"
     )
 

@@ -166,6 +166,95 @@ def _machine_condition(node:ASTNode) -> str|None:
     return ret
 
 
+BRACKETED:str = "bracketed"
+"""
+The annotation that says an expression was written in parentheses, which a
+condition has to be.
+"""
+
+WRAPPING:str = (
+    "A condition is written in parentheses, as `if (a < 1):`, and so is " +
+    "each side of an `and` or an `or`, and what a `not` is on unless it is " +
+    "a name or a call"
+)
+"""
+What a condition that is not written so is refused with.
+"""
+
+def _is_read_directly(node:ASTNode) -> bool:
+    """
+    Say whether a condition is one thing that is read, which may go bare.
+
+    Args:
+        node: the condition
+
+    Returns:
+        whether it is a name, an element, a field, a literal or a call
+    """
+    is_sum:bool = (
+        (isinstance(node, ASTReference)) and (node.addend != 0)
+    )
+    ret:bool = (
+        (not is_sum) and
+        (isinstance(
+            node,
+            (ASTReference, ASTSubscript, ASTMember, ASTNumber,
+             ASTFunctionCall),
+        ))
+    )
+
+    return ret
+
+def _check_wrapped(node:ASTNode) -> None:
+    """
+    Refuse a condition whose terms are not in their own parentheses.
+
+    Args:
+        node: the condition, or a term of one
+
+    Raises:
+        ValueError: when a term is bare that may not be
+    """
+    needed:list[ASTNode] = []
+    joined:list[ASTNode] = []
+
+    if (
+        (isinstance(node, ASTBinaryOperation)) and
+        (node.operator in (Operator.AND, Operator.OR))
+    ):
+        for side in (node.left, node.right):
+            # A run of one of them is one list of terms.
+            is_run:bool = (
+                (isinstance(side, ASTBinaryOperation)) and
+                (side.operator == node.operator) and
+                (side is node.left) and
+                (not side.annotations.get(BRACKETED, False))
+            )
+
+            if (is_run):
+                joined.append(side)
+            else:
+                needed.append(side)
+    elif (
+        (isinstance(node, ASTUnaryOperation)) and
+        (node.operator == Operator.NOT)
+    ):
+        if (_is_read_directly(node.operand)):
+            joined.append(node.operand)
+        else:
+            needed.append(node.operand)
+    else:
+        # What else a condition is has no terms.
+        pass
+
+    for term in needed:
+        if (not term.annotations.get(BRACKETED, False)):
+            raise ValueError(WRAPPING)
+
+    for term in needed + joined:
+        _check_wrapped(term)
+
+
 class Parser:
     """
     Turns tokens into a syntax tree.
@@ -1539,13 +1628,22 @@ class Parser:
         try:
             registers:str|tuple[str, str, ASTNode]|None = None
 
-            registers = self._read_register_condition()
+            registers, is_wrapped = self._read_wrapped_registers()
 
             if (registers is not None):
                 # What is held is its text: it is no expression.
                 condition:ASTNode = ASTNumber(1)
             else:
                 condition = self._read_expression()
+                is_wrapped = (
+                    (condition.annotations.get(BRACKETED, False)) or
+                    (_is_read_directly(condition))
+                )
+
+                _check_wrapped(condition)
+
+            if (not is_wrapped):
+                raise ValueError(WRAPPING)
 
             if (word.type == TokenType.WHILE):
                 ret = ASTWhile(condition)
@@ -1656,6 +1754,35 @@ class Parser:
         ret.annotations.update(node.annotations)
 
         return ret
+
+    def _read_wrapped_registers(
+        self,
+    ) -> tuple[str|tuple[str, str, ASTNode]|None, bool]:
+        """
+        Read a condition of a register, with any parentheses round it.
+
+        Returns:
+            what _read_register_condition gives, and whether it was in
+            parentheses
+        """
+        start:int = self.position
+        is_wrapped:bool = (self.current_token.type == TokenType.LPAREN)
+
+        if (is_wrapped):
+            self._advance()
+
+        ret:str|tuple[str, str, ASTNode]|None = self._read_register_condition()
+
+        if ((is_wrapped) and (ret is not None)):
+            self._expect(TokenType.RPAREN)
+        elif (is_wrapped):
+            # The parenthesis opens an expression.
+            self.position = start
+        else:
+            # There is nothing to close.
+            pass
+
+        return (ret, is_wrapped)
 
     def _read_register_condition(
         self,
@@ -2472,6 +2599,7 @@ class Parser:
                 self._advance()
                 ret = self._read_expression()
                 self._expect(TokenType.RPAREN)
+                ret.annotations[BRACKETED] = True
             case TokenType.IDENTIFIER:
                 words:list[str] = self._read_dotted()
 

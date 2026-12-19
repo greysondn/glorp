@@ -29,6 +29,24 @@ Where a 6502 body goes.
 """
 
 
+def written(condition:str) -> str:
+    """
+    Write a branch's condition as an if has it.
+
+    Args:
+        condition: the condition
+
+    Returns:
+        it, in parentheses unless it is one flag
+    """
+    ret:str = condition
+
+    if (" " in condition):
+        ret = f"({condition})"
+
+    return ret
+
+
 @pytest.mark.parametrize("condition", [
     "flags.zero",
     "not flags.carry",
@@ -43,7 +61,8 @@ def test_a_branch_reads_and_prints_as_an_if_holding_a_goto(
     branch, and prints as it was written.
     """
     text:str = (
-        f"def f():\n    label top\n    if {condition}:\n        goto top\n"
+        "def f():\n    label top\n" +
+        f"    if {written(condition)}:\n        goto top\n"
     )
     tree:Any = lexparse.Parser().parse(
         lexparse.Lexer().tokenize(text),
@@ -108,7 +127,7 @@ def test_the_65816_branches_round_trip(code:str, condition:str) -> None:
     start:Any = goto_test.SNES_START
     text:str = goto_test.decoded_text(bytes.fromhex(code), isa, start)
 
-    assert (f"if {condition}:" in text)
+    assert (f"if {written(condition)}:" in text)
     assert (goto_test.laid(
         goto_test.parsed(text, "w65816"),
         isa,
@@ -133,7 +152,7 @@ def test_the_other_processors_branches_round_trip() -> None:
     ):
         text:str = goto_test.decoded_text(bytes.fromhex(code), isa, start)
 
-        assert (f"if {condition}:" in text), text
+        assert (f"if {written(condition)}:" in text), text
 
         # The 6502 and Game Boy readers only decode: they cannot encode yet.
         if (name != "spc700"):
@@ -160,7 +179,7 @@ def test_a_mips_branch_round_trips_with_its_delay_slot() -> None:
     )
     text:str = goto_test.decoded_text(code, isa, start)
 
-    assert ("if reg.t1 == reg.zero:" in text), text
+    assert ("if (reg.t1 == reg.zero):" in text), text
     assert (goto_test.laid(
         goto_test.parsed(text, "mips_i"),
         isa,
@@ -169,7 +188,7 @@ def test_a_mips_branch_round_trips_with_its_delay_slot() -> None:
 
 
 @pytest.mark.parametrize("text, message", [
-    ("def f():\n    label top\n    if reg.a == reg.b:\n        goto top\n",
+    ("def f():\n    label top\n    if (reg.a == reg.b):\n        goto top\n",
      "has no branch on"),
     ("def f():\n    if flags.zero:\n        goto nowhere\n",
      "which it has not"),
@@ -194,7 +213,7 @@ def test_a_branch_on_registers_holds_only_a_goto() -> None:
     if that is more than a branch.
     """
     text:str = (
-        "def f():\n    label top\n    if reg.a == reg.b:\n" +
+        "def f():\n    label top\n    if (reg.a == reg.b):\n" +
         "        goto top\n    else:\n        goto top\n"
     )
 
@@ -203,13 +222,13 @@ def test_a_branch_on_registers_holds_only_a_goto() -> None:
 
 
 @pytest.mark.parametrize("code, text", [
-    ("e230c905d0fc", "if reg.a != "),
-    ("e230c905f0fc", "if reg.a == "),
-    ("e230c905b0fc", "if reg.a >= "),
-    ("e230c90590fc", "if reg.a < "),
-    ("e230e005d0fc", "if reg.x != "),
-    ("e230c005f0fc", "if reg.y == "),
-    ("e230cd3412b0fb", "if reg.a >= "),
+    ("e230c905d0fc", "if (reg.a != "),
+    ("e230c905f0fc", "if (reg.a == "),
+    ("e230c905b0fc", "if (reg.a >= "),
+    ("e230c90590fc", "if (reg.a < "),
+    ("e230e005d0fc", "if (reg.x != "),
+    ("e230c005f0fc", "if (reg.y == "),
+    ("e230cd3412b0fb", "if (reg.a >= "),
 ])
 def test_the_65816_lifts_a_compare_and_the_branch_after_it(
     code:str,
@@ -251,7 +270,7 @@ def test_a_compare_is_not_joined_to_a_branch_that_something_jumps_into() -> None
     )
 
     assert ("asm.cmp(" in between)
-    assert ("if not flags.zero:" in between)
+    assert ("if (not flags.zero):" in between)
     assert ("asm.cmp(" in signed)
     assert ("if flags.negative:" in signed)
 
@@ -263,15 +282,15 @@ def test_the_other_processors_lift_a_compare() -> None:
     """
     for code, isa, start, name, text, rebuilds in (
         ("6805d0fc", glorp.isa.spc700.InstructionSet(),
-         goto_test.APU_START, "spc700", "if reg.a != ", True),
+         goto_test.APU_START, "spc700", "if (reg.a != ", True),
         ("c905b0fc", glorp.isa.mos6502.Reader(), NES_START, "mos6502",
-         "if reg.a >= ", False),
+         "if (reg.a >= ", False),
         ("fe0520fc", glorp.isa.sm83.Reader(), GB_START, "sm83",
-         "if reg.a != ", False),
+         "if (reg.a != ", False),
         ("fe0538fc", glorp.isa.sm83.Reader(), GB_START, "sm83",
-         "if reg.a < ", False),
+         "if (reg.a < ", False),
         ("fe0530fc", glorp.isa.sm83.Reader(), GB_START, "sm83",
-         "if reg.a >= ", False),
+         "if (reg.a >= ", False),
     ):
         written:str = goto_test.decoded_text(bytes.fromhex(code), isa, start)
 
@@ -291,9 +310,9 @@ def test_a_branch_out_of_reach_is_the_opposite_over_a_long_jump() -> None:
     over a jump that does, on the 65816 and the SPC700, and that a near one
     stays short.
     """
-    far:str = "def f():\n    if not flags.zero:\n        goto far\n"
+    far:str = "def f():\n    if (not flags.zero):\n        goto far\n"
     far += "    asm.nop()\n" * 200 + "    label far\n    asm.nop()\n"
-    near:str = "def f():\n    if not flags.zero:\n        goto far\n" + (
+    near:str = "def f():\n    if (not flags.zero):\n        goto far\n" + (
         "    asm.nop()\n    label far\n    asm.nop()\n"
     )
     snes:Any = goto_test.snes_isa()
@@ -329,7 +348,7 @@ def test_a_compare_and_branch_that_cannot_reach_is_long_too() -> None:
     """
     Checks that the compare is kept and only the branch is made long.
     """
-    text:str = "def f():\n    if reg.a >= imm8(5):\n        goto far\n"
+    text:str = "def f():\n    if (reg.a >= imm8(5)):\n        goto far\n"
     text += "    asm.nop()\n" * 200 + "    label far\n    asm.nop()\n"
     code:bytes = goto_test.laid(
         goto_test.parsed("def f():\n    asm.sep(imm8(0x30))\n" + text.split("\n", 1)[1], "w65816"),
@@ -360,7 +379,7 @@ def test_greater_and_not_greater_are_made_of_the_branches_there_are(
     """
     text:str = (
         "def f():\n    asm.sep(imm8(0x30))\n    label top\n" +
-        f"    if {compare}:\n        goto top\n"
+        f"    if ({compare}):\n        goto top\n"
     )
     code:bytes = goto_test.laid(
         goto_test.parsed(text, "w65816"),
@@ -377,7 +396,7 @@ def test_greater_is_the_other_way_round_where_the_carry_borrows() -> None:
     carry and the zero.
     """
     text:str = (
-        "def f():\n    label top\n    if reg.a <= imm8(255):\n" +
+        "def f():\n    label top\n    if (reg.a <= imm8(255)):\n" +
         "        goto top\n"
     )
     function:Any = goto_test.parsed(text, "sm83")
@@ -410,9 +429,9 @@ def test_a_loop_reads_and_prints_as_a_while() -> None:
     what is in it, and prints as it was written.
     """
     text:str = (
-        "def f():\n    while reg.a < imm8(5):\n        asm.nop()\n" +
-        "        while not flags.zero:\n            asm.nop()\n" +
-        "    while reg.t1 != reg.zero:\n        asm.nop()\n"
+        "def f():\n    while (reg.a < imm8(5)):\n        asm.nop()\n" +
+        "        while (not flags.zero):\n            asm.nop()\n" +
+        "    while (reg.t1 != reg.zero):\n        asm.nop()\n"
     )
     tree:Any = lexparse.Parser().parse(
         lexparse.Lexer().tokenize(text),
@@ -432,7 +451,7 @@ def test_a_loop_is_laid_out_as_its_test_its_block_and_a_jump_back() -> None:
     """
     text:str = (
         "def f():\n    asm.sep(imm8(0x30))\n" +
-        "    while reg.a < imm8(5):\n        asm.nop()\n" +
+        "    while (reg.a < imm8(5)):\n        asm.nop()\n" +
         "    asm.nop()\n"
     )
 
@@ -452,7 +471,7 @@ def test_the_decoder_lifts_a_loop_and_it_lays_out_the_same() -> None:
     start:Any = goto_test.SNES_START
     text:str = goto_test.decoded_text(bytes.fromhex(LOOP), isa, start)
 
-    assert ("while reg.a < " in text), text
+    assert ("while (reg.a < " in text), text
     assert ("goto" not in text), text
     assert (goto_test.laid(
         goto_test.parsed(text, "w65816"),
@@ -469,8 +488,8 @@ def test_a_loop_in_a_loop_is_lifted_and_round_trips() -> None:
     start:Any = goto_test.SNES_START
     source:str = (
         "def f():\n    asm.sep(imm8(0x30))\n" +
-        "    while reg.a < imm8(5):\n        asm.nop()\n" +
-        "        while not flags.zero:\n            asm.nop()\n" +
+        "    while (reg.a < imm8(5)):\n        asm.nop()\n" +
+        "        while (not flags.zero):\n            asm.nop()\n" +
         "        asm.nop()\n    asm.nop()\n"
     )
     code:bytes = goto_test.laid(
@@ -497,7 +516,7 @@ def test_a_loop_that_something_else_jumps_to_is_not_one() -> None:
     start:Any = goto_test.SNES_START
     outside:str = (
         "def f():\n    asm.sep(imm8(0x30))\n    if flags.carry:\n" +
-        "        goto inside\n    label top\n    if reg.a >= imm8(5):\n" +
+        "        goto inside\n    label top\n    if (reg.a >= imm8(5)):\n" +
         "        goto out\n    asm.nop()\n    label inside\n    asm.nop()\n" +
         "    goto top\n    label out\n    asm.nop()\n"
     )
@@ -518,7 +537,7 @@ def test_a_loop_too_long_for_its_branches_is_made_long() -> None:
     """
     text:str = (
         "def f():\n    asm.sep(imm8(0x30))\n" +
-        "    while reg.a < imm8(5):\n" + "        asm.nop()\n" * 200
+        "    while (reg.a < imm8(5)):\n" + "        asm.nop()\n" * 200
     )
     code:bytes = goto_test.laid(
         goto_test.parsed(text, "w65816"),

@@ -90,6 +90,30 @@ operator.
 """
 
 
+def _is_bare(node:ASTNode) -> bool:
+    """
+    Say whether a condition is one thing that is read, which goes bare.
+
+    Args:
+        node: the condition
+
+    Returns:
+        whether it is a name, an element, a field, a literal or a call
+    """
+    is_sum:bool = (
+        (isinstance(node, ASTReference)) and (node.addend != 0)
+    )
+    ret:bool = (
+        (not is_sum) and
+        (isinstance(
+            node,
+            (ASTReference, ASTSubscript, ASTMember, ASTNumber,
+             ASTFunctionCall),
+        ))
+    )
+
+    return ret
+
 class Printer:
     """
     Turns a syntax tree into the Pythonic text.
@@ -271,11 +295,11 @@ class Printer:
 
         match node:
             case ASTIf():
-                ret = f"if {self._expression(node.condition)}:"
+                ret = f"if {self._condition(node.condition)}:"
             case ASTLoop():
                 ret = f"while {self._test(node.test)}:"
             case ASTWhile():
-                ret = f"while {self._expression(node.condition)}:"
+                ret = f"while {self._condition(node.condition)}:"
             case _:
                 ret = self._statement(node)
 
@@ -512,16 +536,14 @@ class Printer:
                     ret.extend(self._if(statement, indent, "if"))
                 case ASTCompareBranch():
                     ret.append(
-                        f"{indent}if {REGISTER_ROOT}.{statement.register} " +
-                        f"{statement.operator} " +
-                        f"{self._values([statement.operand])}:"
+                        f"{indent}if {self._test(statement)}:"
                     )
                     ret.append(
                         f"{indent}{INDENT}{GOTO_WORD} " +
                         statement.target.name
                     )
                 case ASTBranch():
-                    ret.append(f"{indent}if {statement.condition}:")
+                    ret.append(f"{indent}if {self._test(statement)}:")
                     ret.append(
                         f"{indent}{INDENT}{GOTO_WORD} " +
                         statement.target.name
@@ -532,7 +554,7 @@ class Printer:
                 case ASTWhile():
                     ret.append(
                         f"{indent}while " +
-                        f"{self._expression(statement.condition)}:"
+                        f"{self._condition(statement.condition)}:"
                     )
                     ret.extend(self._block(statement.body, indent + INDENT))
                 case _:
@@ -553,7 +575,7 @@ class Printer:
             its lines
         """
         ret:list[str] = [
-            f"{indent}{word} {self._expression(node.condition)}:",
+            f"{indent}{word} {self._condition(node.condition)}:",
         ]
         ret.extend(self._block(node.body, indent + INDENT))
 
@@ -805,6 +827,66 @@ class Printer:
 
         return ret
 
+    def _condition(self, node:ASTNode) -> str:
+        """
+        Print the condition of an if or a while: in parentheses, but for one
+        thing that is read.
+
+        Args:
+            node: the condition
+
+        Returns:
+            its text
+        """
+        ret:str = self._terms(node)
+
+        if (not _is_bare(node)):
+            ret = f"({ret})"
+
+        return ret
+
+    def _terms(self, node:ASTNode) -> str:
+        """
+        Print what is inside a condition's parentheses, with each term in
+        its own.
+
+        Args:
+            node: the condition, or a term of one
+
+        Returns:
+            its text
+        """
+        ret:str = ""
+
+        if (
+            (isinstance(node, ASTBinaryOperation)) and
+            (node.operator in (Operator.AND, Operator.OR))
+        ):
+            left:str = self._terms(node.left)
+            is_run:bool = (
+                (isinstance(node.left, ASTBinaryOperation)) and
+                (node.left.operator == node.operator)
+            )
+
+            if (not is_run):
+                left = f"({left})"
+
+            ret = f"{left} {node.operator.value} ({self._terms(node.right)})"
+        elif (
+            (isinstance(node, ASTUnaryOperation)) and
+            (node.operator == Operator.NOT)
+        ):
+            operand:str = self._terms(node.operand)
+
+            if (not _is_bare(node.operand)):
+                operand = f"({operand})"
+
+            ret = f"not {operand}"
+        else:
+            ret = self._expression(node)
+
+        return ret
+
     def _test(self, node:ASTNode) -> str:
         """
         Print what a branch or a loop tests.
@@ -817,10 +899,13 @@ class Printer:
         """
         if (isinstance(node, ASTCompareBranch)):
             ret:str = (
-                f"{REGISTER_ROOT}.{node.register} {node.operator} " +
-                self._values([node.operand])
+                f"({REGISTER_ROOT}.{node.register} {node.operator} " +
+                f"{self._values([node.operand])})"
             )
+        elif (" " in node.condition):
+            ret = f"({node.condition})"
         else:
+            # A flag is one thing that is read.
             ret = node.condition
 
         return ret

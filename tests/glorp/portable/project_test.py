@@ -31,7 +31,7 @@ def larger() -> UInt32:
 
 def stepped() -> UInt32:
     count:UInt32 = 7
-    while count < 10:
+    while (count < 10):
         count = count + 1
     return count
 

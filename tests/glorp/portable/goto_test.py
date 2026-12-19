@@ -24,7 +24,7 @@ LOOP:str = (
     "    label top" + "\n" +
     "    total = total + a" + "\n" +
     "    a = a - 1" + "\n" +
-    "    if a != 0:" + "\n" +
+    "    if (a != 0):" + "\n" +
     "        goto top" + "\n" +
     "    return total" + "\n"
 )
@@ -47,7 +47,7 @@ A goto forward over a statement that is never reached.
 CLASH:str = (
     "def tried(a:UInt16) -> UInt16:" + "\n" +
     "    total:UInt16 = 1" + "\n" +
-    "    if a == 0:" + "\n" +
+    "    if (a == 0):" + "\n" +
     "        total = 2" + "\n" +
     "    else:" + "\n" +
     "        total = 3" + "\n" +
@@ -149,7 +149,7 @@ def test_what_is_sure_at_a_label_is_what_every_way_in_agrees_on() -> None:
     at a label that a goto also reaches, and is where every way assigns it.
     """
     wrong:list[str] = [
-        "if a == 0:",
+        "if (a == 0):",
         "    goto skip",
         "c:UInt32 = 1",
         "label skip",
@@ -157,7 +157,7 @@ def test_what_is_sure_at_a_label_is_what_every_way_in_agrees_on() -> None:
     ]
     fine:list[str] = [
         "c:UInt32 = 1",
-        "if a == 0:",
+        "if (a == 0):",
         "    goto skip",
         "c = 2",
         "label skip",
@@ -185,7 +185,7 @@ def test_a_label_that_a_goto_back_reaches_is_checked_round_again() -> None:
     """
     lines:list[str] = [
         "label top",
-        "if a == 0:",
+        "if (a == 0):",
         "    goto top",
         "c:UInt32 = 1",
         "return c",
@@ -201,7 +201,7 @@ def test_a_label_that_a_goto_back_reaches_is_checked_round_again() -> None:
         "c:UInt32 = 1",
         "label top",
         "d:UInt32 = c",
-        "if a == 0:",
+        "if (a == 0):",
         "    goto top",
         "return d",
     ]
@@ -216,7 +216,7 @@ def test_a_label_that_a_goto_back_reaches_is_checked_round_again() -> None:
     (["goto nowhere", "return a"], "which the body has not"),
     (["label here", "label here", "return a"], "is there twice"),
     (
-        ["if a == 0:", "    label inside", "goto inside", "return a"],
+        ["if (a == 0):", "    label inside", "goto inside", "return a"],
         "a jump into a block is not built",
     ),
 ])

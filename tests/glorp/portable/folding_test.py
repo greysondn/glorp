@@ -58,7 +58,7 @@ def folded(source:str) -> str:
     ),
     # Only the way that is taken is left.
     (
-        "    a:UInt8 = 2\n    if a > 1:\n        seen_u8 = a\n" +
+        "    a:UInt8 = 2\n    if (a > 1):\n        seen_u8 = a\n" +
         "    else:\n        seen_u8 = 0\n",
         "seen_u8 = 2",
     ),
@@ -72,13 +72,13 @@ def test_what_is_known_is_worked_out(source:str, left:str) -> None:
 @pytest.mark.parametrize("source, kept", [
     # What a turn of a loop changes is not known in it or after.
     (
-        "    a:UInt8 = 1\n    while a < 5:\n        a = a + 1\n" +
+        "    a:UInt8 = 1\n    while (a < 5):\n        a = a + 1\n" +
         "    seen_u8 = a\n",
-        ("while a < 5:", "a = a + 1", "seen_u8 = a"),
+        ("while (a < 5):", "a = a + 1", "seen_u8 = a"),
     ),
     # What two ways leave differently is not known after them.
     (
-        "    a:UInt8 = 1\n    if seen_u8 > 1:\n        a = 2\n" +
+        "    a:UInt8 = 1\n    if (seen_u8 > 1):\n        a = 2\n" +
         "    seen_u8 = a\n",
         ("a:UInt8 = 1", "seen_u8 = a"),
     ),
