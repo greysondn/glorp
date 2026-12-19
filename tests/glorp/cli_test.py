@@ -443,6 +443,27 @@ def test_decoded_function_goes_back_identical(
     assert (run("apply", plan, "-g", game, "-o", out) == 0)
     assert (patched(out) == game.read_bytes()[0x800:])
 
+def test_decode_portable_leaves_what_it_cannot_raise_as_it_is(
+    tmp_path:pathlib.Path,
+) -> None:
+    """
+    A processor with no fragments, or a function that is not all of them,
+    is written as instructions, as without the flag.
+    """
+    game:pathlib.Path = made_up.written(tmp_path)
+    plain:pathlib.Path = tmp_path / "plain.glorp"
+    portable:pathlib.Path = tmp_path / "portable.glorp"
+
+    assert (run(
+        "decode", tmp_path / "game.yaml", "main::second",
+        "-g", game, "-o", plain,
+    ) == 0)
+    assert (run(
+        "decode", tmp_path / "game.yaml", "main::second",
+        "--portable", "-g", game, "-o", portable,
+    ) == 0)
+    assert (portable.read_bytes() == plain.read_bytes())
+
 def test_identify_and_list(
     tmp_path:pathlib.Path,
     capsys:pytest.CaptureFixture[str],

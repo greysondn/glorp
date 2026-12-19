@@ -14,9 +14,11 @@ from typing import (
 
 from glorp.isa.w65816 import (
     emitter,
+    forms,
     operations,
     state as states,
 )
+from glorp.isa.w65816.definitions import IMMEDIATE
 from glorp.isa.w65816.frame import (
     FAR,
     Frame,
@@ -35,6 +37,7 @@ from glorp.lexparse.ast import (
     ASTNumber,
     ASTOperand,
     ASTReference,
+    ASTRegister,
     ASTUnaryOperation,
     Operator,
     Part,
@@ -58,6 +61,31 @@ FURTHEST:int = 0xFFFC
 """
 The most that an instruction's offset from X takes of a constant, so that the
 last bytes of 32 bits are still within it.
+"""
+
+
+IN_PLACE:dict[Operator, tuple[str, str|None]] = {
+    Operator.ADD: ("adc", "clc"),
+    Operator.SUBTRACT: ("sbc", "sec"),
+    Operator.BIT_AND: ("and", None),
+    Operator.BIT_OR: ("ora", None),
+    Operator.BIT_XOR: ("eor", None),
+}
+"""
+The operators that a variable can be worked with where it is, `x = x + y`:
+the instruction, and what is done to the carry before it.
+"""
+
+IN_PLACE_BITS:tuple[int, ...] = (8, 16)
+"""
+The widths that are worked in place: a byte or a word, which one load, one
+operation and one store do.
+"""
+
+STEP_MOST:int = 4
+"""
+The most that is added or taken as that many `inc` or `dec`, which are
+costed against the load, add and store, and win for a few.
 """
 
 
@@ -176,11 +204,144 @@ class Expressions:
             pass
         elif (target.name in self._frame.homes):
             self.put(value, self._frame.homes[target.name])
+        elif (self._in_place_operand(target, value) is not None):
+            self._work_in_place(target, value)
         else:
             held:Value = self.evaluate(value)
 
             self._write(held, self._checked.types[value], target)
             self._frame.release(held)
+
+    def _is_variable(self, node:ASTNode) -> bool:
+        """
+        Say whether a node is a whole variable of the program, in memory.
+
+        Args:
+            node: the node
+
+        Returns:
+            True when it is, and not a local, an array or a part of one
+        """
+        ret:bool = (
+            (isinstance(node, ASTReference)) and
+            (node.part == Part.ALL) and
+            (node.name not in self._frame.homes) and
+            (node.name not in self._unread) and
+            (self._checked.variables.get(node) is not None)
+        )
+
+        return ret
+
+    def _in_place_operand(
+        self,
+        target:ASTReference,
+        value:ASTNode,
+    ) -> ASTNode|None:
+        """
+        Find the other operand of `x = x + y`, where x is a byte or a word
+        of memory, and y is a number or another variable as wide.
+
+        Args:
+            target: what is assigned
+            value: the expression
+
+        Returns:
+            the operand, or None where it is not that shape
+        """
+        ret:ASTNode|None = None
+
+        if (
+            (isinstance(value, ASTBinaryOperation)) and
+            (value.operator in IN_PLACE) and
+            (self._is_variable(target)) and
+            (isinstance(value.left, ASTReference)) and
+            (value.left.name == target.name) and
+            (value.left.addend == target.addend) and
+            (integers.bits(self._checked.types[value]) in IN_PLACE_BITS)
+        ):
+            bits:int = integers.bits(self._checked.types[value])
+            right:ASTNode = value.right
+
+            if (isinstance(right, ASTNumber)):
+                ret = right
+            elif (
+                (self._is_variable(right)) and
+                (integers.bits(self._checked.types[right]) == bits)
+            ):
+                ret = right
+
+        return ret
+
+    def _work_in_place(self, target:ASTReference, value:ASTNode) -> None:
+        """
+        Lower `x = x + y` as the smallest form there is, and then the
+        fastest: the load, the carry, the operation and the store, or a few
+        `inc` or `dec` where the memory is reached by a 16 bit address.
+
+        Args:
+            target: what is assigned, a byte or a word of memory
+            value: the sum, with the target as its left
+        """
+        type_:str = self._checked.types[value]
+        bits:int = integers.bits(type_)
+        is_wide:bool = (bits == WORD_BITS)
+        right:ASTNode = self._in_place_operand(target, value)
+        mnemonic, carry = IN_PLACE[value.operator]
+        place:ASTOperand = self._accessed(target, 0)
+        other:ASTOperand|None = None
+
+        if (isinstance(right, ASTNumber)):
+            other = ASTOperand(
+                IMMEDIATE,
+                [ASTNumber(right.value & ((1 << bits) - 1))],
+                bits,
+            )
+        else:
+            other = self._accessed(right, 0)
+
+        plain:list[forms.Step] = []
+
+        if (carry is not None):
+            plain.append((carry, None))
+
+        plain.extend([("lda", place), (mnemonic, other), ("sta", place)])
+
+        candidates:list[list[forms.Step]] = [plain]
+
+        if (
+            (isinstance(right, ASTNumber)) and
+            (place.kind == "absolute") and
+            (value.operator in (Operator.ADD, Operator.SUBTRACT)) and
+            (1 <= right.value <= STEP_MOST)
+        ):
+            step:str = "inc" if (value.operator == Operator.ADD) else "dec"
+            candidates.append([(step, place)] * right.value)
+
+        if (
+            (isinstance(right, ASTNumber)) and
+            (value.operator in (Operator.ADD, Operator.SUBTRACT)) and
+            (1 <= right.value <= STEP_MOST)
+        ):
+            step = "inc" if (value.operator == Operator.ADD) else "dec"
+            candidates.append(
+                [("lda", place)] +
+                [(step, ASTRegister(emitter.ACCUMULATOR))] * right.value +
+                [("sta", place)]
+            )
+
+        chosen:list[forms.Step] = list(forms.cheapest(candidates, is_wide))
+
+        if (not is_wide):
+            self._out.set_flags(states.M_BIT)
+
+        for name, written in chosen:
+            if (written is None):
+                self._out.op(name)
+            else:
+                self._out.op(name, written)
+
+        if (not is_wide):
+            self._out.clear_flags(states.M_BIT)
 
     def put(self, node:ASTNode, into:Value) -> None:
         """

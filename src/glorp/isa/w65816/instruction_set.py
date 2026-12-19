@@ -34,6 +34,7 @@ from glorp.isa.w65816 import (
     definitions,
     effects,
     operand,
+    raising,
     state as states,
 )
 from glorp.isa.w65816.definitions import (
@@ -504,6 +505,26 @@ class InstructionSet:
         ret:tuple[str, str, ASTOperand, int]|None = branches.index_operated(
             nodes,
         )
+
+        return ret
+
+    def raise_body(
+        self,
+        body:Sequence[ASTNode],
+        widths:Mapping[str, int],
+    ) -> list[ASTNode]|None:
+        """
+        Raise a whole decoded function to portable statements.
+
+        Args:
+            body: its statements
+            widths: the bits of each variable, by its name in source
+
+        Returns:
+            the statements, or None where some of it is not a fragment that
+            is defined, in which case none of it is raised
+        """
+        ret:list[ASTNode]|None = raising.Raiser(widths).raised(body)
 
         return ret
 

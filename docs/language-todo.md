@@ -1096,9 +1096,28 @@ now would name registers and addresses.
   6502, which share the accumulator's operations.
   **Not built:** the Game Boy (`add a`), the SPC700 (`adc a,`) and MIPS I (three
   registers, no carry) give no operation yet; there is no multiply or divide
-  on these machines to raise (they are calls); and the raise is to the
-  register, not yet to a variable: `x = x + 1` over a named place needs the
-  loads and stores around it read too.
+  on these machines to raise (they are calls).
+- **Built (2026-12-19): a function of sums and copies of variables is raised
+  whole, and not byte for byte (the author).** `glorp decode --portable` (and
+  `decoder.raise_function`) writes `lda x`, `clc`, `adc #1`, `sta x` as
+  `x = x + 1`, for the fragments in `isa/w65816/raising.py`: a sum or a
+  logic of two things stored in a third, a few `inc a` or `dec a` between a
+  load and a store, `inc` or `dec` of memory, and a copy of a variable or a
+  number. Each variable has to be as wide as A is where `sep` and `rep` of
+  the function put it, and `rts` or `rtl` has to be the last statement. It is
+  all of a function or none, as assembly is not mixed into a portable body.
+  What lowers back is the compiler's smallest form, which is not the hand's
+  bytes, so this is a rewrite of the function and not a read of it.
+- **Built (2026-12-19): the smallest form, and then the fastest.** Where
+  equal in meaning, the compiler picks the form with the fewest bytes and,
+  of those, the fewest cycles (`isa/w65816/forms.py` counts both from the
+  manual's tables). `x = x + y` on a byte or a word of memory, with `y` a
+  number or a variable as wide, is the load, the operation and the store in
+  the width of `x`: no copy to the frame, and for a byte no widening and
+  masking. A step of a few is `inc` or `dec` of A, or of memory where a 16
+  bit address reaches it, whichever is smaller (`x - 3` on a word is three
+  `dec a`, and `x - 1000` the subtract). A 32 bit value and an expression of
+  more is still the general form.
 
 ## 6. Optimization
 

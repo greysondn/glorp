@@ -717,6 +717,40 @@ def _compared(
     return ret
 
 
+def raise_function(
+    function:ASTFunctionDef,
+    instruction_set:Reader,
+    widths:Mapping[str, int],
+) -> bool:
+    """
+    Raise a whole decoded function to portable statements, where every
+    statement of it is one of the fragments the processor defines. What is
+    raised is the same in meaning and not in bytes, as the compiler writes
+    the smallest form of a statement and a hand's may be another. Assembly
+    is not mixed into a portable body, so a function that has anything else
+    in it is left as it is.
+
+    Args:
+        function: a decoded function, with its jumps lifted, which is
+                  changed where it stands if it is raised
+        instruction_set: its processor
+        widths: the bits of each variable, by the name source writes it with
+
+    Returns:
+        whether it was raised
+    """
+    raiser:Any = getattr(instruction_set, "raise_body", None)
+    raised:list[ASTNode]|None = None
+
+    if (raiser is not None):
+        raised = raiser(function.body, widths)
+
+    if (raised is not None):
+        function.body[:] = raised
+
+    return raised is not None
+
+
 def _operated(
     body:list[ASTNode],
     instruction_set:Reader,

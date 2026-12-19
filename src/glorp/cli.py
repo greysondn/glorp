@@ -77,6 +77,20 @@ DECODED_NOTE:str = (
 What decode says each time.
 """
 
+NOT_RAISED_NOTE:str = (
+    "Not all of the function is sums and copies of variables, so it is " +
+    "left as instructions"
+)
+"""
+What decode says when it was asked for portable statements and could not
+give them.
+"""
+
+BYTE_BITS:int = 8
+"""
+Bits in a byte.
+"""
+
 
 def apply_command(options:argparse.Namespace) -> None:
     """
@@ -283,6 +297,20 @@ def decode_command(options:argparse.Namespace) -> None:
     ).decode(name, extent, namespace, data, found.entry_states)
 
     decoder.lift_jumps(body, found.platform.instruction_set)
+
+    if (options.portable):
+        widths:dict[str, int] = {
+            variable["symbol"]: variable["span"].length * BYTE_BITS
+            for variable in found.variables
+        }
+
+        if (not decoder.raise_function(
+            body,
+            found.platform.instruction_set,
+            widths,
+        )):
+            LOG.warning(NOT_RAISED_NOTE)
+
     tree:lexparse.ast.AST = lexparse.ast.AST()
     tree.add_node(body)
     tree.imports.extend(modules.imports_for(body, found.namespaces()))
@@ -581,6 +609,15 @@ def _add_others(commands:argparse._SubParsersAction) -> None:
         "-g", "--game", action="append", required=True, type=pathlib.Path,
     )
     decode.add_argument("-o", "--output", type=pathlib.Path)
+    decode.add_argument(
+        "--portable",
+        action="store_true",
+        help=(
+            "write the function as portable statements, where all of it " +
+            "is sums and copies of variables; the bytes it builds to are " +
+            "the compiler's and may differ"
+        ),
+    )
     decode.add_argument("--release")
     _add_warning_levels(decode)
     decode.set_defaults(run=decode_command)
