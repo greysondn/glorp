@@ -73,12 +73,30 @@ trace; where something is said of the 65816 it was tried or read there.
 - `p[i]`, `p - q`, and stepping a pointer to a struct.
 - A local array of pointers.
 - Lowered and run on the trace on the 65816 and MIPS I; raised on neither.
+  Raising needs two things the raiser lacks: the decoder does not name a
+  direct page operand (so `lda [ptr],y` has no `ptr` to give a `*`), and the
+  raiser is told only how many bits a variable has, never what it points at.
+  Both are plumbing, not design; nothing is raised as a guess in the meantime.
+
+### Charsets
+
+- Lowered when building (a character is its byte, a text its bytes), on every
+  processor, since it is worked out before any is chosen.
+- Not raised: a byte in a machine's code does not say it is a character, and
+  which charset it is of is nothing the bytes hold. It could be raised only
+  where the map says a variable or table is `Text`; that is not built.
 
 ### Arrays and text
 
 - An array result (ruled: nothing to build until use shows what is wanted).
 - A whole constant array given to a function, by value or by `&`.
-- `data(...)` is ruled to go and is still accepted.
+- `data(...)` is ruled to go. Nothing written in the library uses it now (the
+  NES runtime's header, vectors and tables are `@constant()` arrays, built to
+  the same bytes), and it stays only as what a lifted function prints for
+  bytes it cannot read, and as the tree's form of an array. Two things an
+  array cannot say yet keep it so: a range of the original image
+  (`source(0x100, 0x110)`), and an address plus a number as an element
+  (`game.table + 8`). Removing it from what the parser reads waits for those.
 
 ### Machine level
 
@@ -846,6 +864,14 @@ array must lie wholly in it); a name is a bank of the map (an overlay or image)
 and takes free space of that bank. A bank with no room, or no such bank, is
 refused saying so. An array in a function's body is not placed (it is where it
 is written), so it has no bank to ask for.
+
+**Arrays of addresses (built 2026-12-19).** An element of a `@constant()` array
+may be a part of a name the image gives an address: `VECTORS:UInt16[3]
+= [low(reset), low(nmi), 0]`. It is written in the array's width when the
+image is laid out, as `data` did. Nothing is worked out of it, so an element
+read when building (`VECTORS[0]` in a constant) is refused, saying why; a read
+when running is as any array's. Only a whole element may be an address, not
+arithmetic on one.
 
 **Charset calls, finished (built 2026-12-19).** In a portable body
 `Text("AB")` is the list of the bytes of its characters wherever a value is

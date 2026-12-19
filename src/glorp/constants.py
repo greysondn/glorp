@@ -47,6 +47,7 @@ from glorp.lexparse.ast import (
     ASTAssignment,
     ASTBinaryOperation,
     ASTConstant,
+    ASTLabelReference,
     ASTVariable,
     ASTData,
     ASTDecimal,
@@ -216,12 +217,13 @@ class DeclaredVariable(TypedDict):
     needs:tuple[str, ...]
 
 
-def _data_of(values:Sequence[int], element:str) -> ASTData:
+def _data_of(values:Sequence[int|ASTNode], element:str) -> ASTData:
     """
     Make the data of an array's numbers.
 
     Args:
-        values: the numbers, the last dimension running fastest
+        values: the numbers, the last dimension running fastest, and an
+                address where an element is one
         element: the element's type
 
     Returns:
@@ -235,9 +237,11 @@ def _data_of(values:Sequence[int], element:str) -> ASTData:
     ret:ASTData = ASTData(
         format_,
         len(values) * field_bytes(element),
-        values=[ASTNumber(value) for value in values],
+        values=[
+            (ASTNumber(value) if (isinstance(value, int)) else value)
+            for value in values
+        ],
     )
-
     return ret
 
 
@@ -597,7 +601,7 @@ class _Known:
         self._derived:set[str] = set()
         self._values:dict[str, ASTNumber|ASTText] = {}
         self._tables:dict[
-            str, tuple[tuple[int, ...], tuple[int, ...], str]
+            str, tuple[tuple[int, ...], tuple[int|ASTNode, ...], str]
         ] = {}
         self._shapes:dict[str, tuple[int|str, tuple[int, ...]]] = {}
         self._map_arrays:dict[str, tuple[int|str, tuple[int, ...]]] = {}
@@ -1266,7 +1270,7 @@ class _Known:
         for name, constant in self._defined.items():
             waiting_on[name] = set()
 
-            for used in _names_in(constant.value):
+            for used in _names_in(constant.value, self._defined):
                 self._used.add(used)
 
                 if (used not in self._defined):
@@ -1399,7 +1403,7 @@ class _Known:
     def _work_out_table(
         self,
         name:str,
-    ) -> tuple[tuple[int, ...], tuple[int, ...], str]:
+    ) -> tuple[tuple[int, ...], tuple[int|ASTNode, ...], str]:
         """
         Work out an array constant, whose names are all worked out.
 
@@ -1408,8 +1412,8 @@ class _Known:
 
         Returns:
             how many elements in each dimension, outermost first, every
-            element's number, the last dimension running fastest, and the
-            element's type
+            element's number (an address where it is one), the last dimension
+            running fastest, and the element's type
 
         Raises:
             ValueError: when it has no type, a length is wrong, a list is at
@@ -1431,7 +1435,7 @@ class _Known:
 
         element:str = parts[0]
         counts:list[int|None] = list(parts[1])
-        values:list[int] = []
+        values:list[int|ASTNode] = []
 
         if (isinstance(constant.value, ASTList)):
             self._flatten(name, constant.value, counts, 0, element, values)
@@ -1460,7 +1464,7 @@ class _Known:
         counts:list[int|None],
         depth:int,
         element:str,
-        into:list[int],
+        into:list[int|ASTNode],
     ) -> None:
         """
         Check a list against the lengths of its type, and add its numbers.
@@ -1497,6 +1501,8 @@ class _Known:
 
             if (isinstance(item, ASTList)):
                 self._flatten(name, item, counts, depth + 1, element, into)
+            elif (self._is_address(item)):
+                into.append(item)
             else:
                 number:ASTNumber|ASTText = self._scalar(
                     f"{name}[{place}]", item, element,
@@ -1506,6 +1512,35 @@ class _Known:
                     raise ValueError(f"{name} holds text, which is no element")
 
                 into.append(number.value)
+
+    def _is_address(self, node:ASTNode) -> bool:
+        """
+        Say whether an element of an array is an address: a part of a name
+        (`low(reset)`), which is a place known only when the image is laid
+        out.
+
+        Args:
+            node: the element
+
+        Returns:
+            whether it is
+
+        Raises:
+            ValueError: when it is a part of a constant, which is a number
+        """
+        ret:bool = (
+            (isinstance(node, ASTReference)) and
+            (not isinstance(node, ASTLabelReference)) and
+            (node.part != Part.ALL)
+        )
+
+        if ((ret) and (self.is_constant(node.name))):
+            raise ValueError(
+                f"{node.name} is a constant, which is a number and has no " +
+                "part"
+            )
+
+        return ret
 
     def unused(self) -> list[str]:
         """
@@ -3159,6 +3194,13 @@ class _Known:
         elif (element == BOOL_TYPE):
             held = BYTE_TYPE
 
+        if (not isinstance(values[place], int)):
+            raise ValueError(
+                f"{name} has an address at that element, which is known " +
+                "only when the image is laid out: it cannot be read when " +
+                "building"
+            )
+
         ret:ASTNumber = _typed(values[place], held)
 
         return ret
@@ -3641,12 +3683,18 @@ def _refuse_place(operator_:Operator, value:ASTNode) -> None:
     )
 
 
-def _names_in(node:ASTNode) -> list[str]:
+def _names_in(
+    node:ASTNode,
+    defined:Mapping[str, ASTConstant]|None=None,
+) -> list[str]:
     """
     List the names a constant's value is worked out of.
 
     Args:
         node: the value, or a part of it
+        defined: each constant; where it is given, an element of a list that
+                 is a part of a name that is none of them is an address,
+                 which nothing is worked out of
 
     Returns:
         each name, in order
@@ -3656,7 +3704,15 @@ def _names_in(node:ASTNode) -> list[str]:
     match node:
         case ASTList():
             for element in node.elements:
-                ret.extend(_names_in(element))
+                is_address:bool = (
+                    (defined is not None) and
+                    (isinstance(element, ASTReference)) and
+                    (element.part != Part.ALL) and
+                    (element.name not in defined)
+                )
+
+                if (not is_address):
+                    ret.extend(_names_in(element, defined))
         case ASTSubscript():
             ret.extend(_names_in(node.base))
             ret.extend(_names_in(node.index))

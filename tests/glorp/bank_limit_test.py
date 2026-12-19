@@ -7,6 +7,11 @@ import pytest
 from .. import context
 
 glorp = context.glorp
+
+# Nothing else of the tests names them by this module.
+import glorp.address  # noqa: E402
+import glorp.patcher  # noqa: E402
+
 address = glorp.address
 patcher = glorp.patcher
 

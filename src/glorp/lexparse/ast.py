@@ -2163,7 +2163,7 @@ class ASTConstant(ASTNode):
                 "out of numbers and other constants, or is text"
             )
 
-        _check_constant_terms(name, value)
+        _check_constant_terms(name, value, marked)
 
         # An array of a class may be a charset's, which the constants pass
         # knows and this cannot.
@@ -3751,13 +3751,20 @@ def is_constant_type(type_:str) -> bool:
 
     return ret
 
-def _check_constant_terms(name:str, node:ASTNode) -> None:
+def _check_constant_terms(
+    name:str,
+    node:ASTNode,
+    addresses:bool=False,
+) -> None:
     """
     Refuse a label or a part in what a constant is worked out of.
 
     Args:
         name: the constant's name, for the message
         node: its value, or a part of it
+        addresses: whether an element of a list may be an address: a part of
+                   a name, which is known when the image is laid out, so
+                   nothing is worked out of it
 
     Raises:
         ValueError: when there is one
@@ -3769,7 +3776,15 @@ def _check_constant_terms(name:str, node:ASTNode) -> None:
             _check_constant_terms(name, node.base)
         case ASTList():
             for element in node.elements:
-                _check_constant_terms(name, element)
+                if (
+                    (addresses) and
+                    (isinstance(element, ASTReference)) and
+                    (not isinstance(element, ASTLabelReference)) and
+                    (element.part != Part.ALL)
+                ):
+                    continue
+
+                _check_constant_terms(name, element, addresses)
         case ASTReference():
             if (
                 (isinstance(node, ASTLabelReference)) or

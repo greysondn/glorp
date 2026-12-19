@@ -273,7 +273,8 @@ leads to, branches included, knows its facts. (Built.)
 - **A statement** that is not an instruction, `label`, `goto` or `data` is a
   call.
   A body with nothing in it is a lone `pass`.
-- **Data** is `data("uint", 4, game.table + 8)` for what the user wrote and
+- **Data** is `data("uint", 4, game.table + 8)` for what a lifted function
+  prints (a person writes an array: see below) and
   `data("bytes", 0x10, source(0x100, 0x110))` for a range of their copy,
   its end exclusive. The length is bytes in the whole run. Whether values
   fit that format and length is the encoder's check. A part of an address

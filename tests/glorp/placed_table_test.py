@@ -302,3 +302,30 @@ def test_an_array_that_asks_for_a_bank_with_no_room_is_refused(
         )
 
     assert message in capsys.readouterr().err
+
+def test_an_array_of_addresses_is_laid_out_with_the_image() -> None:
+    """
+    Checks that a constant array may hold a name the image gives an address,
+    or a part of it, and the address is written in the array's width.
+    """
+    code:bytes = constants_test.built(
+        "def f():\n"
+        "    @constant()\n"
+        "    JUMPS:UInt16[3] = [low(table), 0x1234 + 1, low(port)]\n"
+    )
+
+    assert code == bytes.fromhex("3412" + "3512" + "f400")
+
+def test_an_address_in_an_array_is_not_read_when_building(
+    tmp_path:pathlib.Path,
+) -> None:
+    """
+    Checks that an element that is an address cannot be worked out into a
+    number, saying why.
+    """
+    with pytest.raises(ValueError, match="only when the image is laid out"):
+        constants_test.built(
+            "@constant()\nJUMPS:UInt16[2] = [low(port), 1]\n\n"
+            "def f():\n"
+            "    asm.mov(reg.a, imm8(JUMPS[0]))\n"
+        )

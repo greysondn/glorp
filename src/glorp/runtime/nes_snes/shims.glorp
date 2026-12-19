@@ -685,7 +685,8 @@ def ppudata_tile():
 # Where in a nametable's words each square of an attribute byte starts, from
 # the top left of its four by four tiles: a tile across is 1 and a row is 32.
 def attribute_offsets():
-    data("uint", 4, 0, 2, 64, 66)
+    @constant()
+    OFFSETS:UInt8[4] = [0, 2, 64, 66]
 
 # An attribute byte (in nes_scratch), into the palette bits of the high byte
 # of the 16 words it covers: four squares of two by two tiles, so each of
@@ -778,14 +779,17 @@ def four(register):
 
 # What each of the NES's 64 colours is on the SNES, in BGR555.
 def palette_table():
-    data("uint", 16, 0x294A, 0x3860, 0x4841, 0x4406, 0x3008, 0x180B, 0x000A, 0x0067)
-    data("uint", 16, 0x00A4, 0x00E1, 0x0100, 0x00E0, 0x1CC0, 0x0000, 0x0000, 0x0000)
-    data("uint", 16, 0x4E53, 0x6121, 0x74C6, 0x706B, 0x5851, 0x3054, 0x1093, 0x00EF)
-    data("uint", 16, 0x016A, 0x01C5, 0x01E1, 0x15C0, 0x3D80, 0x0000, 0x0000, 0x0000)
-    data("uint", 16, 0x77BD, 0x7669, 0x75EF, 0x7596, 0x755C, 0x597D, 0x31BD, 0x123A)
-    data("uint", 16, 0x02B4, 0x030E, 0x1349, 0x3727, 0x66C7, 0x1CE7, 0x0000, 0x0000)
-    data("uint", 16, 0x77BD, 0x7735, 0x76F7, 0x76DA, 0x76BD, 0x6ABD, 0x5ADD, 0x4B1C)
-    data("uint", 16, 0x3F59, 0x3F76, 0x4B95, 0x5B93, 0x7354, 0x5294, 0x0000, 0x0000)
+    @constant()
+    COLOURS:UInt16[64] = [
+        0x294A, 0x3860, 0x4841, 0x4406, 0x3008, 0x180B, 0x000A, 0x0067,
+        0x00A4, 0x00E1, 0x0100, 0x00E0, 0x1CC0, 0x0000, 0x0000, 0x0000,
+        0x4E53, 0x6121, 0x74C6, 0x706B, 0x5851, 0x3054, 0x1093, 0x00EF,
+        0x016A, 0x01C5, 0x01E1, 0x15C0, 0x3D80, 0x0000, 0x0000, 0x0000,
+        0x77BD, 0x7669, 0x75EF, 0x7596, 0x755C, 0x597D, 0x31BD, 0x123A,
+        0x02B4, 0x030E, 0x1349, 0x3727, 0x66C7, 0x1CE7, 0x0000, 0x0000,
+        0x77BD, 0x7735, 0x76F7, 0x76DA, 0x76BD, 0x6ABD, 0x5ADD, 0x4B1C,
+        0x3F59, 0x3F76, 0x4B95, 0x5B93, 0x7354, 0x5294, 0x0000, 0x0000,
+    ]
 
 # A colour, into the palette's entry. The backgrounds' are the SNES's first
 # 16 words, four to a palette as the NES's are; the sprites' are at 0x80,
@@ -895,7 +899,8 @@ def oam_send():
     asm.sta(absolute(mdmaen))
 
 def oam_attributes():
-    data("uint", 256,
+    @constant()
+    ATTRIBUTES:UInt8[256] = [
         32, 34, 36, 38, 32, 34, 36, 38, 32, 34, 36, 38, 32, 34, 36, 38,
         32, 34, 36, 38, 32, 34, 36, 38, 32, 34, 36, 38, 32, 34, 36, 38,
         16, 18, 20, 22, 16, 18, 20, 22, 16, 18, 20, 22, 16, 18, 20, 22,
@@ -911,7 +916,8 @@ def oam_attributes():
         224, 226, 228, 230, 224, 226, 228, 230, 224, 226, 228, 230, 224, 226, 228, 230,
         224, 226, 228, 230, 224, 226, 228, 230, 224, 226, 228, 230, 224, 226, 228, 230,
         208, 210, 212, 214, 208, 210, 212, 214, 208, 210, 212, 214, 208, 210, 212, 214,
-        208, 210, 212, 214, 208, 210, 212, 214, 208, 210, 212, 214, 208, 210, 212, 214)
+        208, 210, 212, 214, 208, 210, 212, 214, 208, 210, 212, 214, 208, 210, 212, 214,
+    ]
 
 def oam_convert():
     asm.assume(e(1), db(NES_BANK), dp(0))

@@ -460,28 +460,34 @@ def unused():
 # The cartridge header, at the end of the first bank. The checksum is not
 # worked out yet.
 def header():
-    data("ascii", 21, "GLORP NES            ")
-    data("uint", 1, 0x21)  # HiROM, slow
-    data("uint", 1, 0x00)  # ROM only
-    data("uint", 1, 0x07)  # 128 KB
-    data("uint", 1, 0x00)  # no RAM
-    data("uint", 1, 0x01)  # USA
-    data("uint", 1, 0x00)  # no maker
-    data("uint", 1, 0x00)  # version
-    data("uint", 4, 0xFFFF, 0x0000)  # complement and checksum
+    # "GLORP NES" in ascii, then spaces to 21 bytes.
+    @constant()
+    TITLE:UInt8[21] = [
+        0x47, 0x4C, 0x4F, 0x52, 0x50, 0x20, 0x4E, 0x45, 0x53,
+        0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20,
+    ]
+    # HiROM and slow, ROM only, 128 KB, no RAM, USA, no maker, version.
+    @constant()
+    DESCRIPTION:UInt8[7] = [0x21, 0x00, 0x07, 0x00, 0x01, 0x00, 0x00]
+    # The complement and the checksum.
+    @constant()
+    SUMS:UInt16[2] = [0xFFFF, 0x0000]
 
 def vectors():
-    data("uint", 4, 0, 0)  # unused
-    data("uint", 2, low(nes_unused))  # native COP
-    data("uint", 2, low(nes_unused))  # native BRK
-    data("uint", 2, low(nes_unused))  # native ABORT
-    data("uint", 2, low(nes_unused))  # native NMI
-    data("uint", 2, 0)  # unused
-    data("uint", 2, low(nes_unused))  # native IRQ
-    data("uint", 4, 0, 0)  # unused
-    data("uint", 2, low(nes_unused))  # emulation COP
-    data("uint", 2, 0)  # unused
-    data("uint", 2, low(nes_unused))  # emulation ABORT
-    data("uint", 2, low(nes_nmi))  # emulation NMI
-    data("uint", 2, low(nes_boot))  # emulation RESET
-    data("uint", 2, low(nes_irq))  # emulation IRQ and BRK
+    @constant()
+    TABLE:UInt16[16] = [
+        0, 0,  # unused
+        low(nes_unused),  # native COP
+        low(nes_unused),  # native BRK
+        low(nes_unused),  # native ABORT
+        low(nes_unused),  # native NMI
+        0,  # unused
+        low(nes_unused),  # native IRQ
+        0, 0,  # unused
+        low(nes_unused),  # emulation COP
+        0,  # unused
+        low(nes_unused),  # emulation ABORT
+        low(nes_nmi),  # emulation NMI
+        low(nes_boot),  # emulation RESET
+        low(nes_irq),  # emulation IRQ and BRK
+    ]
