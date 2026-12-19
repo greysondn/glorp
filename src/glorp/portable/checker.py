@@ -70,7 +70,10 @@ from glorp.lexparse.ast import (
     CLASS_STORE,
     CLASS_VALUE,
 )
-from glorp.portable import integers
+from glorp.portable import (
+    folding,
+    integers,
+)
 from glorp.portable.pointers import (
     POINTER_MADE,
     PointerMixin,
@@ -397,6 +400,7 @@ class Checker(PointerMixin):
                 f"{self._checked.result}, and can end without a return"
             )
 
+        folding.fold(self._checked)
         ret:Checked = self._checked
 
         return ret

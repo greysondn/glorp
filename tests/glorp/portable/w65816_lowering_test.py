@@ -961,7 +961,7 @@ def test_a_statement_keeps_its_comment_when_its_first_goes() -> None:
     """
     text:str = printed(lowered(
         "def tried():\n" +
-        "    a:UInt16 = 7\n" +
+        "    a:UInt16 = seen_u16\n" +
         "    b:UInt16 = a + 1\n" +
         "    seen_u16 = b\n",
     ))

@@ -607,6 +607,13 @@ def add_gems(amount:UInt8) -> UInt32:
   with `m` and `x`, unless it is lowered as well. Where that says `db` or
   `dp`, lowering sets them for the call. A word is never passed through X or
   Y to or from what is entered with `x: 1`: that is an error.
+- **What is known when building is worked out then (the author, 2026-12-19),**
+  as far as it reasonably can be. A checked body's locals are followed: a
+  number given to one is put where it is read and worked out, an `if` that is
+  then settled is only the block that runs, and a local nothing reads is not
+  given its number (`glorp.portable.folding`, for every processor). Not yet
+  followed: what is in memory (a class local's fields, an array's elements),
+  what a call gives back, and what a loop changes.
 - **A value is one or two words on the stack.** There is no register
   allocation. Lowering gives each value it works out a slot of its own, and
   the body is then tidied (`glorp.isa.w65816.tidy`): a value is read from
