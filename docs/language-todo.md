@@ -1227,6 +1227,34 @@ now would name registers and addresses.
   so raising it as a method would be another function. What it needs is the
   map to say the function is a method, and which `self` the calls pass.
 
+**Long formulas and compound conditions (raised, built 2026-12-19).** A load,
+any number of steps and a store is one assignment, worked from the left as the
+accumulator was: `lda a`, `clc`, `adc b`, `sec`, `sbc c`, `and #m`, `asl` is
+`x = a + b - c & m << 1`, with the parentheses the printer needs where the
+precedence differs from the order (`(x | 0xf) & 0x3f0`). A step is a sum or
+difference with its carry made ready, an operation of a variable or a number,
+a shift of one, or a run of `inc` or `dec`. A condition is a run of tests, each
+a load of a variable and a jump on it, or a compare and jump on what the last
+test left in A (a range is `cmp #3`, `bcc`, `cmp #9`, `bcs`): a test that jumps
+over the block is an `and` with what follows, and one that jumps to the start
+of the block is an `or`, and the nesting is read from where each jumps, so
+`(a >= 3) and ((a < 6) or (a >= 10))` raises. An `if` and a `while` read them,
+with the `else`. Two jumps to one label from a block that is then in another is
+read as an `and` of the two, not as a nested `if`: they are the same program.
+Tried on the trace against the instructions, on the 65816, and as text on the
+6502. **Not raised:**
+- **A formula that needs a place to keep a part.** `x * y + (b - c)` has a
+  multiply, which no processor here has an instruction for, and a group, which
+  an accumulator can only hold by storing it (to a variable, which then is a
+  statement of its own, as it is) or on the stack. Raising stored parts as
+  statements works now; the stack form (`pha` of the group, then an operand
+  that is the stack) is not read, nor is the loop that lowering writes for a
+  multiply or divide, nor a formula that stores part way and goes on with what
+  A holds.
+- **A condition across widths** (a byte test then a word test): the `sep` or
+  `rep` between the tests is not skipped, so each is a nested `if`.
+- **A `do while` of more than one test.**
+
 **Arrays (built 2026-12-19, constant indexes).** Lowering: an element of a
 map's array at an index known when building is the array's name and the bytes
 past it, on the 65816 as on MIPS I. The 65816 used to work the address out as

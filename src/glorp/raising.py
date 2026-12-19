@@ -17,7 +17,8 @@ are in them (`Vocabulary`):
   that carries, and a store: `R = P + Q`, `R = P - Q`;
 - a load, an operation that has no carry, and a store: `R = P & Q`, `|`, `^`,
   and a shift by one, `R = P << 1`;
-- a load, one or more steps of the accumulator, and a store: `R = P + 3`;
+- a load, one or more steps of the accumulator, and a store: `R = P + 3`, and
+  as many steps as there are, worked from the left: `R = P + Q - 3 & 0xf0`;
 - a step of memory: `P = P + 1`, `P = P - 1`;
 - a load and a store: `R = P`, and of a number, `R = n`;
 - what a processor says is no work, such as setting a width, which the
@@ -28,6 +29,11 @@ are in them (`Vocabulary`):
   jumps nest: `if (x < 5):` and its `else`, `while (x != 0):` and
   `do while (x < 5):`. The processor's compare and branch read what the
   condition is; it is the same for each processor that has the fragments.
+  A condition may be several tests, each a compare and a jump (a compare of
+  what is still in the accumulator needs no load): a jump over the block
+  is an `and`, and a jump to the start of the block is an `or`, so
+  `if ((x >= 3) and (y < 9)):`. An `if` and a `while` read them; a
+  `do while` has one test.
 
 Anything else, a call, a jump that is not one of those, a label that is
 gone to otherwise, is not one, and the function is left as it is.
@@ -121,9 +127,9 @@ PULL:str = "pull"
 Takes the top of the stack into the accumulator.
 """
 
-LONGEST:int = 8
+LONGEST:int = 32
 """
-The most statements a fragment is: a load, up to six steps and a store.
+The most statements a fragment is: a load, many steps and a store.
 """
 
 
@@ -248,15 +254,26 @@ Raised = tuple[ASTNode|None, int]
 A statement, or None for what is no work, and how many statements it was.
 """
 
-CARRYING:tuple[tuple[tuple[str, ...], Operator], ...] = (
-    ((CLEAR, LOAD, ADD_CARRY, STORE), Operator.ADD),
-    ((LOAD, CLEAR, ADD_CARRY, STORE), Operator.ADD),
-    ((SET, LOAD, SUBTRACT_CARRY, STORE), Operator.SUBTRACT),
-    ((LOAD, SET, SUBTRACT_CARRY, STORE), Operator.SUBTRACT),
-)
+
+class Test(NamedTuple):
+    """
+    One test of a condition: a compare of a variable and the jump on it.
+
+    Attributes:
+        condition: the comparison that holds when the jump is taken
+        jump: the jump
+        stop: where the statements after the test are
+    """
+
+    condition:ASTNode
+    jump:ASTNode
+    stop:int
+
+
+Shape = tuple[ASTNode, int, str]
 """
-The shapes of a sum that carries, in each order it is written, and what it
-does. The add needs the carry clear and the subtract needs it set.
+What tests joined are: when what follows them is done, where that starts, and
+the label that is jumped to over it.
 """
 
 
@@ -393,15 +410,30 @@ class Raiser:
         """
         ret:ASTNode|None = None
         token:Token|None = self._words.token(self._body[number])
-        jump:ASTNode = self._body[number + 1]
         variable:ASTNode|None = None
 
         if ((token is not None) and (token.kind == LOAD)):
             variable = self._words.variable(token.written)
 
-        if (variable is None):
-            pass
-        elif (isinstance(jump, ASTCompareBranch)):
+        if (variable is not None):
+            ret = self._jumped_on(variable, self._body[number + 1])
+
+        return ret
+
+    def _jumped_on(self, variable:ASTNode, jump:ASTNode) -> ASTNode|None:
+        """
+        Read a jump as the comparison of what was loaded that it jumps on.
+
+        Args:
+            variable: what the accumulator holds
+            jump: the conditional jump
+
+        Returns:
+            the comparison that holds when the jump is taken, or None
+        """
+        ret:ASTNode|None = None
+
+        if (isinstance(jump, ASTCompareBranch)):
             value:ASTNode|None = self._words.value(jump.operand)
 
             if ((jump.register == "a") and (value is not None)):
@@ -416,6 +448,118 @@ class Raiser:
                 variable,
                 ASTNumber(0),
             )
+
+        return ret
+
+    def _tests(self, number:int, end:int) -> list[Test]:
+        """
+        Read the tests that run on from a place: a load of a variable and a
+        jump, and each compare and jump after that of what is still in the
+        accumulator, which is a range or a second test of the same variable.
+
+        Args:
+            number: where the first load is
+            end: one past the last statement of the block
+
+        Returns:
+            each test, as far as they go
+        """
+        ret:list[Test] = []
+        at:int = number
+        variable:ASTNode|None = None
+
+        while (at + 1 < end):
+            found:ASTNode|None = None
+            stop:int = at
+
+            if (self._is_test(at, end)):
+                found = self._condition(at)
+                stop = at + 2
+
+                if (found is not None):
+                    variable = found.left
+
+            if ((found is None) and (variable is not None) and (isinstance(
+                self._body[at], ASTCompareBranch,
+            ))):
+                found = self._jumped_on(variable, self._body[at])
+                stop = at + 1
+
+            if (found is None):
+                break
+
+            ret.append(Test(found, self._body[stop - 1], stop))
+            at = stop
+
+        return ret
+
+    def _shape_of(self, tests:list[Test]) -> Shape|None:
+        """
+        Say when what follows tests is done: each test but the last jumps
+        either over the block, when it is not met, or to the start of it,
+        where it alone is enough, and the last jumps over it.
+
+        Args:
+            tests: the tests, in order
+
+        Returns:
+            the condition that holds when the block is done, where it starts
+            and the name of the label it is jumped over to; or None where
+            the jumps are none of those
+        """
+        last:Test = tests[-1]
+        skip:str = last.jump.target.name
+        start:int = last.stop
+        holds:ASTNode = _reversed(last.condition)
+        has_start_label:bool = False
+        ret:Shape|None = (holds, start, skip)
+
+        for each in reversed(tests[:-1]):
+            target:str = each.jump.target.name
+
+            if (target == skip):
+                holds = ASTBinaryOperation(
+                    Operator.AND,
+                    _reversed(each.condition),
+                    holds,
+                )
+            elif (self._is_start_label(target, tests)):
+                has_start_label = True
+                holds = ASTBinaryOperation(
+                    Operator.OR,
+                    each.condition,
+                    holds,
+                )
+            else:
+                ret = None
+                break
+
+        if (ret is not None):
+            ret = (holds, start + (1 if (has_start_label) else 0), skip)
+
+        return ret
+
+    def _is_start_label(self, name:str, tests:list[Test]) -> bool:
+        """
+        Say whether a label is just after the tests, and jumped to only from
+        them: where a block that tests joined by `or` starts.
+
+        Args:
+            name: the label
+            tests: the tests
+
+        Returns:
+            True when it is
+        """
+        stop:int = tests[-1].stop
+        first:int = tests[0].stop - 1
+        ret:bool = (
+            (self._labels.get(name) == stop) and
+            (all(
+                (first <= jump < stop)
+                for jump in self._jumps.get(name, [])
+            ))
+        )
 
         return ret
 
@@ -508,33 +652,64 @@ class Raiser:
 
     def _if(self, number:int, end:int) -> Raised|None:
         """
-        Read a load and a branch forward over what is done when it does not
-        jump, and its else where the block ends in a jump over another.
+        Read tests and a branch forward over what is done when they hold,
+        and its else where the block ends in a jump over another. Of the
+        tests that run on, the most that make an if are used.
 
         Args:
-            number: where the load is
+            number: where the first load is
             end: one past the last statement of the block
 
         Returns:
             the if and how many statements, or None
         """
         ret:Raised|None = None
-        condition:ASTNode|None = self._condition(number)
-        jump:ASTNode = self._body[number + 1]
-        skipped:int|None = self._labels.get(jump.target.name)
+        tests:list[Test] = self._tests(number, end)
 
-        if ((condition is not None) and (skipped is not None) and (
-            (number + 2 < skipped <= end) and
-            (self._only_inside(jump.target.name, number + 1, skipped))
-        )):
-            ret = self._made_if(number, condition, skipped, end)
+        for count in range(len(tests), 0, -1):
+            if (ret is None):
+                ret = self._if_of(number, tests[:count], end)
+
+        return ret
+
+    def _if_of(
+        self,
+        number:int,
+        tests:list[Test],
+        end:int,
+    ) -> Raised|None:
+        """
+        Make an if of these tests and the statements to the label they jump
+        over.
+
+        Args:
+            number: where the first load is
+            tests: the tests
+            end: one past the last statement of the block
+
+        Returns:
+            the if and how many statements, or None
+        """
+        ret:Raised|None = None
+        shape:Shape|None = self._shape_of(tests)
+
+        if (shape is not None):
+            holds, start, skip = shape
+            skipped:int|None = self._labels.get(skip)
+
+            if ((skipped is not None) and (
+                (start < skipped <= end) and
+                (self._only_inside(skip, tests[-1].stop - 1, skipped))
+            )):
+                ret = self._made_if(number, holds, start, skipped, end)
 
         return ret
 
     def _made_if(
         self,
         number:int,
-        condition:ASTNode,
+        holds:ASTNode,
+        start:int,
         skipped:int,
         end:int,
     ) -> Raised|None:
@@ -542,9 +717,10 @@ class Raiser:
         Make an if of the statements between a branch and its label.
 
         Args:
-            number: where the load is
-            condition: when the branch is taken
-            skipped: where the label it goes to is
+            number: where the first load is
+            holds: when the statements are done
+            start: where the statements start
+            skipped: where the label the branch goes to is
             end: one past the last statement of the block
 
         Returns:
@@ -567,13 +743,13 @@ class Raiser:
             else:
                 other = None
 
-        taken:list[ASTNode]|None = self._inner(number + 2, then_end)
+        taken:list[ASTNode]|None = self._inner(start, then_end)
 
         if (other is not None):
             otherwise = self._inner(skipped + 1, other)
 
         if ((taken is not None) and (otherwise is not None)):
-            made:ASTIf = ASTIf(_reversed(condition))
+            made:ASTIf = ASTIf(holds)
 
             for statement in taken:
                 made.add_node(statement)
@@ -588,7 +764,7 @@ class Raiser:
 
     def _while(self, number:int, back:int, end:int) -> Raised|None:
         """
-        Read a label, a load and a branch out, a block, and the jump back.
+        Read a label, tests and a branch out, a block, and the jump back.
 
         Args:
             number: where the label is
@@ -599,28 +775,55 @@ class Raiser:
             the while and how many statements, or None
         """
         ret:Raised|None = None
-        condition:ASTNode|None = None
-        out:int|None = None
+        tests:list[Test] = []
 
         if (self._is_test(number + 1, end)):
-            condition = self._condition(number + 1)
-            out = self._labels.get(self._body[number + 2].target.name)
+            tests = self._tests(number + 1, end)
 
-        if ((condition is not None) and (out == back + 1) and (
-            (out <= end) and
-            (self._only_inside(
-                self._body[number + 2].target.name, number + 2, out,
-            ))
-        )):
-            inner:list[ASTNode]|None = self._inner(number + 3, back)
+        for count in range(len(tests), 0, -1):
+            if (ret is None):
+                ret = self._while_of(number, tests[:count], back, end)
 
-            if (inner is not None):
-                made:ASTWhile = ASTWhile(_reversed(condition))
+        return ret
 
-                for statement in inner:
-                    made.add_node(statement)
+    def _while_of(
+        self,
+        number:int,
+        tests:list[Test],
+        back:int,
+        end:int,
+    ) -> Raised|None:
+        """
+        Make a while of these tests, the block after them and the jump back.
 
-                ret = (made, _through(out, end) - number)
+        Args:
+            number: where the label is
+            tests: the tests
+            back: where the jump back is
+            end: one past the last statement of the block it is in
+
+        Returns:
+            the while and how many statements, or None
+        """
+        ret:Raised|None = None
+        shape:Shape|None = self._shape_of(tests)
+
+        if (shape is not None):
+            holds, start, skip = shape
+            out:int|None = self._labels.get(skip)
+
+            if ((out == back + 1) and (out <= end) and (
+                self._only_inside(skip, tests[-1].stop - 1, out)
+            ) and (start <= back)):
+                inner:list[ASTNode]|None = self._inner(start, back)
+
+                if (inner is not None):
+                    made:ASTWhile = ASTWhile(holds)
+
+                    for statement in inner:
+                        made.add_node(statement)
+
+                    ret = (made, _through(out, end) - number)
 
         return ret
 
@@ -681,8 +884,7 @@ class Raiser:
             tokens.append(token)
 
         for matcher in (
-            self._summed,
-            self._stepped,
+            self._chained,
             self._in_memory,
             self._copied,
             self._pushed,
@@ -693,9 +895,13 @@ class Raiser:
 
         return ret
 
-    def _summed(self, tokens:list[Token]) -> Raised|None:
+    def _chained(self, tokens:list[Token]) -> Raised|None:
         """
-        Read a load, an operation and a store, or a sum that carries.
+        Read a load, one or more steps of the accumulator, and a store: a
+        formula worked left to right, `into = a + b - c & d`. A step is an
+        operation of a variable or a number, an add or subtract that carries
+        with the carry made ready for it, or a run of increments or
+        decrements.
 
         Args:
             tokens: the next statements
@@ -704,123 +910,97 @@ class Raiser:
             the statement, or None
         """
         ret:Raised|None = None
-        kinds:tuple[str, ...] = tuple(token.kind for token in tokens)
+        carry:str|None = None
+        start:int = 0
 
-        if (kinds[:3] == (LOAD, OPERATION, STORE)):
-            ret = self._sum(
-                tokens[0],
-                tokens[1].operator,
-                tokens[1].written,
-                tokens[2],
-                3,
-            )
+        # An add may clear the carry before it loads.
+        if ((len(tokens) > 0) and (tokens[0].kind in (CLEAR, SET))):
+            carry = tokens[0].kind
+            start = 1
 
-        for shape, operator in CARRYING:
-            if (ret is None and kinds[:len(shape)] == shape):
-                held:list[Token] = tokens[:len(shape)]
-                ret = self._sum(
-                    held[shape.index(LOAD)],
-                    operator,
-                    held[shape.index(ADD_CARRY if (
-                        operator == Operator.ADD
-                    ) else SUBTRACT_CARRY)].written,
-                    held[shape.index(STORE)],
-                    len(shape),
-                )
+        if ((len(tokens) > start) and (tokens[start].kind == LOAD)):
+            left:ASTNode|None = self._words.value(tokens[start].written)
+            at:int = start + 1
+            steps:int = 0
+
+            while ((left is not None) and (at < len(tokens))):
+                carry, left, used = self._stepped_by(tokens, at, carry, left)
+
+                if (used == 0):
+                    break
+
+                at += used
+                steps += 1
+
+            if ((left is not None) and (steps > 0) and (carry is None) and (
+                at < len(tokens)) and (tokens[at].kind == STORE
+            )):
+                into:ASTNode|None = self._words.variable(tokens[at].written)
+
+                if (into is not None):
+                    ret = (ASTAssignment(into, left), at + 1)
 
         return ret
 
-    def _sum(
+    def _stepped_by(
         self,
-        load:Token,
-        operator:Operator|None,
-        written:ASTNode|None,
-        store:Token,
-        used:int,
-    ) -> Raised|None:
+        tokens:list[Token],
+        at:int,
+        carry:str|None,
+        left:ASTNode,
+    ) -> tuple[str|None, ASTNode|None, int]:
         """
-        Write `into = left operator right` where each is a variable or a
-        number the processor can hold.
+        Read one step of a formula, and work it into what is held.
 
         Args:
-            load: what is loaded
-            operator: what is done
-            written: the operand of the operation
-            store: what is stored
-            used: how many statements it was
+            tokens: the statements
+            at: where the step is
+            carry: what the carry was made ready as: CLEAR, SET or None
+            left: what the accumulator holds, as a formula
 
         Returns:
-            the statement, or None
+            the carry now, the formula now (None where the step is wrong)
+            and how many statements the step was, none where it is not one
         """
-        ret:Raised|None = None
-        left:ASTNode|None = self._words.variable(load.written)
-        right:ASTNode|None = self._words.value(written)
-        into:ASTNode|None = self._words.variable(store.written)
+        token:Token = tokens[at]
+        right:ASTNode|None = None
+        used:int = 1
+        now:str|None = carry
+        formula:ASTNode|None = left
 
-        if ((None not in (left, right, into)) and (operator is not None)):
-            ret = (
-                ASTAssignment(
-                    into,
-                    ASTBinaryOperation(operator, left, right),
-                ),
-                used,
-            )
+        if (token.kind in (CLEAR, SET)):
+            now = token.kind
+        elif (token.kind in (ADD_CARRY, SUBTRACT_CARRY, OPERATION)):
+            wanted:str|None = None
 
-        return ret
+            if (token.kind != OPERATION):
+                wanted = CLEAR if (token.kind == ADD_CARRY) else SET
+                now = None
 
-    def _stepped(self, tokens:list[Token]) -> Raised|None:
-        """
-        Read a load, steps of the accumulator, and a store.
+            right = self._words.value(token.written)
+            formula = None
 
-        Args:
-            tokens: the next statements
-
-        Returns:
-            the statement, or None
-        """
-        ret:Raised|None = None
-        count:int = 1
-
-        if ((len(tokens) > 2) and (tokens[0].kind == LOAD)):
+            if ((carry == wanted) and (right is not None) and (
+                token.operator is not None
+            )):
+                formula = ASTBinaryOperation(token.operator, left, right)
+            else:
+                used = 0
+        elif (token.kind == STEP):
             while (
-                (count < len(tokens)) and
-                (tokens[count].kind == STEP) and
-                (tokens[count].operator == tokens[1].operator)
+                (at + used < len(tokens)) and
+                (tokens[at + used].kind == STEP) and
+                (tokens[at + used].operator == token.operator)
             ):
-                count += 1
+                used += 1
 
-            if ((count > 1) and (count < len(tokens)) and
-                    (tokens[count].kind == STORE)):
-                ret = self._stepped_to(tokens, count)
-
-        return ret
-
-    def _stepped_to(self, tokens:list[Token], count:int) -> Raised|None:
-        """
-        Write the sum a run of steps is.
-
-        Args:
-            tokens: the statements, a load, the steps and a store
-            count: where the store is
-
-        Returns:
-            the statement, or None
-        """
-        ret:Raised|None = None
-        left:ASTNode|None = self._words.variable(tokens[0].written)
-        into:ASTNode|None = self._words.variable(tokens[count].written)
-
-        if ((left is not None) and (into is not None)):
-            ret = (
-                ASTAssignment(into, ASTBinaryOperation(
-                    tokens[1].operator,
-                    left,
-                    ASTNumber(count - 1),
-                )),
-                count + 1,
+            formula = ASTBinaryOperation(
+                token.operator, left, ASTNumber(used),
             )
+        else:
+            used = 0
 
-        return ret
+        return (now, formula, used)
 
     def _in_memory(self, tokens:list[Token]) -> Raised|None:
         """
