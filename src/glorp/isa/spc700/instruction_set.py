@@ -181,11 +181,6 @@ WHOLE:frozenset[str] = frozenset(("!a", "!a+x", "!a+y", "[!a+x]"))
 The operands that are a whole address.
 """
 
-NUMBERED:frozenset[str] = frozenset(("d.n", "n"))
-"""
-The operands whose number is in the opcode.
-"""
-
 
 class State(NamedTuple):
     """

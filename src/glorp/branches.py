@@ -30,11 +30,6 @@ NOT:str = "not "
 What is written before a flag that is clear.
 """
 
-FLAG_NAMES:tuple[str, ...] = (CARRY, ZERO, NEGATIVE, OVERFLOW)
-"""
-The flags a branch may read.
-"""
-
 BY_MNEMONIC:dict[str, str] = {
     "bcs": CARRY,
     "bcc": NOT + CARRY,
