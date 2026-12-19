@@ -669,6 +669,62 @@ def test_every_shift_count_is_one_bit_at_a_time() -> None:
                     type_,
                 )
 
+def test_a_shift_by_whole_words_moves_words() -> None:
+    """
+    A shift by a number of 16 or more is as far as it says, and no loop is
+    written for the whole words of it.
+    """
+    for type_ in random_program.TYPES:
+        if (random_program.bits(type_) < 32):
+            continue
+
+        for operator in ("<<", ">>"):
+            for count in (16, 17, 24, 31):
+                source:str = (
+                    f"def tried(given:{type_}) -> {type_}:\n" +
+                    f"    return given {operator} {count}\n"
+                )
+                machine:Any = lowered(source)
+                code:bytes = built(machine)
+                value:int = random_program.wrapped(0x8001C3A5, type_)
+                words:list[int] = words_of(value, type_) + [0, 0]
+                memory:dict[int, int] = dict.fromkeys(reachable(), 0)
+                trace, before = ran(code, words[:3], memory, 0, False, 1)
+                meant:int = value >> min(count, 32)
+
+                if (operator == "<<"):
+                    meant = value << min(count, 32)
+
+                check_kept(
+                    trace,
+                    before,
+                    random_program.wrapped(meant, type_),
+                    type_,
+                )
+
+                is_moved:bool = (
+                    (operator == "<<") or type_.startswith("UInt")
+                )
+
+                if ((count == 16) and is_moved):
+                    # Nothing is left to shift, so nothing is a loop.
+                    assert "dex" not in printed(machine)
+
+def test_an_address_split_into_its_parts_is_two_immediates() -> None:
+    """
+    The low word and the bank of an address are written as they are, with
+    no shift to find the bank.
+    """
+    source:str = (
+        "def tried() -> UInt8:\n" +
+        "    where:UInt32 = address_of(seen_u16)\n" +
+        "    return UInt8(where >> 16)\n"
+    )
+    shown:str = printed(lowered(source))
+
+    assert "lsr" not in shown
+    assert "ror" not in shown
+
 def test_convention_is_never_guessed() -> None:
     """
     With none said it is refused, as rts and rtl are not the same.

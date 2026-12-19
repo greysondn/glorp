@@ -12,7 +12,7 @@ from glorp.isa.w65816.frame import (
     Word,
     words_in,
 )
-from glorp.lexparse.ast import Operator
+from glorp.lexparse.ast import ASTNumber, Operator
 from glorp.portable import integers
 from glorp.portable.labels import LabelMaker
 
@@ -185,7 +185,9 @@ class Operations(LabelMaker):
 
         for place, word in enumerate(left):
             self._out.on_word("lda", word)
-            self._out.on_word(WORDWISE[operator], right[place])
+
+            if (not _changes_nothing(operator, right[place])):
+                self._out.on_word(WORDWISE[operator], right[place])
 
             if (operator in CAN_OVERFLOW):
                 self.extend(type_)
@@ -636,3 +638,26 @@ class Operations(LabelMaker):
             self._out.on_word("lda", into[0])
             self.extend(type_)
             self._out.on_word("sta", into[0])
+
+
+def _changes_nothing(operator:Operator, word:Word) -> bool:
+    """
+    Say whether a word, as the right side of a bitwise operator, leaves the
+    accumulator as it is: a mask of every bit, or nothing to set or flip.
+
+    Args:
+        operator: the operator
+        word: the right word
+
+    Returns:
+        whether the instruction can be left out
+    """
+    ret:bool = False
+
+    if (isinstance(word, ASTNumber)):
+        if (operator == Operator.BIT_AND):
+            ret = (word.value == emitter.WORD_MASK)
+        elif (operator in (Operator.BIT_OR, Operator.BIT_XOR)):
+            ret = (word.value == 0)
+
+    return ret

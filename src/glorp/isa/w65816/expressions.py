@@ -359,25 +359,118 @@ class Expressions:
         """
         count:Value = ()
         is_number:bool = isinstance(node.right, ASTNumber)
+        ret:Value = ()
 
-        if (not is_number):
-            count = self.evaluate(node.right)
-
-        ret:Value = self._frame.acquire(words_in(type_))
-
-        for place, word in enumerate(held):
-            self._out.copy(ret[place], word)
-
-        if (is_number):
-            self.operations.shift_by_number(
-                node.operator,
-                ret,
-                node.right.value,
-                type_,
-            )
+        if (is_number and self._moves_words(node, type_)):
+            ret = self._shift_by_words(node, held, type_)
         else:
-            self.operations.shift_by_value(node.operator, ret, count, type_)
-            self._frame.release(count)
+            if (not is_number):
+                count = self.evaluate(node.right)
+
+            ret = self._frame.acquire(words_in(type_))
+
+            for place, word in enumerate(held):
+                self._out.copy(ret[place], word)
+
+            if (is_number):
+                self.operations.shift_by_number(
+                    node.operator,
+                    ret,
+                    node.right.value,
+                    type_,
+                )
+            else:
+                self.operations.shift_by_value(
+                    node.operator,
+                    ret,
+                    count,
+                    type_,
+                )
+                self._frame.release(count)
+
+        return ret
+
+    def _moves_words(self, node:ASTBinaryOperation, type_:str) -> bool:
+        """
+        Say whether a shift by a number is, in part, a move of whole words.
+
+        A shift right of a signed value is left out, as the words that come
+        in at the top are its sign.
+
+        Args:
+            node: the shift, whose count is a number
+            type_: its type
+
+        Returns:
+            whether it is at least a word, to the left or of an unsigned one
+        """
+        ret:bool = (
+            (node.right.value >= WORD_BITS) and
+            (
+                (node.operator == Operator.SHIFT_LEFT) or
+                (not integers.is_signed(type_))
+            )
+        )
+
+        return ret
+
+    def _shift_by_words(
+        self,
+        node:ASTBinaryOperation,
+        held:Value,
+        type_:str,
+    ) -> Value:
+        """
+        Lower a shift of a word or more by moving words, and shifting bits
+        only for what is left over.
+
+        A word that is a number or an address's part is not copied to a slot
+        at all: the result is that word, where nothing else can change it.
+
+        Args:
+            node: the shift, whose count is a number and at least a word
+            held: what is shifted
+            type_: its type
+
+        Returns:
+            its words
+        """
+        count:int = node.right.value
+        words:list[Word] = []
+        is_left:bool = (node.operator == Operator.SHIFT_LEFT)
+
+        for place in range(len(held)):
+            source:int = place - count // WORD_BITS
+            if (not is_left):
+                source = place + count // WORD_BITS
+
+            if (0 <= source < len(held)):
+                words.append(held[source])
+            else:
+                words.append(ASTNumber(0))
+
+        ret:Value = tuple(words)
+        is_zero:bool = all(
+            (isinstance(word, ASTNumber) and (word.value == 0))
+            for word in words
+        )
+        is_fixed:bool = not any(isinstance(word, int) for word in words)
+
+        if (is_fixed and ((count % WORD_BITS == 0) or is_zero)):
+            pass
+        else:
+            ret = self._frame.acquire(len(held))
+
+            for place, word in enumerate(words):
+                self._out.copy(ret[place], word)
+
+            if ((count % WORD_BITS != 0) and (not is_zero)):
+                self.operations.shift_by_number(
+                    node.operator,
+                    ret,
+                    count % WORD_BITS,
+                    type_,
+                )
 
         return ret
 
