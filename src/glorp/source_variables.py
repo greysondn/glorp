@@ -5,20 +5,26 @@ their places in free RAM.
 
 import copy
 from collections.abc import Collection, Mapping
+from fractions import Fraction
 
-from glorp import constants, free_space, names
+from glorp import constants, fields, free_space, names
 from glorp.address import Address, AddressRange
 from glorp.lexparse.ast import (
     AST,
     ASTAssignment,
+    ASTDecimal,
     ASTFunctionCall,
     ASTFunctionDef,
+    ASTList,
     ASTNode,
+    ASTNumber,
     ASTReference,
+    ASTText,
     ASTVariable,
     blocks_of,
     statements_in,
 )
+from glorp.loader import Entry
 
 START_WORD:str = "start_variables"
 """
@@ -112,6 +118,92 @@ def _rename(node:object, renamed:Mapping[str, str]) -> None:
                     found.name = renamed[head] + mark + rest
 
             waiting.extend(vars(found).values())
+
+def patched(
+    trees:Mapping[str, AST],
+    patches:list[Entry],
+) -> list[Entry]:
+    """
+    Take the patches that are of variables of source, and have each say what
+    its variable starts with, in place of what the source says.
+
+    Args:
+        trees: each module's text, read, by its full name; changed where
+               they stand
+        patches: every patch
+
+    Returns:
+        the patches that are of something else
+
+    Raises:
+        ValueError: when such a patch says more than a name and a value, or
+                    two are of one variable
+    """
+    found:dict[str, ASTVariable] = {
+        f"{module}{names.SOURCE_MARK}{variable.name}": variable
+        for module, tree in trees.items()
+        for variable in tree.variables
+    }
+    done:set[str] = set()
+    ret:list[Entry] = []
+
+    for entry in patches:
+        block:object = entry["value"]
+        what:object = None
+
+        if (isinstance(block, dict)):
+            what = block.get("what")
+
+        if (not isinstance(what, str) or (names.as_source(what) not in found)):
+            ret.append(entry)
+
+            continue
+
+        where:str = entry["where"]
+        fields.known_keys(block, ("name", "to", "what"), where)
+        full:str = names.as_source(what)
+
+        if (full in done):
+            raise ValueError(f"{where}: {what} is patched twice")
+
+        done.add(full)
+        found[full].value = _written(
+            fields.needed(block, "to", where), where,
+        )
+
+    return ret
+
+def _written(value:object, where:str) -> ASTNode:
+    """
+    Make the tree of a value that a patch writes.
+
+    Args:
+        value: a number, text, or a list of them
+        where: where it was written
+
+    Returns:
+        the value as source would have it
+
+    Raises:
+        ValueError: when it is none of those
+    """
+    ret:ASTNode|None = None
+
+    if (isinstance(value, int)):
+        ret = ASTNumber(int(value))
+    elif (isinstance(value, float)):
+        ret = ASTDecimal(Fraction(str(value)))
+    elif ((isinstance(value, str)) and (value != "original")):
+        ret = ASTText(value)
+    elif ((isinstance(value, list)) and (len(value) > 0)):
+        ret = ASTList([_written(element, where) for element in value])
+    else:
+        raise ValueError(
+            f"{where}: a variable of source starts with a number, text or a " +
+            f"list of them, not {value!r}"
+        )
+
+    return ret
 
 def make_starts(trees:Mapping[str, AST], isa:str) -> None:
     """

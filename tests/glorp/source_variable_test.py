@@ -158,6 +158,61 @@ def test_a_variable_of_a_fixed_point_or_char_type(
     assert trace.registers[2] == expected
 
 
+@pytest.mark.parametrize("declared, to, read, expected", [
+    ("count:U32 = 5", "9", "count", 9),
+    ("count:U32", "9", "count", 9),
+    ("low:S8 = 1", "-3", "U32(low)", 0xFFFFFFFD),
+    ("table:U8[] = [1]", "[4, 5]", "U32(table[1])", 5),
+    ("f:U16F8 = 1", "2.5", "U32(f)", 0x280),
+])
+def test_a_patch_says_what_a_variable_starts_with(
+    ran,
+    tmp_path:pathlib.Path,
+    monkeypatch:pytest.MonkeyPatch,
+    declared:str,
+    to:str,
+    read:str,
+    expected:int,
+) -> None:
+    """
+    Checks that a patch of a variable of source gives its start value, in
+    place of the one declared.
+    """
+    written = made_up.patch_file
+
+    def patch_file(folder:pathlib.Path, name:str, patches:str):
+        """
+        Write the project with the variable's patch too.
+
+        Args:
+            folder: where
+            name: the file
+            patches: the other patches
+
+        Returns:
+            the project
+        """
+        word:str = declared.partition(":")[0]
+
+        return written(
+            folder,
+            name,
+            patches +
+            f"    - {{name: v, what: 'better::{word}', to: {to}}}\n",
+        )
+
+    monkeypatch.setattr(made_up, "patch_file", patch_file)
+
+    trace:mips_trace.Trace = ran(
+        f"{declared}\n\n"
+        "def it() -> U32:\n"
+        "    start_variables()\n"
+        f"    return {read}\n"
+    )
+
+    assert trace.registers[2] == expected
+
+
 def test_an_instruction_names_a_variable(ran) -> None:
     """
     Checks that an operand may be a variable's address.

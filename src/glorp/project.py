@@ -316,6 +316,8 @@ class Project:
         self.ram:list[free_space.Free] = []
         self.declared:dict[str, constants.DeclaredVariable] = {}
         self._source_variables:list[values.Variable] = []
+        # The patches that are not of those variables.
+        self._patch_entries:list[Entry] = []
         # The bodies that set what those variables start with.
         self._setters:set[str] = set()
         # The modules' arrays that code names as places.
@@ -353,7 +355,7 @@ class Project:
         self._take_bodies(loader)
         self._take_symbols()
         self._take_imports(loader.imports)
-        self._take_patches(loader.entries["patches"])
+        self._take_patches(self._patch_entries)
         self._take_new_functions()
         self._bind_bodies()
         self.entry_states:dict[Address, dict[Any, Any]] = {}
@@ -1170,6 +1172,9 @@ class Project:
                 except (NotImplementedError, SyntaxError, ValueError) as error:
                     raise ValueError(f"{path.name}: {error}") from error
 
+        self._patch_entries = source_variables.patched(
+            trees, loader.entries["patches"],
+        )
         source_variables.take_from_bodies(trees)
         source_variables.make_starts(trees, self.platform.instruction_set.name)
 
