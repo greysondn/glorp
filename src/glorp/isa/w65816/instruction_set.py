@@ -248,7 +248,7 @@ class InstructionSet:
 
         if (node.mnemonic != states.ASSUME):
             definition:Definition = self._defined(node)
-            ret = 1 + operand.written_bytes(node, definition)
+            ret = 1 + operand.written_bytes(node, definition, state)
 
         return ret
 
@@ -565,7 +565,7 @@ class InstructionSet:
             states.assuming(state, _facts_of(node))
         else:
             definition:Definition = self._defined(node)
-            width:int = operand.written_bytes(node, definition)
+            width:int = operand.written_bytes(node, definition, state)
 
             operand.check_width(definition, width, state)
             _check_in_bank(address, 1 + width)

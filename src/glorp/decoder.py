@@ -764,8 +764,11 @@ def _operation_at(
     instruction_set:Reader,
 ) -> tuple[ASTNode, int]|None:
     """
-    Read the statements at a place as an operation, where layout would give
-    them back exactly.
+    Read the statements at a place as an operation. The processor's reader
+    says it is one only where layout gives the same instructions back: the
+    width of an immediate is not in the text, and the state that gave it
+    when the instructions were decoded gives it again when they are laid
+    out.
 
     Args:
         body: the statements
@@ -782,16 +785,10 @@ def _operation_at(
 
     if (found is not None):
         register, operator, operand, count = found
-        written:list[ASTNode] = body[number:number + count]
+        joined:ASTNode = ASTRegisterOperation(register, operator, operand)
 
-        if (_same(written, instruction_set.operate(
-            register,
-            operator,
-            operand,
-        ))):
-            joined:ASTNode = ASTRegisterOperation(register, operator, operand)
-            joined.annotations.update(written[0].annotations)
-            ret = (joined, count)
+        joined.annotations.update(body[number].annotations)
+        ret = (joined, count)
 
     return ret
 

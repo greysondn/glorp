@@ -1484,7 +1484,7 @@ class ASTCompareBranch(ASTNode):
 class ASTRegisterOperation(ASTNode):
     """
     A register worked on by an operand, as the instructions of the processor
-    that do it: `reg.a = reg.a + imm8(5)`. It is the machine's own add,
+    that do it: `reg.a = reg.a + 5`. It is the machine's own add,
     subtract, and, or or exclusive or, written as the sum it is, with what
     the instructions do about the carry left out: an add is made with the
     carry cleared first, and a subtract with it set.
@@ -1492,6 +1492,11 @@ class ASTRegisterOperation(ASTNode):
     It is at the machine level. Layout gives the instructions, and the
     decoder writes one where those instructions are exactly what layout would
     give back, so that nothing is lost by it.
+
+    A constant is the number, as portable code writes it. How wide it is, as
+    `imm8` or `imm16`, is for lowering to choose from what the state says of
+    the register. Anything else is an operand of the processor, such as
+    `absolute(0x1234)`.
     """
 
     MEANING:tuple[str, ...] = ("register", "operator", "operand")
@@ -1516,17 +1521,17 @@ class ASTRegisterOperation(ASTNode):
         Args:
             register: the register, as `a`
             operator: +, -, &, | or ^
-            operand: what it is worked with, an operand
+            operand: what it is worked with, a number or an operand
 
         Raises:
-            TypeError: when the operand is not an operand
+            TypeError: when the operand is neither
             ValueError: when the operator is not one of those
         """
         super().__init__()
 
-        if (not isinstance(operand, ASTOperand)):
+        if (not isinstance(operand, (ASTNumber, ASTOperand))):
             raise TypeError(
-                f"A register is worked with an operand, not a " +
+                f"A register is worked with a number or an operand, not a " +
                 type(operand).__name__
             )
 

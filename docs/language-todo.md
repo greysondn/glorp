@@ -1063,31 +1063,33 @@ now would name registers and addresses.
 
 ## 5. One name for what is the same on every machine
 
-**Wanted.** Consolidated names, such as `add()` for all adds.
+**Wanted.** One name for what is the same on every machine.
 
-- Portable code has `+`, `-`, the bitwise operators and shifts, which mean the
-  same on every machine. `add(a, b)`, which `intermediate-language.md` asks
-  for, is not built, nor is any name of the family, nor the rule that says
-  what each expands to.
-
-- **Proposed:** write the expansion down before building: for `add`, what it
-  does with the carry on each machine (clear it first or not), which operand
-  forms it takes (immediate, absolute, long), and what it does with a width
-  the machine has no instruction for. The output of a name must be
-  predictable from that page.
-- **Open:** which names (`sub`, `and`, `or`, `xor`, shifts, compare, `inc`,
-  `dec`, `neg`), and whether `asm.adc` and `add` may mix in one function.
+- **Decided (the author, 2026-12-19): there is no `add()`.** The operators
+  are the names: `+`, `-`, the bitwise operators and shifts mean the same on
+  every machine, and each is the dedicated method of its class (`add`, `sub`,
+  `mult`, `div`, ... in section 7), which is built. What
+  `intermediate-language.md` asked of `add(a, b)` is `a + b`.
+- **What is left of this section** is the other direction: reading a
+  machine's own instructions back as those operators, so that a decoded
+  function can say `x + 1` and not `clc` and `adc`. The first part is below.
+  Whether `asm.adc` and a sum may mix in one function is still open; while
+  asm is not allowed in a portable body, a function is raised whole or not
+  at all.
 - **Built (2026-12-19): the machine's own operations read as sums.** The
   author asked for the add, subtract and the rest to be transparent: raised
   to something as plain as `x = x + 1`, and lowered back. At the machine
   level, where the operand is the processor's and no variable is, that is
-  `reg.a = reg.a + imm8(5)` (`ASTRegisterOperation`), the same step as
+  `reg.a = reg.a + 5` (`ASTRegisterOperation`), the same step as
   `if (reg.a >= imm8(5)): goto top` already is for a compare and a branch.
   `+` is the carry cleared and then the add (`clc`, `adc`), `-` the carry
   set and then the subtract (`sec`, `sbc`), and `&`, `|`, `^` are `and`,
   `ora`, `eor`. Layout gives the instructions (`Reader.operate`) and the
   decoder reads them back (`Reader.operated`) only where layout would give
-  exactly the same instructions, so the raise is never a guess: an `adc`
+  exactly the same instructions, so the raise is never a guess. The portable
+  form of an immediate is the literal: `imm8` and `imm16` are for lowering
+  to choose, from the register's width in the state (`asm.adc(imm(5))` is
+  as wide as `m` says, and is refused where `m` is not known). An `adc`
   with no `clc` directly before it, or with a label between, stays an
   `asm.adc`, as it takes in whatever carry arrived. A branch on the carry
   after it still reads what the operation set. Built for the 65816 and the

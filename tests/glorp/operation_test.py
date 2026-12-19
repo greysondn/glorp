@@ -1,5 +1,5 @@
 """
-Tests of the operation of a register, `reg.a = reg.a + imm8(5)`: the
+Tests of the operation of a register, `reg.a = reg.a + 5`: the
 processor's add, subtract, and, or and exclusive or written as the sum they
 are. Layout gives the instructions and the decoder writes one back wherever
 layout would give those same instructions.
@@ -28,11 +28,11 @@ The 65816's `sep #$30`, which makes a and the index registers one byte.
 
 
 @pytest.mark.parametrize("code, text", [
-    ("1869" + "05", "reg.a = reg.a + imm8(5)"),
-    ("38e9" + "01", "reg.a = reg.a - imm8(1)"),
-    ("290f", "reg.a = reg.a & imm8(0xf)"),
-    ("09f0", "reg.a = reg.a | imm8(0xf0)"),
-    ("49ff", "reg.a = reg.a ^ imm8(0xff)"),
+    ("1869" + "05", "reg.a = reg.a + 5"),
+    ("38e9" + "01", "reg.a = reg.a - 1"),
+    ("290f", "reg.a = reg.a & 0xf"),
+    ("09f0", "reg.a = reg.a | 0xf0"),
+    ("49ff", "reg.a = reg.a ^ 0xff"),
     ("186d3412", "reg.a = reg.a + "),
     ("38ed3412", "reg.a = reg.a - "),
 ])
@@ -93,7 +93,7 @@ def test_the_branch_after_an_operation_still_reads_its_flags() -> None:
     code:bytes = bytes.fromhex(SMALL_A + "186905b0fb")
     written:str = goto_test.decoded_text(code, isa, start)
 
-    assert ("reg.a = reg.a + imm8(5)" in written), written
+    assert ("reg.a = reg.a + 5" in written), written
     assert ("flags.carry" in written), written
     assert (goto_test.laid(
         goto_test.parsed(written, "w65816"),
@@ -118,6 +118,59 @@ def test_a_label_between_the_carry_and_the_add_keeps_them_apart() -> None:
     assert ("asm.adc(" in split), split
 
 
+def test_the_width_of_a_number_is_chosen_by_the_state() -> None:
+    """
+    Checks that the same text lays out one byte wide where a is a byte, and
+    two where it is a word, and that it is refused where it is not known.
+    """
+    isa:Any = goto_test.snes_isa()
+    start:Any = goto_test.SNES_START
+    text:str = "reg.a = reg.a + 0x1234"
+    byte:Any = goto_test.parsed(
+        goto_test.body(["asm.sep(imm8(0x20))", "reg.a = reg.a + 5"]),
+        "w65816",
+    )
+    word:Any = goto_test.parsed(
+        goto_test.body(["asm.rep(imm8(0x20))", text]),
+        "w65816",
+    )
+    unknown:Any = goto_test.parsed(goto_test.body([text]), "w65816")
+
+    assert (goto_test.laid(byte, isa, start) == bytes.fromhex("e2201869" + "05"))
+    assert (goto_test.laid(word, isa, start) == bytes.fromhex("c2201869" + "3412"))
+
+    with pytest.raises(ValueError, match="not known"):
+        goto_test.laid(unknown, isa, start)
+
+
+def test_a_word_wide_operation_lifts_and_lays_out_again() -> None:
+    """
+    Checks that an add of a word is the number with no width, which the
+    state gives back.
+    """
+    isa:Any = goto_test.snes_isa()
+    start:Any = goto_test.SNES_START
+    code:bytes = bytes.fromhex("c220186d3412")
+    written:str = goto_test.decoded_text(code, isa, start)
+
+    assert ("reg.a = reg.a + absolute(0x1234)" in written), written
+    assert (goto_test.laid(
+        goto_test.parsed(written, "w65816"),
+        isa,
+        start,
+    ) == code), written
+
+    code = bytes.fromhex("c2201869" + "3412")
+    written = goto_test.decoded_text(code, isa, start)
+
+    assert ("reg.a = reg.a + 0x1234" in written), written
+    assert (goto_test.laid(
+        goto_test.parsed(written, "w65816"),
+        isa,
+        start,
+    ) == code), written
+
+
 def test_the_6502_lifts_an_operation_too() -> None:
     """
     Checks that the 6502, which has the same accumulator operations, reads
@@ -130,7 +183,7 @@ def test_the_6502_lifts_an_operation_too() -> None:
         NES_START,
     )
 
-    assert ("reg.a = reg.a + imm8(5)" in written), written
+    assert ("reg.a = reg.a + 5" in written), written
 
 
 def test_an_operation_is_written_with_the_register_on_both_sides() -> None:
@@ -140,9 +193,8 @@ def test_an_operation_is_written_with_the_register_on_both_sides() -> None:
     """
     for line in (
         "reg.a = 1",
-        "reg.a = reg.x + imm8(1)",
-        "reg.a = reg.a * imm8(1)",
-        "reg.a = reg.a + 1",
+        "reg.a = reg.x + 1",
+        "reg.a = reg.a * 1",
     ):
         with pytest.raises((TypeError, ValueError)):
             goto_test.parsed(goto_test.body([line]), "w65816")
@@ -154,7 +206,7 @@ def test_a_processor_with_no_such_instruction_refuses_one() -> None:
     """
     isa:Any = glorp.isa.mips_i.InstructionSet()
     node:Any = goto_test.parsed(
-        goto_test.body(["reg.a = reg.a + imm8(1)"]),
+        goto_test.body(["reg.a = reg.a + 1"]),
         "mips_i",
     )
 

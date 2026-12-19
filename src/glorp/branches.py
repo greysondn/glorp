@@ -15,6 +15,7 @@ from glorp.lexparse.ast import (
     ASTInstruction,
     ASTLabelReference,
     ASTNode,
+    ASTNumber,
     ASTOperand,
 )
 
@@ -268,6 +269,11 @@ def index_compared(node:ASTInstruction) -> tuple[str, ASTOperand]|None:
     return ret
 
 
+IMMEDIATE:str = "imm"
+"""
+The kind of an immediate operand of the 6502 family.
+"""
+
 OPERATIONS:dict[str, tuple[str, str|None]] = {
     "+": ("adc", "clc"),
     "-": ("sbc", "sec"),
@@ -286,7 +292,7 @@ def index_operate(
     isa:str,
     register:str,
     operator:str,
-    operand:ASTOperand,
+    operand:ASTNode,
 ) -> list[ASTInstruction]:
     """
     Make the instructions of the 6502 family that work the accumulator with
@@ -297,7 +303,7 @@ def index_operate(
         isa: the processor's name
         register: the register, a
         operator: +, -, &, | or ^
-        operand: what it is worked with
+        operand: what it is worked with, a number or an operand
 
     Returns:
         the instructions
@@ -313,6 +319,11 @@ def index_operate(
 
     mnemonic, carry = OPERATIONS[operator]
     ret:list[ASTInstruction] = []
+
+    # A number is an immediate with no width: lowering says it, from the
+    # state, where the processor's registers have more than one.
+    if (isinstance(operand, ASTNumber)):
+        operand = ASTOperand(IMMEDIATE, [operand])
 
     if (carry is not None):
         ret.append(ASTInstruction(isa, carry, []))
@@ -355,6 +366,31 @@ def index_operated(
                 (len(held[0].operands) == 0)
             ))
         ):
-            ret = ("a", operator, held[-1].operands[0], used)
+            ret = ("a", operator, _raised(held[-1].operands[0]), used)
+
+    return ret
+
+
+def _raised(operand:ASTOperand) -> ASTNode:
+    """
+    Write an operand of an operation as portable code does: an immediate is
+    its number, whatever width it was written with, as the width is what
+    lowering chooses. The state that gave the width when it was decoded
+    gives the same one again when it is laid out.
+
+    Args:
+        operand: the operand
+
+    Returns:
+        the number of an immediate, or the operand as it was
+    """
+    ret:ASTNode = operand
+
+    if (
+        (operand.kind == IMMEDIATE) and
+        (len(operand.values) == 1) and
+        (isinstance(operand.values[0], ASTNumber))
+    ):
+        ret = operand.values[0]
 
     return ret

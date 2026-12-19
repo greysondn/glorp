@@ -87,19 +87,28 @@ def kind_of(node:ASTInstruction) -> str|None:
 
     return ret
 
-def written_bytes(node:ASTInstruction, definition:Definition) -> int:
+def written_bytes(
+    node:ASTInstruction,
+    definition:Definition,
+    state:State|None=None,
+) -> int:
     """
-    Say how many bytes an operand is, by what is written.
+    Say how many bytes an operand is, by what is written. An immediate that
+    does not write its width, `imm(5)`, is as wide as the state says the
+    register is: choosing the width is the lowering's work, and not the
+    portable text's.
 
     Args:
         node: the instruction
         definition: what it is
+        state: what is known there, for an immediate with no width
 
     Returns:
         the bytes
 
     Raises:
-        ValueError: when a width is missing, or is one it cannot be
+        ValueError: when a width is missing, or is one it cannot be, or
+                    the state does not say it
     """
     ret:int = definition.width
 
@@ -111,7 +120,9 @@ def written_bytes(node:ASTInstruction, definition:Definition) -> int:
             allowed.append(BANK_BITS)
 
         # Only an immediate writes its width: a mode has just the one.
-        if (written.kind == IMMEDIATE):
+        if ((written.kind == IMMEDIATE) and (written.width is None)):
+            ret = _chosen_width(node, definition, state)
+        elif (written.kind == IMMEDIATE):
             if (written.width not in allowed):
                 choices:list[str] = []
 
@@ -128,6 +139,45 @@ def written_bytes(node:ASTInstruction, definition:Definition) -> int:
             raise ValueError(f"{written.kind} takes no width on its end")
         else:
             ret = definition.width
+
+    return ret
+
+def _chosen_width(
+    node:ASTInstruction,
+    definition:Definition,
+    state:State|None,
+) -> int:
+    """
+    Choose the width of an immediate that is written with none.
+
+    Args:
+        node: the instruction
+        definition: what it is
+        state: what is known there
+
+    Returns:
+        the bytes: the width the flag says, or the one there is where it
+        has no flag
+
+    Raises:
+        ValueError: when the flag is not known
+    """
+    ret:int = definition.width
+
+    if (definition.flag is not None):
+        flag:int|None = None
+
+        if (state is not None):
+            flag = getattr(state, definition.flag)
+
+        if (flag is None):
+            raise ValueError(
+                f"{node.mnemonic} has no width written, and " +
+                f"{definition.flag} is not known there to give it: set it " +
+                "with rep or sep, or say it in an entry_state"
+            )
+
+        ret = 2 - flag
 
     return ret
 
