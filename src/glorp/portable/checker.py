@@ -2576,12 +2576,12 @@ class Checker(PointerMixin):
                 # A fixed point local's are made bits before this.
                 raise ValueError(
                     "A number with a fraction is a value only where it " +
-                    "meets a fixed point local"
+                    "meets a fixed point type"
                 )
             case ASTText():
                 raise ValueError(
                     f"\"{node.text}\" is text, which is a value only " +
-                    "where it meets a Char local"
+                    "where it meets a Char"
                 )
             case _:
                 raise ValueError(f"{type(node).__name__} is not a value")

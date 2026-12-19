@@ -20,11 +20,12 @@ trace; where something is said of the 65816 it was tried or read there.
   `while True` is refused (a condition is a comparison). `break`,
   `continue`, `+=` and its like are not wanted, by design, and are no part of
   this list.
-- **`Bool`, `Char` and fixed point** work for scalar locals
-  (`intermediate-language.md`), and not yet elsewhere: no parameter or result
-  is of them, and an array element or a variable is given its integer, so
-  `v + 1` on a fixed point variable adds one of its smallest steps. Fixed
-  point cannot be multiplied or divided by fixed point.
+- **`Bool`, `Char` and fixed point** work for scalar locals, parameters and
+  results (`intermediate-language.md`), and not yet elsewhere: an array
+  element or a variable is given its integer, so `v + 1` on a fixed point
+  variable adds one of its smallest steps. `@inline` functions and references
+  do not take them. Fixed point cannot be multiplied or divided by fixed
+  point.
 
 ### Structs and classes
 

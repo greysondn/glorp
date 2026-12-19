@@ -2051,7 +2051,7 @@ class Parser:
         value:ASTNode|None = None
 
         if (self.current_token.type != TokenType.NEWLINE):
-            value = self._read_expression()
+            value = self._read_given()
 
         ret:ASTReturn = ASTReturn(value)
 
@@ -2155,6 +2155,26 @@ class Parser:
             )
             ret = self._read_expression()
             self._strings_are_text = before
+
+        return ret
+
+    def _read_given(self) -> ASTNode:
+        """
+        Read what is given to a call or given back: an expression, or text
+        as the whole of it, for a Char.
+
+        Returns:
+            the value
+
+        Raises:
+            ValueError: when it is neither
+        """
+        ret:ASTNode|None = None
+
+        if (self.current_token.type == TokenType.STRING):
+            ret = ASTText(self._read_text())
+        else:
+            ret = self._read_expression()
 
         return ret
 
@@ -2317,7 +2337,7 @@ class Parser:
 
         # A comma may trail, as in Python.
         while (self.current_token.type != TokenType.RPAREN):
-            arguments.append(self._read_expression())
+            arguments.append(self._read_given())
 
             if (self.current_token.type != TokenType.RPAREN):
                 self._expect(TokenType.COMMA)

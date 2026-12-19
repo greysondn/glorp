@@ -25,7 +25,7 @@ from glorp import (
     entries,
     fields,
     free_space,
-    held_locals,
+    held_values,
     image,
     inline,
     jumps,
@@ -1198,7 +1198,7 @@ class Project:
         classes.expand(trees, typed)
         self.env_read, dropped = inline.expand(trees, self.settings)
         self._diagnostics.extend(dropped)
-        held_locals.give_bits(trees)
+        held_values.give_bits(trees, self._replaced_by())
         isa:InstructionSet = self.platform.instruction_set
         self._diagnostics.extend(constants.fold(
             trees,
@@ -1219,6 +1219,36 @@ class Project:
                     )
 
                 self.bodies[name] = function
+
+    def _replaced_by(self) -> dict[str, set[str]]:
+        """
+        List the bodies that replace each function, as the map and the
+        patches write them, before any of it is checked.
+
+        Returns:
+            the bodies' full names by the function's
+        """
+        ret:dict[str, set[str]] = {}
+
+        for function in self.functions:
+            if (function["body"] is not None):
+                ret.setdefault(function["symbol"], set()).add(
+                    function["body"],
+                )
+
+        for entry in self._patch_entries:
+            block:object = entry["value"]
+
+            if (isinstance(block, dict)):
+                what:object = block.get("what")
+                to:object = block.get("to")
+
+                if ((isinstance(what, str)) and (isinstance(to, str))):
+                    ret.setdefault(names.as_source(what), set()).add(
+                        names.as_source(to),
+                    )
+
+        return ret
 
     def _map_names(self) -> set[str]:
         """

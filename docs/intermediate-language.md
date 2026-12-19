@@ -452,11 +452,11 @@ long, and slow. The SNES's multiplier and divider registers are not used, as
 they are the machine's and not the processor's, and an interrupt may be using
 them.
 
-**Scalar locals of `Bool`, `Char` and fixed point** (built 2026-12-19). Each
-is held as the integer of its width, as a variable or an array element of
-that type is (`glorp/held_locals.py`). What is written where it meets such a
-local, in its value or on the other side of a comparison, is a value of the
-local's type:
+**Scalar locals, parameters and results of `Bool`, `Char` and fixed point**
+(built 2026-12-19). Each is held as the integer of its width, as a variable or
+an array element of that type is (`glorp/held_values.py`). What is written
+where it meets one, in a local's value, on the other side of a comparison, as
+an argument or after `return`, is a value of its type:
 
 ```python
 def step():
@@ -479,8 +479,14 @@ def step():
 - `multiply` takes at most one fixed point number (the other a count), and
   `divide` divides one by a count only.
 - A constant is bits already, so give it the local's type.
-- Only locals do this. A parameter or a result cannot be of these types, and
-  an array element or a variable is still given its integer in portable code.
+- An entry of the map gives a function integers, which agree with these types
+  of the same width. A call by the name of a function that a body replaces
+  converts as that body says, and is refused when the bodies that replace it
+  say differently.
+- An `@inline` function cannot take or give them yet, and no reference
+  (`&Bool`) is made to one.
+- An array element or a variable is still given its integer in portable
+  code.
 
 Classes (each method a function of its own, placed in free space where no
 patch binds it), arrays, pointers and charsets are described in

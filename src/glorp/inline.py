@@ -39,6 +39,7 @@ from glorp.lexparse.ast import (
     Operator,
     remainder_of,
     Part,
+    is_held_type,
 )
 
 SEPARATOR:str = "."
@@ -184,6 +185,7 @@ class _Expander:
                 if (not is_kept):
                     self.dropped[name] = function
                 elif (function.inline):
+                    _refuse_held(name, function)
                     self.inline[name] = function
                 else:
                     kept.append(function)
@@ -417,6 +419,31 @@ class _Expander:
 
         return ret
 
+
+def _refuse_held(name:str, function:ASTFunctionDef) -> None:
+    """
+    Refuse an inline function a parameter or result of Bool, Char or fixed
+    point: its arguments are put where its parameters are written, and no
+    type is left there to say what a written value means.
+
+    Args:
+        name: its full name
+        function: it
+
+    Raises:
+        ValueError: when it has one
+    """
+    types:list[str|None] = [
+        parameter.type for parameter in function.parameters
+    ]
+    types.append(function.result)
+
+    for type_ in types:
+        if ((type_ is not None) and (is_held_type(type_))):
+            raise ValueError(
+                f"{name} is @inline, which cannot take or give a {type_} " +
+                "yet"
+            )
 
 def _labels_in(block:list[ASTNode]) -> set[str]:
     """

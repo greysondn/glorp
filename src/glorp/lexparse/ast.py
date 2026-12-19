@@ -975,9 +975,14 @@ class ASTFunctionCall(ASTNode):
             (len(given) == 1) and
             (isinstance(given[0], ASTText))
         )
-        self.depth:int = 1 if (is_lookup) else _depth_over(given)
+        # Text as a whole argument is a Char's, or a lookup's.
+        worked:list[ASTNode] = [
+            argument for argument in given
+            if (not isinstance(argument, ASTText))
+        ]
+        self.depth:int = 1 if (is_lookup) else _depth_over(worked)
 
-        for argument in given:
+        for argument in worked:
             if (not is_lookup):
                 _check_expression(argument)
 
@@ -1180,10 +1185,7 @@ class ASTAssignment(ASTNode):
         if (type_ is not None):
             # A local may also be one of these by itself, which is held as
             # an integer. A parameter and a result may not.
-            if (
-                (type_ not in (BOOL_TYPE, CHAR_TYPE)) and
-                (fixed_parts(type_) is None)
-            ):
+            if (not is_held_type(type_)):
                 _check_type(type_)
 
             # Only a local is declared, and a local has no namespace.
@@ -1223,7 +1225,7 @@ class ASTReturn(ASTNode):
         """
         super().__init__()
 
-        if (value is not None):
+        if ((value is not None) and (not isinstance(value, ASTText))):
             _check_expression(value)
 
         self.value:ASTNode|None = value
@@ -1260,7 +1262,12 @@ class ASTParameter(ASTNode):
             # one of its own, which the portable level takes by reference.
             held:str = type_.removeprefix(REFERENCE_MARK)
 
-            if ((not is_struct_type(held)) or (pointer_to(held) is not None)):
+            if (
+                ((not is_struct_type(held)) or
+                 (pointer_to(held) is not None)) and
+                # One of these is a value, and no reference is made to it.
+                (not is_held_type(type_))
+            ):
                 _check_type(held)
 
         self.name:str = name
@@ -1794,7 +1801,7 @@ class ASTFunctionDef(ASTNodeWithBody):
 
             seen.add(parameter.name)
 
-        if (result is not None):
+        if ((result is not None) and (not is_held_type(result))):
             _check_type(result)
 
         if (env_if is not None):
@@ -3017,6 +3024,24 @@ def _is_pointee(name:str, may_be_struct:bool=True) -> bool:
         (name in (BOOL_TYPE, CHAR_TYPE)) or
         (fixed_parts(name) is not None) or
         ((may_be_struct) and (is_struct_type(name)))
+    )
+
+    return ret
+
+def is_held_type(name:str) -> bool:
+    """
+    Say whether a type is a scalar that is held as an integer and is not
+    one: Bool, Char or fixed point.
+
+    Args:
+        name: the type's name
+
+    Returns:
+        whether it is
+    """
+    ret:bool = (
+        (name in (BOOL_TYPE, CHAR_TYPE)) or
+        (fixed_parts(name) is not None)
     )
 
     return ret
