@@ -34,7 +34,6 @@ from glorp.lexparse.ast import (
     ASTNode,
     ASTReference,
     ASTReturn,
-    ASTStruct,
     ASTSubscript,
     ASTUnaryOperation,
     ASTWhile,
@@ -122,7 +121,7 @@ class _Hierarchy:
         Args:
             trees: each module's text, by its full name
         """
-        self.by_name:dict[str, ASTStruct] = {}
+        self.by_name:dict[str, ASTClass] = {}
         self.bases:dict[str, list[str]] = {}
         self.classes:set[str] = set()
         self.module_of:dict[str, str] = {}
@@ -141,8 +140,24 @@ class _Hierarchy:
                     for base in struct.bases
                 ]
 
-                if (isinstance(struct, ASTClass)):
-                    self.classes.add(full)
+                self.classes.add(full)
+
+    def has_methods(self, name:str) -> bool:
+        """
+        Say whether a class has a method, its own or one it inherits.
+
+        Args:
+            name: the class
+
+        Returns:
+            whether it does
+        """
+        ret:bool = any(
+            len(self.by_name[each].methods) > 0
+            for each in self.order(name)
+        )
+
+        return ret
 
     def check(self) -> None:
         """
@@ -260,10 +275,7 @@ class _Hierarchy:
         seen:dict[str, tuple[str, tuple]] = {}
 
         for each in self.order(name):
-            struct:ASTStruct = self.by_name[each]
-
-            if (not isinstance(struct, ASTClass)):
-                continue
+            struct:ASTClass = self.by_name[each]
 
             for method in struct.methods:
                 shape:tuple = _shape_of(method)
@@ -308,9 +320,9 @@ class _Hierarchy:
 
                 continue
 
-            struct:ASTStruct = self.by_name[each]
+            struct:ASTClass = self.by_name[each]
 
-            if (isinstance(struct, ASTClass) and (ret is None)):
+            if (ret is None):
                 for method in struct.methods:
                     if (method.name == name):
                         ret = (each, method, False)
@@ -510,24 +522,23 @@ class _Expander:
         """
         for module, tree in trees.items():
             for struct in tree.structs:
-                if (isinstance(struct, ASTClass)):
-                    for function in struct.static_functions:
-                        made:ASTFunctionDef = copy.deepcopy(function)
-                        made.name = self._unique(
-                            module,
-                            f"{struct.name}_{function.name}",
-                        )
-                        made.namespace = module
-                        self._statics[
-                            f"{module}{SEPARATOR}{struct.name}{SEPARATOR}" +
-                            function.name
-                        ] = names.qualified(module, made.name)
-                        self.made.append((module, made))
-                        self._with_parameters(
-                            module,
-                            made,
-                            _Context(None, None, {}, made.name),
-                        )
+                for function in struct.static_functions:
+                    made:ASTFunctionDef = copy.deepcopy(function)
+                    made.name = self._unique(
+                        module,
+                        f"{struct.name}_{function.name}",
+                    )
+                    made.namespace = module
+                    self._statics[
+                        f"{module}{SEPARATOR}{struct.name}{SEPARATOR}" +
+                        function.name
+                    ] = names.qualified(module, made.name)
+                    self.made.append((module, made))
+                    self._with_parameters(
+                        module,
+                        made,
+                        _Context(None, None, {}, made.name),
+                    )
 
     def function(self, module:str, function:ASTFunctionDef) -> None:
         """
@@ -846,17 +857,30 @@ class _Expander:
         ret:ASTNode = node
         types:dict[str, str] = {}
         is_known:bool = True
+        is_needed:bool = False
 
         for parameter, argument in zip(function.parameters, node.arguments):
-            if (self._class_of(parameter.type) is not None):
+            declared:str|None = self._class_of(parameter.type)
+
+            if (declared is not None):
                 actual:str|None = self._type_of_given(argument, ctx)
 
                 if (actual is None):
                     is_known = False
-                else:
+                elif (declared in self.h.order(actual)):
                     types[parameter.name] = actual
+                    is_needed = (
+                        (is_needed) or
+                        (actual != declared) or
+                        (self.h.has_methods(actual))
+                    )
+                else:
+                    # It is no child of what is taken: the checker says so.
+                    is_known = False
 
-        if ((len(types) > 0) and (is_known)):
+        # A function given just what it says, with no method to choose, is
+        # the one function as it is written.
+        if ((is_needed) and (is_known)):
             ret = ASTFunctionCall(
                 ASTReference(self._specialise(module, function, types)),
                 node.arguments,
@@ -1191,14 +1215,6 @@ class _Expander:
         Raises:
             ValueError: always
         """
-        struct:ASTStruct = self.h.by_name[concrete]
-
-        if (not isinstance(struct, ASTClass)):
-            raise ValueError(
-                f"{written}: {concrete} is a struct, and a struct has no " +
-                "methods: make it a class"
-            )
-
         if (after is not None):
             raise ValueError(
                 f"{written}: no class after {after} in the order of " +

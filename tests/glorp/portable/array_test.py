@@ -872,13 +872,13 @@ def test_a_map_array_is_refused_a_list_of_the_wrong_length(
         project_test.opened(tmp_path, "patch.yaml")
 
 PHYSICS:str = (
-    "struct Phys:\n" +
+    "class Phys:\n" +
     "    mode:U8\n" +
     "    force:U8[3]\n" +
     "    grid:U16[2][3]\n" +
     "    flags:Bool[2]\n" +
     "    gain:U16F8\n\n" +
-    "struct Voice:\n" +
+    "class Voice:\n" +
     "    pitch:U16\n" +
     "    volume:U8\n" +
     "    table:U8[2]\n\n"

@@ -145,7 +145,7 @@ def test_text_is_written_to_arrays_of_the_map(
     game:pathlib.Path = array_test.written(
         tmp_path,
         bodies=(
-            CHARSET + "struct Named:\n    name:Text[2]\n\n" +
+            CHARSET + "class Named:\n    name:Text[2]\n\n" +
             "def it() -> U32:\n" + body
         ),
     )
@@ -181,7 +181,7 @@ def test_a_text_declaration_prints_as_it_was_written() -> None:
     """
     text:str = (
         CHARSET +
-        "struct Named:\n    name:Text[2] = \"AB\"\n\n"
+        "class Named:\n    name:Text[2] = \"AB\"\n\n"
         "@constant()\nNAME:Text[2][1] = [\"A\", \"B\"]\n\n"
         "def f():\n    a:Text[] = \"CAB\"\n    a = \"BAC\"\n"
     )

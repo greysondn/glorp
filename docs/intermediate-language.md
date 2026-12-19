@@ -718,7 +718,8 @@ dividing are named calls, as for integers.
 
 ### Structs
 
-A struct is a module-level definition, `struct Name:` or `struct Name(Parent):`,
+A class is a module-level definition, `class Name:` or `class Name(Parent):`
+(`struct` was folded into it, 2026-12-19; "struct" below means a class),
 with an optional doc comment first and then fields, `name:type` with an
 optional `= value` and an optional doc comment right after. Fields go in the
 order written, each after the one before, and the struct is the sum of their

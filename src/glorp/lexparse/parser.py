@@ -38,7 +38,6 @@ from .ast import (
     ASTRegister,
     ASTReturn,
     ASTClass,
-    ASTStruct,
     ASTSubscript,
     ASTText,
     ASTVariable,
@@ -243,7 +242,7 @@ class Parser:
             elif (self.current_token.type == TokenType.AT):
                 self._handle_decorated()
             elif (self.current_token.type == TokenType.STRUCT):
-                self._handle_struct()
+                self._refuse_struct()
             elif (self.current_token.type == TokenType.CLASS):
                 self._handle_class()
             elif (self.current_token.type == TokenType.IMPORT):
@@ -873,11 +872,10 @@ class Parser:
                     f"not the struct at line {self.current_token.line}"
                 )
 
-            if (self.current_token.type == TokenType.CLASS):
-                self._handle_class(size)
-            else:
-                self._handle_struct(size)
+            if (self.current_token.type == TokenType.STRUCT):
+                self._refuse_struct()
 
+            self._handle_class(size)
             self.ast.structs[-1].annotated = annotated
         elif (self.current_token.type == TokenType.DEF):
             if (size is not None):
@@ -893,55 +891,16 @@ class Parser:
                 self._describe_current()
             )
 
-    def _handle_struct(self, size:ASTNode|None=None) -> None:
+    def _refuse_struct(self) -> None:
         """
-        Read a struct, as struct Name(Parent): and its indented fields, and
-        add it to the tree.
-
-        Args:
-            size: the size its decorators say it comes to, or None
+        Refuse the old word for a class.
 
         Raises:
-            ValueError: when it is not shaped as expected, saying which line
+            ValueError: always, saying which line
         """
-        self._expect(TokenType.STRUCT)
-        name_token:Token = self._take(TokenType.IDENTIFIER)
-        parent:str|None = None
-
-        if (self.current_token.type == TokenType.LPAREN):
-            self._advance()
-            parent = self._take(TokenType.IDENTIFIER).value
-            self._expect(TokenType.RPAREN)
-
-        try:
-            struct:ASTStruct = ASTStruct(name_token.value, parent, size)
-        except ValueError as error:
-            raise ValueError(
-                f"{error} (in the struct at line {name_token.line})"
-            ) from error
-
-        struct.annotations[LINE] = name_token.line
-        self._expect(TokenType.COLON)
-        self._expect(TokenType.NEWLINE)
-        indent:str = self._take(TokenType.INDENT).value
-
-        if (self.current_token.type == TokenType.DOC):
-            token:Token = self._take(TokenType.DOC)
-
-            try:
-                struct.set_doc(token.value[3:-3])
-            except ValueError as error:
-                raise ValueError(
-                    f"{error} (in the doc comment at line {token.line})"
-                ) from error
-
-            self._expect(TokenType.NEWLINE)
-
-        while (self.current_token.type not in BLOCK_ENDS):
-            self._read_field(struct)
-
-        self._expect(TokenType.DEDENT, value=indent)
-        self.ast.structs.append(struct)
+        raise ValueError(
+            f"struct is now written class (at line {self.current_token.line})"
+        )
 
     def _handle_class(self, size:ASTNode|None=None) -> None:
         """
@@ -1075,7 +1034,7 @@ class Parser:
                 f"{error} (in the method at line {line})"
             ) from error
 
-    def _read_field(self, struct:ASTStruct) -> None:
+    def _read_field(self, struct:ASTClass) -> None:
         """
         Read a field of a struct, with the decorators before it and the doc
         comment after it, and add it.
@@ -1227,7 +1186,7 @@ class Parser:
 
         return ret
 
-    def _read_static(self, struct:ASTStruct, line:int) -> None:
+    def _read_static(self, struct:ASTClass, line:int) -> None:
         """
         Read a static constant of a struct: NAME = value, or NAME:type = value.
 

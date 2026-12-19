@@ -29,12 +29,8 @@ trace; where something is said of the 65816 it was tried or read there.
 
 ### Structs and classes
 
-- A struct or class by value, as a local, a parameter or a result (write
-  `&`), and so no local array of structs.
-- A child struct given where its parent struct is taken (a child class is
-  fine).
-- A parent from another module (a struct from another module as a field is
-  fine).
+- A class by value, as a local, a parameter or a result (write `&`), and so no
+  local array of them.
 - A constant worked out of a field's offset (`N = Pair.y + 1`), the `Offset`
   class that is to replace the offset forms, and declared statics.
 - `@inline` on a method.
@@ -201,6 +197,10 @@ The format is not chosen.
   assumed.
 
 ## 3. Structs
+
+**`struct` is gone (the author, 2026-12-19):** there is one word, `class`, and
+a class may have no methods. Fields are written as before. What this section
+and section 4 say of a struct holds for a class.
 
 **Wanted.** Structs whose data fields go in the order of the definition.
 

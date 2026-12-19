@@ -514,11 +514,11 @@ def test_bad_fixed_point_is_refused(text:str, message:str) -> None:
         built(text)
 
 STRUCTS:str = (
-    "struct Channel:\n"
+    "class Channel:\n"
     "    duty:U8 = 0\n"
     "    spare:Pad(PADDING)\n"
     "    volume:U16\n"
-    "struct Voice(Channel):\n"
+    "class Voice(Channel):\n"
     "    pitch:U16\n"
 )
 """
@@ -666,7 +666,7 @@ def test_a_static_constant_belongs_to_the_struct() -> None:
     trees:dict[str, Any] = folded({
         "apu.driver": (
             "@constant()\nBASE = 3\n"
-            "struct Channel:\n"
+            "class Channel:\n"
             "    duty:U8 = 0\n"
             "    @static\n"
             "    DEFAULT_DUTY = BASE + 1\n"
@@ -689,16 +689,16 @@ def test_a_constant_in_a_struct_needs_static() -> None:
     with the reason, and so is `@static` on a field or the same name twice.
     """
     with pytest.raises(ValueError, match="marked @static"):
-        read({"m": "struct Box:\n    LIMIT = 1\n"})
+        read({"m": "class Box:\n    LIMIT = 1\n"})
 
     with pytest.raises(ValueError, match="twice"):
         read({"m": (
-            "struct Box:\n    @static\n    LIMIT = 1\n"
+            "class Box:\n    @static\n    LIMIT = 1\n"
             "    @static\n    LIMIT = 2\n"
         )})
 
     with pytest.raises(ValueError):
-        read({"m": "struct Box:\n    @static\n    duty = 1\n"})
+        read({"m": "class Box:\n    @static\n    duty = 1\n"})
 
 
 def test_an_array_constant_is_checked_where_it_is_worked_out() -> None:
@@ -735,7 +735,7 @@ def test_a_bad_array_constant_says_why(text:str, message:str) -> None:
         built(text + "def f():\n    asm.nop()\n")
 
 TABLES:str = (
-    "struct Physics:\n"
+    "class Physics:\n"
     "    mode:U8\n"
     "    force:U8[3]\n"
     "    grid:U16[2][3]\n"
@@ -1001,11 +1001,11 @@ def test_a_bad_field_or_index_of_an_array_of_structs_is_refused(
         )
 
 HELD:str = (
-    "struct Voice:\n"
+    "class Voice:\n"
     "    pitch:U16\n"
     "    volume:U8\n"
     "    table:U8[2]\n"
-    "struct Channel:\n"
+    "class Channel:\n"
     "    mode:U8\n"
     "    main:Voice\n"
     "    backing:Voice[2]\n"
@@ -1091,7 +1091,7 @@ def test_a_bad_element_of_a_held_struct_is_refused(
         )
 
 VOICES:str = (
-    "struct Voice:\n"
+    "class Voice:\n"
     "    pitch:U16\n"
     "    volume:U8\n"
     "    table:U8[2]\n"
@@ -1103,7 +1103,7 @@ A struct for another module to hold.
 CHANNELS:str = (
     "from .voice import Voice\n"
     "from . import voice\n"
-    "struct Channel:\n"
+    "class Channel:\n"
     "    mode:U8\n"
     "    main:Voice\n"
     "    backing:voice.Voice[2]\n"
@@ -1169,7 +1169,7 @@ def test_a_struct_of_another_module_that_is_not_imported_is_refused() -> None:
     with pytest.raises(ValueError, match="not imported"):
         folded({
             "apu.voice": VOICES,
-            "apu.chan": "struct Channel:\n    main:voice.Voice\n",
+            "apu.chan": "class Channel:\n    main:voice.Voice\n",
         })
 
     with pytest.raises(ValueError, match="no struct of this module"):
@@ -1177,7 +1177,7 @@ def test_a_struct_of_another_module_that_is_not_imported_is_refused() -> None:
             "apu.voice": VOICES,
             "apu.chan": (
                 "from .voice import Voice\n"
-                "struct Channel:\n    main:Nope\n"
+                "class Channel:\n    main:Nope\n"
             ),
         })
 
@@ -1188,12 +1188,12 @@ def test_a_struct_of_another_module_may_hold_its_own_modules() -> None:
     """
     trees:dict[str, Any] = folded({
         "apu.voice": (
-            "struct Wave:\n    shape:U8\n"
-            "struct Voice(Wave):\n    pitch:U16\n    inner:Wave\n"
+            "class Wave:\n    shape:U8\n"
+            "class Voice(Wave):\n    pitch:U16\n    inner:Wave\n"
         ),
         "apu.chan": (
             "from .voice import Voice\n"
-            "struct Channel:\n    main:Voice\n    last:U8\n"
+            "class Channel:\n    main:Voice\n    last:U8\n"
             "def f():\n"
             "    asm.mov(direct(Channel.main.inner.shape), reg.a)\n"
             "    asm.mov(direct(Channel.SIZE), reg.a)\n"
@@ -1239,22 +1239,6 @@ def test_a_class_puts_its_later_bases_after_the_first() -> None:
     assert [item.value for item in operands(trees["apu.driver"])] == [
         0, 1, 3, 5, 6, 7, 0,
     ]
-
-def test_a_struct_may_not_inherit_from_a_class() -> None:
-    """
-    Checks that a struct that inherits from a class is refused, and a class
-    may inherit from a struct.
-    """
-    with pytest.raises(ValueError, match="may not inherit from a class"):
-        folded({"apu.driver": (
-            "class Base:\n    kind:U8\n"
-            "struct Plain(Base):\n    more:U8\n"
-        )})
-
-    folded({"apu.driver": (
-        "struct Base:\n    kind:U8\n"
-        "class Child(Base):\n    more:U8\n"
-    )})
 
 def test_a_class_of_another_module_is_a_base() -> None:
     """

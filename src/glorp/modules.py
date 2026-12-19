@@ -34,7 +34,6 @@ from glorp.lexparse.ast import (
     ASTNode,
     ASTReference,
     ASTClass,
-    ASTStruct,
     SUPER_NAME,
     expression_nodes,
     expressions_of,
@@ -420,7 +419,7 @@ class _Bindings:
 
         variable.type = element + lengths
 
-    def rewrite_struct(self, struct:ASTStruct) -> None:
+    def rewrite_struct(self, struct:ASTClass) -> None:
         """
         Write each name a struct's sizes and values are worked out of as its
         full name.
@@ -432,21 +431,18 @@ class _Bindings:
             ValueError: when it names another module's name that is not
                         imported
         """
-        if (isinstance(struct, ASTClass)):
-            # A method has its own names, which `self` is the first of.
-            _walk(
-                [struct.size, struct.fields, struct.statics],
-                {ENV_ROOT},
-                self._full,
-            )
+        # A method has its own names, which `self` is the first of.
+        _walk(
+            [struct.size, struct.fields, struct.statics],
+            {ENV_ROOT},
+            self._full,
+        )
 
-            for function in [*struct.methods, *struct.static_functions]:
-                self.rewrite(function)
+        for function in [*struct.methods, *struct.static_functions]:
+            self.rewrite(function)
 
-            struct.bases = [self._qualified(base) for base in struct.bases]
-            struct.parent = struct.bases[0] if (struct.bases) else None
-        else:
-            _walk(struct, {ENV_ROOT}, self._full)
+        struct.bases = [self._qualified(base) for base in struct.bases]
+        struct.parent = struct.bases[0] if (struct.bases) else None
 
         # A field of a struct of another module is written in full; one of
         # this module's own stays as it is, as the module lays them out.

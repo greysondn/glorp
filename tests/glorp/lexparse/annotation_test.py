@@ -19,7 +19,7 @@ ANNOTATED:str = (
     "count:Annotated(U8, \"zero_page\")\n"
     "\n"
     "@annotate(\"packed\", \"wire\")\n"
-    "struct Pair:\n"
+    "class Pair:\n"
     "    low:Annotated(U8, \"odd\")\n"
     "    rest:Annotated(U8[2], \"even\", \"odd\")\n"
     "    room:Annotated(Pad(2), \"spare\")\n"
@@ -98,7 +98,7 @@ def test_an_annotation_changes_nothing_that_is_built() -> None:
     ("@annotate(hot)\ndef f():\n    pass\n", "STRING"),
     ("def f(a:Annotated(U8)):\n    pass\n", "what is said"),
     ("@annotate(\"a\")\n@constant()\nN = 1\n", "goes alone"),
-    ("struct Pair:\n    @annotate(\"a\")\n    low:U8\n", "no decorator"),
+    ("class Pair:\n    @annotate(\"a\")\n    low:U8\n", "no decorator"),
 ])
 def test_a_misshapen_annotation_is_refused(source:str, message:str) -> None:
     """

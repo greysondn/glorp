@@ -2230,122 +2230,11 @@ class ASTField(ASTNode):
             self.doc = cleaned_doc(text)
 
 
-class ASTStruct(ASTNode):
+class ASTClass(ASTNode):
     """
-    A struct: fields in the order written, each after the one before. It
-    may be a child of another, which comes first.
-    """
-
-    MEANING:tuple[str, ...] = (
-        "name", "parent", "size", "fields", "statics", "annotated",
-    )
-    """
-    A struct is its name, its parent, the size it says it is, its fields and
-    its statics.
-    Its doc comment is not part of what it means.
-    """
-
-    def __init__(
-        self,
-        name:str,
-        parent:str|None=None,
-        size:ASTNode|None=None,
-    ) -> None:
-        """
-        Make a struct with no fields yet.
-
-        Args:
-            name: its name, a capital first
-            parent: the name of the struct it is a child of, or None
-            size: how many bytes it must come to, worked out when building,
-                  or None to say nothing
-
-        Raises:
-            ValueError: when a name is not a struct's, it is its own
-                        parent, or the size is not worked out
-        """
-        super().__init__()
-
-        for each in (name, parent):
-            if ((each is not None) and (STRUCT_NAME.fullmatch(each) is None)):
-                raise ValueError(
-                    f"{each!r} is no struct name: a capital first, some " +
-                    "lower case, and no underscore"
-                )
-
-        if (name == parent):
-            raise ValueError(f"{name} is its own parent")
-
-        if ((size is not None) and (not _is_worked_out(size))):
-            raise ValueError(
-                f"{name}: the size is worked out of numbers and constants"
-            )
-
-        if (size is not None):
-            _check_constant_terms(name, size)
-
-        self.name:str = name
-        self.parent:str|None = parent
-        self.bases:list[str] = [] if (parent is None) else [parent]
-        self.size:ASTNode|None = size
-        self.fields:list[ASTField] = []
-        self.statics:list[ASTConstant] = []
-        self.doc:str|None = None
-        self.annotated:tuple[str, ...] = ()
-
-    def add_static(self, constant:ASTConstant) -> None:
-        """
-        Add a static constant: one that belongs to the struct itself.
-
-        Args:
-            constant: the constant, in upper case
-
-        Raises:
-            ValueError: when the struct has a static of that name
-        """
-        for have in self.statics:
-            if (have.name == constant.name):
-                raise ValueError(f"{self.name} has {constant.name} twice")
-
-        self.statics.append(constant)
-
-    def add_field(self, field:ASTField) -> None:
-        """
-        Add a field to the end of the struct.
-
-        Args:
-            field: the field
-
-        Raises:
-            ValueError: when the struct has a field of that name
-        """
-        for have in self.fields:
-            if (have.name == field.name):
-                raise ValueError(f"{self.name} has {field.name} twice")
-
-        self.fields.append(field)
-
-    def set_doc(self, text:str|None) -> None:
-        """
-        Say what the struct is, in a doc comment.
-
-        Args:
-            text: the doc comment's text, or None for none
-
-        Raises:
-            ValueError: when it would not read back, as `cleaned_doc` says
-        """
-        self.doc = None
-
-        if (text is not None):
-            self.doc = cleaned_doc(text)
-
-
-class ASTClass(ASTStruct):
-    """
-    A class: a struct that may have methods. It may inherit from several
-    structs and classes, the first being the one whose offsets hold in it.
-    A struct may not inherit from a class.
+    A class: fields in the order written, each after the one before, and
+    methods. It may inherit from several classes, the first being the one
+    whose offsets hold in it.
     """
 
     MEANING:tuple[str, ...] = (
@@ -2376,15 +2265,22 @@ class ASTClass(ASTStruct):
         Args:
             name: its name, a capital first
             bases: the names of what it inherits from, in order
-            size: the size its decorators say it comes to, or None
+            size: how many bytes it must come to, worked out when building,
+                  or None to say nothing
 
         Raises:
-            ValueError: when a name is not a struct's, a base is there twice
+            ValueError: when a name is not a class's, a base is there twice
                         or is the class itself, or the size is not worked out
         """
+        super().__init__()
+
         given:list[str] = list(bases or [])
 
-        super().__init__(name, given[0] if (given) else None, size)
+        if (STRUCT_NAME.fullmatch(name) is None):
+            raise ValueError(
+                f"{name!r} is no class name: a capital first, some lower " +
+                "case, and no underscore"
+            )
 
         for each in given:
             if (QUALIFIED_STRUCT_NAME.fullmatch(each) is None):
@@ -2399,9 +2295,55 @@ class ASTClass(ASTStruct):
         if (len(set(given)) != len(given)):
             raise ValueError(f"{name} inherits from a class twice")
 
-        self.bases = given
+        if ((size is not None) and (not _is_worked_out(size))):
+            raise ValueError(
+                f"{name}: the size is worked out of numbers and constants"
+            )
+
+        if (size is not None):
+            _check_constant_terms(name, size)
+
+        self.name:str = name
+        self.parent:str|None = given[0] if (given) else None
+        self.bases:list[str] = given
+        self.size:ASTNode|None = size
+        self.fields:list[ASTField] = []
+        self.statics:list[ASTConstant] = []
         self.methods:list[ASTFunctionDef] = []
         self.static_functions:list[ASTFunctionDef] = []
+        self.doc:str|None = None
+        self.annotated:tuple[str, ...] = ()
+
+    def add_static(self, constant:ASTConstant) -> None:
+        """
+        Add a static constant: one that belongs to the struct itself.
+
+        Args:
+            constant: the constant, in upper case
+
+        Raises:
+            ValueError: when the struct has a static of that name
+        """
+        for have in self.statics:
+            if (have.name == constant.name):
+                raise ValueError(f"{self.name} has {constant.name} twice")
+
+        self.statics.append(constant)
+
+    def set_doc(self, text:str|None) -> None:
+        """
+        Say what the struct is, in a doc comment.
+
+        Args:
+            text: the doc comment's text, or None for none
+
+        Raises:
+            ValueError: when it would not read back, as `cleaned_doc` says
+        """
+        self.doc = None
+
+        if (text is not None):
+            self.doc = cleaned_doc(text)
 
     def add_method(self, method:ASTFunctionDef, static:bool) -> None:
         """
@@ -2459,6 +2401,10 @@ class ASTClass(ASTStruct):
         Raises:
             ValueError: when the class has a field or method of that name
         """
+        for have in self.fields:
+            if (have.name == field.name):
+                raise ValueError(f"{self.name} has {field.name} twice")
+
         for have in [*self.methods, *self.static_functions]:
             if (have.name == field.name):
                 raise ValueError(
@@ -2466,7 +2412,7 @@ class ASTClass(ASTStruct):
                     field.name
                 )
 
-        super().add_field(field)
+        self.fields.append(field)
 
 
 class AST(ASTNodeWithBody):
@@ -2489,7 +2435,7 @@ class AST(ASTNodeWithBody):
         self.imports:list[ASTImport] = []
         self.constants:list[ASTConstant] = []
         self.variables:list[ASTVariable] = []
-        self.structs:list[ASTStruct] = []
+        self.structs:list[ASTClass] = []
         self.doc:str|None = None
 
     def set_doc(self, text:str|None) -> None:

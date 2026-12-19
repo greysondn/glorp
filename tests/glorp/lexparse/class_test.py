@@ -83,14 +83,13 @@ def test_a_class_reads_and_prints_back() -> None:
     assert printed(tree) == CLASS
     assert printed(parse(printed(tree))) == CLASS
 
-def test_a_class_is_a_struct_that_has_a_list_of_bases() -> None:
+def test_a_class_has_a_list_of_bases() -> None:
     """
-    Checks that a struct has its parent as its one base.
+    Checks that a class of one parent has it as its one base.
     """
-    tree:ast.AST = parse("struct Voice(Base):\n    pitch:U16\n")
+    tree:ast.AST = parse("class Voice(Base):\n    pitch:U16\n")
 
     assert tree.structs[0].bases == ["Base"]
-    assert not isinstance(tree.structs[0], ast.ASTClass)
 
 def test_a_class_may_have_only_methods() -> None:
     """

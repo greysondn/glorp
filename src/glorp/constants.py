@@ -54,7 +54,7 @@ from glorp.lexparse.ast import (
     ASTLoop,
     ASTField,
     ASTFunctionDef,
-    ASTStruct,
+    ASTClass,
     ASTInstruction,
     ASTLabel,
     blocks_of,
@@ -387,8 +387,8 @@ def _full_name(module:str, name:str) -> str:
 
 def _qualified(
     module:str,
-    structs:list[ASTStruct],
-) -> dict[str, ASTStruct]:
+    structs:list[ASTClass],
+) -> dict[str, ASTClass]:
     """
     Make each struct of a module as another module reaches it: named in
     full, with its parent and the structs it holds, which are the module's
@@ -402,10 +402,10 @@ def _qualified(
         copies, by their full names
     """
     own:set[str] = {struct.name for struct in structs}
-    ret:dict[str, ASTStruct] = {}
+    ret:dict[str, ASTClass] = {}
 
     for struct in structs:
-        made:ASTStruct = copy.copy(struct)
+        made:ASTClass = copy.copy(struct)
         made.name = _full_name(module, struct.name)
 
         if (struct.parent in own):
@@ -1125,7 +1125,7 @@ class _Known:
         """
         import glorp.structs as structs  # noqa: PLC0415
 
-        qualified:dict[str, dict[str, ASTStruct]] = {
+        qualified:dict[str, dict[str, ASTClass]] = {
             module: _qualified(module, tree.structs)
             for module, tree in trees.items()
         }
@@ -1963,7 +1963,7 @@ class _Known:
                 f"{name}: {parts[0]} is no type of a constant's elements"
             )
 
-    def _spell_fields(self, struct:ASTStruct, module:str) -> None:
+    def _spell_fields(self, struct:ASTClass, module:str) -> None:
         """
         Spell each array field of a struct that is of a charset.
 

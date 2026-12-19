@@ -29,7 +29,6 @@ from glorp.lexparse.ast import (
     ASTNumber,
     ASTReference,
     ASTClass,
-    ASTStruct,
     ASTUnaryOperation,
     BOOL_TYPE,
     field_bytes,
@@ -311,9 +310,9 @@ class _State:
 
 
 def layouts(
-    structs:Sequence[ASTStruct],
+    structs:Sequence[ASTClass],
     constants:Mapping[str, int]|None=None,
-    foreign:Mapping[str, ASTStruct]|None=None,
+    foreign:Mapping[str, ASTClass]|None=None,
 ) -> dict[str, StructLayout]:
     """
     Work out where everything is in each struct.
@@ -337,8 +336,8 @@ def layouts(
                     a value does not fit its type, or the size a struct says
                     it is is not the size it comes to
     """
-    by_name:dict[str, ASTStruct] = dict(foreign or {})
-    built:dict[str, tuple[_State, ASTStruct]] = {}
+    by_name:dict[str, ASTClass] = dict(foreign or {})
+    built:dict[str, tuple[_State, ASTClass]] = {}
     ret:dict[str, StructLayout] = {}
 
     for struct in structs:
@@ -468,8 +467,8 @@ def _write_fields(
 
 def _build(
     name:str,
-    by_name:Mapping[str, ASTStruct],
-    built:dict[str, tuple[_State, ASTStruct]],
+    by_name:Mapping[str, ASTClass],
+    built:dict[str, tuple[_State, ASTClass]],
     constants:Mapping[str, int],
     chain:list[str],
 ) -> _State:
@@ -490,7 +489,7 @@ def _build(
     Raises:
         ValueError: as `layouts` says
     """
-    struct:ASTStruct = by_name[name]
+    struct:ASTClass = by_name[name]
     ret:_State = _State()
 
     if (name in built):
@@ -505,15 +504,6 @@ def _build(
             if (base not in by_name):
                 raise ValueError(
                     f"{name} is a child of {base}, which is no struct"
-                )
-
-            if (
-                (isinstance(by_name[base], ASTClass)) and
-                (not isinstance(struct, ASTClass))
-            ):
-                raise ValueError(
-                    f"{name} is a struct and {base} is a class: a struct " +
-                    "may not inherit from a class, make it a class"
                 )
 
             held:_State = _build(
@@ -585,11 +575,11 @@ def _place_base(state:_State, name:str, held:_State) -> None:
 
 def _add(
     state:_State,
-    struct:ASTStruct,
+    struct:ASTClass,
     field:ASTField,
     constants:Mapping[str, int],
-    by_name:Mapping[str, ASTStruct],
-    built:dict[str, tuple[_State, ASTStruct]],
+    by_name:Mapping[str, ASTClass],
+    built:dict[str, tuple[_State, ASTClass]],
     chain:list[str],
 ) -> None:
     """
@@ -667,11 +657,11 @@ def _add(
 
 
 def _inner(
-    struct:ASTStruct,
+    struct:ASTClass,
     field:ASTField,
     constants:Mapping[str, int],
-    by_name:Mapping[str, ASTStruct],
-    built:dict[str, tuple[_State, ASTStruct]],
+    by_name:Mapping[str, ASTClass],
+    built:dict[str, tuple[_State, ASTClass]],
     chain:list[str],
     who:str,
 ) -> _State:
@@ -714,7 +704,7 @@ def _inner(
 
 def _add_pad(
     state:_State,
-    struct:ASTStruct,
+    struct:ASTClass,
     field:ASTField,
     constants:Mapping[str, int],
     who:str,
@@ -749,7 +739,7 @@ def _add_pad(
 
 def _packed(
     state:_State,
-    struct:ASTStruct,
+    struct:ASTClass,
     field:ASTField,
     size:int,
     constants:Mapping[str, int],
@@ -1121,7 +1111,7 @@ def _binary(
 
 def _check_size(
     state:_State,
-    struct:ASTStruct,
+    struct:ASTClass,
     constants:Mapping[str, int],
 ) -> None:
     """
@@ -1144,7 +1134,7 @@ def _check_size(
             )
 
 
-def _frozen(state:_State, struct:ASTStruct) -> StructLayout:
+def _frozen(state:_State, struct:ASTClass) -> StructLayout:
     """
     Make the layout of a struct that is built.
 

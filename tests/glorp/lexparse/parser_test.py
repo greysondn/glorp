@@ -651,7 +651,7 @@ def test_misshapen_decorators_are_refused(text:str, message:str) -> None:
     ("@constant()\nA:str = \"x\"\n", "Str"),
     ("@constant()\nA:char = \"x\"\n", "Char"),
     ("@constant()\nA:bool = True\n", "Bool"),
-    ("struct Box:\n    a:u8\n", "U8"),
+    ("class Box:\n    a:u8\n", "U8"),
     ("def f(a:U8):\n    return u8(a)\n", "U8"),
     ("def f(a:U16):\n    return load_u16(a)\n", "load(U16, ...)"),
     ("def f(a:U16):\n    store_s8(a, 1)\n", "store(S8, ...)"),

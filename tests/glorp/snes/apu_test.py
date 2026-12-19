@@ -151,7 +151,7 @@ def test_a_map_variable_that_is_an_array_of_structs_builds(
     )
     (tmp_path / "project.yaml").write_text(project, encoding="utf-8")
     (tmp_path / "driver.glorp").write_text(
-        "struct Voice:\n"
+        "class Voice:\n"
         "    pitch:U16\n"
         "    volume:U8\n"
         "    table:U8[1]\n" +

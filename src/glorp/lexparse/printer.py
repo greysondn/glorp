@@ -42,7 +42,6 @@ from .ast import (
     ASTRegister,
     ASTReturn,
     ASTClass,
-    ASTStruct,
     ASTText,
     ASTUnaryOperation,
     ASTWhile,
@@ -282,7 +281,7 @@ class Printer:
 
         return ret
 
-    def _struct(self, struct:ASTStruct) -> str:
+    def _struct(self, struct:ASTClass) -> str:
         """
         Print one struct.
 
@@ -301,17 +300,10 @@ class Printer:
                 f"@{SIZE_WORD}({self._worked_out(struct.size, 0)})"
             )
 
-        keyword:str = "struct"
+        if (len(struct.bases) > 0):
+            name = f"{name}({', '.join(struct.bases)})"
 
-        if (isinstance(struct, ASTClass)):
-            keyword = "class"
-
-            if (len(struct.bases) > 0):
-                name = f"{name}({', '.join(struct.bases)})"
-        elif (struct.parent is not None):
-            name = f"{name}({struct.parent})"
-
-        lines.append(f"{keyword} {name}:")
+        lines.append(f"class {name}:")
 
         if (struct.doc is not None):
             lines.extend(self._doc(struct.doc, INDENT))
@@ -323,13 +315,12 @@ class Printer:
             lines.append(f"{INDENT}@{STATIC_WORD}")
             lines.append(f"{INDENT}{self._constant(static)}")
 
-        if (isinstance(struct, ASTClass)):
-            for function in struct.static_functions:
-                lines.append(f"{INDENT}@{STATIC_WORD}")
-                lines.extend(self._indented(self._function(function)))
+        for function in struct.static_functions:
+            lines.append(f"{INDENT}@{STATIC_WORD}")
+            lines.extend(self._indented(self._function(function)))
 
-            for function in struct.methods:
-                lines.extend(self._indented(self._function(function)))
+        for function in struct.methods:
+            lines.extend(self._indented(self._function(function)))
 
         # A struct with nothing in it has only its doc comment.
         ret:str = "\n".join(lines) + "\n"
