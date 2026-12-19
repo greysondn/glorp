@@ -61,6 +61,7 @@ from glorp.contract import (
 from glorp.isa.base import (
     Operation,
     goto_instruction,
+    label_targets,
 )
 from glorp.isa.sm83 import (
     effects,
@@ -675,14 +676,7 @@ class Reader:
                 goes_on = conditional
 
             if (mnemonic in ("jr", "jp", "call")):
-                for written in node.operands:
-                    if (isinstance(written, ASTOperand)):
-                        for value in written.values:
-                            if (
-                                (isinstance(value, ASTLabelReference)) and
-                                (value.addend == 0)
-                            ):
-                                labels.append(value.name)
+                labels = label_targets(node)
 
         ret:tuple[bool, list[str]] = (goes_on, labels)
 

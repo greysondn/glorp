@@ -23,7 +23,10 @@ from glorp.contract import (
     Refer,
 )
 from glorp import branches
-from glorp.isa.base import goto_instruction
+from glorp.isa.base import (
+    goto_instruction,
+    label_targets,
+)
 from glorp.isa.w65816 import (
     compiler,
     cycles,
@@ -40,7 +43,6 @@ from glorp.isa.w65816.definitions import (
 from glorp.lexparse.ast import (
     ASTFunctionDef,
     ASTInstruction,
-    ASTLabelReference,
     ASTNumber,
     ASTOperand,
     Part,
@@ -466,11 +468,7 @@ class InstructionSet:
             flowing = self._defined(node).flow
 
         if (flowing in (Flow.BRANCH, Flow.JUMP, Flow.CALL)):
-            for written in node.operands:
-                for value in written.values:
-                    if (isinstance(value, ASTLabelReference)):
-                        if (value.addend == 0):
-                            labels.append(value.name)
+            labels = label_targets(node)
 
         goes_on:bool = (flowing in (Flow.NEXT, Flow.BRANCH, Flow.CALL))
         ret:tuple[bool, list[str]] = (goes_on, labels)

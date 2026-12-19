@@ -48,6 +48,31 @@ def reaches_short(distance:int|None) -> bool:
     return ret
 
 
+def label_targets(node:ASTInstruction) -> list[str]:
+    """
+    Name the labels an instruction's operands refer to, at the label itself
+    and not past it.
+
+    Args:
+        node: the instruction
+
+    Returns:
+        the names
+    """
+    ret:list[str] = []
+
+    for written in node.operands:
+        if (isinstance(written, ASTOperand)):
+            for value in written.values:
+                if (
+                    (isinstance(value, ASTLabelReference)) and
+                    (value.addend == 0)
+                ):
+                    ret.append(value.name)
+
+    return ret
+
+
 def goto_instruction(
     isa:str,
     label:str,
