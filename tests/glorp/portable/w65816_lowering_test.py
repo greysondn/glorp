@@ -860,3 +860,47 @@ def test_a_scalar_reference_is_read_and_written_through_its_address() -> None:
 
     assert (trace.a == 0x108)
     assert ([trace.peek(0x7E1000 + place, 1) for place in range(2)] == [8, 1])
+
+def test_memory_of_the_frame_is_reached_from_the_stack_pointer() -> None:
+    """
+    Checks that a constant place in a local array takes no address: no bank
+    switch, and nothing that reads the stack pointer as a number.
+    """
+    source:str = (
+        "def tried() -> UInt16:\n" +
+        "    a:UInt16[3] = 9\n" +
+        "    a[1] = 300\n" +
+        "    return a[1] + a[2]\n"
+    )
+    function:Any = lowered(source)
+    mnemonics:list[str] = [
+        getattr(node, "mnemonic", "") for node in function.body
+    ]
+
+    assert ("phb" not in mnemonics)
+    assert (mnemonics.count("tsc") == 2), "only what makes and drops the frame"
+    trace, _ = ran(built(function), [0, 0, 0], {}, 0, False, 1)
+
+    assert (trace.a == 309)
+
+def test_a_constant_offset_is_carried_by_the_instruction() -> None:
+    """
+    Checks that an element at a constant index of what is passed in is
+    reached by the address plus the instruction's offset, into the next bank
+    too.
+    """
+    code:bytes = built(lowered(
+        "def tried(a:&UInt16[3]) -> UInt16:\n" +
+        "    a[2] = a[1] + 1\n" +
+        "    return a[2]\n",
+    ))
+    # The second element is the last word of its bank.
+    memory:dict[int, int] = {0x7EFFFE: 0x34, 0x7EFFFF: 0x12}
+    trace, _ = ran(code, [0xFFFC, 0x7E, 0], memory, 0, False, 1)
+
+    assert (trace.a == 0x1235)
+    assert (trace.peek(0x7F0000, 2) == 0x1235)
+
+    # lda $0002,x and sta $0004,x: the offsets are the instructions'.
+    assert (b"\xbd\x02\x00" in code)
+    assert (b"\x9d\x04\x00" in code)

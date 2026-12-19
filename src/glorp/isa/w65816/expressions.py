@@ -7,6 +7,10 @@ of 16 with the low first: the processor has no wider.
 """
 
 from collections.abc import Mapping
+from typing import (
+    Any,
+    NamedTuple,
+)
 
 from glorp.isa.w65816 import (
     emitter,
@@ -16,6 +20,7 @@ from glorp.isa.w65816 import (
 from glorp.isa.w65816.frame import (
     FAR,
     Frame,
+    REACH,
     Value,
     WORD_BITS,
     WORD_BYTES,
@@ -23,6 +28,7 @@ from glorp.isa.w65816.frame import (
     words_in,
 )
 from glorp.lexparse.ast import (
+    ASTAssignment,
     ASTBinaryOperation,
     ASTFunctionCall,
     ASTNode,
@@ -47,6 +53,39 @@ BOTH_BYTES:int = 0x101
 """
 What times a bank gives a word with that bank in each byte.
 """
+
+FURTHEST:int = 0xFFFC
+"""
+The most that an instruction's offset from X takes of a constant, so that the
+last bytes of 32 bits are still within it.
+"""
+
+
+class Pointed(NamedTuple):
+    """
+    Memory reached by an address that is worked out as the body runs.
+
+    Attributes:
+        words: the address, without the offset
+        offset: the constant bytes on from it, which instructions carry
+    """
+
+    words:Value
+    offset:int
+
+
+class Stacked(NamedTuple):
+    """
+    Memory of the frame at a place known as the body is built.
+
+    Attributes:
+        slot: the distance from the stack pointer, with nothing pushed
+    """
+
+    slot:int
+
+
+Place = ASTReference|Pointed|Stacked
 
 
 class Expressions:
@@ -78,6 +117,8 @@ class Expressions:
         self._entered:Mapping[ASTNode, states.State] = entered
         self._conventions:Mapping[ASTNode, str] = conventions
         self.operations:operations.Operations = operations.Operations(out)
+        self._stacked:dict[str, int] = self._stack_pointers()
+        self._unread:set[str] = self._only_reached()
 
     def assign(self, target:ASTReference, value:ASTNode) -> None:
         """
@@ -87,7 +128,10 @@ class Expressions:
             target: what is assigned
             value: the expression
         """
-        if (target.name in self._frame.homes):
+        if (target.name in self._unread):
+            # Each use reaches the frame itself, so the address is not kept.
+            pass
+        elif (target.name in self._frame.homes):
             self.put(value, self._frame.homes[target.name])
         else:
             held:Value = self.evaluate(value)
@@ -358,9 +402,9 @@ class Expressions:
             case Kind.CONVERT:
                 ret = self._conversion(node.arguments[0], type_)
             case Kind.LOAD:
-                address:Value = self.evaluate(node.arguments[0])
-                ret = self._read(type_, address)
-                self._frame.release(address)
+                place:Pointed|Stacked = self._place(node.arguments[0])
+                ret = self._read(type_, place)
+                self._done_with(place)
             case Kind.ADDRESS_OF:
                 named:ASTReference = node.arguments[0]
                 ret = (
@@ -504,13 +548,13 @@ class Expressions:
 
         return ret
 
-    def _read(self, type_:str, source:ASTReference|Value) -> Value:
+    def _read(self, type_:str, source:Place) -> Value:
         """
         Read memory.
 
         Args:
             type_: what is there
-            source: a variable's name, or the words of an address
+            source: a variable's name, or a place in memory
 
         Returns:
             what is read
@@ -524,7 +568,7 @@ class Expressions:
             if (is_byte):
                 self._out.set_flags(states.M_BIT)
 
-            self._out.op("lda", _accessed(source, place * WORD_BYTES))
+            self._out.op("lda", self._accessed(source, place * WORD_BYTES))
 
             if (is_byte):
                 self._out.clear_flags(states.M_BIT)
@@ -540,7 +584,7 @@ class Expressions:
         self,
         held:Value,
         type_:str,
-        target:ASTReference|Value,
+        target:Place,
     ) -> None:
         """
         Write memory.
@@ -548,7 +592,7 @@ class Expressions:
         Args:
             held: the value
             type_: its type
-            target: a variable's name, or the words of an address
+            target: a variable's name, or a place in memory
         """
         is_byte:bool = (integers.bits(type_) < WORD_BITS)
 
@@ -560,7 +604,7 @@ class Expressions:
             if (is_byte):
                 self._out.set_flags(states.M_BIT)
 
-            self._out.op("sta", _accessed(target, place * WORD_BYTES))
+            self._out.op("sta", self._accessed(target, place * WORD_BYTES))
 
             if (is_byte):
                 self._out.clear_flags(states.M_BIT)
@@ -575,43 +619,214 @@ class Expressions:
             node: the store
         """
         type_:str = self._checked.calls[node]["type"]
-        address:Value = self.evaluate(node.arguments[0])
+        place:Pointed|Stacked = self._place(node.arguments[0])
         held:Value = self.evaluate(node.arguments[1])
 
-        self._write(held, type_, address)
-        self._frame.release(address)
+        self._write(held, type_, place)
+        self._done_with(place)
         self._frame.release(held)
 
-    def _reach(self, place:ASTReference|Value) -> None:
+    def _place(self, node:ASTNode) -> Pointed|Stacked:
+        """
+        Work out where a load or a store goes.
+
+        Args:
+            node: the address as written
+
+        Returns:
+            the place
+        """
+        base, offset = _split(node)
+        slot:int|None = self._slot_of(base, offset)
+        ret:Pointed|Stacked|None = None
+
+        if (slot is None):
+            ret = Pointed(self.evaluate(base), offset)
+        else:
+            ret = Stacked(slot)
+
+        return ret
+
+    def _done_with(self, place:Pointed|Stacked) -> None:
+        """
+        Give back the slots a place's address was worked out in.
+
+        Args:
+            place: the place
+        """
+        if (isinstance(place, Pointed)):
+            self._frame.release(place.words)
+
+    def _slot_of(self, base:ASTNode, offset:int) -> int|None:
+        """
+        Say where in the frame an address is, where that is known.
+
+        Args:
+            base: the address, without its constant offset
+            offset: the offset
+
+        Returns:
+            the distance from the stack pointer, or None where the address
+            is not known or no instruction reaches that far
+        """
+        start:int|None = None
+
+        if (self._is_local_address(base)):
+            start = self._frame.arrays[base.arguments[0].name]
+        elif (isinstance(base, ASTReference)):
+            start = self._stacked.get(base.name)
+        else:
+            # It is worked out as the body runs.
+            pass
+
+        ret:int|None = None
+
+        # The last bytes of 32 bits have to be reached too.
+        if ((start is not None) and (start + offset + WORD_BYTES <= REACH)):
+            ret = start + offset
+
+        return ret
+
+    def _is_local_address(self, node:ASTNode) -> bool:
+        """
+        Say whether an expression is the address of frame memory.
+
+        Args:
+            node: the expression
+
+        Returns:
+            whether it is
+        """
+        ret:bool = (
+            (isinstance(node, ASTFunctionCall)) and
+            (self._checked.calls[node]["kind"] == Kind.LOCAL_ADDRESS)
+        )
+
+        return ret
+
+    def _stack_pointers(self) -> dict[str, int]:
+        """
+        Find the locals that only ever hold one place in the frame.
+
+        Returns:
+            each one's place, by its name
+        """
+        values:dict[str, list[ASTNode]] = {}
+
+        for node in _nodes_in(self._checked.function.body):
+            if (isinstance(node, ASTAssignment)):
+                values.setdefault(node.target.name, []).append(node.value)
+
+        ret:dict[str, int] = {
+            name: self._frame.arrays[given[0].arguments[0].name]
+            for name, given in values.items()
+            if ((len(given) == 1) and (self._is_local_address(given[0])))
+        }
+
+        return ret
+
+    def _only_reached(self) -> set[str]:
+        """
+        Find which of those locals are used for nothing but a load or a
+        store that goes to the frame itself, so need not be set.
+
+        Returns:
+            their names
+        """
+        named:dict[str, int] = dict.fromkeys(self._stacked, 0)
+        reached:dict[str, int] = dict.fromkeys(self._stacked, 0)
+
+        for node in _nodes_in(self._checked.function.body):
+            if ((isinstance(node, ASTReference)) and (node.name in named)):
+                named[node.name] += 1
+            elif (
+                (isinstance(node, ASTFunctionCall)) and
+                (self._checked.calls.get(node, {}).get("kind") in
+                 (Kind.LOAD, Kind.STORE))
+            ):
+                base, offset = _split(node.arguments[0])
+
+                if (
+                    (isinstance(base, ASTReference)) and
+                    (base.name in reached) and
+                    (self._slot_of(base, offset) is not None)
+                ):
+                    reached[base.name] += 1
+            else:
+                # Nothing else reaches memory.
+                pass
+
+        # One of the names is where it is set.
+        ret:set[str] = {
+            name for name, count in named.items()
+            if (count == reached[name] + 1)
+        }
+
+        return ret
+
+    def _reach(self, place:Place) -> None:
         """
         Point the data bank and X at an address, where it is worked out.
 
         Args:
-            place: a variable's name, which needs neither, or an address
+            place: what is to be reached, which only an address worked out
+                   as the body runs needs anything for
         """
-        if (isinstance(place, tuple)):
+        if (isinstance(place, Pointed)):
             self._out.op("phb")
             self._out.pushed += 1
-            self._out.on_word("lda", place[1])
+            self._out.on_word("lda", place.words[1])
             self._out.op("pha")
             self._out.pushed += WORD_BYTES
             self._out.op("plb")
             self._out.pushed -= 1
-            self._out.on_word("lda", place[0])
+            self._out.on_word("lda", place.words[0])
             self._out.op("tax")
 
-    def _let_go(self, place:ASTReference|Value) -> None:
+    def _let_go(self, place:Place) -> None:
         """
         Put back what reaching an address moved.
 
         Args:
             place: what was reached
         """
-        if (isinstance(place, tuple)):
+        if (isinstance(place, Pointed)):
             # The first is only the other byte of the word that was pushed.
             self._out.op("plb")
             self._out.op("plb")
             self._out.pushed -= WORD_BYTES
+
+    def _accessed(self, place:Place, offset:int) -> ASTOperand:
+        """
+        Write the operand that gets at memory.
+
+        Args:
+            place: a variable's name, or a place that is reached already
+            offset: how many bytes into it
+
+        Returns:
+            the operand
+        """
+        ret:ASTOperand|None = None
+
+        match place:
+            case Pointed():
+                ret = ASTOperand(
+                    "absolute_x", [ASTNumber(place.offset + offset)],
+                )
+            case Stacked():
+                ret = ASTOperand(
+                    "stack",
+                    [ASTNumber(place.slot + self._out.pushed + offset)],
+                )
+            case _:
+                named:ASTReference = ASTReference(
+                    place.name,
+                    addend=place.addend + offset,
+                )
+                ret = ASTOperand("long", [named])
+
+        return ret
 
     def _call(self, node:ASTFunctionCall, into:Value) -> None:
         """
@@ -707,26 +922,51 @@ class Expressions:
             self._out.op("plb")
             self._out.pushed -= 1
 
-def _accessed(place:ASTReference|Value, offset:int) -> ASTOperand:
+def _split(node:ASTNode) -> tuple[ASTNode, int]:
     """
-    Write the operand that gets at memory.
+    Take the constant offset off an address.
 
     Args:
-        place: a variable's name, or an address that is reached already
-        offset: how many bytes into it
+        node: the address as written
 
     Returns:
-        the operand
+        the address without it, and the offset
     """
-    ret:ASTOperand|None = None
+    base:ASTNode = node
+    offset:int = 0
 
-    if (isinstance(place, tuple)):
-        ret = ASTOperand("absolute_x", [ASTNumber(offset)])
-    else:
-        named:ASTReference = ASTReference(
-            place.name,
-            addend=place.addend + offset,
-        )
-        ret = ASTOperand("long", [named])
+    while (
+        (isinstance(base, ASTBinaryOperation)) and
+        (base.operator == Operator.ADD) and
+        (isinstance(base.right, ASTNumber)) and
+        (0 <= offset + base.right.value <= FURTHEST)
+    ):
+        offset += base.right.value
+        base = base.left
+
+    ret:tuple[ASTNode, int] = (base, offset)
+
+    return ret
+
+def _nodes_in(node:Any) -> list[ASTNode]:
+    """
+    List every node there is, all the way down.
+
+    Args:
+        node: a node, a list of them, or a plain value
+
+    Returns:
+        the nodes, once for each place each is written
+    """
+    ret:list[ASTNode] = []
+
+    if (isinstance(node, ASTNode)):
+        ret.append(node)
+
+        for attribute in type(node).MEANING:
+            ret.extend(_nodes_in(getattr(node, attribute)))
+    elif (isinstance(node, (list, tuple))):
+        for each in node:
+            ret.extend(_nodes_in(each))
 
     return ret

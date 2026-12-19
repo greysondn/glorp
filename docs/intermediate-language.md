@@ -614,6 +614,10 @@ def add_gems(amount:UInt8) -> UInt32:
   address is reached by setting the data bank for that one access, so **an
   interrupt handler must not assume the data bank**. Nothing live is ever
   below the stack pointer.
+- **What is on the stack at a known place is reached from the stack pointer,**
+  with no address worked out: a local array at a constant index, or a field of
+  a local class. A constant offset from an address that is worked out goes in
+  the instruction, and is not added first.
 - **32 bits are two accesses,** low first, as the processor has no wider.
   An interrupt can fall between them.
 - **`address_of(name)`** is a `UInt32`, as no portable type is three bytes.

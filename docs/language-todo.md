@@ -1102,6 +1102,11 @@ should it ever be needed, but is not how a width is normally said.
 **Proposed:** the size is said as a class already says it, `@size(1)` on
 `class UInt8(UInt)`.
 
+**An instance is one packed block (the author, 2026-12-19),** its fields in
+declared order, wherever it is. A compiler may reach a field however is
+cheapest, but may not move fields apart or reorder them, so that structured
+data can be both built and read.
+
 **The long names are built**: `U8` to `S32` are now `UInt8` to `Int32`, and a
 short name is refused with the long one. They are still names the compiler
 knows, not yet classes.
