@@ -481,11 +481,11 @@ def test_fixed_point_constants_are_their_bits() -> None:
     others.
     """
     assert (built(
-        "@constant()\nRATE:U16F8 = 1.5\n"
-        "@constant()\nSTEP:U8F4 = 0.25\n"
-        "@constant()\nNEG:S16F8 = -RATE\n"
-        "@constant()\nSUM:U16F8 = RATE + 0.125 - 1\n"
-        "@constant()\nWHOLE:U8F4 = 2\n"
+        "@constant()\nRATE:UFixed16F8 = 1.5\n"
+        "@constant()\nSTEP:UFixed8F4 = 0.25\n"
+        "@constant()\nNEG:Fixed16F8 = -RATE\n"
+        "@constant()\nSUM:UFixed16F8 = RATE + 0.125 - 1\n"
+        "@constant()\nWHOLE:UFixed8F4 = 2\n"
         "def f():\n"
         "    data(\"uint\", 2, RATE)\n"
         "    data(\"uint\", 1, STEP)\n"
@@ -495,14 +495,16 @@ def test_fixed_point_constants_are_their_bits() -> None:
     ) == bytes.fromhex("8001" + "04" + "80fe" + "a000" + "e820"))
 
 @pytest.mark.parametrize("text, message", [
-    ("@constant()\nA:U16F8 = 1.001\n", "not exact in U16F8: it is a multiple of 1/256"),
-    ("@constant()\nA:U8F4 = 16\n", "no U8F4"),
+    ("@constant()\nA:UFixed16F8 = 1.001\n", "not exact in UFixed16F8: " +
+    "it is a multiple of 1/256"),
+    ("@constant()\nA:UFixed8F4 = 16\n", "no UFixed8F4"),
     ("@constant()\nA = 1.5\n", "give it a fixed-point type"),
     ("@constant()\nA:UInt16 = 1.5\n", "give it a fixed-point type"),
-    ("@constant()\nA:U16F8 = 1.5 << 1\n", "only \\+ and -"),
-    ("@constant()\nA:U16F8 = ~1.5\n", "only \\+ and -"),
+    ("@constant()\nA:UFixed16F8 = 1.5 << 1\n", "only \\+ and -"),
+    ("@constant()\nA:UFixed16F8 = ~1.5\n", "only \\+ and -"),
     ("def f():\n    asm.mov(reg.a, imm8(1.5))\n", "constant of a fixed"),
-    ("@constant()\nA:U16F8 = 1.5\ndef f():\n    asm.mov(reg.a, imm8(A))\n",
+    ("@constant()\nA:UFixed16F8 = 1.5\ndef f():\n    asm.mov(reg.a, " +
+    "imm8(A))\n",
      "wider than the 8-bit field"),
 ])
 def test_bad_fixed_point_is_refused(text:str, message:str) -> None:
@@ -715,7 +717,7 @@ def test_an_array_constant_is_checked_where_it_is_worked_out() -> None:
         "@constant()\nT:UInt8[4] = 7\n",
         "@constant()\nT:UInt16[2][2] = [[1, 2], [3, 4]]\n",
         "@constant()\nA = 2\n@constant()\nT:UInt8[] = [A, A + 1]\n",
-        "@constant()\nT:U16F8[2] = [1.5, 2]\n",
+        "@constant()\nT:UFixed16F8[2] = [1.5, 2]\n",
     ):
         built(text + "def f():\n    asm.nop()\n")
 

@@ -91,7 +91,7 @@ def test_fields_go_in_order_each_after_the_one_before() -> None:
         "    c:Int32",
         "    d:Bool",
         "    e:Char",
-        "    f:U16F8",
+        "    f:UFixed16F8",
     )
     gizmo:structs.StructLayout = made["Gizmo"]
 
@@ -410,7 +410,7 @@ def test_a_reserved_pad_is_never_packed_into() -> None:
             ["class Ant:", "    x:UInt8 = 1.5"],
             "not worked out of whole numbers",
         ),
-        (["class Ant:", "    x:U16F8 = 0.001"], "cannot hold exactly"),
+        (["class Ant:", "    x:UFixed16F8 = 0.001"], "cannot hold exactly"),
     ],
 )
 def test_a_layout_that_cannot_be_made_says_why(
@@ -486,7 +486,7 @@ def test_the_bytes_of_a_struct_as_it_starts() -> None:
         "    c:Int16 = -2",
         "    spare:Pad(2)",
         "    d:UInt8",
-        "    e:U16F8 = 1.5",
+        "    e:UFixed16F8 = 1.5",
         "    f:Bool = True",
     )["Gizmo"]
 

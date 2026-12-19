@@ -104,9 +104,9 @@ spelling stops being a type and says what it is now.
 | Now | Proposed |
 |---|---|
 | `u8` `s8` `u16` `s16` `u32` `s32` | `UInt8` `Int8` `UInt16` `Int16` `UInt32` `Int32` |
-| `u16f8` (fixed point) | `U16F8` |
+| `u16f8` (fixed point) | `UFixed16F8` |
 | `bool` `str` `char` | `Bool` `Str` `Char` |
-| `f32` `f64` | `F32` `F64` |
+| `f32` `f64` | `Float32` `Float64` |
 | struct names, `pad(n)` (see 3) | `Channel`, `Pad(n)` |
 
 **Decided (the author, 2026-12-18).**
@@ -128,7 +128,7 @@ spelling stops being a type and says what it is now.
 **Built:** the capitalised types, `load(T, ...)` and `store(T, ...)`, and
 `Pad(n)`. A lower case spelling is refused with "now written ...". `load` and
 `store` keep their type on the call (`ASTFunctionCall.type`), apart from the
-arguments. `F32` and `F64` are not types in the code (nothing used them).
+arguments. `Float32` and `Float64` are not types in the code (nothing used them).
 
 **`@constant()` built (2026-12-18).** The author's ruling: an upper case name
 is only a convention, and `@constant()` is the explicit marker that opts in to
@@ -1106,10 +1106,15 @@ should it ever be needed, but is not how a width is normally said.
 short name is refused with the long one. They are still names the compiler
 knows, not yet classes.
 
+**Fixed point and floating point names (the author, 2026-12-19).** Fixed point
+is `UFixed16F8` and `Fixed16F8`: the parent's name, the width, `F` and the
+bits of fraction. The floating point widths are `Float32` and `Float64`.
+
+**The fixed point names are built**: `U16F8` and `S16F8` are refused with
+`UFixed16F8` and `Fixed16F8`. `Float32` and `Float64` are not built.
+
 **Open:**
 
-- The long names of the fixed point types (`U16F8` is as it was) and of `F32`
-  and `F64`.
 - What `Int` itself holds, and whether it wraps.
 - Whether `=` is assignment that a class may define, or `==`.
 - What `Float` is on a machine with no floating point.

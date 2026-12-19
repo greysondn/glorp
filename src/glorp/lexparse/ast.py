@@ -359,10 +359,10 @@ CONSTANT_TYPES:tuple[str, ...] = (*INTEGER_TYPES, BOOL_TYPE, *TEXT_TYPES)
 The types a constant may say it is.
 """
 
-FIXED_TYPE:re.Pattern[str] = re.compile(r"([US])(8|16|32)F([1-9][0-9]*)")
+FIXED_TYPE:re.Pattern[str] = re.compile(r"(U?Fixed)(8|16|32)F([1-9][0-9]*)")
 """
-How a fixed-point type is spelled: signed or not, its width, then "F" and
-how many of its bits are fraction, as U16F8.
+How a fixed-point type is spelled: Fixed or UFixed, its width, then "F" and
+how many of its bits are fraction, as UFixed16F8.
 """
 
 OLD_TYPES:tuple[str, ...] = (
@@ -377,9 +377,9 @@ SHORT_TYPE:re.Pattern[str] = re.compile(r"([USus])(8|16|32)")
 How an integer type was spelled before it took its long name.
 """
 
-OLD_FIXED:re.Pattern[str] = re.compile(r"[us](8|16|32)f[1-9][0-9]*")
+OLD_FIXED:re.Pattern[str] = re.compile(r"([USus])(8|16|32)[Ff]([1-9][0-9]*)")
 """
-How a fixed-point type was spelled before it took capitals.
+How a fixed-point type was spelled before it took its long name.
 """
 
 TRUTHS:dict[str, int] = {"True": 1, "False": 0}
@@ -2060,7 +2060,7 @@ class ASTConstant(ASTNode):
         ):
             raise ValueError(
                 f"{type_!r} is no type of constant. They are " +
-                ", ".join(CONSTANT_TYPES) + ", and fixed point, as U16F8"
+                ", ".join(CONSTANT_TYPES) + ", and fixed point, as UFixed16F8"
             )
 
         self.name:str = name
@@ -2185,7 +2185,7 @@ class ASTField(ASTNode):
             raise ValueError(
                 f"{type_!r} is no type of field. They are " +
                 ", ".join((*INTEGER_TYPES, BOOL_TYPE, CHAR_TYPE)) +
-                f", fixed point as U16F8, {PAD_TYPE}(bytes), and a struct"
+                f", fixed point as UFixed16F8, {PAD_TYPE}(bytes), and a struct"
             )
 
         # An array of a class may be a charset's, and have a value; the
@@ -2890,18 +2890,23 @@ def _capital(word:str) -> str:
     Spell an old type name as it is now.
 
     Args:
-        word: the old name, as u16, U16, u16f8 or bool
+        word: the old name, as u16, U16, u16f8, S16F8 or bool
 
     Returns:
-        the new one, as UInt16, U16F8 or Bool
+        the new one, as UInt16, UFixed16F8 or Bool
     """
     short:re.Match[str]|None = SHORT_TYPE.fullmatch(word)
+
+    fixed:re.Match[str]|None = OLD_FIXED.fullmatch(word)
 
     if (short is not None):
         start:str = "Int" if (short.group(1) in "Ss") else "UInt"
         ret:str = f"{start}{short.group(2)}"
+    elif (fixed is not None):
+        start = "Fixed" if (fixed.group(1) in "Ss") else "UFixed"
+        ret = f"{start}{fixed.group(2)}F{fixed.group(3)}"
     else:
-        ret = word[:1].upper() + word[1:].replace("f", "F")
+        ret = word[:1].upper() + word[1:]
 
     return ret
 
@@ -3524,7 +3529,7 @@ def fixed_parts(type_:str) -> tuple[str, int]|None:
         fraction:int = int(found.group(3))
 
         if (fraction <= int(found.group(2))):
-            start:str = "Int" if (found.group(1) == "S") else "UInt"
+            start:str = "Int" if (found.group(1) == "Fixed") else "UInt"
             ret = (f"{start}{found.group(2)}", fraction)
 
     return ret

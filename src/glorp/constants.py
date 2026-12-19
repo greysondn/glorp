@@ -217,7 +217,7 @@ def _data_of(values:Sequence[int], element:str) -> ASTData:
     """
     format_:str = "uint"
 
-    if (element.startswith(("S", "Int"))):
+    if (element.startswith(("Int", "Fixed"))):
         format_ = "int"
 
     ret:ASTData = ASTData(
@@ -879,7 +879,8 @@ class _Known:
         elif ((written != PAD_TYPE) and (field_bytes(written) is not None)):
             length = field_bytes(written)
             align = length
-            format_ = "int" if (written.startswith(("S", "Int"))) else "uint"
+            signed:bool = written.startswith(("Int", "Fixed"))
+            format_ = "int" if (signed) else "uint"
         else:
             raise ValueError(
                 f"{name}: {written!r} is no type of a variable. They are " +
@@ -1356,7 +1357,7 @@ class _Known:
         elif (isinstance(worked, ASTDecimal)):
             raise ValueError(
                 f"{name} is {worked.value}, which has a fraction: give it " +
-                "a fixed-point type, as U16F8"
+                "a fixed-point type, as UFixed16F8"
             )
         else:
             ret = _number_of(name, worked.value, type_)
@@ -3483,7 +3484,7 @@ def _as_number(node:ASTNode) -> ASTNode:
     if (isinstance(node, ASTDecimal)):
         raise ValueError(
             f"{node.value} has a fraction, so it is written as a constant " +
-            "of a fixed-point type, as U16F8"
+            "of a fixed-point type, as UFixed16F8"
         )
 
     if (isinstance(node, ASTText)):

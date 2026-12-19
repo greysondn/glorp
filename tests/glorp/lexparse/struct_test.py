@@ -81,7 +81,7 @@ SOURCE:str = lines(
     f"    {QUOTES}",
     "    How fast.",
     f"    {QUOTES}",
-    "    wobble:U16F8 = 0x100",
+    "    wobble:UFixed16F8 = 0x100",
     "    spare:Pad(2)",
     "    @reserved",
     "    gap:Pad(3)",
@@ -383,12 +383,12 @@ def test_how_many_bytes_a_type_takes() -> None:
     assert (ast.field_bytes("UInt8") == 1)
     assert (ast.field_bytes("Int16") == 2)
     assert (ast.field_bytes("UInt32") == 4)
-    assert (ast.field_bytes("U32F8") == 4)
-    assert (ast.field_bytes("S16F4") == 2)
+    assert (ast.field_bytes("UFixed32F8") == 4)
+    assert (ast.field_bytes("Fixed16F4") == 2)
     assert (ast.field_bytes("Bool") == 1)
     assert (ast.field_bytes("Char") == 1)
     assert (ast.field_bytes("Str") is None)
-    assert (ast.field_bytes("U16F17") is None)
+    assert (ast.field_bytes("UFixed16F17") is None)
 
 def test_array_fields_print_as_they_were_written() -> None:
     """
@@ -458,5 +458,5 @@ def test_a_type_of_a_field_is_a_struct_name_or_one_of_the_languages() -> None:
     assert (not ast.is_struct_type("Char"))
     assert (not ast.is_struct_type("Bool"))
     assert (not ast.is_struct_type("Pad"))
-    assert (not ast.is_struct_type("U16F8"))
+    assert (not ast.is_struct_type("UFixed16F8"))
     assert (not ast.is_struct_type("voice"))

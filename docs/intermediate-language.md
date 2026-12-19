@@ -460,7 +460,7 @@ an argument or after `return`, is a value of its type:
 
 ```python
 def step():
-    speed:S16F8 = -1.5
+    speed:Fixed16F8 = -1.5
     speed = speed + 0.25
     letter:Char = "A"
     done:Bool = False
@@ -731,16 +731,16 @@ first argument, raw: `load(UInt16, address)`, `store(UInt16, address, value)`.
 | `Str` | text. Where it is written into data it says its encoding, ASCII when not said; a terminator is written, never added | built for constants: it goes only in data of a text format. An untyped constant of text is a `Str` |
 | `Char` | a `Str` of one character, whose byte is its encoding's | built for constants: a `UInt8` where a number goes |
 | fixed point | a stated width and a stated count of fraction bits | built for constants: where used, a constant is its bits, a number of the type it is held in |
-| `F32`, `F64` | for working out constants only: no target has floating point at run time, and a conversion to an integer or fixed type is written | when needed |
+| `Float32`, `Float64` | for working out constants only: no target has floating point at run time, and a conversion to an integer or fixed type is written | when needed |
 
 A fixed-point type is written as its width and its fraction bits:
-`U16F8` is unsigned, 16 bits, of which 8 are fraction (**decided** by the
+`UFixed16F8` is unsigned, 16 bits, of which 8 are fraction (**decided** by the
 author, 2026-12-16, and built). A literal (`1.5`) has to be
 exact in its type, or be converted with the rounding said (rounding is not
 built). A number with a fraction is written only in a constant, a variable's
 start value, or where it meets a fixed point local. A constant of it needs
 a fixed-point type; it has `+` and `-`, and other constants are their exact
-values in it. `RATE:U16F8 = 1.5` is `0x180` where it is used. Adding, subtracting and comparing two of one type are the
+values in it. `RATE:UFixed16F8 = 1.5` is `0x180` where it is used. Adding, subtracting and comparing two of one type are the
 integer instructions. Another type is a written conversion. Multiplying and
 dividing are named calls, as for integers.
 

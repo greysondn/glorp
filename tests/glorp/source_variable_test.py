@@ -133,10 +133,11 @@ def test_a_variable_is_kept_in_free_ram(
 @pytest.mark.parametrize("declared, read, expected", [
     ("c:Char = \"A\"", "UInt32(c)", 65),
     ("c:Char[] = \"AB\"", "UInt32(c[1])", 66),
-    ("f:U16F8 = 1.5", "UInt32(f)", 0x180),
-    ("f:S16F8 = -1.5", "UInt32(UInt16(f))", 0xFE80),
-    ("f:U16F8[2] = [1.5, 2]", "UInt32(f[0]) + UInt32(f[1])", 0x380),
-    ("@constant()\nHALF:U16F8 = 2.5\nf:U16F8 = HALF", "UInt32(f)", 0x280),
+    ("f:UFixed16F8 = 1.5", "UInt32(f)", 0x180),
+    ("f:Fixed16F8 = -1.5", "UInt32(UInt16(f))", 0xFE80),
+    ("f:UFixed16F8[2] = [1.5, 2]", "UInt32(f[0]) + UInt32(f[1])", 0x380),
+    ("@constant()\nHALF:UFixed16F8 = 2.5\nf:UFixed16F8 " +
+    "= HALF", "UInt32(f)", 0x280),
 ])
 def test_a_variable_of_a_fixed_point_or_char_type(
     ran,
@@ -163,7 +164,7 @@ def test_a_variable_of_a_fixed_point_or_char_type(
     ("count:UInt32", "9", "count", 9),
     ("low:Int8 = 1", "-3", "UInt32(low)", 0xFFFFFFFD),
     ("table:UInt8[] = [1]", "[4, 5]", "UInt32(table[1])", 5),
-    ("f:U16F8 = 1", "2.5", "UInt32(f)", 0x280),
+    ("f:UFixed16F8 = 1", "2.5", "UInt32(f)", 0x280),
 ])
 def test_a_patch_says_what_a_variable_starts_with(
     ran,

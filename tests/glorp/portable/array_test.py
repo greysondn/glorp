@@ -892,7 +892,7 @@ PHYSICS:str = (
     "    force:UInt8[3]\n" +
     "    grid:UInt16[2][3]\n" +
     "    flags:Bool[2]\n" +
-    "    gain:U16F8\n\n" +
+    "    gain:UFixed16F8\n\n" +
     "class Voice:\n" +
     "    pitch:UInt16\n" +
     "    volume:UInt8\n" +
@@ -1179,8 +1179,8 @@ def test_a_field_of_an_element_is_written(
     ("def put(a:Char[2]) -> UInt32:\n    return UInt32(a[1])\n\n" +
      "def it() -> UInt32:\n    a:Char[2] = [65, 66]\n    return put(a)\n",
      66),
-    ("def put(a:&U16F8[2], v:UInt16):\n    a[1] = v\n\n" +
-     "def it() -> UInt32:\n    a:U16F8[2] = 0\n    put(&a, 700)\n" +
+    ("def put(a:&UFixed16F8[2], v:UInt16):\n    a[1] = v\n\n" +
+     "def it() -> UInt32:\n    a:UFixed16F8[2] = 0\n    put(&a, 700)\n" +
      "    return UInt32(a[1])\n",
      700),
 ])

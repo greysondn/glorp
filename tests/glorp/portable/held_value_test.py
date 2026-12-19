@@ -53,19 +53,23 @@ def seen_after(folder:pathlib.Path, body:str) -> int:
          "if (letter == \"z\"):\n    seen = 2",
          2),
         ("letter:Char = \"b\"\nif (letter > \"a\"):\n    seen = 3", 3),
-        ("speed:U16F8 = 1.5\nseen = UInt16(speed)", 0x180),
-        ("speed:U16F8 = 3\nseen = UInt16(speed)", 0x300),
-        ("speed:U16F8 = 1.5\nspeed = speed + 0.25\n" +
+        ("speed:UFixed16F8 = 1.5\nseen = UInt16(speed)", 0x180),
+        ("speed:UFixed16F8 = 3\nseen = UInt16(speed)", 0x300),
+        ("speed:UFixed16F8 = 1.5\nspeed = speed + 0.25\n" +
         "seen = UInt16(speed)", 0x1C0),
-        ("speed:U16F8 = 5\nspeed = speed - 1\nseen = UInt16(speed)", 0x400),
-        ("speed:U16F8 = 5.5\nspeed = speed % 2\nseen = UInt16(speed)", 0x180),
-        ("speed:U16F8 = 2.5\nif (speed > 2):\n    seen = 4", 4),
-        ("speed:S16F8 = -1.5\nseen = UInt16(speed)", 0xFE80),
-        ("speed:S16F8 = 1.0\nspeed = speed + -0.5\n" +
+        ("speed:UFixed16F8 = 5\nspeed = speed - 1\n" +
+        "seen = UInt16(speed)", 0x400),
+        ("speed:UFixed16F8 = 5.5\nspeed = speed % 2\n" +
+        "seen = UInt16(speed)", 0x180),
+        ("speed:UFixed16F8 = 2.5\nif (speed > 2):\n    seen = 4", 4),
+        ("speed:Fixed16F8 = -1.5\nseen = UInt16(speed)", 0xFE80),
+        ("speed:Fixed16F8 = 1.0\nspeed = speed + -0.5\n" +
         "seen = UInt16(speed)", 0x80),
-        ("speed:U16F8 = 1.5\nspeed = multiply(speed, 3)\nseen = UInt16(speed)",
+        ("speed:UFixed16F8 = 1.5\nspeed = multiply(speed, 3)\n" +
+        "seen = UInt16(speed)",
          0x480),
-        ("speed:U16F8 = 4.5\nspeed = divide(speed, 3)\nseen = UInt16(speed)",
+        ("speed:UFixed16F8 = 4.5\nspeed = divide(speed, 3)\n" +
+        "seen = UInt16(speed)",
          0x180),
     ),
 )
@@ -86,16 +90,17 @@ def test_local_holds(
         ("letter:Char = 65", "which is no Char"),
         ("letter:Char = \"ab\"", "one ASCII character"),
         ("done:Bool = \"a\"", "which is no Bool"),
-        ("speed:U16F8 = 0.001", "has no value"),
-        ("speed:U16F8 = -1", "has no value"),
-        ("speed:U16F8 = 1\nfine:U16F4 = speed", "U16F8 where U16F4 is wanted"),
-        ("speed:U16F8 = 1\nif (speed == \"a\"):\n    seen = 1",
-         "which is no U16F8"),
-        ("speed:U16F8 = 1\nspeed = multiply(speed, speed)",
+        ("speed:UFixed16F8 = 0.001", "has no value"),
+        ("speed:UFixed16F8 = -1", "has no value"),
+        ("speed:UFixed16F8 = 1\nfine:UFixed16F4 = speed", "UFixed16F8 " +
+        "where UFixed16F4 is wanted"),
+        ("speed:UFixed16F8 = 1\nif (speed == \"a\"):\n    seen = 1",
+         "which is no UFixed16F8"),
+        ("speed:UFixed16F8 = 1\nspeed = multiply(speed, speed)",
          "does not know about fixed point"),
-        ("speed:U16F8 = 1\nspeed = divide(speed, speed)",
+        ("speed:UFixed16F8 = 1\nspeed = divide(speed, speed)",
          "does not know about fixed point"),
-        ("speed:U16F8 = 1\nspeed:UInt16 = 2", "cannot be UInt16 as well"),
+        ("speed:UFixed16F8 = 1\nspeed:UInt16 = 2", "cannot be UInt16 as well"),
         ("count:UInt16 = 1.5", "meets a fixed point type"),
         ("count:UInt16 = 1\nif (count == \"a\"):\n    seen = 1",
          "meets a Char"),
@@ -167,14 +172,15 @@ def patched_with(folder:pathlib.Path, bodies:str) -> int:
 @pytest.mark.parametrize(
     "bodies, expected",
     (
-        ("def over(speed:U16F8) -> Bool:\n    if speed > 2:\n" +
+        ("def over(speed:UFixed16F8) -> Bool:\n    if speed > 2:\n" +
          "        return True\n\n    return False\n\n" +
          "def rewritten():\n    if over(2.5) == True:\n        seen = 1\n",
          1),
-        ("def more(speed:U16F8) -> U16F8:\n    return speed + 1\n\n" +
+        ("def more(speed:UFixed16F8) -> UFixed16F8:\n    return speed + 1\n" +
+        "\n" +
          "def rewritten():\n    seen = UInt16(more(more(1.5)))\n", 0x380),
-        ("def half() -> U16F8:\n    return 0.5\n\n" +
-         "def rewritten():\n    speed:U16F8 = half() + 2\n" +
+        ("def half() -> UFixed16F8:\n    return 0.5\n\n" +
+         "def rewritten():\n    speed:UFixed16F8 = half() + 2\n" +
          "    seen = UInt16(speed)\n", 0x280),
         ("def code(letter:Char) -> Char:\n    return letter\n\n" +
          "def rewritten():\n    if code(\"A\") == \"A\":\n" +
@@ -200,13 +206,13 @@ def test_signature_holds(
          "2 is no Bool"),
         ("def f() -> Bool:\n    return 2\n\ndef rewritten():\n    f()\n",
          "2 is no Bool"),
-        ("def f(a:U16F8):\n    pass\n\ndef rewritten():\n" +
+        ("def f(a:UFixed16F8):\n    pass\n\ndef rewritten():\n" +
          "    letter:Char = \"a\"\n    f(letter)\n",
-         "Char where U16F8 is wanted"),
+         "Char where UFixed16F8 is wanted"),
         ("def f() -> Char:\n    return \"a\"\n\ndef rewritten():\n" +
-         "    speed:U16F8 = f()\n", "Char where U16F8 is wanted"),
-        ("@inline\ndef f(a:U16F8):\n    pass\n\ndef rewritten():\n" +
-         "    f(1)\n", "@inline, which cannot take or give a U16F8"),
+         "    speed:UFixed16F8 = f()\n", "Char where UFixed16F8 is wanted"),
+        ("@inline\ndef f(a:UFixed16F8):\n    pass\n\ndef rewritten():\n" +
+         "    f(1)\n", "@inline, which cannot take or give a UFixed16F8"),
     ),
 )
 def test_signature_refused(
@@ -239,7 +245,7 @@ def test_call_by_the_replaced_name(tmp_path:pathlib.Path) -> None:
     """
     bodies:str = (
         "from main import doubled, seen\n\n" +
-        "def held(value:U16F8) -> UInt16:\n    return UInt16(value)\n\n" +
+        "def held(value:UFixed16F8) -> UInt16:\n    return UInt16(value)\n\n" +
         "def rewritten():\n    seen = doubled(1.5)\n"
     )
     image:bytes = project_test.applied(
@@ -257,7 +263,7 @@ def test_on_mips(tmp_path:pathlib.Path) -> None:
     """
     body:str = """
 def held() -> UInt32:
-    speed:U16F8 = 1.5
+    speed:UFixed16F8 = 1.5
     speed = speed + 1
 
     if speed == 2.5:
@@ -277,7 +283,7 @@ def test_printer_writes_them_back() -> None:
     they were read.
     """
     text:str = """def held():
-    speed:U16F8 = 1.5
+    speed:UFixed16F8 = 1.5
     speed = speed + 0.25
     letter:Char = "a"
 
@@ -300,7 +306,8 @@ def test_a_method_takes_and_gives_them(tmp_path:pathlib.Path) -> None:
     classes:str = (
         "class Voice:\n    pitch:UInt16\n    volume:UInt8\n" +
         "    table:UInt8[2]\n\n" +
-        "    def sped(self, by:U16F8) -> U16F8:\n        return by + 1\n\n"
+        "    def sped(self, by:UFixed16F8) -> UFixed16F8:\n        return " +
+        "by + 1\n\n"
     )
     game:bytes = class_test.built_with_classes(
         tmp_path / "it",
