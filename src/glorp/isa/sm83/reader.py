@@ -60,7 +60,7 @@ from glorp.contract import (
 )
 from glorp.isa.base import (
     Operation,
-    reaches_short,
+    goto_instruction,
 )
 from glorp.isa.sm83 import (
     effects,
@@ -521,17 +521,13 @@ class Reader:
         Returns:
             the instruction
         """
-        mnemonic:str = "jp"
-        kind:str = "absolute"
-
-        if (reaches_short(distance)):
-            mnemonic = "jr"
-            kind = "relative"
-
-        ret:ASTInstruction = ASTInstruction(
+        ret:ASTInstruction = goto_instruction(
             self.name,
-            mnemonic,
-            [ASTOperand(kind, [ASTLabelReference(label)])],
+            label,
+            distance,
+            "jr",
+            "jp",
+            "absolute",
         )
 
         return ret

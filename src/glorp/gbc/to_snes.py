@@ -59,7 +59,6 @@ from glorp.lexparse.ast import (
     SOURCE_ADDRESS,
     ASTInstruction,
     ASTLabel,
-    ASTLabelReference,
     ASTNode,
     ASTNumber,
     ASTOperand,

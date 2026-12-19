@@ -55,7 +55,7 @@ from glorp.isa.spc700.table import (
     Flow,
 )
 from glorp import branches
-from glorp.isa.base import reaches_short
+from glorp.isa.base import goto_instruction
 from glorp.lexparse.ast import (
     ASTFunctionDef,
     ASTInstruction,
@@ -356,17 +356,13 @@ class InstructionSet:
         Returns:
             the instruction
         """
-        mnemonic:str = "jmp"
-        kind:str = "absolute"
-
-        if (reaches_short(distance)):
-            mnemonic = "bra"
-            kind = "relative"
-
-        ret:ASTInstruction = ASTInstruction(
+        ret:ASTInstruction = goto_instruction(
             self.name,
-            mnemonic,
-            [ASTOperand(kind, [ASTLabelReference(label)])],
+            label,
+            distance,
+            "bra",
+            "jmp",
+            "absolute",
         )
 
         return ret

@@ -32,7 +32,6 @@ from .ast import (
     ASTGoto,
     ASTLabel,
     ASTLoop,
-    ASTLabelReference,
     ASTNode,
     ASTNumber,
     ASTOperand,

@@ -23,7 +23,7 @@ from glorp.contract import (
     Refer,
 )
 from glorp import branches
-from glorp.isa.base import reaches_short
+from glorp.isa.base import goto_instruction
 from glorp.isa.w65816 import (
     compiler,
     cycles,
@@ -362,15 +362,12 @@ class InstructionSet:
         Returns:
             the instruction
         """
-        mnemonic:str = "brl"
-
-        if (reaches_short(distance)):
-            mnemonic = "bra"
-
-        ret:ASTInstruction = ASTInstruction(
+        ret:ASTInstruction = goto_instruction(
             self.name,
-            mnemonic,
-            [ASTOperand("relative", [ASTLabelReference(label)])],
+            label,
+            distance,
+            "bra",
+            "brl",
         )
 
         return ret

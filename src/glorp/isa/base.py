@@ -9,6 +9,12 @@ takes and how long it runs. Nothing here knows about any one processor.
 from enum import Enum
 from typing import NotRequired, TypedDict
 
+from glorp.lexparse.ast import (
+    ASTInstruction,
+    ASTLabelReference,
+    ASTOperand,
+)
+
 WIDE_MODE_NAMES:list[str] = [
     "IMMEDIATE_BY_M",
     "IMMEDIATE_BY_X",
@@ -38,6 +44,46 @@ def reaches_short(distance:int|None) -> bool:
         True when it can
     """
     ret:bool = (distance is not None) and (distance in SHORT_REACH)
+
+    return ret
+
+
+def goto_instruction(
+    isa:str,
+    label:str,
+    distance:int|None,
+    short:str,
+    far:str,
+    far_kind:str="relative",
+) -> ASTInstruction:
+    """
+    Give the instruction a goto is: the short relative jump where it reaches,
+    and else the one that reaches anywhere it can.
+
+    Args:
+        isa: the instruction set's name
+        label: the label
+        distance: bytes from the end of the short jump to the label, or None
+                  where that is not known
+        short: the mnemonic of the short relative jump
+        far: the mnemonic of the longer jump
+        far_kind: the longer jump's kind of operand
+
+    Returns:
+        the instruction
+    """
+    mnemonic:str = far
+    kind:str = far_kind
+
+    if (reaches_short(distance)):
+        mnemonic = short
+        kind = "relative"
+
+    ret:ASTInstruction = ASTInstruction(
+        isa,
+        mnemonic,
+        [ASTOperand(kind, [ASTLabelReference(label)])],
+    )
 
     return ret
 

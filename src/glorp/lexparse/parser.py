@@ -58,7 +58,6 @@ from .ast import (
     DATA_WORD,
     DEEPEST_BLOCKS,
     DEEPEST_EXPRESSION,
-    LABEL_WORD,
     LINE,
     MIRROR_WORD,
     Operator,
