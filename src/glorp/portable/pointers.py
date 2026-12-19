@@ -29,7 +29,9 @@ from glorp.lexparse.ast import (
     ASTWhile,
     ARRAY_PLACE,
     COMPARISONS,
+    DIVIDE_WORD,
     INTEGER_TYPES,
+    MULTIPLY_WORD,
     LOAD_WORD,
     Operator,
     PLACE_STRUCT,
@@ -507,6 +509,16 @@ class PointerMixin:
             return
 
         if (node.name in INTEGER_TYPES):
+            return
+
+        if (node.name in (MULTIPLY_WORD, DIVIDE_WORD)):
+            for argument in node.arguments:
+                self._check_given(
+                    argument,
+                    None,
+                    f"an argument of {node.name}",
+                )
+
             return
 
         found:str|None = self._scope.resolve(

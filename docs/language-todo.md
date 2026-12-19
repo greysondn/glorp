@@ -22,9 +22,9 @@ trace; where something is said of the 65816 it was tried or read there.
 
 ### Portable code
 
-- **Multiply and divide.** Ruled to be calls to named functions, so their
-  cost shows (`intermediate-language.md`). No such function exists, so there
-  is no way to do either. There is no `+=` or its like.
+- **The remainder** of a division has no call of its own:
+  `a - multiply(divide(a, b), b)` is it, at the cost of both. There is no
+  `+=` or its like.
 - **Loops.** `for`, `break` and `continue` are left out of the first version
   by the same page, and `while True` is refused (a condition is a
   comparison). Listed here because ordinary code runs into them.

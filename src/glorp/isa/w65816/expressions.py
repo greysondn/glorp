@@ -382,8 +382,42 @@ class Expressions:
                 ))
                 self._out.on_word("sta", ret[0])
                 self._out.copy(ret[1], ASTNumber(0))
+            case Kind.MULTIPLY | Kind.DIVIDE:
+                ret = self._multiplied(node, type_)
             case _:
                 raise TypeError("A store is not a value")
+
+        return ret
+
+    def _multiplied(self, node:ASTFunctionCall, type_:str) -> Value:
+        """
+        Lower a multiplication or a division, which the processor has no
+        instruction for: a loop is written where it stands, a turn for each
+        bit.
+
+        Args:
+            node: the call
+            type_: the type of both values and of the result
+
+        Returns:
+            its words
+        """
+        left:Value = self.evaluate(node.arguments[0])
+        right:Value = self.evaluate(node.arguments[1])
+        count:int = words_in(type_)
+        ret:Value = self._frame.acquire(count)
+        working:list[Value] = []
+
+        if (self._checked.calls[node]["kind"] == Kind.MULTIPLY):
+            working = [self._frame.acquire(count) for _ in range(2)]
+            self.operations.multiply(ret, left, right, type_, *working)
+        else:
+            working = [self._frame.acquire(count) for _ in range(3)]
+            working.append(self._frame.acquire(1))
+            self.operations.divide(ret, left, right, type_, *working)
+
+        for value in (*working, left, right):
+            self._frame.release(value)
 
         return ret
 

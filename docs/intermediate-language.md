@@ -426,7 +426,22 @@ and to prove the toolchain on MIPS I and then the 65816:
   are only the bytes of a charset (`Text("A")`, a byte, or
   `name:Text[] = "CAB"`, an array of them); classes, structs, arrays and
   pointers (`Pointer[T]`) are in, as `language-todo.md` says;
-- multiply and divide are calls to named functions, so their cost shows.
+- multiply and divide are calls to named functions, so their cost shows:
+  `multiply(a, b)` and `divide(a, b)` (below).
+
+**Multiply and divide** (built 2026-12-19). Each takes two values of one
+integer type and gives that type. A bare number takes the other's type, and
+two bare numbers are refused. A product keeps what fits the type, as a sum
+does. A quotient is rounded toward zero, as the processors do and Python does
+not, and the one with no room (`S8` -128 by -1) wraps. A divisor written as 0
+is refused; one that turns out to be 0 is not checked, and what comes back is
+whatever the processor or the loop gives, which is not to be relied on. MIPS I
+uses `multu`, `div` or `divu` and `mflo`, with no-ops where the next one would
+come too soon. The 65816 has no such instruction, so a loop is written where
+the call stands, a turn for each bit (16, or 32 for a 32-bit type): it is
+long, and slow. The SNES's multiplier and divider registers are not used, as
+they are the machine's and not the processor's, and an interrupt may be using
+them.
 
 Classes (each method a function of its own, placed in free space where no
 patch binds it), arrays, pointers and charsets are described in

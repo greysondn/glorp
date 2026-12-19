@@ -291,6 +291,17 @@ STORE_WORD:str = "store"
 The call that writes at a computed address, as store(U16, address, value).
 """
 
+MULTIPLY_WORD:str = "multiply"
+"""
+The portable level's named call that multiplies two integers of one type.
+"""
+
+DIVIDE_WORD:str = "divide"
+"""
+The portable level's named call that divides one integer by another of its
+type, rounding toward zero.
+"""
+
 POINTER_WORD:str = "to_pointer"
 """
 The call that makes a pointer of an address, as to_pointer(U8, address): the

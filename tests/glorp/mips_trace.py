@@ -93,6 +93,8 @@ class Trace:
         self.registers[29] = stack
         self.hi:int = 0
         self.lo:int = 0
+        self._executed:int = 0
+        self._moved_at:int = -3
         self.pc:int = entry
         self.next_pc:int = entry + 4
         self.interrupts:bool = True
@@ -281,6 +283,7 @@ class Trace:
         Raises:
             AssertionError: for one the trace does not do
         """
+        self._executed += 1
         op:int = word >> 26
         rs:int = (word >> 21) & 31
         rt:int = (word >> 16) & 31
@@ -413,13 +416,17 @@ class Trace:
             case 13:
                 raise AssertionError("It ran into a break")
             case 16:
+                self._moved_at = self._executed
                 self._set(rd, self.hi)
             case 17:
                 self.hi = left
             case 18:
+                self._moved_at = self._executed
                 self._set(rd, self.lo)
             case 19:
                 self.lo = left
+            case 24 | 25 | 26 | 27:
+                self._multiply_divide(word & 63, left, right)
             case 33:
                 self._set(rd, left + right)
             case 35:
@@ -438,6 +445,43 @@ class Trace:
                 self._set(rd, int(left < right))
             case _:
                 raise AssertionError(f"No special {word:#010x}")
+
+    def _multiply_divide(self, code:int, left:int, right:int) -> None:
+        """
+        Do a multiply or divide into HI and LO.
+
+        Args:
+            code: mult, multu, div or divu
+            left: what rs holds
+            right: what rt holds
+
+        Raises:
+            AssertionError: when it is too soon after HI or LO was read,
+                            which spoils the read
+        """
+        if (self._executed - self._moved_at <= 2):
+            raise AssertionError("Multiply or divide too soon after a read")
+
+        if (code in (24, 26)):
+            left = _signed(left)
+            right = _signed(right)
+
+        if (code < 26):
+            product:int = left * right
+            self.lo = product & WORD
+            self.hi = (product >> 32) & WORD
+        elif (right == 0):
+            # As the R3000 answers, with no trap.
+            self.lo = 1 if ((code == 26) and (left < 0)) else WORD
+            self.hi = left & WORD
+        else:
+            quotient:int = abs(left) // abs(right)
+
+            if ((left < 0) != (right < 0)):
+                quotient = -quotient
+
+            self.lo = quotient & WORD
+            self.hi = (left - (quotient * right)) & WORD
 
     def _syscall(self) -> None:
         """

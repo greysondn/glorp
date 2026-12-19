@@ -81,9 +81,16 @@ ASM_LINES:tuple[str, ...] = (
 Assembly that changes nothing the program means.
 """
 
-VALUE_OPERATORS:tuple[str, ...] = ("+", "-", "&", "|", "^", "<<", ">>")
+VALUE_OPERATORS:tuple[str, ...] = (
+    "+", "-", "&", "|", "^", "<<", ">>", "multiply", "divide",
+)
 """
 The operators that make values.
+"""
+
+CALLED_OPERATORS:tuple[str, ...] = ("multiply", "divide")
+"""
+The value operators that are written as calls.
 """
 
 COMPARED_BY:tuple[str, ...] = ("==", "!=", "<", "<=", ">", ">=")
@@ -367,6 +374,13 @@ class Generator:
             else:
                 unsigned:str = self._random.choice(("U8", "U16", "U32"))
                 right = self._typed(self._value(unsigned, depth))
+
+        if (operator == "divide"):
+            # No program here divides by zero.
+            right = ("binary", type_, "|", right, ("number", type_, 1))
+
+        if (operator in CALLED_OPERATORS):
+            left = self._typed(left)
 
         ret:Node = ("binary", type_, operator, left, right)
 
@@ -727,6 +741,8 @@ def _written(node:Node) -> str:
             ret = f"address_of({node[2]})"
         case "unary":
             ret = f"({node[2]}({_written(node[3])}))"
+        case "binary" if (node[2] in CALLED_OPERATORS):
+            ret = f"{node[2]}({_written(node[3])}, {_written(node[4])})"
         case "binary":
             ret = f"({_written(node[3])} {node[2]} {_written(node[4])})"
         case "convert":
@@ -1036,6 +1052,14 @@ def _operated(operator:str, left:int, right:int) -> int:
             ret = left + right
         case "-":
             ret = left - right
+        case "multiply":
+            ret = left * right
+        case "divide":
+            # Toward zero, as the processors round.
+            ret = abs(left) // abs(right)
+
+            if ((left < 0) != (right < 0)):
+                ret = -ret
         case "&":
             ret = left & right
         case "|":

@@ -9,6 +9,7 @@ from glorp.isa.w65816 import emitter
 from glorp.isa.w65816.frame import (
     Value,
     WORD_BITS,
+    Word,
     words_in,
 )
 from glorp.lexparse.ast import Operator
@@ -255,6 +256,186 @@ class Operations(LabelMaker):
         self._shift_by_x(operator, into, type_)
         self._out.label(done)
         self._finish_shift(operator, into, type_)
+
+    def multiply(
+        self,
+        into:Value,
+        left:Value,
+        right:Value,
+        type_:str,
+        added:Value,
+        bits_left:Value,
+    ) -> None:
+        """
+        Multiply by adding and shifting, keeping what fits the type.
+
+        Args:
+            into: where the product goes
+            left: one value
+            right: the other
+            type_: their type
+            added: slots for what is added, the left shifted up
+            bits_left: slots for what is left of the right
+        """
+        whole:str = f"U{len(into) * WORD_BITS}"
+        again:str = self.new_label("multiply")
+        skipped:str = self.new_label("no_add")
+
+        for place, word in enumerate(into):
+            self._out.copy(added[place], left[place])
+            self._out.copy(bits_left[place], right[place])
+            self._out.immediate("lda", 0)
+            self._out.on_word("sta", word)
+
+        self._out.immediate("lda", len(into) * WORD_BITS)
+        self._out.op("tax")
+        self._out.label(again)
+        # The bit that falls out says whether to add.
+        self._shift_once(Operator.SHIFT_RIGHT, bits_left, whole)
+        self._out.branch("bcc", skipped)
+        self._out.op("clc")
+
+        for place, word in enumerate(into):
+            self._out.on_word("lda", word)
+            self._out.on_word("adc", added[place])
+            self._out.on_word("sta", word)
+
+        self._out.label(skipped)
+        self._shift_once(Operator.SHIFT_LEFT, added, whole)
+        self._out.op("dex")
+        self._out.branch("bne", again)
+        self._extend_slot(into, type_)
+
+    def divide(
+        self,
+        into:Value,
+        left:Value,
+        right:Value,
+        type_:str,
+        divisor:Value,
+        remainder:Value,
+        trial:Value,
+        sign:Value,
+    ) -> None:
+        """
+        Divide by shifting and taking away, rounding toward zero.
+
+        Args:
+            into: where the quotient goes, which starts as the dividend
+            left: the dividend
+            right: the divisor
+            type_: their type
+            divisor: slots for the divisor's size
+            remainder: slots for what is left over
+            trial: slots for a subtraction that may not be kept
+            sign: a slot whose top bit says the quotient is below zero
+        """
+        whole:str = f"U{len(into) * WORD_BITS}"
+        is_signed:bool = integers.is_signed(type_)
+        again:str = self.new_label("divide")
+        over:str = self.new_label("over")
+        kept:str = self.new_label("take")
+        following:str = self.new_label("next_bit")
+
+        for place, word in enumerate(into):
+            self._out.copy(word, left[place])
+            self._out.copy(divisor[place], right[place])
+            self._out.immediate("lda", 0)
+            self._out.on_word("sta", remainder[place])
+
+        if (is_signed):
+            self._out.on_word("lda", into[-1])
+            self._out.on_word("eor", divisor[-1])
+            self._out.on_word("sta", sign[0])
+            self._negate_below_zero(into, into[-1])
+            self._negate_below_zero(divisor, divisor[-1])
+
+        self._out.immediate("lda", len(into) * WORD_BITS)
+        self._out.op("tax")
+        self._out.label(again)
+        # The dividend's top bit comes into the remainder's bottom.
+        self._shift_once(Operator.SHIFT_LEFT, into, whole)
+
+        for word in remainder:
+            self._out.on_word("lda", word)
+            self._out.on_accumulator("rol")
+            self._out.on_word("sta", word)
+
+        # A bit out of the top is more than any divisor.
+        self._out.branch("bcs", over)
+        self._take_away(trial, remainder, divisor)
+        self._out.branch("bcc", following)
+        self._out.jump(kept)
+        self._out.label(over)
+        self._take_away(trial, remainder, divisor)
+        self._out.label(kept)
+
+        for place, word in enumerate(remainder):
+            self._out.copy(word, trial[place])
+
+        self._out.on_word("lda", into[0])
+        self._out.immediate("ora", 1)
+        self._out.on_word("sta", into[0])
+        self._out.label(following)
+        self._out.op("dex")
+        self._out.branch("bne", again)
+
+        if (is_signed):
+            self._negate_below_zero(into, sign[0])
+
+        self._extend_slot(into, type_)
+
+    def _take_away(self, into:Value, left:Value, right:Value) -> None:
+        """
+        Subtract word by word, leaving the carry set where nothing was
+        borrowed.
+
+        Args:
+            into: where the difference goes
+            left: what is taken from
+            right: what is taken
+        """
+        self._out.op("sec")
+
+        for place, word in enumerate(left):
+            self._out.on_word("lda", word)
+            self._out.on_word("sbc", right[place])
+            self._out.on_word("sta", into[place])
+
+    def _negate_below_zero(self, value:Value, sign:Word) -> None:
+        """
+        Negate a value where it is, over its whole words, when a word's top
+        bit is set.
+
+        Args:
+            value: the value, in slots of its own
+            sign: the word whose top bit says so
+        """
+        positive:str = self.new_label("positive")
+
+        self._out.on_word("lda", sign)
+        self._out.branch("bpl", positive)
+        self._out.op("sec")
+
+        for word in value:
+            self._out.immediate("lda", 0)
+            self._out.on_word("sbc", word)
+            self._out.on_word("sta", word)
+
+        self._out.label(positive)
+
+    def _extend_slot(self, value:Value, type_:str) -> None:
+        """
+        Make a narrow value's word hold what its type does.
+
+        Args:
+            value: the value, in slots of its own
+            type_: its type
+        """
+        if (integers.bits(type_) < WORD_BITS):
+            self._out.on_word("lda", value[0])
+            self.extend(type_)
+            self._out.on_word("sta", value[0])
 
     def jump_compared(
         self,

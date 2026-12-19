@@ -6,6 +6,8 @@ from glorp.isa.mips_i import registry
 from glorp.isa.mips_i.asm.definition import (
     Flow,
     Trait,
+    HI,
+    LO,
 )
 from glorp.isa.mips_i.asm.instruction import Instruction
 from glorp.isa.mips_i.frame import ZERO
@@ -285,7 +287,7 @@ def with_waits(
     Returns:
         them, with the no-ops
     """
-    waits:set[int] = set()
+    waits:dict[int, int] = {}
     before:list[tuple[int, ASTInstruction, Instruction]] = []
 
     for number, node in enumerate(nodes):
@@ -293,8 +295,14 @@ def with_waits(
             definition, instruction_class = registered.named(node.mnemonic)
             here:Instruction = instruction_class.lower(definition, node)
 
-            if ((len(before) > 0) and (_collides(before, node, here))):
-                waits.add(before[-1][0])
+            if (len(before) > 0):
+                short:int = _short_of_settled(before, here)
+
+                if (_collides(before, node, here)):
+                    short = max(short, 1)
+
+                if (short > 0):
+                    waits[before[-1][0]] = short
 
             before.append((number, node, here))
 
@@ -306,8 +314,35 @@ def with_waits(
         if (number in waits):
             # Straight after the load, so that a jump to what reads is short.
             waiting:Emitter = Emitter(isa)
-            waiting.no_op()
+
+            for _ in range(waits[number]):
+                waiting.no_op()
+
             ret.extend(waiting.nodes)
+
+    return ret
+
+def _short_of_settled(
+    before:list[tuple[int, ASTInstruction, Instruction]],
+    here:Instruction,
+) -> int:
+    """
+    Say how many instructions a multiply or divide still has to wait, as
+    one too soon after a read of HI or LO spoils what was read.
+
+    Args:
+        before: the instructions ahead of it, with where they are
+        here: the instruction, as the processor has it
+
+    Returns:
+        how many no-ops it needs ahead of it
+    """
+    ret:int = 0
+
+    if (here.has(Trait.MULTIPLIES)):
+        for distance, (_, _, earlier) in enumerate(reversed(before[-2:])):
+            if ({HI, LO} & earlier.registers_read()):
+                ret = max(ret, 2 - distance)
 
     return ret
 

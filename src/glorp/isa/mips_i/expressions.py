@@ -706,8 +706,46 @@ class Expressions(LabelMaker):
                     STACK,
                     self._frame.arrays[node.arguments[0].name],
                 )
+            case Kind.MULTIPLY | Kind.DIVIDE:
+                ret = self._multiplied(node, callee, into)
             case _:
                 raise TypeError("A store is not a value")
+
+        return ret
+
+    def _multiplied(
+        self,
+        node:ASTFunctionCall,
+        callee:Callee,
+        into:str|None,
+    ) -> str:
+        """
+        Lower a multiplication or a division, which the processor does into
+        HI and LO.
+
+        Args:
+            node: the call
+            callee: what it means
+            into: where it has to end, or None
+
+        Returns:
+            where it is
+        """
+        type_:str = callee["type"]
+        # The low word of a product is the same with signs or without.
+        mnemonic:str = "multu"
+
+        if (callee["kind"] == Kind.DIVIDE):
+            mnemonic = "divu"
+
+            if (integers.is_signed(type_)):
+                mnemonic = "div"
+
+        left, right = self._pair(node.arguments[0], node.arguments[1])
+        self._out.op(mnemonic, left, right)
+        ret:str = self._destination(into, left, right)
+        self._out.op("mflo", ret)
+        self._extend(ret, ret, type_)
 
         return ret
 

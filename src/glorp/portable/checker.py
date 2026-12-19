@@ -53,6 +53,8 @@ from glorp.lexparse.ast import (
     INTEGER_TYPES,
     LINE,
     LOAD_WORD,
+    DIVIDE_WORD,
+    MULTIPLY_WORD,
     Operator,
     STORE_WORD,
     blocks_of,
@@ -93,6 +95,7 @@ The named call that gives where something is.
 
 OWN_WORDS:frozenset[str] = frozenset(
     (ADDRESS_OF, LOAD_WORD, STORE_WORD, REFERENCE_WORD, POINTER_WORD) +
+    (MULTIPLY_WORD, DIVIDE_WORD) +
     INTEGER_TYPES
 )
 """
@@ -129,6 +132,8 @@ class Kind(Enum):
     STORE = "a store"
     ADDRESS_OF = "an address"
     LOCAL_ADDRESS = "the address of a local array"
+    MULTIPLY = "a multiplication"
+    DIVIDE = "a division"
 
 
 class Callee(TypedDict):
@@ -2466,6 +2471,8 @@ class Checker(PointerMixin):
             Kind.CONVERT,
             Kind.ADDRESS_OF,
             Kind.LOCAL_ADDRESS,
+            Kind.MULTIPLY,
+            Kind.DIVIDE,
         )):
             raise ValueError(f"{node.name}(...) by itself does nothing")
 
@@ -2831,11 +2838,58 @@ class Checker(PointerMixin):
             ret["kind"] = Kind.STORE
             ret["type"] = node.type
             ret["parameters"] = [self._pointer, node.type]
+        elif (word in (MULTIPLY_WORD, DIVIDE_WORD)):
+            ret = self._arithmetic_called(node)
         else:
             ret = self._function_called(node)
 
         if (ret["kind"] != Kind.CALL):
             self._check_not_mapped(word)
+
+        return ret
+
+    def _arithmetic_called(self, node:ASTFunctionCall) -> Callee:
+        """
+        Bind a call of multiply or divide, whose two arguments and result
+        are of one integer type.
+
+        Args:
+            node: the call
+
+        Returns:
+            what it means
+
+        Raises:
+            ValueError: when it is given another number of arguments, two
+                        bare numbers, or a divisor written as zero
+        """
+        _check_count(node, 2)
+        left, right = node.arguments
+        type_:str|None = self._natural(left)
+        kind:Kind = Kind.MULTIPLY
+
+        if (type_ is None):
+            type_ = self._natural(right)
+
+        if (type_ is None):
+            raise ValueError(
+                f"Two bare numbers give {node.name} no type: convert one, " +
+                "as in U32(1)"
+            )
+
+        if (node.name == DIVIDE_WORD):
+            kind = Kind.DIVIDE
+
+            if ((isinstance(right, ASTNumber)) and (right.value == 0)):
+                raise ValueError("Nothing divides by zero")
+
+        ret:Callee = Callee(
+            kind=kind,
+            type=type_,
+            parameters=[type_, type_],
+            convention=None,
+            address=None,
+        )
 
         return ret
 
