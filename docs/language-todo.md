@@ -70,10 +70,10 @@ trace; where something is said of the 65816 it was tried or read there.
 
 ### Pointers
 
-- In a struct field or a variable; a pointer to a pointer; to an array.
+- In a struct field or a variable; a pointer to an array.
 - `p[i]`, `p - q`, and stepping a pointer to a struct.
 - A local array of pointers.
-- Tried on MIPS only.
+- Lowered and run on the trace on the 65816 and MIPS I; raised on neither.
 
 ### Arrays and text
 
@@ -990,6 +990,20 @@ pointer is no number, pointees must match at assignments, returns and calls.
 Written as the address type underneath (no run time cost). The pointee type is
 not checked past an entry that declares only integer arguments. The limits are
 in "What is left".
+
+**Pointer is a class, and has a long form (built 2026-12-19).** `Pointer` is
+the class's name for the type and for its constructor: `Pointer[UInt8]` is the
+type and `Pointer(UInt8, address)` makes one of an address (the first
+spelling, `to_pointer`, is still read and printed as `Pointer`). A pointer
+to a pointer is `Pointer[Pointer[UInt8]]`, made of an address as
+`Pointer(Pointer[UInt8], address)`; a bare `Pointer` as what is pointed at
+(`Pointer(Pointer, address)`, `Pointer[Pointer]`) is a pointer that says no
+more, which any typed pointer may be given where it is wanted and may be
+given. `*pp` on a pointer to a pointer is the pointer it holds (a place: `*pp =
+q` stores an address), and a pointer to a pointer steps by the size of an
+address. `*` of a pointer variable is still its value, so a pointer variable's
+own address is made as `Pointer(Pointer[T], address_of(p))` of a variable in
+memory. Run on the trace on the 65816 and on MIPS I.
 
 **Order of building** (done): the type, literal and subscript with struct
 fields and operands; parameters by value and by reference; arrays in portable

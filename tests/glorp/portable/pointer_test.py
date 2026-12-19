@@ -52,13 +52,38 @@ from . import array_test
     # A pointer and an address are converted by a word that says so.
     ("def it() -> UInt32:\n    p:Pointer[UInt8] = *table[0]\n" +
      "    a:UInt32 = UInt32(p)\n" +
-     "    q:Pointer[UInt8] = to_pointer(UInt8, a + 1)\n" +
+     "    q:Pointer[UInt8] = Pointer(UInt8, a + 1)\n" +
      "    return UInt32(*q)\n",
      {}, 11),
     ("def it() -> UInt32:\n    p:Pointer[UInt8] = *table[1]\n" +
      "    q:Pointer[UInt8] = *table[1]\n    r:UInt32 = 0\n" +
      "    if (p == q):\n        r = 7\n    return r\n",
      {}, 7),
+    # The long form of the constructor is the class's name.
+    ("def it() -> UInt32:\n    first:Pointer[UInt8] = *table[0]\n" +
+     "    p:Pointer[UInt8] = Pointer(UInt8, UInt32(first) + 2)\n" +
+     "    return UInt32(*p)\n",
+     {}, 12),
+    # A pointer to a pointer: what is at its address is a pointer.
+    ("def it() -> UInt32:\n    p:Pointer[UInt8] = *table[2]\n" +
+     "    where:UInt32 = address_of(phys)\n" +
+     "    store(UInt32, where, UInt32(p))\n" +
+     "    pp:Pointer[Pointer[UInt8]] = Pointer(Pointer[UInt8], where)\n" +
+     "    q:Pointer[UInt8] = *pp\n    return UInt32(*q)\n",
+     {}, 12),
+    # ... and the one that does not say what the inner one points at.
+    ("def it() -> UInt32:\n    p:Pointer[UInt8] = *table[3]\n" +
+     "    where:UInt32 = address_of(phys)\n" +
+     "    store(UInt32, where, UInt32(p))\n" +
+     "    pp:Pointer[Pointer] = Pointer(Pointer, where)\n" +
+     "    q:Pointer[UInt8] = *pp\n    return UInt32(*q)\n",
+     {}, 13),
+    # ... which is written through, too.
+    ("def it() -> UInt32:\n    where:UInt32 = address_of(phys)\n" +
+     "    pp:Pointer[Pointer[UInt8]] = Pointer(Pointer[UInt8], where)\n" +
+     "    *pp = *table[4]\n    q:Pointer[UInt8] = *pp\n" +
+     "    return UInt32(*q)\n",
+     {}, 14),
     # A pointer to a struct reaches its fields.
     ("def it() -> UInt32:\n    p:Pointer[Voice] = *voices[1]\n" +
      "    return UInt32(p.volume)\n",

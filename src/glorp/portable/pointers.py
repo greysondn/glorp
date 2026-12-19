@@ -38,6 +38,7 @@ from glorp.lexparse.ast import (
     STAR_MARK,
     STAR_WORD,
     STORE_WORD,
+    UNKNOWN_POINTEE,
     is_struct_type,
     pointer_to,
     statements_in,
@@ -50,7 +51,7 @@ The annotation that says a call of `reference_of` is where `*x` made a
 pointer, so that it is a value and not an argument.
 """
 
-UNKNOWN:str = "?"
+UNKNOWN:str = UNKNOWN_POINTEE
 """
 What a pointer points at, where it is a pointer and no more is known.
 """
@@ -166,8 +167,13 @@ class PointerMixin:
             case ASTReference():
                 ret = self._pointees.get(node.name)
             case ASTFunctionCall() if (node.name == STAR_WORD):
-                if (self._pointee_of(node.arguments[0]) is None):
+                outer:str|None = self._pointee_of(node.arguments[0])
+
+                if (outer is None):
                     ret = self._place_type(node.arguments[0])
+                else:
+                    # What a pointer to a pointer points at is a pointer.
+                    ret = pointer_to(outer)
             case ASTFunctionCall() if (
                 (node.name == REFERENCE_WORD) and
                 (POINTER_MADE in node.annotations)
@@ -359,7 +365,13 @@ class PointerMixin:
                     "something where it points"
                 )
 
-            self._check_given(node.value, None, "what it points at")
+            held:str = self._pointee_of(target.arguments[0]) or UNKNOWN
+
+            self._check_given(
+                node.value,
+                pointer_to(held),
+                "what it points at",
+            )
         elif (isinstance(target, ASTReference)):
             self._check_given(
                 node.value,
@@ -406,8 +418,7 @@ class PointerMixin:
         if (
             (wanted is not None) and
             (found is not None) and
-            (UNKNOWN not in (wanted, found)) and
-            (wanted != found)
+            (not _is_same_pointee(wanted, found))
         ):
             raise ValueError(
                 f"{what} is a pointer to {wanted}, and a pointer to " +
@@ -463,7 +474,7 @@ class PointerMixin:
                     f"{self._pointer}(...) to compare it as a number"
                 )
 
-            if ((UNKNOWN not in (left, right)) and (left != right)):
+            if (not _is_same_pointee(left, right)):
                 raise ValueError(
                     f"A pointer to {left} is compared with a pointer to " +
                     right
@@ -561,15 +572,34 @@ class PointerMixin:
                 "steps is not: declare a pointer, as p:Pointer[UInt8] = ..."
             )
 
-        held:str = integers.integer_holding(pointee)
+        held:str = self._held_pointee(pointee)
 
         if (held not in INTEGER_TYPES):
             raise ValueError(
                 f"A pointer to {pointee} does not step: only a pointer to " +
-                "an integer, a bool, a char or a fixed point number does"
+                "an integer, a bool, a char, a fixed point number or a " +
+                "pointer does"
             )
 
         ret:int = integers.bits(held) // 8
+
+        return ret
+
+    def _held_pointee(self, pointee:str) -> str:
+        """
+        Say what integer holds what a pointer points at: a pointer is held as
+        an address.
+
+        Args:
+            pointee: what it points at
+
+        Returns:
+            the integer's type, or what the type is where it has no integer
+        """
+        ret:str = self._pointer
+
+        if (pointer_to(pointee) is None):
+            ret = integers.integer_holding(pointee)
 
         return ret
 
@@ -610,7 +640,7 @@ class PointerMixin:
             ret = ASTFunctionCall(
                 ASTReference(LOAD_WORD),
                 [self._elements_loaded(node.arguments[0])],
-                integers.integer_holding(pointee),
+                self._held_pointee(pointee),
             )
 
         return ret
@@ -645,7 +675,7 @@ class PointerMixin:
                 self._elements_loaded(pointer),
                 self._elements_loaded(node.value),
             ],
-            integers.integer_holding(pointee),
+            self._held_pointee(pointee),
         )
 
         return ret
@@ -680,6 +710,28 @@ class PointerMixin:
 
         return ret
 
+
+
+def _is_same_pointee(left:str, right:str) -> bool:
+    """
+    Say whether two pointers may point at the same thing: the same type, or
+    where one is not said, or pointers to pointers of the same.
+
+    Args:
+        left: what one points at
+        right: what the other does
+
+    Returns:
+        whether they may
+    """
+    ret:bool = (UNKNOWN in (left, right)) or (left == right)
+    inner_left:str|None = pointer_to(left)
+    inner_right:str|None = pointer_to(right)
+
+    if ((not ret) and (None not in (inner_left, inner_right))):
+        ret = _is_same_pointee(inner_left, inner_right)
+
+    return ret
 
 
 def _rewritten(node:ASTNode, change:Rewrite) -> ASTNode:

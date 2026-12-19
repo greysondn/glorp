@@ -74,7 +74,9 @@ from .ast import (
     SOURCE_WORD,
     spelled_before,
     SPELLING,
+    OLD_POINTER_WORD,
     POINTER_TYPE,
+    POINTER_WORD,
     REFERENCE_MARK,
     REFERENCE_WORD,
     STAR_WORD,
@@ -2763,6 +2765,9 @@ class Parser:
         # Check the name first, as a bad one is wrong whatever follows it.
         name:str = ".".join(words)
         found:str|None = spelled_before(name)
+
+        if (name == OLD_POINTER_WORD):
+            name = POINTER_WORD
 
         if (found is not None):
             raise ValueError(f"{name} is now written {found}")

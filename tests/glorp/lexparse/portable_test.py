@@ -326,10 +326,10 @@ def test_made_up_expressions_print_as_python_reads_them() -> None:
 
 POINTERS:str = """\
 def step(p:Pointer[UInt8], q:&UInt8) -> Pointer[UInt16]:
-    r:Pointer[UInt8] = to_pointer(UInt8, 5)
+    r:Pointer[UInt8] = Pointer(UInt8, 5)
     *r = *p + 1
     *(p + 1) = *q
-    return to_pointer(UInt16, UInt32(p))
+    return Pointer(UInt16, UInt32(p))
 """
 
 def test_pointer_syntax_round_trips() -> None:
@@ -338,6 +338,24 @@ def test_pointer_syntax_round_trips() -> None:
     are Python.
     """
     assert (printed(parsed(POINTERS)) == POINTERS)
+
+def test_a_pointer_to_a_pointer_and_the_first_spelling_round_trip() -> None:
+    """
+    Checks that a pointer to a pointer, typed or not, prints as written, and
+    that `to_pointer`, the long form's first name, is read as the class's.
+    """
+    text:str = (
+        "def step(p:Pointer[Pointer[UInt8]], q:Pointer[Pointer]) " +
+        "-> Pointer[Pointer[UInt8]]:\n" +
+        "    r:Pointer[Pointer[UInt8]] = Pointer(Pointer[UInt8], 5)\n" +
+        "    s:Pointer[Pointer] = Pointer(Pointer, 6)\n" +
+        "    return r\n"
+    )
+
+    assert (printed(parsed(text)) == text)
+    assert (printed(parsed(
+        "def f():\n    r:Pointer[UInt8] = to_pointer(UInt8, 5)\n"
+    )) == "def f():\n    r:Pointer[UInt8] = Pointer(UInt8, 5)\n")
 
 def test_every_portable_statement_round_trips() -> None:
     """

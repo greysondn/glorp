@@ -317,10 +317,24 @@ STORE_WORD:str = "store"
 The call that writes at a computed address, as store(UInt16, address, value).
 """
 
-POINTER_WORD:str = "to_pointer"
+POINTER_WORD:str = POINTER_TYPE
 """
-The call that makes a pointer of an address, as to_pointer(UInt8, address): the
-type pointed at is said, as the address does not say it.
+The call that makes a pointer of an address, as Pointer(UInt8, address): the
+type pointed at is said, as the address does not say it. It is the class's
+own name, the long form of its constructor. A pointer to a pointer is
+Pointer(Pointer, address), or Pointer(Pointer[UInt8], address) where the
+inner one is typed.
+"""
+
+OLD_POINTER_WORD:str = "to_pointer"
+"""
+What the long form was first called, still read as Pointer.
+"""
+
+UNKNOWN_POINTEE:str = "?"
+"""
+What a pointer points at, where it is a pointer and no more is said: a type
+written Pointer with no brackets.
 """
 
 PUSH_WORD:str = "stack_push"
@@ -3126,7 +3140,9 @@ def pointer_to(type_:str) -> str|None:
     ret:str|None = None
     head:str = f"{POINTER_TYPE}["
 
-    if ((type_.startswith(head)) and (type_.endswith("]"))):
+    if (type_ == POINTER_TYPE):
+        ret = UNKNOWN_POINTEE
+    elif ((type_.startswith(head)) and (type_.endswith("]"))):
         ret = type_[len(head):-1]
 
     return ret
@@ -3147,6 +3163,7 @@ def _is_pointee(name:str, may_be_struct:bool=True) -> bool:
         (name in INTEGER_TYPES) or
         (name in (BOOL_TYPE, CHAR_TYPE)) or
         (fixed_parts(name) is not None) or
+        (pointer_to(name) is not None) or
         ((may_be_struct) and (is_struct_type(name)))
     )
 
@@ -3183,16 +3200,10 @@ def _check_type(name:str) -> None:
     pointee:str|None = pointer_to(name)
 
     if (pointee is not None):
-        if (pointer_to(pointee) is not None):
-            raise ValueError(
-                f"{name!r}: a pointer to a pointer is not in the language " +
-                "yet"
-            )
-
-        if (not _is_pointee(pointee)):
+        if ((pointee != UNKNOWN_POINTEE) and (not _is_pointee(pointee))):
             raise ValueError(
                 f"{name!r}: a pointer points at an integer, a bool, a char, " +
-                "a fixed point number or a struct"
+                "a fixed point number, a struct or a pointer"
             )
 
         return
@@ -3713,6 +3724,7 @@ def is_struct_type(type_:str) -> bool:
         (QUALIFIED_STRUCT_NAME.fullmatch(type_) is not None) and
         (type_ not in CONSTANT_TYPES) and
         (type_ != PAD_TYPE) and
+        (type_ != POINTER_TYPE) and
         (fixed_parts(type_) is None)
     )
 
