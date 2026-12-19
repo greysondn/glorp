@@ -118,13 +118,14 @@ def test(ctx:Context, cov:bool=False, timeout:int=60) -> None:
         cov: whether to measure coverage of src, into an html report
         timeout: the most seconds one test may take
     """
-    command = (
-        "python -B -m pytest -o addopts= -p no:cacheprovider --showlocals -s "
+    command:str = (
+        "python -B -m pytest -o addopts= -p no:cacheprovider --showlocals -s " +
         f"--timeout={timeout} --timeout-method=thread"
     )
+
     if (cov):
         command += " --cov=src --cov-report html"
-    
+
     ctx.run(command)
 
 
