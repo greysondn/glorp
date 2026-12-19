@@ -42,6 +42,7 @@ from glorp.lexparse.ast import (
     ASTNode,
     ASTNumber,
     ASTOperand,
+    ASTRegister,
 )
 
 STACK:str = "stack"
@@ -336,12 +337,51 @@ def _forwarded(lines:list[_Line], private:Collection[int]) -> list[ASTNode]:
     held:dict = {}
     first:dict[tuple, int] = {}
 
+    gone_to:dict[str, int] = {}
+
+    for line in lines:
+        if (line.target is not None):
+            gone_to[line.target] = gone_to.get(line.target, 0) + 1
+
+    # What was held at each branch, for the label it goes to.
+    at_branch:dict[str, tuple[dict, dict]] = {}
+    was_jump:bool = False
+
+
     for place, line in enumerate(lines):
         node:ASTNode = line.node
 
-        if ((line.label is not None) or (line.mnemonic in UNCONDITIONAL)):
+        if (
+            ((line.label is not None) and (line.label in gone_to)) or
+            (line.mnemonic in UNCONDITIONAL)
+        ):
             held.clear()
             first.clear()
+
+            if (
+                was_jump and
+                (line.label is not None) and
+                (gone_to[line.label] == 1) and
+                (line.label in at_branch)
+            ):
+                # The one way in is the branch before, as the code before
+                # the label never gets there.
+                held.update(at_branch[line.label][0])
+                first.update(at_branch[line.label][1])
+
+            was_jump = (line.mnemonic in UNCONDITIONAL) or (
+                was_jump and (line.label is not None)
+            )
+            ret.append(node)
+            continue
+
+        was_jump = False
+
+        if (line.target is not None):
+            at_branch[line.target] = (dict(held), dict(first))
+
+        if (line.label is not None):
+            # Nothing jumps here, so what is held is held.
             ret.append(node)
             continue
 
@@ -363,7 +403,11 @@ def _forwarded(lines:list[_Line], private:Collection[int]) -> list[ASTNode]:
         if (line.m == 1):
             byte = _byte_of(held, line, is_own)
 
-            if ((line.mnemonic in FROM_SLOT) and (is_own) and (byte is not None)):
+            if (
+                (line.mnemonic in FROM_SLOT) and
+                is_own and
+                (byte is not None)
+            ):
                 symbol = ("c", byte)
 
         if (
@@ -575,6 +619,85 @@ def _repeats_flags(lines:list[_Line], place:int, wanted:set) -> bool:
 
     return ret
 
+def _stepped(lines:list[_Line]) -> list[ASTNode]:
+    """
+    Write a load and an add of 1, or a subtract of 1, as the load and an
+    increment or a decrement of A, where nothing reads the carry or the
+    overflow that the add or the subtract set.
+
+    Args:
+        lines: the lines
+
+    Returns:
+        the nodes
+    """
+    after:list[set] = _alive(lines)
+    ret:list[ASTNode] = []
+    place:int = 0
+
+    while (place < len(lines)):
+        step:str|None = None
+
+        if (place + 2 < len(lines)):
+            step = _step_at(lines, place, after[place + 2])
+
+        if (step is None):
+            ret.append(lines[place].node)
+            place += 1
+        else:
+            made:ASTInstruction = ASTInstruction(
+                lines[place].node.isa,
+                step,
+                [ASTRegister(ACCUMULATOR)],
+            )
+            made.annotations.update(lines[place + 2].node.annotations)
+            ret.append(
+                lines[place + 1].node
+                if (lines[place].mnemonic in ("clc", "sec"))
+                else lines[place].node
+            )
+            ret.append(made)
+            place += 3
+
+    return ret
+
+def _step_at(lines:list[_Line], place:int, wanted:set) -> str|None:
+    """
+    Say whether three lines are a load and a step of 1, and which.
+
+    Args:
+        lines: the lines
+        place: where the first is
+        wanted: what is read after the third
+
+    Returns:
+        inc or dec for the step, or None where it is not one
+    """
+    ret:str|None = None
+    steps:dict[tuple[str, str], str] = {
+        ("clc", "adc"): "inc",
+        ("sec", "sbc"): "dec",
+    }
+    shapes:tuple[tuple[int, int], ...] = ((0, 1), (1, 0))
+    last:_Line = lines[place + 2]
+
+    for carry, load in shapes:
+        flag:_Line = lines[place + carry]
+        middle:_Line = lines[place + load]
+
+        if (
+            ((flag.mnemonic, last.mnemonic) in steps) and
+            (middle.mnemonic == "lda") and
+            (last.kind == IMMEDIATE) and
+            (last.number == 1) and
+            (flag.m == last.m) and
+            (middle.m == last.m) and
+            (not (wanted & {"p.c", "p.v"}))
+        ):
+            ret = steps[(flag.mnemonic, last.mnemonic)]
+
+    return ret
+
 def _joined(lines:list[_Line]) -> list[ASTNode]:
     """
     Leave out a switch of A's width that the next instruction switches back.
@@ -666,6 +789,7 @@ def tidied(
 
         ret = _forwarded(_lines(ret), set(private) | set(saved))
         ret = _used(_lines(ret), private)
+        ret = _stepped(_lines(ret))
         ret = _joined(_lines(ret))
         changed = (
             (len(ret) != len(was)) or

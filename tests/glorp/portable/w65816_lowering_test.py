@@ -797,6 +797,43 @@ def test_low_ram_is_reached_by_a_three_byte_address_from_bank_zero() -> None:
         assert ("absolute(" in shown) == is_short, bank
         assert ("long(" in shown) == (not is_short), bank
 
+def test_adding_or_taking_one_is_an_increment_or_a_decrement() -> None:
+    """
+    A step of one is inc or dec of A where nothing reads the carry, and the
+    result is the same.
+    """
+    for operator, step, meant in (("+", "inc", 0x1235), ("-", "dec", 0x1233)):
+        source:str = (
+            "def tried(given:UInt16) -> UInt16:\n" +
+            f"    given = given {operator} 1\n" +
+            "    return given\n"
+        )
+        machine:Any = lowered(source)
+        shown:str = printed(machine)
+        memory:dict[int, int] = dict.fromkeys(reachable(), 0)
+        trace, before = ran(built(machine), [0x1234, 0, 0], memory, 0, False, 1)
+
+        assert f"asm.{step}(reg.a)" in shown
+        assert "asm.adc(" not in shown
+        assert "asm.sbc(" not in shown
+        check_kept(trace, before, meant, "UInt16")
+
+def test_what_a_branch_leaves_in_a_is_still_there_past_a_jump() -> None:
+    """
+    After a branch whose label is reached from nowhere else, A holds what it
+    held at the branch, so a load of the same value is left out.
+    """
+    source:str = (
+        "def tried(x:UInt16):\n" +
+        "    y:UInt16 = 0\n" +
+        "    while (y == 0):\n" +
+        "        y = seen_u16\n" +
+        "    seen_u16 = y\n"
+    )
+    shown:str = printed(lowered(source, entered={"m": 0, "x": 0, "db": 0}))
+
+    assert shown.count("asm.lda(stack(3))") == 1
+
 def test_convention_is_never_guessed() -> None:
     """
     With none said it is refused, as rts and rtl are not the same.
