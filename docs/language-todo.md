@@ -1085,6 +1085,8 @@ yet.
 
 - `and`, `or` and `not` would take each side as a `Bool` and work on that;
   how a value becomes a `Bool` is not settled.
+- Casting as a whole is not solved (the author, 2026-12-19). What is needed
+  is a truthiness index: what each type's values are as a `Bool`.
 
 ### Order of operations and conditions
 
