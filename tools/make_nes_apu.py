@@ -10,7 +10,6 @@ Run it from the repository's root when the shape or the registers change.
 """
 
 import pathlib
-import re
 
 ROOT:pathlib.Path = pathlib.Path(__file__).resolve().parent.parent
 RUNTIME:pathlib.Path = ROOT / "src" / "glorp" / "runtime" / "nes_snes"

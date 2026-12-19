@@ -22,9 +22,7 @@ from typing import (
     Optional,
 )
 
-from glorp.contract import Effects
 from glorp.gbc import mappers
-from glorp.isa.sm83 import effects
 from glorp.lexparse.ast import (
     ASTInstruction,
     ASTNode,
