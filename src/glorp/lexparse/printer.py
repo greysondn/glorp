@@ -462,6 +462,8 @@ class Printer:
                 case ASTConstant():
                     for line in self._constant(statement).split("\n"):
                         ret.append(f"{indent}{line}")
+                case ASTVariable():
+                    ret.append(f"{indent}{self._variable(statement)}")
                 case ASTIf():
                     ret.extend(self._if(statement, indent, "if"))
                 case ASTCompareBranch():

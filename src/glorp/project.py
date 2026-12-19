@@ -1170,6 +1170,7 @@ class Project:
                 except (NotImplementedError, SyntaxError, ValueError) as error:
                     raise ValueError(f"{path.name}: {error}") from error
 
+        source_variables.take_from_bodies(trees)
         source_variables.make_starts(trees, self.platform.instruction_set.name)
 
         # Choices and constants are worked out once every name is written

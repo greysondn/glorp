@@ -2630,6 +2630,7 @@ def _check_statement(node:ASTNode) -> None:
             ASTInstruction,
             ASTLabel,
             ASTReturn,
+            ASTVariable,
             ASTWhile,
         ),
     )):
@@ -3084,7 +3085,8 @@ def _is_machine_level(node:ASTNode) -> bool:
         node: the statement
 
     Returns:
-        True for an instruction, label, goto, branch, data or a table
+        True for an instruction, label, goto, branch, data, a table or a
+        variable
     """
     ret:bool = isinstance(
         node,
@@ -3097,6 +3099,7 @@ def _is_machine_level(node:ASTNode) -> bool:
             ASTCompareBranch,
             ASTLoop,
             ASTData,
+            ASTVariable,
         ),
     )
 

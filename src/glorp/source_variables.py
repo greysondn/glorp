@@ -15,7 +15,9 @@ from glorp.lexparse.ast import (
     ASTFunctionDef,
     ASTNode,
     ASTReference,
+    ASTVariable,
     blocks_of,
+    statements_in,
 )
 
 START_WORD:str = "start_variables"
@@ -30,6 +32,86 @@ The name of the function that holds what a module's variables start with,
 until it is written where it is wanted.
 """
 
+
+def take_from_bodies(trees:Mapping[str, AST]) -> None:
+    """
+    Make each variable declared in a function a variable of its module, named
+    by the function and itself, which only that function's text names.
+
+    Args:
+        trees: each module's text, read, by its full name; changed where
+               they stand
+
+    Raises:
+        ValueError: when the function has portable statements, where a local
+                    says what it starts with
+    """
+    for module, tree in trees.items():
+        for function in tree.body:
+            found:list[ASTVariable] = [
+                node for node in statements_in(function.body)
+                if (isinstance(node, ASTVariable))
+            ]
+
+            if (len(found) == 0):
+                continue
+
+            _remove(function.body)
+
+            if (function.needs_lowering):
+                raise ValueError(
+                    f"{module}: {function.name}: {found[0].name} is given " +
+                    "nothing, and a local of portable code starts with a " +
+                    "value: only a machine level function declares storage"
+                )
+
+            renamed:dict[str, str] = {}
+
+            for variable in found:
+                renamed[variable.name] = f"{function.name}__{variable.name}"
+                variable.name = renamed[variable.name]
+                tree.variables.append(variable)
+
+            _rename(function.body, renamed)
+
+def _remove(block:list[ASTNode]) -> None:
+    """
+    Take the declarations out of a block and those under it.
+
+    Args:
+        block: the statements, changed where they stand
+    """
+    for statement in block:
+        for under in blocks_of(statement):
+            _remove(under)
+
+    block[:] = [
+        node for node in block if (not isinstance(node, ASTVariable))
+    ]
+
+def _rename(node:object, renamed:Mapping[str, str]) -> None:
+    """
+    Write each name that starts with a declared one as its new name.
+
+    Args:
+        node: a node, or a list of them, changed where it stands
+        renamed: each old name's new one
+    """
+    waiting:list[object] = [node]
+
+    while (len(waiting) > 0):
+        found:object = waiting.pop()
+
+        if (isinstance(found, (list, tuple))):
+            waiting.extend(found)
+        elif (isinstance(found, ASTNode)):
+            if (isinstance(found, ASTReference)):
+                head, mark, rest = found.name.partition(names.SOURCE_MARK)
+
+                if (head in renamed):
+                    found.name = renamed[head] + mark + rest
+
+            waiting.extend(vars(found).values())
 
 def make_starts(trees:Mapping[str, AST], isa:str) -> None:
     """

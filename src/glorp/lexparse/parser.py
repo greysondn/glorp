@@ -1801,11 +1801,55 @@ class Parser:
             case TokenType.AT:
                 ret = self._read_table()
             case _:
-                ret = self._read_worded_statement(definition)
+                ret = (
+                    self._read_declaration()
+                    if (self._at_declaration())
+                    else self._read_worded_statement(definition)
+                )
 
         # A statement ends its line, which a table has done for itself.
         if (first.type != TokenType.AT):
             self._expect(TokenType.NEWLINE)
+
+        return ret
+
+    def _at_declaration(self) -> bool:
+        """
+        Say whether a line declares a variable and gives it nothing: a name,
+        a colon and a type, with no =.
+
+        Returns:
+            True when it does
+        """
+        ret:bool = (
+            (self.current_token.type == TokenType.IDENTIFIER) and
+            (self.position + 1 < len(self.source)) and
+            (self.source[self.position + 1].type == TokenType.COLON)
+        )
+        index:int = self.position
+
+        while ((ret) and (index < len(self.source))):
+            kind:TokenType = self.source[index].type
+
+            if (kind == TokenType.ASSIGN):
+                ret = False
+            elif (kind in (TokenType.NEWLINE, TokenType.EOF)):
+                break
+
+            index += 1
+
+        return ret
+
+    def _read_declaration(self) -> ASTVariable:
+        """
+        Read a variable declared in a body, NAME:type.
+
+        Returns:
+            the variable
+        """
+        name:str = self._take(TokenType.IDENTIFIER).value
+        self._expect(TokenType.COLON)
+        ret:ASTVariable = ASTVariable(name, self._take_type())
 
         return ret
 

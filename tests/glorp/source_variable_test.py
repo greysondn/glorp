@@ -176,7 +176,43 @@ def test_an_instruction_names_a_variable(ran) -> None:
     assert trace.registers[2] == 9
 
 
+def test_a_machine_function_declares_its_own_storage(ran) -> None:
+    """
+    Checks that a variable declared in a machine level function is its own,
+    however another of the module's is named.
+    """
+    trace:mips_trace.Trace = ran(
+        "count:U32\n\n"
+        "def it() -> U32:\n"
+        "    count:U32\n"
+        "    asm.lui(reg.t0, carried_high(count))\n"
+        "    asm.addiu(reg.t1, reg.zero, 7)\n"
+        "    asm.sw(reg.t1, offset(low(count), reg.t0))\n"
+        "    asm.lw(reg.v0, offset(low(count), reg.t0))\n"
+        "    asm.jr(reg.ra)\n"
+        "    asm.sll(reg.zero, reg.zero, 0)\n"
+    )
+
+    assert trace.registers[2] == 7
+
+
+def test_a_declaration_in_a_body_prints_as_it_was_written() -> None:
+    """
+    Checks that it reads back from the printer the same.
+    """
+    printer = lexparse.Printer()
+    first:str = printer.print_tree(modules_test.read(
+        {"main": "def f():\n    count:U8\n    asm.nop()\n"},
+    )["main"])
+
+    assert "    count:U8\n    asm.nop()\n" in first
+
+
 @pytest.mark.parametrize("source, message", [
+    (
+        "def it() -> U32:\n    n:U32\n    return 1\n",
+        "only a machine level function declares storage",
+    ),
     (
         "count:U32 = 5\n\ndef it() -> U32:\n    return count\n",
         "nothing built calls start_variables",
