@@ -57,6 +57,7 @@ from glorp.contract import (
     Problem,
     Read,
     Refer,
+    name_address,
 )
 from glorp.isa.base import (
     Operation,
@@ -80,7 +81,6 @@ from glorp.lexparse.ast import (
     ASTNode,
     ASTNumber,
     ASTOperand,
-    ASTReference,
     ASTRegister,
 )
 
@@ -1249,15 +1249,12 @@ def _named(
     Returns:
         the name, or the number
     """
-    ret:ASTNode = ASTNumber(number)
-    named:ASTReference|None = refer(Address(
-        address.space,
-        bank_for(address.bank, number, state),
+    ret:ASTNode = name_address(
         number,
-    ))
-
-    if (named is not None):
-        ret = named
+        address,
+        bank_for(address.bank, number, state),
+        refer,
+    )
 
     return ret
 

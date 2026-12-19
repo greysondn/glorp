@@ -26,6 +26,8 @@ from glorp.address import (
 from glorp.lexparse.ast import (
     ASTFunctionDef,
     ASTInstruction,
+    ASTNode,
+    ASTNumber,
     ASTReference,
 )
 from glorp.portable.checker import Checked
@@ -46,6 +48,33 @@ Read = Callable[[AddressRange], bytes|None]
 """
 Answers the bytes in a range, or None where there are none to be had.
 """
+
+
+def name_address(
+    number:int,
+    at:Address,
+    bank:str|None,
+    refer:Refer,
+) -> ASTNode:
+    """
+    Write an address as a name where one is known for it.
+
+    Args:
+        number: the address
+        at: where the instruction is, whose space it is in
+        bank: what is switched in at the address, or None
+        refer: answers what to write for an address
+
+    Returns:
+        the name, or the number
+    """
+    ret:ASTNode = ASTNumber(number)
+    named:ASTReference|None = refer(Address(at.space, bank, number))
+
+    if (named is not None):
+        ret = named
+
+    return ret
 
 
 @dataclasses.dataclass(frozen=True)

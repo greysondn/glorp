@@ -44,6 +44,7 @@ from glorp.contract import (
     Problem,
     Read,
     Refer,
+    name_address,
 )
 from glorp.isa.spc700 import (
     cycles,
@@ -1257,15 +1258,7 @@ def _named(number:int, address:Address, refer:Refer) -> ASTNode:
     Returns:
         the name, or the number
     """
-    ret:ASTNode = ASTNumber(number)
-    named:ASTReference|None = refer(Address(
-        address.space,
-        address.bank,
-        number,
-    ))
-
-    if (named is not None):
-        ret = named
+    ret:ASTNode = name_address(number, address, address.bank, refer)
 
     return ret
 
