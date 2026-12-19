@@ -64,7 +64,9 @@ trace; where something is said of the 65816 it was tried or read there.
 - A compare that is not directly before its branch, and signed relations.
 - A label inside an `if` or `while` in portable code, and the short `bra` for
   a portable `goto`.
-- Assembly mixed into a portable body on the 65816 (MIPS I takes it).
+- Assembly is not to be mixed into a portable body on the 65816 (the author,
+  2026-12-19): what has no portable meaning is a machine level function that
+  portable code calls, and the platform starts the machine for a `Main` (below).
 
 ### Larger pieces, not started
 
@@ -547,17 +549,18 @@ on LoROM. How much a cartridge has, and so how much is free, is the map's to
 say, as with all RAM; a variable is put in one window, so is at most 8 KB or
 32 KB. A program that has a `Main` has the stack: the top of the first 8 KB,
 `stack_size` bytes of it (a setting, 0x200 unless it says), is taken out of
-the free RAM, so no variable is put in it. `glorp:snes/map.yaml`'s
-`start_native()` (an inline, for a machine level `emulation_reset`) leaves the
-processor in native mode with the stack at `STACK_TOP`, the direct page and
-the data bank at zero. A vector may now enter a body written at the machine
+the free RAM, so no variable is put in it. The platform starts the machine:
+the reset vector of a `Main` enters `snes.entry.start_up`, which goes to native
+mode with the stack at `STACK_TOP` and the direct page and the data bank at
+zero (`start_native()`, an inline for a hand written entry), then runs the
+`Main.emulation_reset` that is copied over `reset_game`; so that reset is
+portable code, and a machine level one is refused. If it returns, the processor
+stops. A vector may now enter a body written at the machine
 level, which is placed too; and a body that machine code names in an operand
 (`asm.jsl(long(game))`) is placed when a vector reaches it, as one that a
 portable body calls is.
 
-Not built: a portable `emulation_reset` that starts the machine for you (a
-portable body cannot hold the assembly, so the stack is set where the reset is
-written at the machine level), a register's bits as names in the registers'
+Not built: a register's bits as names in the registers'
 own namespace (a bit is a constant, not a field of `nmitimen`), a cartridge's
 battery RAM size from its header, and the NES's and Game Boy's registers.
 

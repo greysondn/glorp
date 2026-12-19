@@ -127,6 +127,17 @@ How many bytes a program of its own keeps for the stack, unless the build's
 stack_size says.
 """
 
+START_UP:tuple[str, str, str] = (
+    "emulation_reset",
+    "snes.entry.start_up",
+    "snes.entry.reset_game",
+)
+"""
+The vector the processor starts by, the body of the library that starts the
+machine (native mode, the stack, the direct page and the data bank), and the
+body it then runs, over which a `Main`'s reset is copied.
+"""
+
 REQUIRED_VECTORS:tuple[str, ...] = ("emulation_reset",)
 """
 The vectors a `Main` has to name: the processor always starts by this one.
@@ -157,6 +168,7 @@ class Platform:
         self.entry_class:str = ENTRY_CLASS
         self.vectors:tuple[str, ...] = tuple(header.VECTOR_OFFSETS)
         self.required_vectors:tuple[str, ...] = REQUIRED_VECTORS
+        self.start_up:tuple[str, str, str] = START_UP
         self.instruction_set:InstructionSet = InstructionSet(place=self.place)
 
     def address(

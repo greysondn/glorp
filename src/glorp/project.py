@@ -1332,6 +1332,7 @@ class Project:
                 entry,
                 self.platform.vectors,
                 self.platform.required_vectors,
+                getattr(self.platform, "start_up", None),
             )
 
         return ret

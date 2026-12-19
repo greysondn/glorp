@@ -53,3 +53,18 @@ def start_native():
     asm.pha()
     asm.plb()
     asm.assume(db(0))
+
+# What the reset vector enters when a program has a `Main`: the machine is
+# started, then `reset_game` runs, which is `Main.emulation_reset` copied over
+# it, so that a reset written in portable code finds the stack, the direct page
+# and the data bank as portable code expects. It does not return; if it does,
+# the processor stops.
+def start_up():
+    start_native()
+    asm.jsl(long(reset_game))
+    asm.stp()
+
+# The place `Main.emulation_reset` is copied to. A project with no `Main` never
+# runs it.
+def reset_game():
+    return

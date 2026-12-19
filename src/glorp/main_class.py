@@ -9,6 +9,7 @@ not name is the platform's idle handler, and one the platform requires has
 to be named. See docs/language-todo.md, "Variables, maps and platforms".
 """
 
+import copy
 from collections.abc import Mapping
 
 from glorp.lexparse.ast import (
@@ -40,6 +41,7 @@ def read(
     entry_class:str,
     vectors:tuple[str, ...],
     required:tuple[str, ...],
+    start_up:tuple[str, str, str]|None=None,
 ) -> dict[str, str]:
     """
     Read what `Main` says each vector enters.
@@ -51,6 +53,9 @@ def read(
         entry_class: the platform's class that `Main` inherits from
         vectors: the platform's vectors
         required: the vectors `Main` has to name
+        start_up: the vector the processor starts by, the full name of the
+                  platform's body that starts the machine, and the full name
+                  of the body it then runs, or None when the platform has none
 
     Returns:
         each vector and the full name of the body it enters, or nothing when
@@ -93,6 +98,9 @@ def read(
                     "needs it to name"
                 )
 
+        if (start_up is not None):
+            ret[start_up[0]] = _started(trees, ret[start_up[0]], start_up)
+
         idle:str = _idle(statics, entry_class)
 
         for vector in vectors:
@@ -100,6 +108,66 @@ def read(
                 ret[vector] = idle
 
     return ret
+
+
+def _started(
+    trees:Mapping[str, AST],
+    reset:str,
+    start_up:tuple[str, str, str],
+) -> str:
+    """
+    Have the platform start the machine before `Main`'s first vector: the
+    body of `Main` is copied over the body the platform's start runs, and the
+    vector enters the start.
+
+    Args:
+        trees: each module's text
+        reset: the full name of the body `Main` gives that vector
+        start_up: the vector, the platform's start and the body it runs
+
+    Returns:
+        the full name of the platform's start
+
+    Raises:
+        ValueError: when `Main`'s body is at the machine level, or the
+                    platform's modules lack what they should have
+    """
+    vector, start, hook = start_up
+    module, _, name = hook.rpartition(SEPARATOR)
+    given:ASTFunctionDef|None = None
+
+    for tree in trees.values():
+        for function in tree.body:
+            if (f"{function.namespace}{SEPARATOR}{function.name}" == reset):
+                given = function
+
+    if (given is None):
+        raise ValueError(f"{reset} is no function")
+
+    if (not given.needs_lowering):
+        raise ValueError(
+            f"{MAIN}.{vector} is entered after the platform has started the " +
+            "machine, so it is written in portable code"
+        )
+
+    if (module not in trees):
+        raise ValueError(f"{module} is not built: include the platform's map")
+
+    body:list[ASTFunctionDef] = trees[module].body
+    places:list[int] = [
+        index for index, function in enumerate(body)
+        if (function.name == name)
+    ]
+
+    if (len(places) != 1):
+        raise ValueError(f"{module} has no {name} for {MAIN} to run")
+
+    made:ASTFunctionDef = copy.deepcopy(given)
+    made.name = name
+    made.namespace = module
+    body[places[0]] = made
+
+    return start
 
 
 def _check_shape(

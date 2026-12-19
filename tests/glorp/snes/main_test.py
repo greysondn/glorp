@@ -158,29 +158,32 @@ def test_a_vector_takes_nothing(tmp_path:pathlib.Path) -> None:
         built(tmp_path, HEAD + RESET + wrong)
 
 
-STARTED:str = (
-    "from snes.entry import SnesEntry, start_native\n\n" +
-    "def game():\n    return\n\n" +
-    "class Main(SnesEntry):\n" +
-    "    @static\n    def emulation_reset():\n" +
-    "        start_native()\n" +
-    "        asm.jsl(long(game))\n"
-)
-"""
-A reset at the machine level that starts the machine, then runs the game.
-"""
-
-
-def test_a_reset_starts_the_machine_and_the_stack(
+def test_a_portable_reset_is_entered_after_the_machine_starts(
     tmp_path:pathlib.Path,
 ) -> None:
     """
-    Checks that a machine level reset may call the library's start: it is
-    out of emulation mode and has set the stack, by the bytes it has for sei,
-    clc, xce, and the stack's top into X and then S.
+    Checks that the reset vector enters the platform's start, which is out of
+    emulation mode with the stack set (sei, clc, xce, and the top of the
+    stack into X and then S) before it runs the reset Main gives.
     """
-    image:bytes = built(tmp_path, STARTED)
+    image:bytes = built(tmp_path, HEAD + RESET)
     reset:int = held(image, 0xFFFC)
 
     assert (image[reset:reset + 3] == bytes((0x78, 0x18, 0xFB)))
     assert (bytes((0xA2, 0xFF, 0x1F, 0x9A)) in image)
+    # A long call to where Main's reset was put, and then stp.
+    assert (bytes((0x22,)) in image[reset:reset + 40])
+    assert (image[reset:reset + 40].find(bytes((0xDB,))) > 0)
+
+
+def test_a_machine_level_reset_is_refused(tmp_path:pathlib.Path) -> None:
+    """
+    Checks that a reset that is not portable is refused, as the platform
+    has started the machine before it is run.
+    """
+    machine:str = (
+        "    @static\n    def emulation_reset():\n        asm.stp()\n"
+    )
+
+    with pytest.raises(ValueError, match="portable"):
+        built(tmp_path, HEAD + machine)
