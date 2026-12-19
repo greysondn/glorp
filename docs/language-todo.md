@@ -74,8 +74,8 @@ trace; where something is said of the 65816 it was tried or read there.
 - Optimization (section 6).
 - The documentation generator (section 2), and doc comments on map entries.
 - A map for each platform ("Variables, maps and platforms"). The SNES's
-  vectors and registers are built (2026-12-19). Its RAM ranges (zero page and
-  the like) and the other platforms' registers are not.
+  vectors, registers, register bits and RAM ranges are built (2026-12-19). The
+  other platforms' are not.
 - Bringing the data format hints up to the types (section 0).
 
 **For the author to review:** the spellings and rulings I made while
@@ -520,8 +520,30 @@ byte each, and the wider ones also by their stem as one word (`vmadd` is
 bytes). The map is surer than the platform: a register whose name or place a
 variable or function of the map uses is left out, so a map may give one
 another width (snesai's `dmap0` is the control byte and the register it goes
-to, as one word). Not built: the names of a register's bits, the NES's and
-Game Boy's registers, and the SNES's RAM ranges.
+to, as one word).
+
+**The SNES's RAM ranges and register bits: built 2026-12-19.** The machine's
+work RAM is of kinds, which a variable asks for by annotation, as before
+(`x:Annotated(UInt8, "zero_page")`): `zero_page` (the first 256 bytes, which the
+direct page at zero reaches by an 8 bit address), `stack_page` (0x0100 to
+0x01FF, where emulation mode keeps the stack), `low_ram` (the first 8 KB, which
+every system bank shows, so a 16 bit address reaches it whatever the data bank
+is) and `wram` (all 128 KB). A range gives every word of the kinds it is in, so
+a variable that asks for `low_ram` may land in the zero page. These are facts
+of the machine, and the map still says what is free: a variable is put in the
+part of a range that a `ram: true` stretch covers, and is refused when that is
+nothing. A map's own annotated array is still a range of its own, wholly. Where
+two kinds of range cover the same bytes no two variables share one. The bits of
+the registers are constants in a module of the library, `snes.bits`
+(`from snes.bits import NMITIMEN_NMI`), named for the register, an underscore
+and the bit; the joypad's buttons are `JOY_A` and the rest, and the DMA
+channels' bits `DMA_CHANNEL_0` to `_7`. A project includes
+`glorp:snes/map.yaml` to have them and `SnesEntry`.
+
+Not built: a register's bits as names in the registers' own namespace (a
+bit is a constant, not a field of `nmitimen`), the stack as a thing glorp sets
+up, the cartridge's battery RAM as a range, and the NES's and Game Boy's
+registers.
 
 **`Main` says it, in source (the author, 2026-12-19; built the same day).** The
 `vector:` patch is the low form. A program says how it is entered by one class

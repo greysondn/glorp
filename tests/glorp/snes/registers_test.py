@@ -8,6 +8,8 @@ Every address, name and byte is invented but for the chip's own.
 import pathlib
 from typing import Any
 
+import pytest
+
 from ... import context
 
 glorp = context.glorp
@@ -120,3 +122,119 @@ def test_the_maps_own_variable_wins(tmp_path:pathlib.Path) -> None:
     image:bytes = built(tmp_path, variables=variables, bodies=bodies)
 
     assert (bytes((0x16, 0x21)) in image)
+
+
+RAM:str = (
+    "                -   {{start: 0x7E0000, end: 0x7E4000, grade: certain, " +
+    "evidence: made, ram: true}}\n"
+)
+"""
+Work RAM that a program of its own owns, for the map to say is free.
+"""
+
+
+def placed(folder:pathlib.Path, source:str) -> dict[str, int]:
+    """
+    Build a body file with variables and say where they went.
+
+    Args:
+        folder: where the project says it is
+        source: the text of bodies.glorp
+
+    Returns:
+        each variable's address, by its name in source
+    """
+    path:pathlib.Path = folder / "game.yaml"
+    marker:str = "evidence: made empty}}\n"
+    text:str = MAP.replace(marker, marker + RAM, 1).format(variables="")
+    texts:dict[pathlib.Path, str] = {
+        path: text,
+        folder / "bodies.glorp": source,
+    }
+    analysis:Any = glorp.analysis.Analysis(path, [], texts=texts)
+    ret:dict[str, int] = {}
+
+    for name, address in analysis.project.symbols.items():
+        if (name.startswith("bodies.")):
+            ret[name.removeprefix("bodies.")] = address.offset
+
+    return ret
+
+
+def test_a_variable_goes_where_it_asks_in_ram(tmp_path:pathlib.Path) -> None:
+    """
+    Checks that a variable that asks for the zero page is put there, one
+    that asks for low RAM is put in the first 8 KB, and one that asks for
+    nothing may be anywhere free, without sharing bytes with any other.
+    """
+    source:str = (
+        "far:UInt8\n" +
+        "fast:Annotated(UInt8, \"zero_page\")\n" +
+        "low:Annotated(UInt16, \"low_ram\")\n\n" +
+        "def entry():\n" +
+        "    far = 1\n    fast = 2\n    low = 3\n    return\n"
+    )
+    found:dict[str, int] = placed(tmp_path, source)
+    base:int = 0x7E0000
+
+    assert (found["fast"] - base < 0x100)
+    assert (found["low"] - base < 0x2000)
+    assert (len({found["far"], found["fast"], found["low"]}) == 3)
+
+
+def test_bits_are_constants_a_program_imports(
+    tmp_path:pathlib.Path,
+) -> None:
+    """
+    Checks that a register is written with the names of its bits: the screen
+    is turned off by blank and the frame interrupt on by two names.
+    """
+    source:str = (
+        "from snes.bits import INIDISP_BLANK, NMITIMEN_NMI, NMITIMEN_JOYPAD\n" +
+        "\ndef entry():\n" +
+        "    inidisp = INIDISP_BLANK\n" +
+        "    nmitimen = NMITIMEN_NMI | NMITIMEN_JOYPAD\n" +
+        "    return\n"
+    )
+    path:pathlib.Path = tmp_path / "game.yaml"
+    text:str = "include: [glorp:snes/map.yaml]" + MAP.format(variables="")
+    texts:dict[pathlib.Path, str] = {
+        path: text,
+        tmp_path / "bodies.glorp": source,
+    }
+    analysis:Any = glorp.analysis.Analysis(path, [], texts=texts)
+    ret:bytearray = bytearray(0x10000)
+
+    for run in analysis.build()["rom"]:
+        ret[run.offset:run.offset + len(run.data)] = run.data
+
+    # Each stored: 0x80 and 0x81 are the bits' values.
+    assert (bytes((0xA9, 0x80)) in bytes(ret))
+    assert (bytes((0xA9, 0x81)) in bytes(ret))
+
+
+def test_the_zero_page_is_not_used_where_the_map_says_nothing_is_free(
+    tmp_path:pathlib.Path,
+) -> None:
+    """
+    Checks that a variable that asks for the zero page, where the map's free
+    RAM begins after it, is refused: the machine says where it is, and the map
+    says whether it may be used.
+    """
+    source:str = (
+        "fast:Annotated(UInt8, \"zero_page\")\n\n" +
+        "def entry():\n    fast = 2\n    return\n"
+    )
+    marker:str = "evidence: made empty}}\n"
+    free:str = (
+        "                -   {{start: 0x7E0100, end: 0x7E4000, " +
+        "grade: certain, evidence: made, ram: true}}\n"
+    )
+    path:pathlib.Path = tmp_path / "game.yaml"
+    texts:dict[pathlib.Path, str] = {
+        path: MAP.replace(marker, marker + free, 1).format(variables=""),
+        tmp_path / "bodies.glorp": source,
+    }
+
+    with pytest.raises(ValueError, match="zero_page"):
+        glorp.analysis.Analysis(path, [], texts=texts)

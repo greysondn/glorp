@@ -2546,6 +2546,36 @@ class Project:
 
             ret.append((variable["span"], variable["provides"]))
 
+        ret.extend(self._platform_ranges())
+
+        return ret
+
+    def _platform_ranges(self) -> list[tuple[AddressRange, tuple[str, ...]]]:
+        """
+        List the platform's ranges of RAM, as far as the map says that RAM is
+        free: a range is a fact of the machine, and what is free in it is for
+        the map to say.
+
+        Returns:
+            each stretch of both, and what it provides
+        """
+        ret:list[tuple[AddressRange, tuple[str, ...]]] = []
+        known:Any = getattr(self.platform, "ram_ranges", None)
+
+        if (known is not None):
+            for span, provides in known():
+                for stretch in self.ram:
+                    shared:AddressRange|None = _shared(
+                        span,
+                        stretch["span"],
+                    )
+
+                    if (
+                        (shared is not None) and
+                        (stretch["grade"] >= free_space.CODE_NEEDS)
+                    ):
+                        ret.append((shared, provides))
+
         return ret
 
     def _table_variables(self) -> list[values.Variable]:
@@ -2657,6 +2687,28 @@ class Project:
                                 f"{function['name']}, so it is code. If it " +
                                 "grows, make it a function"
                             )
+
+def _shared(first:AddressRange, second:AddressRange) -> AddressRange|None:
+    """
+    Find the places two ranges have in common.
+
+    Args:
+        first: a range
+        second: another
+
+    Returns:
+        what they share, or None when it is nothing
+    """
+    ret:AddressRange|None = None
+
+    if (first.overlaps(second)):
+        start:int = max(first.start.offset, second.start.offset)
+        ret = AddressRange(
+            first.start.plus(start - first.start.offset),
+            min(first.end, second.end),
+        )
+
+    return ret
 
 def _bank_of(span:AddressRange|None) -> str|None:
     """

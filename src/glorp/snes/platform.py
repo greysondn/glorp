@@ -89,6 +89,21 @@ ENTRY_CLASS:str = "SnesEntry"
 The class that ships with glorp for a program's `Main` to inherit from.
 """
 
+RAM_KINDS:tuple[tuple[int, int, tuple[str, ...]], ...] = (
+    (0x000000, 0x000100, ("zero_page", "low_ram", "wram")),
+    (0x000100, 0x000200, ("stack_page", "low_ram", "wram")),
+    (0x000200, 0x002000, ("low_ram", "wram")),
+    (0x7E2000, 0x800000, ("wram",)),
+)
+"""
+Each stretch of work RAM that is of a kind: its first address, one past its
+last, and the words of every kind it is in. The first 8 KB shows in every
+system bank, so a variable there is reached by a 16 bit address whatever the
+data bank is, and the first 256 bytes of it are what the direct page, at
+zero, reaches by an 8 bit one. The stack page is where emulation mode keeps
+the stack.
+"""
+
 REQUIRED_VECTORS:tuple[str, ...] = ("emulation_reset",)
 """
 The vectors a `Main` has to name: the processor always starts by this one.
@@ -200,6 +215,28 @@ class Platform:
         else:
             # What else is there is the cartridge's own affair.
             ret = number
+
+        return ret
+
+    def ram_ranges(self) -> list[tuple[AddressRange, tuple[str, ...]]]:
+        """
+        List where the SNES's work RAM is of a kind, by what a variable that
+        asks for the kind needs. They are facts of the machine: whether any
+        of it is free is for the map to say.
+
+        Each range gives every word of the kinds it is inside: the zero page
+        is in the low RAM that every bank shows, and that is in work RAM.
+
+        Returns:
+            each range, in canonical addresses, and what it provides
+        """
+        ret:list[tuple[AddressRange, tuple[str, ...]]] = []
+
+        for first, end, provides in RAM_KINDS:
+            start:Address = self.address(first)
+
+            ret.append((AddressRange(start, start.offset + end - first),
+                        provides))
 
         return ret
 

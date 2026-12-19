@@ -335,6 +335,46 @@ def named_in(node:object, names_:Collection[str]) -> set[str]:
 
     return ret
 
+def _clear_of(
+    taken:list[AddressRange],
+    start:Address,
+    offset:int,
+    length:int,
+    align:int,
+) -> int:
+    """
+    Move a place on past what is already given, as ranges of different
+    kinds may cover the same bytes.
+
+    Args:
+        taken: the places given so far
+        start: where the range it is in starts
+        offset: the first place wanted
+        length: how many bytes
+        align: what the place is a multiple of
+
+    Returns:
+        the first offset at or after it that nothing given is in
+    """
+    ret:int = offset
+    moved:bool = True
+
+    while (moved):
+        moved = False
+
+        for each in taken:
+            if (
+                (each.start.space == start.space) and
+                (each.start.bank == start.bank) and
+                (each.start.offset < ret + length) and
+                (ret < each.end)
+            ):
+                ret = each.end
+                ret += -ret % align
+                moved = True
+
+    return ret
+
 def placed(
     declared:Mapping[str, constants.DeclaredVariable],
     wanted:Collection[str],
@@ -365,6 +405,8 @@ def placed(
     ]
     # How much of each is taken, by where it starts.
     used:dict[Address, int] = {}
+    # Every place given, as two ranges may share bytes.
+    taken:list[AddressRange] = []
 
     for name in sorted(wanted):
         variable:constants.DeclaredVariable = declared[name]
@@ -381,11 +423,19 @@ def placed(
             start:Address = span.start
             offset:int = start.offset + used.get(start, 0)
             offset += -offset % variable["align"]
+            offset = _clear_of(
+                taken,
+                start,
+                offset,
+                variable["length"],
+                variable["align"],
+            )
             end:int = offset + variable["length"]
 
             if (end <= span.end):
                 here:Address = start.plus(offset - start.offset)
                 ret[name] = AddressRange(here, end)
+                taken.append(ret[name])
                 used[start] = end - start.offset
 
                 break

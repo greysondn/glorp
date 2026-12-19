@@ -1,0 +1,184 @@
+# The bits of the SNES's registers, by name, as constants. A project includes
+# glorp:snes/map.yaml and imports what it uses:
+#
+#     from snes.bits import NMITIMEN_NMI, NMITIMEN_JOYPAD
+#
+#     nmitimen = NMITIMEN_NMI | NMITIMEN_JOYPAD
+#
+# A name is the register's, an underscore and the bit's. A mask of several bits
+# (INIDISP_BRIGHTNESS, DMAP_MODE) is the bits together, not shifted. What the
+# bits do is from the SNES's documentation; nothing here is from a game.
+
+# INIDISP: the screen: forced blank and the brightness.
+@constant()
+INIDISP_BLANK = 0x80
+@constant()
+INIDISP_BRIGHTNESS = 0x0F
+
+# OBSEL: the sprites: their size, the gap between their two tables and where the first is.
+@constant()
+OBSEL_SIZE = 0xE0
+@constant()
+OBSEL_GAP = 0x18
+@constant()
+OBSEL_BASE = 0x07
+
+# BGMODE: the background mode, and each background's tile size.
+@constant()
+BGMODE_MODE = 0x07
+@constant()
+BGMODE_BG3_FIRST = 0x08
+@constant()
+BGMODE_BG1_TILE_16 = 0x10
+@constant()
+BGMODE_BG2_TILE_16 = 0x20
+@constant()
+BGMODE_BG3_TILE_16 = 0x40
+@constant()
+BGMODE_BG4_TILE_16 = 0x80
+
+# VMAIN: the video RAM port: which byte steps the address, how far, and the remap.
+@constant()
+VMAIN_STEP_ON_HIGH = 0x80
+@constant()
+VMAIN_REMAP = 0x0C
+@constant()
+VMAIN_STEP = 0x03
+
+# TM: the layers on the main screen, which TS and TMW and TSW use as well.
+@constant()
+TM_BG1 = 0x01
+@constant()
+TM_BG2 = 0x02
+@constant()
+TM_BG3 = 0x04
+@constant()
+TM_BG4 = 0x08
+@constant()
+TM_OBJ = 0x10
+
+# CGADSUB: colour math: subtract, halve, and the layers it applies to.
+@constant()
+CGADSUB_SUBTRACT = 0x80
+@constant()
+CGADSUB_HALF = 0x40
+@constant()
+CGADSUB_BG1 = 0x01
+@constant()
+CGADSUB_BG2 = 0x02
+@constant()
+CGADSUB_BG3 = 0x04
+@constant()
+CGADSUB_BG4 = 0x08
+@constant()
+CGADSUB_OBJ = 0x10
+@constant()
+CGADSUB_BACKDROP = 0x20
+
+# SETINI: the picture's odd modes.
+@constant()
+SETINI_INTERLACE = 0x01
+@constant()
+SETINI_OBJ_INTERLACE = 0x02
+@constant()
+SETINI_OVERSCAN = 0x04
+@constant()
+SETINI_PSEUDO_HIRES = 0x08
+@constant()
+SETINI_EXTERNAL_BG = 0x40
+@constant()
+SETINI_EXTERNAL_SYNC = 0x80
+
+# STAT78: which picture chip it is, and the field.
+@constant()
+STAT78_PAL = 0x10
+@constant()
+STAT78_FIELD = 0x80
+
+# NMITIMEN: which interrupts are on, and the automatic joypad read.
+@constant()
+NMITIMEN_NMI = 0x80
+@constant()
+NMITIMEN_VERTICAL_IRQ = 0x20
+@constant()
+NMITIMEN_HORIZONTAL_IRQ = 0x10
+@constant()
+NMITIMEN_JOYPAD = 0x01
+
+# RDNMI: the NMI flag, which a read clears, and the chip's version.
+@constant()
+RDNMI_NMI = 0x80
+@constant()
+RDNMI_VERSION = 0x0F
+
+# TIMEUP: the IRQ flag, which a read clears.
+@constant()
+TIMEUP_IRQ = 0x80
+
+# HVBJOY: where the beam is, and whether the joypad is being read.
+@constant()
+HVBJOY_VBLANK = 0x80
+@constant()
+HVBJOY_HBLANK = 0x40
+@constant()
+HVBJOY_JOYPAD_BUSY = 0x01
+
+# MEMSEL: whether ROM in the fast banks is read fast.
+@constant()
+MEMSEL_FAST_ROM = 0x01
+
+# DMAP: a DMA channel's control byte: the direction, indirect HDMA, the step and the mode.
+@constant()
+DMAP_FROM_B = 0x80
+@constant()
+DMAP_INDIRECT = 0x40
+@constant()
+DMAP_DECREMENT = 0x10
+@constant()
+DMAP_FIXED = 0x08
+@constant()
+DMAP_MODE = 0x07
+
+# The joypad's buttons, as joy1 to joy4 (the automatic read) hold them.
+@constant()
+JOY_B = 0x8000
+@constant()
+JOY_Y = 0x4000
+@constant()
+JOY_SELECT = 0x2000
+@constant()
+JOY_START = 0x1000
+@constant()
+JOY_UP = 0x0800
+@constant()
+JOY_DOWN = 0x0400
+@constant()
+JOY_LEFT = 0x0200
+@constant()
+JOY_RIGHT = 0x0100
+@constant()
+JOY_A = 0x0080
+@constant()
+JOY_X = 0x0040
+@constant()
+JOY_L = 0x0020
+@constant()
+JOY_R = 0x0010
+
+# The channels of mdmaen and hdmaen, one bit each.
+@constant()
+DMA_CHANNEL_0 = 0x01
+@constant()
+DMA_CHANNEL_1 = 0x02
+@constant()
+DMA_CHANNEL_2 = 0x04
+@constant()
+DMA_CHANNEL_3 = 0x08
+@constant()
+DMA_CHANNEL_4 = 0x10
+@constant()
+DMA_CHANNEL_5 = 0x20
+@constant()
+DMA_CHANNEL_6 = 0x40
+@constant()
+DMA_CHANNEL_7 = 0x80

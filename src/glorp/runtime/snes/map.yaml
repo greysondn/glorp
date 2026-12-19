@@ -2,3 +2,4 @@
 # includes it as glorp:snes/map.yaml (see entry.glorp).
 bodies:
     -   file: entry.glorp
+    -   file: bits.glorp
