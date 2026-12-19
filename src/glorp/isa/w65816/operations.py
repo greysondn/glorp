@@ -546,11 +546,17 @@ class Operations(LabelMaker):
         """
         skipped:str = self.new_label("skip")
 
-        self._out.op("sec")
+        if ((len(left) == 1) and (not integers.is_signed(type_))):
+            # A compare sets the carry as a subtraction does, in one byte
+            # less and with no carry to set first.
+            self._out.on_word("lda", left[0])
+            self._out.on_word("cmp", right[0])
+        else:
+            self._out.op("sec")
 
-        for place, word in enumerate(left):
-            self._out.on_word("lda", word)
-            self._out.on_word("sbc", right[place])
+            for place, word in enumerate(left):
+                self._out.on_word("lda", word)
+                self._out.on_word("sbc", right[place])
 
         past_less:str = "bcs"
         past_not_less:str = "bcc"

@@ -81,6 +81,14 @@ UNCONDITIONAL:frozenset[str] = frozenset(("bra", "brl", "jmp"))
 The jumps that are never passed.
 """
 
+SETS_FLAGS_FROM_A:frozenset[str] = frozenset((
+    "lda", "and", "ora", "eor", "pla",
+))
+"""
+The instructions that leave A's zero and negative flags as a compare of A
+with 0 would, and set nothing else that a compare would.
+"""
+
 CALLS:frozenset[str] = frozenset(("jsr", "jsl"))
 """
 The calls, which come back with the stack as it was.
@@ -526,7 +534,43 @@ def _used(lines:list[_Line], private:Collection[int]) -> list[ASTNode]:
         )
 
         if (not is_dead):
+            is_dead = _repeats_flags(lines, place, after[place])
+
+        if (not is_dead):
             ret.append(line.node)
+
+    return ret
+
+def _repeats_flags(lines:list[_Line], place:int, wanted:set) -> bool:
+    """
+    Say whether a compare with 0 only sets again what the instruction before
+    it set: its zero and its negative, from the same value in A.
+
+    Args:
+        lines: the lines
+        place: which one
+        wanted: what is read after it
+
+    Returns:
+        whether it can be left out
+    """
+    line:_Line = lines[place]
+    ret:bool = False
+
+    if (
+        (line.mnemonic == "cmp") and
+        (line.kind == IMMEDIATE) and
+        (line.number == 0) and
+        (place > 0) and
+        # A compare also sets the carry, so nothing may read it.
+        ("p.c" not in wanted)
+    ):
+        before:_Line = lines[place - 1]
+        ret = (
+            (before.mnemonic in SETS_FLAGS_FROM_A) and
+            (before.label is None) and
+            (before.m == line.m)
+        )
 
     return ret
 
