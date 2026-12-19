@@ -27,7 +27,7 @@ class TokenType(Enum):
     AWAIT = "await"
     # forbidden
     BREAK = "break"
-    # forbidden
+    # used
     CASE = "case"
     # used
     CLASS = "class"
@@ -47,7 +47,7 @@ class TokenType(Enum):
     FALSE = "False"
     # forbidden
     FINALLY = "finally"
-    # debatable, would require "in"
+    # used, as for (start; condition; step), with no "in"
     FOR = "for"
     # forbidden
     FROM = "from"
@@ -63,7 +63,7 @@ class TokenType(Enum):
     IS = "is"
     # forbidden
     LAMBDA = "lambda"
-    # forbidden
+    # used
     MATCH = "match"
     # forbidden
     NONE = "None"
@@ -95,6 +95,8 @@ class TokenType(Enum):
     STRUCT = "struct"
     LABEL = "label"
     GOTO = "goto"
+    REPEAT = "repeat"
+    UNTIL = "until"
 
     # Types proper. These are still Python's.
     IDENTIFIER = "identifier"
@@ -104,6 +106,7 @@ class TokenType(Enum):
     RBRACKET = "]"
     COLON = ":"
     COMMA = ","
+    SEMICOLON = ";"
     DOT = "."
     MINUS = "-"
     NUMBER = "number"

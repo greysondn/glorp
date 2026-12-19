@@ -1834,6 +1834,23 @@ class ASTLoop(ASTWhile):
         self.test:ASTNode = test
 
 
+class ASTRepeat(ASTWhile):
+    """
+    A block done once, and again until a condition holds:
+    `repeat:`, the block, then `until (condition)`.
+
+    It is a while that tests at the bottom, so its block runs at least once.
+    Its condition is the one for going round, as a while's is, which is the
+    reverse of what the source says after `until`: the parser negates it and
+    the printer gives it back.
+    """
+
+    MEANING:tuple[str, ...] = ("condition", "body")
+    """
+    It is the condition for going round and the block.
+    """
+
+
 class ASTFunctionDef(ASTNodeWithBody):
     """
     The definition of a function.

@@ -45,6 +45,7 @@ from .ast import (
     ASTClass,
     ASTText,
     ASTUnaryOperation,
+    ASTRepeat,
     ASTWhile,
     BINARY_BINDING,
     COMPARISONS,
@@ -89,6 +90,27 @@ ATOM_BINDING:int = 12
 How tightly a name, number or call binds, which is tighter than any
 operator.
 """
+
+
+def _until(condition:ASTNode) -> ASTNode:
+    """
+    Give the condition after an until, from the one a repeat goes round on.
+
+    Args:
+        condition: the condition for going round
+
+    Returns:
+        its reverse: the condition inside a not, or that condition in one
+    """
+    if (
+        (isinstance(condition, ASTUnaryOperation)) and
+        (condition.operator == Operator.NOT)
+    ):
+        ret:ASTNode = condition.operand
+    else:
+        ret = ASTUnaryOperation(Operator.NOT, condition)
+
+    return ret
 
 
 def _is_bare(node:ASTNode) -> bool:
@@ -299,6 +321,8 @@ class Printer:
                 ret = f"if {self._condition(node.condition)}:"
             case ASTLoop():
                 ret = f"while {self._test(node.test)}:"
+            case ASTRepeat():
+                ret = "repeat:"
             case ASTWhile():
                 ret = f"while {self._condition(node.condition)}:"
             case _:
@@ -559,6 +583,13 @@ class Printer:
                 case ASTLoop():
                     ret.append(f"{indent}while {self._test(statement.test)}:")
                     ret.extend(self._block(statement.body, indent + INDENT))
+                case ASTRepeat():
+                    ret.append(f"{indent}repeat:")
+                    ret.extend(self._block(statement.body, indent + INDENT))
+                    ret.append(
+                        f"{indent}until " +
+                        f"{self._condition(_until(statement.condition))}"
+                    )
                 case ASTWhile():
                     ret.append(
                         f"{indent}while " +

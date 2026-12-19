@@ -173,8 +173,8 @@ def test_what_is_not_written_yet_says_what_and_where() -> None:
     Checks that the error for an unsupported statement is the to-do list
     the design wants: it names the token and the line.
     """
-    with pytest.raises(NotImplementedError, match="FOR at line 3,"):
-        parse("def a():\n    b()\n    for")
+    with pytest.raises(NotImplementedError, match="TRY at line 3,"):
+        parse("def a():\n    b()\n    try")
 
 def test_comments_are_not_statements() -> None:
     """

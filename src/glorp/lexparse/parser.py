@@ -2,6 +2,7 @@
 The glorp parser: turns a list of tokens into a syntax tree.
 """
 
+import copy
 import re
 from fractions import Fraction
 from typing import Optional
@@ -21,6 +22,7 @@ from .ast import (
     ASTFunctionCall,
     ASTFunctionDef,
     ASTIf,
+    ASTRepeat,
     ASTInstruction,
     ASTBranch,
     ASTLoop,
@@ -171,6 +173,11 @@ BRACKETED:str = "bracketed"
 """
 The annotation that says an expression was written in parentheses, which a
 condition has to be.
+"""
+
+MATCH_ANY:str = "_"
+"""
+The name of the case of a match that holds for anything.
 """
 
 WRAPPING:str = (
@@ -381,6 +388,7 @@ class Parser:
         self.isas = {}
         self._depth = 0
         self._blocks = 0
+        self._before:list[ASTNode] = []
         self._strings_are_text = False
 
     def _advance(self) -> None:
@@ -1536,6 +1544,12 @@ class Parser:
             line:int = self.current_token.line
             statement:ASTNode|None = self._read_any_statement(definition)
 
+            # A for puts its start before itself.
+            for earlier in self._before:
+                ret.append((line, earlier))
+
+            self._before = []
+
             if (statement is not None):
                 ret.append((line, statement))
 
@@ -1564,6 +1578,12 @@ class Parser:
         match self.current_token.type:
             case TokenType.IF | TokenType.WHILE:
                 ret = self._read_compound(definition)
+            case TokenType.FOR:
+                ret = self._read_for(definition)
+            case TokenType.REPEAT:
+                ret = self._read_repeat(definition)
+            case TokenType.MATCH:
+                ret = self._read_match(definition)
             case (
                 TokenType.IDENTIFIER |
                 TokenType.STAR |
@@ -1584,6 +1604,14 @@ class Parser:
             case TokenType.ELIF | TokenType.ELSE:
                 raise ValueError(
                     f"There is no if for {self._describe_current()}"
+                )
+            case TokenType.CASE:
+                raise ValueError(
+                    f"There is no match for {self._describe_current()}"
+                )
+            case TokenType.UNTIL:
+                raise ValueError(
+                    f"There is no repeat for {self._describe_current()}"
                 )
             case TokenType.DOC:
                 raise ValueError(
@@ -1679,6 +1707,325 @@ class Parser:
             ret = self._branch_of(ret, registers, word.line)
         elif (isinstance(ret, ASTWhile)):
             ret = self._loop_of(ret, registers)
+
+        return ret
+
+    def _enter_block(self, word:Token) -> None:
+        """
+        Count one more block of nesting, for a statement that has blocks.
+
+        Args:
+            word: the statement's first token
+
+        Raises:
+            ValueError: when blocks nest too deep
+        """
+        if (self._blocks >= DEEPEST_BLOCKS):
+            raise ValueError(
+                f"Blocks more than {DEEPEST_BLOCKS} deep, counting each " +
+                f"elif, at line {word.line}"
+            )
+
+        self._blocks += 1
+
+    def _read_going_round(self) -> ASTNode:
+        """
+        Read the condition of a for or an until, which has to be in
+        parentheses of its own.
+
+        Returns:
+            the condition
+
+        Raises:
+            ValueError: when it is not wrapped
+        """
+        ret:ASTNode = self._read_expression()
+        is_wrapped:bool = (
+            (ret.annotations.get(BRACKETED, False)) or
+            (_is_read_directly(ret))
+        )
+
+        _check_wrapped(ret)
+
+        if (not is_wrapped):
+            raise ValueError(WRAPPING)
+
+        return ret
+
+    def _read_step(self, definition:ASTFunctionDef) -> ASTNode:
+        """
+        Read the start or the step of a for: an assignment or a call, with
+        no end of line.
+
+        Args:
+            definition: the function it is in
+
+        Returns:
+            the statement
+
+        Raises:
+            ValueError: when it is neither
+        """
+        ret:ASTNode|None = self._read_worded_statement(definition)
+
+        if (not isinstance(ret, (ASTAssignment, ASTFunctionCall))):
+            raise ValueError(
+                "The start and the step of a for are an assignment or a call"
+            )
+
+        return ret
+
+    def _read_for(self, definition:ASTFunctionDef) -> ASTNode:
+        """
+        Read `for (start; condition; step):` and its block, as the start and
+        then a while whose block ends in the step.
+
+        Args:
+            definition: the function it is in
+
+        Returns:
+            the while; its start is held for the block it is in to put first
+
+        Raises:
+            ValueError: when it is misshapen or nested too deep
+        """
+        word:Token = self.current_token
+        start:ASTNode|None = None
+        step:ASTNode|None = None
+
+        self._enter_block(word)
+        self._advance()
+
+        try:
+            self._expect(TokenType.LPAREN)
+
+            if (self.current_token.type != TokenType.SEMICOLON):
+                start = self._read_step(definition)
+
+            self._expect(TokenType.SEMICOLON)
+            condition:ASTNode = self._read_going_round()
+            self._expect(TokenType.SEMICOLON)
+
+            if (self.current_token.type != TokenType.RPAREN):
+                step = self._read_step(definition)
+
+            self._expect(TokenType.RPAREN)
+            ret:ASTWhile = ASTWhile(condition)
+        except (TypeError, ValueError) as error:
+            raise ValueError(
+                f"{error} (in the statement at line {word.line})"
+            ) from error
+
+        ret.annotations[LINE] = word.line
+
+        for _, statement in self._read_block(definition):
+            ret.add_node(statement)
+
+        for part in (start, step):
+            if (part is not None):
+                part.annotations[LINE] = word.line
+
+        if (step is not None):
+            ret.add_node(step)
+
+        self._blocks -= 1
+
+        if (start is not None):
+            self._before.append(start)
+
+        return ret
+
+    def _read_repeat(self, definition:ASTFunctionDef) -> ASTNode:
+        """
+        Read `repeat:`, its block and the `until (condition)` that ends it.
+
+        Args:
+            definition: the function it is in
+
+        Returns:
+            the loop, which goes round for as long as the condition does not
+            hold
+
+        Raises:
+            ValueError: when it is misshapen or nested too deep
+        """
+        word:Token = self.current_token
+        body:list[tuple[int, ASTNode]] = []
+
+        self._enter_block(word)
+        self._advance()
+        body = self._read_block(definition)
+        self._blocks -= 1
+
+        try:
+            self._expect(TokenType.UNTIL)
+            condition:ASTNode = self._read_going_round()
+            self._expect(TokenType.NEWLINE)
+        except (TypeError, ValueError) as error:
+            raise ValueError(
+                f"A repeat is ended by an until, in parentheses: {error} " +
+                f"(in the statement at line {word.line})"
+            ) from error
+
+        if (
+            (isinstance(condition, ASTUnaryOperation)) and
+            (condition.operator == Operator.NOT)
+        ):
+            going:ASTNode = condition.operand
+        else:
+            going = ASTUnaryOperation(Operator.NOT, condition)
+
+        ret:ASTRepeat = ASTRepeat(going)
+        ret.annotations[LINE] = word.line
+
+        for _, statement in body:
+            ret.add_node(statement)
+
+        return ret
+
+    def _read_case(
+        self,
+        subject:ASTNode,
+        definition:ASTFunctionDef,
+    ) -> tuple[ASTNode|None, list[tuple[int, ASTNode]], int]:
+        """
+        Read one case of a match: `case a, b:` or `case _:`, and its block.
+
+        Args:
+            subject: what is matched, which each test is made of a copy of
+            definition: the function it is in
+
+        Returns:
+            the condition, or None for `_`; the block; the line
+
+        Raises:
+            ValueError: when it is misshapen
+        """
+        line:int = self.current_token.line
+        condition:ASTNode|None = None
+
+        self._expect(TokenType.CASE)
+
+        if (
+            (self.current_token.type == TokenType.IDENTIFIER) and
+            (self.current_token.value == MATCH_ANY)
+        ):
+            self._advance()
+        else:
+            while (True):
+                test:ASTNode = ASTBinaryOperation(
+                    Operator.EQUAL,
+                    copy.deepcopy(subject),
+                    self._read_expression(),
+                )
+                condition = (
+                    test
+                    if (condition is None)
+                    else ASTBinaryOperation(Operator.OR, condition, test)
+                )
+
+                if (self.current_token.type != TokenType.COMMA):
+                    break
+
+                self._advance()
+
+        return condition, self._read_block(definition), line
+
+    def _read_match(self, definition:ASTFunctionDef) -> ASTNode:
+        """
+        Read `match (subject):` and its cases, as an if with an elif for
+        each case, tried in order, the first that holds done alone. The
+        case `_` is the else, and is last.
+
+        Args:
+            definition: the function it is in
+
+        Returns:
+            the if
+
+        Raises:
+            ValueError: when it is misshapen or nested too deep
+        """
+        word:Token = self.current_token
+        cases:list[tuple[ASTNode, list[tuple[int, ASTNode]], int]] = []
+        otherwise:list[tuple[int, ASTNode]] = []
+        has_default:bool = False
+
+        self._enter_block(word)
+        self._advance()
+
+        try:
+            subject:ASTNode = self._read_going_round()
+
+            if (isinstance(subject, ASTFunctionCall)):
+                raise ValueError(
+                    "A match is on a name, an element or a field, as it is " +
+                    "tested again for each case: give a call's result to a " +
+                    "variable first"
+                )
+
+            self._expect(TokenType.COLON)
+            self._expect(TokenType.NEWLINE)
+        except (TypeError, ValueError) as error:
+            raise ValueError(
+                f"{error} (in the statement at line {word.line})"
+            ) from error
+
+        indent:str = self._take(TokenType.INDENT).value
+
+        while (self.current_token.type == TokenType.CASE):
+            if (has_default):
+                raise ValueError(
+                    f"The case _ is last, at line {self.current_token.line}"
+                )
+
+            test, block, line = self._read_case(subject, definition)
+
+            if (test is None):
+                has_default = True
+                otherwise = block
+            else:
+                cases.append((test, block, line))
+
+        self._expect(TokenType.DEDENT, value=indent)
+        self._blocks -= 1
+
+        if (len(cases) == 0):
+            raise ValueError(
+                f"A match has a case before any case _ (line {word.line})"
+            )
+
+        return self._chain_of(cases, otherwise)
+
+    def _chain_of(
+        self,
+        cases:list[tuple[ASTNode, list[tuple[int, ASTNode]], int]],
+        otherwise:list[tuple[int, ASTNode]],
+    ) -> ASTIf:
+        """
+        Make the if and elifs of the cases of a match.
+
+        Args:
+            cases: each case's condition, block and line
+            otherwise: the block of the case _, which may be empty
+
+        Returns:
+            the if
+        """
+        rest:list[ASTNode] = [statement for _, statement in otherwise]
+        ret:ASTIf|None = None
+
+        for condition, block, line in reversed(cases):
+            ret = ASTIf(condition)
+            ret.annotations[LINE] = line
+
+            for _, statement in block:
+                ret.add_node(statement)
+
+            for statement in rest:
+                ret.add_otherwise(statement)
+
+            rest = [ret]
 
         return ret
 

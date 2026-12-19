@@ -16,10 +16,37 @@ trace; where something is said of the 65816 it was tried or read there.
 
 ### Portable code
 
-- **Loops.** `for` is left out of the first version by the same page, and
+- **Loops.** Built (2026-12-19): `for (start; condition; step):`,
+  `repeat:` ending in `until (condition)`, and `match`/`case` (below).
   `while True` is refused (a condition is a comparison). `break`,
-  `continue`, `+=` and its like are not wanted, by design, and are no part of
-  this list.
+  `continue`, `+=` and its like, and `do ... while`, are not wanted, by
+  design, and are no part of this list.
+- **Loop forms (built 2026-12-19, for the author to review).**
+  - `for (start; condition; step):` reads as the start, then a `while`
+    whose block ends in the step. Start and step are one assignment or call,
+    each may be left out (`for (; (n < 4);):`), the start may declare
+    (`for (i:UInt8 = 0; (i < 10); i = i + 1):`), and the condition is in the
+    parentheses the header already has. There is no `ASTFor`: the printer
+    shows the two statements, as `elif` is shown as nested ifs.
+  - `repeat:` and `until (condition)` is the bottom-tested loop the author
+    asked for in place of `do ... while`. It is spelt so that the test sits
+    at the end where the reader finds it, and so that `until` after a
+    block cannot be mistaken for a `while` before one. The block runs
+    once at least; it goes round while the condition does not hold. It is
+    an `ASTRepeat`, a kind of `ASTWhile` whose condition is the one for
+    going round (the parser negates the `until`, the printer gives it
+    back), so each pass that knows a `while` knows it. Lowering is the
+    while's, without the jump in to the test.
+  - `match (subject):` with `case 1, 2:` and `case _:` reads as an `if`
+    with an `elif` for each case, `==` against each value joined by `or`,
+    tried in order with the first that holds done alone, and no falling
+    through. `case _:` is the `else`, last, and there has to be a case before
+    it. The subject is tested once for each case, so it has to be a name, an
+    element or a field, not a call: give a call's result to a variable first.
+    Values are any expression, so they are as the checker takes `==`.
+    Cases nest like `elif`s and so share their depth limit of 64.
+  - `if`, `elif` and `else` are as they were, with the condition in
+    parentheses, and `elif` is the spelling (not `elsif`).
 - **`Bool`, `Char` and fixed point** work for scalar locals, parameters and
   results (`intermediate-language.md`), and not yet elsewhere: an array
   element or a variable is given its integer, so `v + 1` on a fixed point
@@ -60,7 +87,8 @@ trace; where something is said of the 65816 it was tried or read there.
 
 ### Machine level
 
-- A bottom-tested loop (`do ... while`), and lifting other loop shapes.
+- Lifting loop shapes to `repeat` where a function has one (the decoder
+  gives a `while` at the machine level only).
 - A compare that is not directly before its branch, and signed relations.
 - A label inside an `if` or `while` in portable code, and the short `bra` for
   a portable `goto`.

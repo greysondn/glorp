@@ -302,6 +302,8 @@ class Lexer:
                 self._handle_close_bracket(TokenType.RBRACKET)
             case ",":
                 self._emit_single(TokenType.COMMA)
+            case ";":
+                self._emit_single(TokenType.SEMICOLON)
             case "@":
                 self._emit_single(TokenType.AT)
             case ".":
