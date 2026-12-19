@@ -1094,11 +1094,15 @@ lists and dicts have, costs too much for these machines.
 | `Char` | one character, of any kind |
 | `Str` | an array of chars, with functions of both arrays and strings |
 
+**A width is said by annotation (the author, 2026-12-19)**, where it decides
+what the bytes are: a field, a variable of the map, a hardware register.
+**Proposed:** written as `duty:Annotated(UInt, "bits(8)")`. This would be the
+first annotation that changes what is built, beyond placing a variable.
+
 **Open:**
 
-- How a width is said, where it decides what the bytes are: a field, a
-  variable of the map, a hardware register. What `Int` with none said holds,
-  and whether it wraps.
+- What `Int` with no width said holds, and whether it wraps.
+- Whether `U8` and the like stay as short names for the annotated forms.
 - Whether `=` is assignment that a class may define, or `==`.
 - What `Float` is on a machine with no floating point.
 - Where fixed point is: a class built on these, or a form of `Float`.
