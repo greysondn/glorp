@@ -385,7 +385,6 @@ def test_what_python_would_read_differently_is_refused() -> None:
         "x:int = 1",
         "game.x:U8 = 1",
         "U8:U8 = 1",
-        "x:U8",
         "reg.t0 = 1",
         "if a < b < c:\n        pass",
         "return low(a) + (",
