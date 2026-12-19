@@ -86,9 +86,9 @@ def test_fields_go_in_order_each_after_the_one_before() -> None:
     """
     made:dict[str, structs.StructLayout] = laid_out(
         "class Gizmo:",
-        "    a:U8",
-        "    b:U16",
-        "    c:S32",
+        "    a:UInt8",
+        "    b:UInt16",
+        "    c:Int32",
         "    d:Bool",
         "    e:Char",
         "    f:U16F8",
@@ -107,9 +107,9 @@ def test_a_pad_takes_its_length_and_nothing_is_added() -> None:
     """
     gizmo:structs.StructLayout = laid_out(
         "class Gizmo:",
-        "    a:U8",
+        "    a:UInt8",
         "    spare:Pad(3)",
-        "    b:U8",
+        "    b:UInt8",
     )["Gizmo"]
 
     assert (where(gizmo) == {"a": 0, "b": 4})
@@ -124,10 +124,10 @@ def test_a_child_starts_after_the_whole_of_its_parent() -> None:
     """
     made:dict[str, structs.StructLayout] = laid_out(
         "class Gizmo:",
-        "    a:U8",
+        "    a:UInt8",
         "    spare:Pad(2)",
         "class Widget(Gizmo):",
-        "    b:U16",
+        "    b:UInt16",
     )
 
     assert (where(made["Widget"]) == {"a": 0, "b": 3})
@@ -143,9 +143,9 @@ def test_a_child_may_come_before_its_parent_in_the_text() -> None:
     """
     made:dict[str, structs.StructLayout] = laid_out(
         "class Widget(Gizmo):",
-        "    b:U8",
+        "    b:UInt8",
         "class Gizmo:",
-        "    a:U8",
+        "    a:UInt8",
     )
 
     assert (where(made["Widget"]) == {"a": 0, "b": 1})
@@ -157,12 +157,12 @@ def test_a_field_packed_into_a_pad_does_not_change_the_size() -> None:
     """
     made:dict[str, structs.StructLayout] = laid_out(
         "class Gizmo:",
-        "    a:U8",
+        "    a:UInt8",
         "    spare:Pad(3)",
-        "    z:U8",
+        "    z:UInt8",
         "class Widget(Gizmo):",
         "    @pack_into(spare)",
-        "    mode:U8",
+        "    mode:UInt8",
     )
     widget:structs.StructLayout = made["Widget"]
 
@@ -181,11 +181,11 @@ def test_fields_pack_in_the_order_written_from_the_start() -> None:
         "    spare:Pad(5)",
         "class Widget(Gizmo):",
         "    @pack_into(spare)",
-        "    a:U8",
+        "    a:UInt8",
         "    @pack_into(spare)",
-        "    b:U16",
+        "    b:UInt16",
         "    @pack_into(spare)",
-        "    c:U8",
+        "    c:UInt8",
     )["Widget"]
 
     assert (where(widget) == {"a": 0, "b": 1, "c": 3})
@@ -202,7 +202,7 @@ def test_an_offset_leaves_the_pad_in_two_pieces_of_one_name() -> None:
         "    spare:Pad(6)",
         "class Widget(Gizmo):",
         "    @pack_into(spare, 2)",
-        "    a:U16",
+        "    a:UInt16",
     )["Widget"]
 
     assert (where(widget) == {"a": 2})
@@ -219,11 +219,11 @@ def test_a_later_field_fits_the_first_piece_that_is_long_enough() -> None:
         "    spare:Pad(6)",
         "class Widget(Gizmo):",
         "    @pack_into(spare, 1)",
-        "    a:U8",
+        "    a:UInt8",
         "    @pack_into(spare)",
-        "    b:U16",
+        "    b:UInt16",
         "    @pack_into(spare)",
-        "    c:U8",
+        "    c:UInt8",
     )["Widget"]
 
     assert (where(widget) == {"a": 1, "b": 2, "c": 0})
@@ -239,7 +239,7 @@ def test_a_pad_that_is_filled_is_gone() -> None:
         "    spare:Pad(2)",
         "class Widget(Gizmo):",
         "    @pack_into(spare)",
-        "    a:U16",
+        "    a:UInt16",
     )["Widget"]
 
     assert (free(widget) == [])
@@ -254,7 +254,7 @@ def test_an_offset_may_be_a_constant() -> None:
         "@size(HALF << 1)",
         "class Widget(Gizmo):",
         "    @pack_into(spare, HALF - 1)",
-        "    a:U8 = LOW | 4",
+        "    a:UInt8 = LOW | 4",
         "class Gizmo:",
         "    spare:Pad(HALF << 1)",
         constants={"HALF": 3, "LOW": 1},
@@ -277,9 +277,9 @@ def test_a_grandchild_packs_into_the_pads_of_each_ancestor() -> None:
         "    fresh:Pad(2)",
         "class Thing(Widget):",
         "    @pack_into(old)",
-        "    a:U8",
+        "    a:UInt8",
         "    @pack_into(fresh)",
-        "    b:U8",
+        "    b:UInt8",
     )
     thing:structs.StructLayout = made["Thing"]
 
@@ -298,10 +298,10 @@ def test_siblings_do_not_share_what_one_packs() -> None:
         "    spare:Pad(2)",
         "class Left(Gizmo):",
         "    @pack_into(spare)",
-        "    a:U16",
+        "    a:UInt16",
         "class Right(Gizmo):",
         "    @pack_into(spare)",
-        "    b:U8",
+        "    b:UInt8",
     )
 
     assert (where(made["Right"]) == {"b": 0})
@@ -319,7 +319,7 @@ def test_a_reserved_pad_is_never_packed_into() -> None:
         "    gap:Pad(2)",
         "class Widget(Gizmo):",
         "    @pack_into(gap)",
-        "    a:U8",
+        "    a:UInt8",
     )
     gizmo:structs.StructLayout = laid_out(*source[:3])["Gizmo"]
 
@@ -335,78 +335,79 @@ def test_a_reserved_pad_is_never_packed_into() -> None:
         (
             [
                 "class Ant:",
-                "    x:U8",
+                "    x:UInt8",
                 "class Bee(Ant):",
                 "    @pack_into(y)",
-                "    z:U8",
+                "    z:UInt8",
             ],
             "no pad of Bee's parents",
         ),
         (
             [
                 "class Ant:",
-                "    x:U8",
+                "    x:UInt8",
                 "class Bee(Ant):",
                 "    @pack_into(x)",
-                "    z:U8",
+                "    z:UInt8",
             ],
             "no pad of Bee's parents",
         ),
         (
-            ["class Ant:", "    x:U8", "class Bee(Ant):", "    p:Pad(2)",
-             "    @pack_into(p)", "    z:U8"],
+            ["class Ant:", "    x:UInt8", "class Bee(Ant):", "    p:Pad(2)",
+             "    @pack_into(p)", "    z:UInt8"],
             "which Bee wrote",
         ),
         (
             ["class Ant:", "    p:Pad(1)", "class Bee(Ant):",
-             "    @pack_into(p)", "    z:U16"],
+             "    @pack_into(p)", "    z:UInt16"],
             "no stretch of p is that long",
         ),
         (
             ["class Ant:", "    p:Pad(4)", "class Bee(Ant):",
-             "    @pack_into(p, 3)", "    z:U16"],
+             "    @pack_into(p, 3)", "    z:UInt16"],
             "not wholly inside p",
         ),
         (
             ["class Ant:", "    p:Pad(4)", "class Bee(Ant):",
-             "    @pack_into(p, 2)", "    a:U16",
-             "    @pack_into(p, 1)", "    b:U16"],
+             "    @pack_into(p, 2)", "    a:UInt16",
+             "    @pack_into(p, 1)", "    b:UInt16"],
             "over bytes of p that are taken",
         ),
         (
             ["class Ant:", "    p:Pad(4)", "class Bee(Ant):",
-             "    @pack_into(p, 5)", "    a:U8"],
+             "    @pack_into(p, 5)", "    a:UInt8"],
             "not wholly inside p",
         ),
         (
-            ["class Ant:", "    x:U8", "class Bee(Ant):", "    x:U8"],
+            ["class Ant:", "    x:UInt8", "class Bee(Ant):", "    x:UInt8"],
             "already used",
         ),
         (
-            ["class Ant:", "    p:Pad(1)", "class Bee(Ant):", "    p:U8"],
+            ["class Ant:", "    p:Pad(1)", "class Bee(Ant):", "    p:UInt8"],
             "already used",
         ),
-        (["class Ant:", "    x:U8", "class Ant:", "    y:U8"], "twice"),
-        (["class Bee(Ant):", "    x:U8"], "which is no struct"),
+        (["class Ant:", "    x:UInt8", "class Ant:", "    y:UInt8"], "twice"),
+        (["class Bee(Ant):", "    x:UInt8"], "which is no struct"),
         (
-            ["class Ant(Bee):", "    x:U8", "class Bee(Ant):", "    y:U8"],
+            ["class Ant(Bee):", "    x:UInt8", "class Bee(Ant):", " " +
+            "   y:UInt8"],
             "its own ancestor: Ant > Bee > Ant",
         ),
         (["class Ant:", "    p:Pad(0)"], "at least one"),
         (
-            ["@size(3)", "class Ant:", "    x:U16"],
+            ["@size(3)", "class Ant:", "    x:UInt16"],
             "is 2 bytes, and says it is 3",
         ),
-        (["class Ant:", "    x:U8 = 256"], "cannot hold"),
-        (["class Ant:", "    x:S8 = -129"], "cannot hold"),
-        (["class Ant:", "    x:S8 = 128"], "cannot hold"),
-        (["class Ant:", "    x:S16 = 32768"], "cannot hold"),
-        (["class Ant:", "    x:U8 = -1"], "cannot hold"),
+        (["class Ant:", "    x:UInt8 = 256"], "cannot hold"),
+        (["class Ant:", "    x:Int8 = -129"], "cannot hold"),
+        (["class Ant:", "    x:Int8 = 128"], "cannot hold"),
+        (["class Ant:", "    x:Int16 = 32768"], "cannot hold"),
+        (["class Ant:", "    x:UInt8 = -1"], "cannot hold"),
         (["class Ant:", "    x:Bool = 2"], "cannot hold"),
-        (["class Ant:", "    x:U8 = MISSING"], "no constant given"),
-        (["class Ant:", "    x:U8 = 1 << 99"], "past 64"),
+        (["class Ant:", "    x:UInt8 = MISSING"], "no constant given"),
+        (["class Ant:", "    x:UInt8 = 1 << 99"], "past 64"),
         (
-            ["class Ant:", "    x:U8 = 1.5"],
+            ["class Ant:", "    x:UInt8 = 1.5"],
             "not worked out of whole numbers",
         ),
         (["class Ant:", "    x:U16F8 = 0.001"], "cannot hold exactly"),
@@ -433,8 +434,8 @@ def test_a_value_may_be_taken_away_or_inverted() -> None:
     """
     gizmo:structs.StructLayout = laid_out(
         "class Gizmo:",
-        "    a:S8 = -ONE",
-        "    b:U8 = ~ONE & 0xFF",
+        "    a:Int8 = -ONE",
+        "    b:UInt8 = ~ONE & 0xFF",
         constants={"ONE": 1},
     )["Gizmo"]
 
@@ -448,8 +449,8 @@ def test_a_size_that_is_right_is_accepted() -> None:
     gizmo:structs.StructLayout = laid_out(
         "@size(3)",
         "class Gizmo:",
-        "    a:U8",
-        "    b:U16",
+        "    a:UInt8",
+        "    b:UInt16",
     )["Gizmo"]
 
     assert (gizmo.size == 3)
@@ -461,10 +462,10 @@ def test_offsets_are_named_by_struct_and_field() -> None:
     """
     made:dict[str, structs.StructLayout] = laid_out(
         "class Gizmo:",
-        "    a:U8",
-        "    b:U16",
+        "    a:UInt8",
+        "    b:UInt16",
         "class Widget(Gizmo):",
-        "    c:U8",
+        "    c:UInt8",
     )
 
     assert (structs.offsets(made["Widget"]) == {
@@ -480,11 +481,11 @@ def test_the_bytes_of_a_struct_as_it_starts() -> None:
     """
     gizmo:structs.StructLayout = laid_out(
         "class Gizmo:",
-        "    a:U8 = 7",
-        "    b:U16 = 0x1234",
-        "    c:S16 = -2",
+        "    a:UInt8 = 7",
+        "    b:UInt16 = 0x1234",
+        "    c:Int16 = -2",
         "    spare:Pad(2)",
-        "    d:U8",
+        "    d:UInt8",
         "    e:U16F8 = 1.5",
         "    f:Bool = True",
     )["Gizmo"]
@@ -503,11 +504,11 @@ def test_a_packed_field_has_its_value_in_the_pad() -> None:
     """
     widget:structs.StructLayout = laid_out(
         "class Gizmo:",
-        "    a:U8",
+        "    a:UInt8",
         "    spare:Pad(2)",
         "class Widget(Gizmo):",
         "    @pack_into(spare, 1)",
-        "    b:U8 = 9",
+        "    b:UInt8 = 9",
     )["Widget"]
 
     assert (structs.initial(widget) == bytes([0, 0, 9]))
@@ -519,12 +520,12 @@ def test_a_field_keeps_its_doc_and_where_it_was_written() -> None:
     """
     made:dict[str, structs.StructLayout] = laid_out(
         "class Gizmo:",
-        "    a:U8",
+        "    a:UInt8",
         '    """',
         "    The first.",
         '    """',
         "class Widget(Gizmo):",
-        "    b:U8",
+        "    b:UInt8",
     )
     first:structs.Slot = made["Widget"].fields[0]
     second:structs.Slot = made["Widget"].fields[1]
@@ -542,10 +543,10 @@ def test_an_array_field_takes_its_length_times_its_element() -> None:
     """
     layout:structs.StructLayout = laid_out(
         "class Physics:",
-        "    mode:U8",
-        "    force:U8[3]",
-        "    grid:U16[2][2]",
-        "    last:U8",
+        "    mode:UInt8",
+        "    force:UInt8[3]",
+        "    grid:UInt16[2][2]",
+        "    last:UInt8",
     )["Physics"]
 
     assert (where(layout) == {"mode": 0, "force": 1, "grid": 4, "last": 12})
@@ -561,10 +562,10 @@ def test_an_array_starts_as_its_list_or_as_its_fill() -> None:
     """
     layout:structs.StructLayout = laid_out(
         "class Physics:",
-        "    force:U8[3] = [1, 2, 3]",
-        "    grid:U16[2][2] = [[1, 2], [3, 4]]",
-        "    rest:U8[COUNT] = 7",
-        "    auto:U8[] = [9, 8]",
+        "    force:UInt8[3] = [1, 2, 3]",
+        "    grid:UInt16[2][2] = [[1, 2], [3, 4]]",
+        "    rest:UInt8[COUNT] = 7",
+        "    auto:UInt8[] = [9, 8]",
         constants={"COUNT": 2},
     )["Physics"]
 
@@ -573,19 +574,19 @@ def test_an_array_starts_as_its_list_or_as_its_fill() -> None:
     assert (structs.initial(layout, "big").hex()[6:22] == "0001000200030004")
 
 @pytest.mark.parametrize("rows, message", [
-    (["    a:U8[3] = [1, 2]"], "no padding and no zero fill"),
-    (["    a:U8[2] = [1, 2, 3]"], "no padding and no zero fill"),
-    (["    a:U8[2][2] = [[1, 2], [3]]"], "no padding and no zero fill"),
-    (["    a:U8[2][2] = [1, 2]"], "different depth"),
-    (["    a:U8[2] = [[1], [2]]"], "different depth"),
-    (["    a:U8[0]"], "at least one"),
-    (["    a:U8[2] = [1, 256]"], "cannot hold"),
-    (["    a:U8[2] = 256"], "cannot hold"),
-    (["    a:U8[]"], "no list to give it one"),
-    (["    a:U8[] = 0"], "no list to give it one"),
-    (["    a:U8[2][] = [[1], [2]]"], "only the first length"),
+    (["    a:UInt8[3] = [1, 2]"], "no padding and no zero fill"),
+    (["    a:UInt8[2] = [1, 2, 3]"], "no padding and no zero fill"),
+    (["    a:UInt8[2][2] = [[1, 2], [3]]"], "no padding and no zero fill"),
+    (["    a:UInt8[2][2] = [1, 2]"], "different depth"),
+    (["    a:UInt8[2] = [[1], [2]]"], "different depth"),
+    (["    a:UInt8[0]"], "at least one"),
+    (["    a:UInt8[2] = [1, 256]"], "cannot hold"),
+    (["    a:UInt8[2] = 256"], "cannot hold"),
+    (["    a:UInt8[]"], "no list to give it one"),
+    (["    a:UInt8[] = 0"], "no list to give it one"),
+    (["    a:UInt8[2][] = [[1], [2]]"], "only the first length"),
     (["    a:Pad(2)[3]"], "no array's element"),
-    (["    a:U8 = [1]"], "no array"),
+    (["    a:UInt8 = [1]"], "no array"),
 ])
 def test_an_array_that_cannot_be_made_says_why(
     rows:list[str],
@@ -604,11 +605,11 @@ def test_an_array_may_be_packed_into_a_pad() -> None:
     """
     layout:structs.StructLayout = laid_out(
         "class Base:",
-        "    head:U8",
+        "    head:UInt8",
         "    spare:Pad(5)",
         "class Child(Base):",
         "    @pack_into(spare)",
-        "    table:U8[4] = [1, 2, 3, 4]",
+        "    table:UInt8[4] = [1, 2, 3, 4]",
     )["Child"]
 
     assert (layout.size == 6)
@@ -618,14 +619,14 @@ def test_an_array_may_be_packed_into_a_pad() -> None:
 
 NESTED:list[str] = [
     "class Voice:",
-    "    pitch:U16 = 0x0102",
-    "    volume:U8 = 5",
+    "    pitch:UInt16 = 0x0102",
+    "    volume:UInt8 = 5",
     "class Channel:",
-    "    mode:U8 = 1",
+    "    mode:UInt8 = 1",
     "    main:Voice",
     "    backing:Voice[2]",
     "    grid:Voice[2][2]",
-    "    last:U8 = 9",
+    "    last:UInt8 = 9",
 ]
 """
 A struct that holds one struct, an array of them and an array of arrays.
@@ -679,9 +680,9 @@ def test_a_child_holds_its_parents_held_structs() -> None:
     """
     layouts:dict[str, structs.StructLayout] = laid_out(
         "class Voice:",
-        "    pitch:U16",
+        "    pitch:UInt16",
         "class Loud(Voice):",
-        "    gain:U8",
+        "    gain:UInt8",
         "class Base:",
         "    first:Loud",
         "class Child(Base):",
@@ -699,11 +700,11 @@ def test_a_child_holds_its_parents_held_structs() -> None:
         ["class Ant:", "    b:Bee", "class Bee:", "    a:Ant"],
         "which holds it: Ant > Bee > Ant",
     ),
-    (["class Voice:", "    p:U8", "class Box:", "    a:Voice = 1"],
+    (["class Voice:", "    p:UInt8", "class Box:", "    a:Voice = 1"],
      "takes no value of its own"),
-    (["class Voice:", "    p:U8", "class Box:", "    a:Voice[] = [1]"],
+    (["class Voice:", "    p:UInt8", "class Box:", "    a:Voice[] = [1]"],
      "takes no value|no array|different depth"),
-    (["class Voice:", "    p:U8", "class Box:", "    a:Voice[]"],
+    (["class Voice:", "    p:UInt8", "class Box:", "    a:Voice[]"],
      "no length, and no list"),
 ])
 def test_a_struct_that_cannot_be_held_says_why(
@@ -723,9 +724,9 @@ def test_a_held_struct_may_be_packed_into_a_pad() -> None:
     """
     layout:structs.StructLayout = laid_out(
         "class Voice:",
-        "    pitch:U16",
+        "    pitch:UInt16",
         "class Base:",
-        "    head:U8",
+        "    head:UInt8",
         "    spare:Pad(4)",
         "class Child(Base):",
         "    @pack_into(spare)",

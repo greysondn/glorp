@@ -121,7 +121,7 @@ WORKED_OUT:dict[Operator, Callable[[int, int], int]] = {
 How each operator of arithmetic in an operand is worked out.
 """
 
-BYTE_TYPE:str = "U8"
+BYTE_TYPE:str = "UInt8"
 """
 The type of one byte: what a bool or a char is where it is used.
 """
@@ -217,7 +217,7 @@ def _data_of(values:Sequence[int], element:str) -> ASTData:
     """
     format_:str = "uint"
 
-    if (element.startswith("S")):
+    if (element.startswith(("S", "Int"))):
         format_ = "int"
 
     ret:ASTData = ASTData(
@@ -806,10 +806,11 @@ class _Known:
             ])
         elif ((type_ == CHAR_TYPE) and (isinstance(value, ASTText))):
             if (len(value.text) == 1):
-                ret = _typed(value.text.encode("ascii")[0], "U8")
+                ret = _typed(value.text.encode("ascii")[0], "UInt8")
             else:
                 ret = ASTList([
-                    _typed(byte, "U8") for byte in value.text.encode("ascii")
+                    _typed(byte, "UInt8")
+                    for byte in value.text.encode("ascii")
                 ])
         else:
             ret = self._scalar(name, value, type_)
@@ -878,7 +879,7 @@ class _Known:
         elif ((written != PAD_TYPE) and (field_bytes(written) is not None)):
             length = field_bytes(written)
             align = length
-            format_ = "int" if (written.startswith("S")) else "uint"
+            format_ = "int" if (written.startswith(("S", "Int"))) else "uint"
         else:
             raise ValueError(
                 f"{name}: {written!r} is no type of a variable. They are " +
@@ -970,7 +971,7 @@ class _Known:
         where:str,
     ) -> None:
         """
-        Note that one of the map's variables is an array, as `type: U8[7]`.
+        Note that one of the map's variables is an array, as `type: UInt8[7]`.
 
         Args:
             symbol: the variable's full name in source
@@ -1411,7 +1412,7 @@ class _Known:
             raise ValueError(
                 f"{name} is a list or an array, and the type of its elements " +
                 "could not be inferred, please declare it, as " +
-                f"{name}:U8[n] = ..."
+                f"{name}:UInt8[n] = ..."
             )
 
         element:str = parts[0]
@@ -2530,7 +2531,7 @@ class _Known:
             if (CLASS_STORE in node.annotations):
                 class_:str = node.annotations[CLASS_STORE]
                 size:int = self._values[_full_name(class_, SIZE_NAME)].value
-                node.type = f"U32[{max(1, (size + 3) // 4)}]"
+                node.type = f"UInt32[{max(1, (size + 3) // 4)}]"
 
     def take(
         self,
@@ -2760,7 +2761,7 @@ class _Known:
 
         if ((shape[0] == "struct") and (struct_ok)):
             node.annotations[PLACE_STRUCT] = shape[1]
-            shape = ("leaf", "U8")
+            shape = ("leaf", "UInt8")
 
         if (shape[0] == "struct"):
             raise ValueError(
@@ -3471,7 +3472,7 @@ def _as_number(node:ASTNode) -> ASTNode:
         node: a value, worked out
 
     Returns:
-        it, or a char's byte, which is a U8
+        it, or a char's byte, which is a UInt8
 
     Raises:
         ValueError: when it is text of more than one character, a char that

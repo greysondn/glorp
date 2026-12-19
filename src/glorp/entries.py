@@ -358,7 +358,7 @@ class Reader:
             ):
                 raise ValueError(
                     f"{where}: write a type and then strings, as " +
-                    "Annotated(U8[256], \"zero_page\")"
+                    "Annotated(UInt8[256], \"zero_page\")"
                 )
 
             if (annotated is not None):
@@ -370,7 +370,7 @@ class Reader:
                 if (array_parts(ret["type"]) is None):
                     raise ValueError(
                         f"{where}: a range is an array, as " +
-                        "Annotated(U8[256], \"zero_page\")"
+                        "Annotated(UInt8[256], \"zero_page\")"
                     )
 
         return ret

@@ -54,36 +54,36 @@ def seen(
     return ret
 
 @pytest.mark.parametrize("call, expected", (
-    ("multiply(U16(300), 7)", 2100),
+    ("multiply(UInt16(300), 7)", 2100),
     # Only what fits the type is kept.
-    ("multiply(U16(0x1234), 0x100)", 0x3400),
-    ("U16(multiply(U8(200), 3))", 600 % 0x100),
-    ("U16(multiply(S8(-3), 5))", 0x10000 - 15),
-    ("U16(multiply(U32(0x10001), 0x10001) >> 16)", 2),
-    ("divide(U16(2100), 7)", 300),
-    ("divide(U16(0xFFFF), 0x8001)", 1),
-    ("divide(U16(6), 7)", 0),
+    ("multiply(UInt16(0x1234), 0x100)", 0x3400),
+    ("UInt16(multiply(UInt8(200), 3))", 600 % 0x100),
+    ("UInt16(multiply(Int8(-3), 5))", 0x10000 - 15),
+    ("UInt16(multiply(UInt32(0x10001), 0x10001) >> 16)", 2),
+    ("divide(UInt16(2100), 7)", 300),
+    ("divide(UInt16(0xFFFF), 0x8001)", 1),
+    ("divide(UInt16(6), 7)", 0),
     # Toward zero, whichever is below it.
-    ("U16(divide(S16(-7), 2))", 0x10000 - 3),
-    ("U16(divide(S16(7), -2))", 0x10000 - 3),
-    ("U16(divide(S16(-7), -2))", 3),
-    ("U16(divide(S8(-128), 2))", 0x10000 - 64),
-    ("U16(divide(S16(-32768), -32768))", 1),
+    ("UInt16(divide(Int16(-7), 2))", 0x10000 - 3),
+    ("UInt16(divide(Int16(7), -2))", 0x10000 - 3),
+    ("UInt16(divide(Int16(-7), -2))", 3),
+    ("UInt16(divide(Int8(-128), 2))", 0x10000 - 64),
+    ("UInt16(divide(Int16(-32768), -32768))", 1),
     # The one quotient with no room wraps, as all arithmetic does.
-    ("U16(divide(S8(-128), -1))", 0x10000 - 128),
-    ("U16(divide(U32(0x30000), 3) >> 4)", 0x1000),
-    ("U16(divide(U32(0xFFFFFFFF), 0x80000001))", 1),
-    ("divide(multiply(U16(9), 9), multiply(U16(3), 3))", 9),
-    ("U16(2100) % 16", 4),
-    ("U16(0xFFFF) % 0x8001", 0x7FFE),
-    ("U16(6) % 7", 6),
+    ("UInt16(divide(Int8(-128), -1))", 0x10000 - 128),
+    ("UInt16(divide(UInt32(0x30000), 3) >> 4)", 0x1000),
+    ("UInt16(divide(UInt32(0xFFFFFFFF), 0x80000001))", 1),
+    ("divide(multiply(UInt16(9), 9), multiply(UInt16(3), 3))", 9),
+    ("UInt16(2100) % 16", 4),
+    ("UInt16(0xFFFF) % 0x8001", 0x7FFE),
+    ("UInt16(6) % 7", 6),
     # It has the dividend's sign, as the quotient rounds toward zero.
-    ("U16(S16(-7) % 2)", 0x10000 - 1),
-    ("U16(S16(7) % -2)", 1),
-    ("U16(S8(-128) % -1)", 0),
-    ("U16(U32(0x30005) % 0x10000)", 5),
+    ("UInt16(Int16(-7) % 2)", 0x10000 - 1),
+    ("UInt16(Int16(7) % -2)", 1),
+    ("UInt16(Int8(-128) % -1)", 0),
+    ("UInt16(UInt32(0x30005) % 0x10000)", 5),
     # It binds tighter than a sum, as in Python.
-    ("U16(10) + 7 % 4", 13),
+    ("UInt16(10) + 7 % 4", 13),
 ))
 def test_the_edges_of_each_width(
     tmp_path:pathlib.Path,
@@ -101,8 +101,8 @@ def test_the_edges_of_each_width(
     ("seen = seen % 0", "Nothing divides by zero"),
     ("seen = multiply(seen)", "multiply takes 2 and is given 1"),
     ("multiply(seen, seen)", "by itself does nothing"),
-    ("a:U8 = 1\nseen = multiply(seen, a)", "U8 where U16 is wanted"),
-    ("p:Pointer[U16] = *seen\nseen = multiply(p, 2)", "pointer"),
+    ("a:UInt8 = 1\nseen = multiply(seen, a)", "UInt8 where UInt16 is wanted"),
+    ("p:Pointer[UInt16] = *seen\nseen = multiply(p, 2)", "pointer"),
 ))
 def test_what_is_refused(
     tmp_path:pathlib.Path,

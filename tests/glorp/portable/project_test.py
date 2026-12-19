@@ -19,18 +19,18 @@ from .. import (
 glorp = context.glorp
 
 PORTABLE:str = """
-def better() -> U32:
+def better() -> UInt32:
     return 7
 
-def larger() -> U32:
-    count:U32 = 7
+def larger() -> UInt32:
+    count:UInt32 = 7
     count = count + 1
     count = count + 1
     count = count + 1
     return count
 
-def stepped() -> U32:
-    count:U32 = 7
+def stepped() -> UInt32:
+    count:UInt32 = 7
     while count < 10:
         count = count + 1
     return count
@@ -226,7 +226,7 @@ def test_body_with_no_code_is_refused(tmp_path:pathlib.Path) -> None:
         "come back round",
     ),
     ("from main import second\ndef one():\n    second(1)\n", "list args"),
-    ("def one() -> U8:\n    return 256\n", "does not fit"),
+    ("def one() -> UInt8:\n    return 256\n", "does not fit"),
 ])
 def test_bad_body_is_found_when_the_project_is_read(
     tmp_path:pathlib.Path,
@@ -261,11 +261,11 @@ def test_replacing_body_says_what_a_caller_may_give(
     Where an entry is silent, the one body that replaces it speaks.
     """
     bodies:str = (
-        "def one() -> U32:\n" +
+        "def one() -> UInt32:\n" +
         "    return two(5)\n" +
         "\n" +
-        "def two(amount:U8) -> U32:\n" +
-        "    return U32(amount)\n"
+        "def two(amount:UInt8) -> UInt32:\n" +
+        "    return UInt32(amount)\n"
     )
 
     made_up.written(tmp_path, bodies=bodies)
@@ -313,7 +313,7 @@ def test_entry_gives_the_types(tmp_path:pathlib.Path) -> None:
 @pytest.mark.parametrize("extra, bodies, what, reason", [
     (
         THIRD,
-        "def it(amount:U16):\n    return amount\n",
+        "def it(amount:UInt16):\n    return amount\n",
         "third",
         "in the body and",
     ),
@@ -321,7 +321,7 @@ def test_entry_gives_the_types(tmp_path:pathlib.Path) -> None:
         "    -   {name: load, namespace: main, address: 0x80100048," +
         " length: 8}\n",
         "from main import load\n" +
-        "def it() -> U16:\n    return load(U16, 0x80100040)\n",
+        "def it() -> UInt16:\n    return load(UInt16, 0x80100040)\n",
         "first",
         "import it as another name",
     ),

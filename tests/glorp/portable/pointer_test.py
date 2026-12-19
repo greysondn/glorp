@@ -16,66 +16,67 @@ from . import array_test
 
 @pytest.mark.parametrize("source, registers, expected", [
     # A pointer to an element of an array in the map, read.
-    ("def it() -> U32:\n    p:Pointer[U8] = *table[2]\n" +
-     "    return U32(*p)\n",
+    ("def it() -> UInt32:\n    p:Pointer[UInt8] = *table[2]\n" +
+     "    return UInt32(*p)\n",
      {}, 12),
     # ... and written, the map showing it.
-    ("def it() -> U32:\n    p:Pointer[U8] = *table[2]\n    *p = 99\n" +
-     "    return U32(table[2])\n",
+    ("def it() -> UInt32:\n    p:Pointer[UInt8] = *table[2]\n    *p = 99\n" +
+     "    return UInt32(table[2])\n",
      {}, 99),
     # A pointer to a local, which is then in memory.
-    ("def it() -> U32:\n    x:U8 = 5\n    p:Pointer[U8] = *x\n" +
-     "    *p = 9\n    return U32(x)\n",
+    ("def it() -> UInt32:\n    x:UInt8 = 5\n    p:Pointer[UInt8] = *x\n" +
+     "    *p = 9\n    return UInt32(x)\n",
      {}, 9),
     # A pointer to a variable's field, and a pointer to a scalar of the map.
-    ("def it() -> U32:\n    p:Pointer[U8] = *phys.mode\n" +
-     "    return U32(*p)\n",
+    ("def it() -> UInt32:\n    p:Pointer[UInt8] = *phys.mode\n" +
+     "    return UInt32(*p)\n",
      {}, 40),
     # A pointer steps by the size of what it points at.
-    ("def it() -> U32:\n    p:Pointer[U8] = *table[0]\n" +
-     "    return U32(*(p + 3))\n",
+    ("def it() -> UInt32:\n    p:Pointer[UInt8] = *table[0]\n" +
+     "    return UInt32(*(p + 3))\n",
      {}, 13),
-    ("def it() -> U32:\n    p:Pointer[U16] = *grid[0][0]\n" +
-     "    return U32(*(p + 2))\n",
+    ("def it() -> UInt32:\n    p:Pointer[UInt16] = *grid[0][0]\n" +
+     "    return UInt32(*(p + 2))\n",
      {}, 102),
-    ("def it(i:U32) -> U32:\n    p:Pointer[U8] = *table[5]\n" +
-     "    return U32(*(p - i))\n",
+    ("def it(i:UInt32) -> UInt32:\n    p:Pointer[UInt8] = *table[5]\n" +
+     "    return UInt32(*(p - i))\n",
      {4: 2}, 13),
     # A pointer is a value: given, given back, kept.
-    ("def get(p:Pointer[U8]) -> U32:\n    return U32(*p)\n\n" +
-     "def it() -> U32:\n    return get(*table[1])\n",
+    ("def get(p:Pointer[UInt8]) -> UInt32:\n    return UInt32(*p)\n\n" +
+     "def it() -> UInt32:\n    return get(*table[1])\n",
      {}, 11),
-    ("def pick(i:U32) -> Pointer[U8]:\n    return *table[i]\n\n" +
-     "def it() -> U32:\n    q:Pointer[U8] = pick(3)\n    return U32(*q)\n",
+    ("def pick(i:UInt32) -> Pointer[UInt8]:\n    return *table[i]\n\n" +
+     "def it() -> UInt32:\n    q:Pointer[UInt8] = pick(3)\n" +
+     "    return UInt32(*q)\n",
      {}, 13),
     # A pointer and an address are converted by a word that says so.
-    ("def it() -> U32:\n    p:Pointer[U8] = *table[0]\n" +
-     "    a:U32 = U32(p)\n" +
-     "    q:Pointer[U8] = to_pointer(U8, a + 1)\n" +
-     "    return U32(*q)\n",
+    ("def it() -> UInt32:\n    p:Pointer[UInt8] = *table[0]\n" +
+     "    a:UInt32 = UInt32(p)\n" +
+     "    q:Pointer[UInt8] = to_pointer(UInt8, a + 1)\n" +
+     "    return UInt32(*q)\n",
      {}, 11),
-    ("def it() -> U32:\n    p:Pointer[U8] = *table[1]\n" +
-     "    q:Pointer[U8] = *table[1]\n    r:U32 = 0\n" +
+    ("def it() -> UInt32:\n    p:Pointer[UInt8] = *table[1]\n" +
+     "    q:Pointer[UInt8] = *table[1]\n    r:UInt32 = 0\n" +
      "    if (p == q):\n        r = 7\n    return r\n",
      {}, 7),
     # A pointer to a struct reaches its fields.
-    ("def it() -> U32:\n    p:Pointer[Voice] = *voices[1]\n" +
-     "    return U32(p.volume)\n",
+    ("def it() -> UInt32:\n    p:Pointer[Voice] = *voices[1]\n" +
+     "    return UInt32(p.volume)\n",
      {}, 67),
-    ("def it() -> U32:\n    p:Pointer[Voice] = *voices[1]\n" +
+    ("def it() -> UInt32:\n    p:Pointer[Voice] = *voices[1]\n" +
      "    p.volume = 7\n    p.table[1] = 8\n" +
-     "    return U32(voices[1].volume) + U32(voices[1].table[1])\n",
+     "    return UInt32(voices[1].volume) + UInt32(voices[1].table[1])\n",
      {}, 15),
-    ("def it(i:U32) -> U32:\n    p:Pointer[Voice] = *voices[i]\n" +
-     "    return U32(p.table[1])\n",
+    ("def it(i:UInt32) -> UInt32:\n    p:Pointer[Voice] = *voices[i]\n" +
+     "    return UInt32(p.table[1])\n",
      {4: 0}, 64),
     # A pointer to a struct is given to a function that takes it.
-    ("def get(v:Pointer[Voice]) -> U32:\n    return U32(v.volume)\n\n" +
-     "def it() -> U32:\n    return get(*voices[0])\n",
+    ("def get(v:Pointer[Voice]) -> UInt32:\n    return UInt32(v.volume)\n\n" +
+     "def it() -> UInt32:\n    return get(*voices[0])\n",
      {}, 62),
     # What a pointer points at is a reference, too.
-    ("def get(v:&Voice) -> U32:\n    return U32(v.volume)\n\n" +
-     "def it() -> U32:\n    p:Pointer[Voice] = *voices[0]\n" +
+    ("def get(v:&Voice) -> UInt32:\n    return UInt32(v.volume)\n\n" +
+     "def it() -> UInt32:\n    p:Pointer[Voice] = *voices[0]\n" +
      "    return get(&*p)\n",
      {}, 62),
 ])
@@ -98,24 +99,27 @@ def test_a_pointer_points_at_a_place_and_is_a_value(
 
 
 @pytest.mark.parametrize("source, message", [
-    ("def it():\n    p:Pointer[U8] = 5\n", "a number is given"),
-    ("def it():\n    x:U8 = 1\n    p:Pointer[U8] = *x\n    y:U32 = p\n",
+    ("def it():\n    p:Pointer[UInt8] = 5\n", "a number is given"),
+    ("def it():\n    x:UInt8 = 1\n    p:Pointer[UInt8] = *x\n    y:UInt32 " +
+    "= p\n",
      "which is no pointer"),
-    ("def it():\n    x:U16 = 1\n    p:Pointer[U8] = *x\n",
-     "pointer to U8"),
-    ("def it():\n    x:U8 = 1\n    p:Pointer[U8] = *x\n" +
-     "    q:Pointer[U8] = p + p\n",
+    ("def it():\n    x:UInt16 = 1\n    p:Pointer[UInt8] = *x\n",
+     "pointer to UInt8"),
+    ("def it():\n    x:UInt8 = 1\n    p:Pointer[UInt8] = *x\n" +
+     "    q:Pointer[UInt8] = p + p\n",
      "moved by a number"),
     ("def it():\n    p:Pointer[Voice] = *voices[0]\n" +
      "    q:Pointer[Voice] = p + 1\n",
      "does not step"),
-    ("def it():\n    x:U8 = 1\n    *x = 2\n", "before a pointer"),
-    ("def it():\n    x:U8 = 1\n    p:Pointer[U8] = *x\n    y:U32 = p & 3\n",
+    ("def it():\n    x:UInt8 = 1\n    *x = 2\n", "before a pointer"),
+    ("def it():\n    x:UInt8 = 1\n    p:Pointer[UInt8] = *x\n    y:UInt32 " +
+    "= p & 3\n",
      "not of a pointer"),
-    ("def it():\n    p:Pointer[Voice] = *voices[0]\n    y:U32 = U32(*p)\n",
+    ("def it():\n    p:Pointer[Voice] = *voices[0]\n    y:UInt32 " +
+    "= UInt32(*p)\n",
      "name a field"),
-    ("def get(p:Pointer[U8]) -> U32:\n    return U32(*p)\n\n" +
-     "def it() -> U32:\n    return get(5)\n",
+    ("def get(p:Pointer[UInt8]) -> UInt32:\n    return UInt32(*p)\n\n" +
+     "def it() -> UInt32:\n    return get(5)\n",
      "a number is given"),
 ])
 def test_a_pointer_is_refused_where_it_does_not_fit(

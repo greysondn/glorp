@@ -990,7 +990,7 @@ def _check_fits(value:int, type_:str, who:str) -> None:
     lowest:int = 0
     highest:int = (1 << bits) - 1
 
-    if (type_.startswith("S")):
+    if (type_.startswith(("S", "Int"))):
         lowest = -(1 << (bits - 1))
         highest = (1 << (bits - 1)) - 1
 

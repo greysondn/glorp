@@ -76,8 +76,7 @@ trace; where something is said of the 65816 it was tried or read there.
 - A map for each platform, with a set of vectors that can be hooked
   ("Variables, maps and platforms"). Not checked: whether a patch can already
   write over a vector.
-- Longer type names (`Uint8`, `Int16`), and bringing the data format hints up
-  to the types (section 0).
+- Bringing the data format hints up to the types (section 0).
 
 **For the author to review:** the spellings and rulings I made while
 building, which were marked "not decided" or not discussed: `Pointer[T]`,
@@ -104,7 +103,7 @@ spelling stops being a type and says what it is now.
 
 | Now | Proposed |
 |---|---|
-| `u8` `s8` `u16` `s16` `u32` `s32` | `U8` `S8` `U16` `S16` `U32` `S32` |
+| `u8` `s8` `u16` `s16` `u32` `s32` | `UInt8` `Int8` `UInt16` `Int16` `UInt32` `Int32` |
 | `u16f8` (fixed point) | `U16F8` |
 | `bool` `str` `char` | `Bool` `Str` `Char` |
 | `f32` `f64` | `F32` `F64` |
@@ -112,17 +111,17 @@ spelling stops being a type and says what it is now.
 
 **Decided (the author, 2026-12-18).**
 
-- Types and constants colliding in spelling (`U8` against `TICK`) is a known
+- Types and constants colliding in spelling (`UInt8` against `TICK`) is a known
   flaw of the scheme with no elegant fix. Let them collide for now. Longer
   type names (`Uint8`, `Int16`) are wanted eventually: a deferred todo, to be
-  done when the types are settled.
+  done when the types are settled. (Done 2026-12-19, as `UInt8`, section 7.)
 - Syntax is only convention; hard checks are opt-in. So a `@constant()`
   decorator is added (like `@inline`): the compiler then checks the
   constant behaviour at compile time (all upper case, a value known at
   compile time, never assigned). Without it nothing is checked.
 - A call with a type in its name makes two ways to do one task, so it goes.
-  The type becomes an argument, passed raw: `load(U16, address)`,
-  `store(U16, address, value)`, `load(U32, address)`.
+  The type becomes an argument, passed raw: `load(UInt16, address)`,
+  `store(UInt16, address, value)`, `load(UInt32, address)`.
 - Data format hints (`"uint"`, `"ascii"`, YAML `format:`) stay as they are
   for now. When the types are settled they are brought up to match: deferred.
 
@@ -214,7 +213,7 @@ and section 4 say of a struct holds for a class.
 ### Built (2026-12-18)
 
 The language reads, prints and lays out structs as written below, with the
-types capitalised (`U8`, section 0, built).
+types capitalised (`UInt8`, section 0, built).
 `struct` is a word of its own. Decorators: `@size(n)` on a struct,
 `@pack_into(pad)` or `@pack_into(pad, offset)` and `@reserved` on a field.
 Parsed into `ASTStruct` and `ASTField` (`AST.structs`), printed in one
@@ -250,7 +249,7 @@ too, of an instance, of an element of an array, and through `&` or a pointer.
 The map's `type` is checked only when a build reads source.
 
 **Fields** may be another struct's type, an array, or an array of arrays
-(`main:Voice`, `backing:Voice[2]`, `table:U8[4]`), imported from another
+(`main:Voice`, `backing:Voice[2]`, `table:UInt8[4]`), imported from another
 module or not. Layout takes the size times the lengths, and the starting bytes
 come from the held struct's own defaults. A struct that holds itself, directly
 or through others, is refused with the chain. There are no bit fields.
@@ -263,7 +262,7 @@ belongs to each instance.
 
 | Member | Written | Reached as | Is |
 |---|---|---|---|
-| Field | `duty:U8 = 0` | `my_channel.duty`, an address, or `Channel.duty`, the offset | storage in each instance |
+| Field | `duty:UInt8 = 0` | `my_channel.duty`, an address, or `Channel.duty`, the offset | storage in each instance |
 | Static constant | `@static` then `DEFAULT_DUTY = 4` | `Channel.DEFAULT_DUTY` | one number, worked out when building |
 | Static function | `@static` then a `def`, no `self` | `Channel.reset(x)` | a plain function with the type's name in front |
 | Method | a `def` with `self` first, no `@static` | `my_channel.reset()` | sugar for `reset(my_channel)` (section 4) |
@@ -301,13 +300,13 @@ moved it over.
 ```
 struct Channel:
     """One sound channel."""
-    duty:U8 = 0
+    duty:UInt8 = 0
     """Pulse width."""
     spare:Pad(1)
 
 struct NoiseChannel(Channel):
     @pack_into(spare)
-    mode:U8
+    mode:UInt8
 ```
 
 - Fields are written `name:Type = value`, each optionally followed by a doc
@@ -321,7 +320,7 @@ struct NoiseChannel(Channel):
   never changes. `@pack_into(pad, offset)` starts `offset` bytes into the
   pad and must land wholly inside it. Fields always win over a pad: it
   shrinks, splits or disappears.
-- This replaces the `mode:U8 in spare` form that was proposed before.
+- This replaces the `mode:UInt8 in spare` form that was proposed before.
 - The type lives in the `.glorp` file; a map variable says
   `type: driver::Channel`, and its length is derived or checked.
 - There is one padding type, `Pad(n)`. Bytes that nothing may be packed into
@@ -540,8 +539,8 @@ Rules made while building, for the author to review:
 - **A patch** `{name: n, what: 'module::var', to: 3}` gives the variable's
   start value in place of the declared one. It takes `name`, `what` and `to`
   only, and is part of the build, not a change listed when applying.
-- **Annotations.** A map array of type `Annotated(U8[256], "zero_page")` is a
-  range, which nothing else of the map may be in. `x:Annotated(U8, "zero_page")`
+- **Annotations.** A map array of type `Annotated(UInt8[256], "zero_page")` is a
+  range, which nothing else of the map may be in. `x:Annotated(UInt8, "zero_page")`
   is put in a range that provides every word it asks for, and only there.
 - **An unbound helper on the 65816** is placed and called by `jsl`.
 
@@ -617,7 +616,7 @@ before designing the platform map.
 - **A declaration in the middle of code is nothing special.** It is a variable
   like any other, and a function is one of the scopes a variable can have.
 - **Constants are marked, not guessed.** `@constant()` (section 0) marks a
-  constant. So `x:U8 = 5` without it is a variable with a start value, and
+  constant. So `x:UInt8 = 5` without it is a variable with a start value, and
   there is nothing to settle about ROM against RAM here. A data table in a
   routine is a constant array with that decorator.
 - **Static constants may not name a field offset.** `VOLUME_AT =
@@ -649,7 +648,7 @@ to run at build time, and a charset is a table, so it rests on arrays.
 **Charsets: built 2026-12-18** (the author chose "a class with a table"; the
 spellings are mine, for the author to review). A charset is a struct or class
 with two `@static` members: `CHARS`, one text of its characters, and `CODES`,
-a list of numbers (`CODES:U8[5] = [0x80, ...]`, a list is now allowed in a
+a list of numbers (`CODES:UInt8[5] = [0x80, ...]`, a list is now allowed in a
 static), one byte for each character in order. With no `CODES` each character's
 byte is its place in `CHARS`. Written plainly (text and a list of numbers):
 they are read when building, before anything is worked out. Used three ways,
@@ -657,7 +656,7 @@ all looked up when building, never at run time: `data("Text", 5, "CAB", 0)`
 (a format that starts with a capital names a charset: its text becomes bytes,
 numbers stay as written); `imm8(Text("B"))`, or `Text("B")` in any operand
 or constant arithmetic of the machine level; and `Text("B")` in portable
-code, a `U8`. A character the charset lacks is an error ("cannot be
+code, a `UInt8`. A character the charset lacks is an error ("cannot be
 resolved"), and so is text of more than one character where a number goes. A
 name found in more than one module is taken from the caller's own module, or
 is an error. What a charset call cannot do is in "What is left".
@@ -668,7 +667,7 @@ length from the text), `NAME:Text[7] = "CREDITS"` (checked: no padding, no
 zero fill), rows as `Text[2][4] = ["ABCD", "EFGH"]`, a static, a struct field's
 start value, a local in portable code, and an assignment to a whole local,
 map array (`type: Text[3]`) or array field of a map instance. A parameter may be
-`Text[2]` or `&Text[]`. After the constants pass the type is `U8` of the same
+`Text[2]` or `&Text[]`. After the constants pass the type is `UInt8` of the same
 lengths, so there is no run time cost and a charset's array and a byte array
 pass for each other.
 
@@ -714,7 +713,7 @@ Rules made while building, for the author to review:
   wherever a type is: a declaration, a struct field, a map variable's `type:`,
   a constant, a parameter, a result. An array can be declared and assigned
   anywhere anything else can. Anything may be an element, arrays included
-  (`U8[3][4]` is 3 elements each a `U8[4]`, so the first index is below 3,
+  (`UInt8[3][4]` is 3 elements each a `UInt8[4]`, so the first index is below 3,
   as in C: **ruled by the author, 2026-12-18**, as the order these platforms
   most likely show).
 - **Size:** an array takes length times its element's size, packed densely,
@@ -738,17 +737,17 @@ Rules made while building, for the author to review:
 - **Passing is by value, and a reference is asked for (the author,
   2026-12-18, replacing the same day's "everything passes by reference").**
   A parameter is a copy unless its type says otherwise. `&Type` as a
-  parameter's type (`x:&U8`, `a:&U8[4]`) takes a **reference**: the caller's
+  parameter's type (`x:&UInt8`, `a:&UInt8[4]`) takes a **reference**: the caller's
   own variable, so a write to it reaches the caller's. The call site says so
   as well and **must**: `f(&x)`. A missing `&` where a reference is taken, or
   one where it is not, is an error. A function is compiled once, so its
   signature says which parameters are addresses; a plain parameter stays a
   value, which keeps the ABI of what the map describes. A reference exists only
   at an interface (a parameter), not in a loose variable, a field or an array:
-  an alias local (`r:&U8 = &x`) is refused, as inline use through the
+  an alias local (`r:&UInt8 = &x`) is refused, as inline use through the
   reference does what is needed. A literal or any other value passed to a
   reference is an error (there is nothing to refer to; declare where the value
-  is kept). Arrays follow the same rule: `a:U8[4]` is a copy and `a:&U8[4]` the
+  is kept). Arrays follow the same rule: `a:UInt8[4]` is a copy and `a:&UInt8[4]` the
   array itself. `copy` is no longer needed to pass a value (the default is one),
   and is deleted (below).
 - **Four things, not one (the author, 2026-12-18).** A *value* (any type), a
@@ -777,8 +776,8 @@ Rules made while building, for the author to review:
 - **An array declared at the top of a module** with no `@constant()` is a
   variable ("Variables declared in source").
 
-**What the printer writes (the implementer's call).** One layout: `U8[7]`,
-`U8[]`, `U8[3][4]`; a list literal as `[0, 1, 2, 3]` on one line, with a
+**What the printer writes (the implementer's call).** One layout: `UInt8[7]`,
+`UInt8[]`, `UInt8[3][4]`; a list literal as `[0, 1, 2, 3]` on one line, with a
 trailing comma never written and one comma and space between elements; a fill as
 `foo = 0`; a subscript as `foo[i]`. Type and value are as the source gave them,
 so a file round trips.
@@ -797,7 +796,7 @@ loads. A struct field of an array type takes its whole size in the layout and
 
 - **Types and layout.** Lengths are written on a parameter, a result, a local,
   a constant, a struct field (where they may name a constant) and a map
-  variable's `type:` (`U8[7]`, `U16[3][2]`, `U16[]`). A list is an expression,
+  variable's `type:` (`UInt8[7]`, `UInt16[3][2]`, `UInt16[]`). A list is an expression,
   nested for more dimensions, and a fill is the plain value. A list of the
   wrong length or depth is an error. A list with no type takes its element
   type from its first use, or is "could not be inferred, please declare it".
@@ -828,7 +827,7 @@ revisited when real use shows what is wanted.
 review: the type is written `Pointer[T]` (T an integer, Bool, Char or a
 struct); an address becomes a pointer by `to_pointer(T, address)` (like
 `load(T, a)`; the word `pointer` was taken by existing code) and a pointer
-becomes an address by an integer conversion, `U32(p)`; `*x` on a value makes a
+becomes an address by an integer conversion, `UInt32(p)`; `*x` on a value makes a
 pointer to it (the local is boxed, as for `&`), on a pointer it is a place
 (`*p = v`); `p + n` and `p - n` step by the size of the integer pointee;
 `==` and `!=` compare pointers; a struct pointer is reached by `p.field`, and
@@ -1016,7 +1015,7 @@ there is no overloading.
 - The compiler's internal model is class based. Everything is a class: a type
   has to be a class to exist. That includes the integers and functions.
 - A method is a function that takes its instance first. A function over a
-  struct is the usual form of that and not the only one: a `U8`'s instance is
+  struct is the usual form of that and not the only one: a `UInt8`'s instance is
   its raw value, not a struct holding one.
 - Only what is used is compiled: values, functions and methods. A class with a
   hundred methods of which eight are used puts eight in the build.
@@ -1094,15 +1093,24 @@ lists and dicts have, costs too much for these machines.
 | `Char` | one character, of any kind |
 | `Str` | an array of chars, with functions of both arrays and strings |
 
-**A width is said by annotation (the author, 2026-12-19)**, where it decides
-what the bytes are: a field, a variable of the map, a hardware register.
-**Proposed:** written as `duty:Annotated(UInt, "bits(8)")`. This would be the
-first annotation that changes what is built, beyond placing a variable.
+**A width belongs to a child class (the author, 2026-12-19).** `UInt8`,
+`UInt16` and `UInt32` are direct children of `UInt`, and `Int8`, `Int16` and
+`Int32` of `Int`. The common code is the parent's, and the child carries the
+size for the compiler to read. An annotation such as `bits(8)` stays possible,
+should it ever be needed, but is not how a width is normally said.
+
+**Proposed:** the size is said as a class already says it, `@size(1)` on
+`class UInt8(UInt)`.
+
+**The long names are built**: `U8` to `S32` are now `UInt8` to `Int32`, and a
+short name is refused with the long one. They are still names the compiler
+knows, not yet classes.
 
 **Open:**
 
-- What `Int` with no width said holds, and whether it wraps.
-- Whether `U8` and the like stay as short names for the annotated forms.
+- The long names of the fixed point types (`U16F8` is as it was) and of `F32`
+  and `F64`.
+- What `Int` itself holds, and whether it wraps.
 - Whether `=` is assignment that a class may define, or `==`.
 - What `Float` is on a machine with no floating point.
 - Where fixed point is: a class built on these, or a form of `Float`.

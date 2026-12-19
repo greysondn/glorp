@@ -28,7 +28,7 @@ CHARSET:str = (
     "    @static\n"
     "    CHARS = \"ABC 0\"\n"
     "    @static\n"
-    "    CODES:U8[5] = [0x80, 0x81, 0x82, 0xFF, 0x10]\n\n"
+    "    CODES:UInt8[5] = [0x80, 0x81, 0x82, 0xFF, 0x10]\n\n"
 )
 """
 A charset whose codes are not the places of its characters.
@@ -65,10 +65,12 @@ def test_text_is_the_bytes_of_its_charset(
     ("@constant()\nNAME:Text[] = \"AZ\"\n", "not in the charset Text"),
     ("@constant()\nNAME:Text[3] = \"AB\"\n", "no padding and no zero fill"),
     ("@constant()\nNAME:Text[] = \"\"\n", "cannot be text"),
-    ("@constant()\nNAME:U8[] = \"AB\"\n", "no charset"),
-    ("class Box:\n    n:U8\n\n@constant()\nNAME:Box[] = \"AB\"\n", "no charset"),
-    ("class Box:\n    n:U8\n\n@constant()\nNAME:Box[2] = [1, 2]\n", "no type of"),
-    ("class Box:\n    n:U8\n\nclass Holder:\n    held:Box[2] = 0\n",
+    ("@constant()\nNAME:UInt8[] = \"AB\"\n", "no charset"),
+    ("class Box:\n    n:UInt8\n\n@constant()\nNAME:Box[] = \"AB\"\n", "no " +
+    "charset"),
+    ("class Box:\n    n:UInt8\n\n@constant()\nNAME:Box[2] = [1, 2]\n", "no " +
+    "type of"),
+    ("class Box:\n    n:UInt8\n\nclass Holder:\n    held:Box[2] = 0\n",
      "takes no value of its own"),
 ])
 def test_text_that_cannot_be_bytes_is_refused(
@@ -84,8 +86,8 @@ def test_text_that_cannot_be_bytes_is_refused(
 
 
 @pytest.mark.parametrize("body, expected", [
-    ("    a:Text[] = \"CAB\"\n    return U32(a[0])\n", 0x82),
-    ("    a:Text[3] = \"CAB\"\n    a = \"0 B\"\n    return U32(a[0])\n",
+    ("    a:Text[] = \"CAB\"\n    return UInt32(a[0])\n", 0x82),
+    ("    a:Text[3] = \"CAB\"\n    a = \"0 B\"\n    return UInt32(a[0])\n",
      0x10),
 ])
 def test_text_is_written_to_arrays_in_portable_code(
@@ -100,7 +102,7 @@ def test_text_is_written_to_arrays_in_portable_code(
     trace:mips_trace.Trace = array_test.ran(
         array_test.built_with_struct(
             tmp_path,
-            CHARSET + "def it() -> U32:\n" + body,
+            CHARSET + "def it() -> UInt32:\n" + body,
         ),
         {},
     )
@@ -117,8 +119,8 @@ def test_text_for_an_array_of_no_charset_is_refused_in_portable_code(
     """
     message:str = class_test.refused(
         tmp_path,
-        CHARSET + "class Counter:\n    n:U8\n\n",
-        "def it() -> U32:\n    flags = \"A0C\"\n    return 0\n",
+        CHARSET + "class Counter:\n    n:UInt8\n\n",
+        "def it() -> UInt32:\n    flags = \"A0C\"\n    return 0\n",
     )
 
     assert "no charset" in message
@@ -126,11 +128,11 @@ def test_text_for_an_array_of_no_charset_is_refused_in_portable_code(
 
 @pytest.mark.parametrize("declared, body, expected", [
     ("{name: title, address: 0x100360, length: 3, type: 'Text[3]'}",
-     "    title = \"BA0\"\n    return U32(title[2])\n", 0x10),
+     "    title = \"BA0\"\n    return UInt32(title[2])\n", 0x10),
     ("{name: title, address: 0x100360, length: 3, type: 'Text[]'}",
-     "    title = \"ABC\"\n    return U32(title[1])\n", 0x81),
+     "    title = \"ABC\"\n    return UInt32(title[1])\n", 0x81),
     ("{name: named, address: 0x100360, length: 2, type: 'better::Named'}",
-     "    named.name = \"CB\"\n    return U32(named.name[0])\n", 0x82),
+     "    named.name = \"CB\"\n    return UInt32(named.name[0])\n", 0x82),
 ])
 def test_text_is_written_to_arrays_of_the_map(
     tmp_path:pathlib.Path,
@@ -146,7 +148,7 @@ def test_text_is_written_to_arrays_of_the_map(
         tmp_path,
         bodies=(
             CHARSET + "class Named:\n    name:Text[2]\n\n" +
-            "def it() -> U32:\n" + body
+            "def it() -> UInt32:\n" + body
         ),
     )
 
@@ -201,12 +203,12 @@ def test_an_array_of_a_charset_is_passed_to_a_parameter_of_one(
     """
     source:str = (
         CHARSET +
-        "def last(s:Text[2]) -> U32:\n    return U32(s[1])\n\n"
+        "def last(s:Text[2]) -> UInt32:\n    return UInt32(s[1])\n\n"
         "def clear(s:&Text[2]):\n    s[0] = Text(\" \")\n\n"
-        "def it() -> U32:\n"
+        "def it() -> UInt32:\n"
         "    a:Text[2][2] = [\"AB\", \"C0\"]\n"
         "    clear(&a[0])\n"
-        "    return (last(a[0]) << 8) + U32(a[0][0])\n"
+        "    return (last(a[0]) << 8) + UInt32(a[0][0])\n"
     )
     trace:mips_trace.Trace = array_test.ran(
         array_test.built_with_struct(tmp_path, source),

@@ -2525,7 +2525,7 @@ class Checker(PointerMixin):
             if (type_ is None):
                 raise ValueError(
                     "Two bare numbers have no type to compare as: convert " +
-                    "one, as in U32(1)"
+                    "one, as in UInt32(1)"
                 )
 
             self._value(node.left, type_)
@@ -2787,7 +2787,7 @@ class Checker(PointerMixin):
         if (found is None):
             raise LookupError(
                 f"{reference.name!r} is no local and no variable in the " +
-                f"map. A local is declared as {reference.name}:U32 = ..."
+                f"map. A local is declared as {reference.name}:UInt32 = ..."
             )
 
         if (found not in self._scope.variables):
@@ -2906,7 +2906,7 @@ class Checker(PointerMixin):
         if (type_ is None):
             raise ValueError(
                 f"Two bare numbers give {node.name} no type: convert one, " +
-                "as in U32(1)"
+                "as in UInt32(1)"
             )
 
         if (node.name == DIVIDE_WORD):

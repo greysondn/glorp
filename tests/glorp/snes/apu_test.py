@@ -117,7 +117,7 @@ def test_a_map_variable_that_is_an_array_is_subscripted(
     project:str = PROJECT.replace(
         "variables:\n",
         "variables:\n    -   {name: table, address: 0xF0, bank: ram, "
-        "length: 8, type: 'U8[]'}\n",
+        "length: 8, type: 'UInt8[]'}\n",
     )
     (tmp_path / "project.yaml").write_text(project, encoding="utf-8")
     (tmp_path / "driver.glorp").write_text(
@@ -152,9 +152,9 @@ def test_a_map_variable_that_is_an_array_of_structs_builds(
     (tmp_path / "project.yaml").write_text(project, encoding="utf-8")
     (tmp_path / "driver.glorp").write_text(
         "class Voice:\n"
-        "    pitch:U16\n"
-        "    volume:U8\n"
-        "    table:U8[1]\n" +
+        "    pitch:UInt16\n"
+        "    volume:UInt8\n"
+        "    table:UInt8[1]\n" +
         DRIVER.replace("direct(port0)", "direct(voices[2].volume)"),
         encoding="utf-8",
     )

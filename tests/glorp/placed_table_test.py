@@ -20,7 +20,7 @@ CHARSET:str = (
     "    @static\n"
     "    CHARS = \"ABC 0\"\n"
     "    @static\n"
-    "    CODES:U8[5] = [0x80, 0x81, 0x82, 0xFF, 0x10]\n\n"
+    "    CODES:UInt8[5] = [0x80, 0x81, 0x82, 0xFF, 0x10]\n\n"
 )
 """
 A charset whose codes are not the places of its characters.
@@ -33,9 +33,9 @@ ROUTINE:str = (
     "    @constant()\n"
     "    NAME:Text[] = [\"CAB\", 0]\n"
     "    @constant()\n"
-    "    WIDE:U16[2] = [1, 0x203]\n"
+    "    WIDE:UInt16[2] = [1, 0x203]\n"
     "    @constant()\n"
-    "    LOW:S8[1][2] = [[-1, 2]]\n"
+    "    LOW:Int8[1][2] = [[-1, 2]]\n"
 )
 """
 A routine with tables after an instruction.
@@ -60,7 +60,7 @@ def test_a_constant_in_a_body_is_a_label() -> None:
         "def f():\n"
         "    asm.jmp(absolute(HERE))\n"
         "    @constant()\n"
-        "    HERE:U8[1] = [7]\n"
+        "    HERE:UInt8[1] = [7]\n"
     )
     code:bytes = constants_test.built(text)
 
@@ -84,9 +84,9 @@ def test_a_constant_in_a_body_prints_as_it_was_written() -> None:
 
 
 @pytest.mark.parametrize("body, message", [
-    ("    @constant()\n    ONE:U8 = 1\n", "is no array"),
-    ("    @constant()\n    one:U8[1] = [1]\n", "upper case"),
-    ("    @inline\n    ONE:U8[1] = [1]\n", "marks a statement"),
+    ("    @constant()\n    ONE:UInt8 = 1\n", "is no array"),
+    ("    @constant()\n    one:UInt8[1] = [1]\n", "upper case"),
+    ("    @inline\n    ONE:UInt8[1] = [1]\n", "marks a statement"),
 ])
 def test_what_is_no_table_of_a_body_is_refused(
     body:str,
@@ -101,11 +101,13 @@ def test_what_is_no_table_of_a_body_is_refused(
 
 
 @pytest.mark.parametrize("body, registers, expected", [
-    ("def it(i:U32) -> U32:\n    return U32(TABLE[i])\n", {4: 2}, 7),
-    ("def it(i:U32) -> U32:\n    return U32(WIDE[i]) + U32(TABLE[1])\n",
+    ("def it(i:UInt32) -> UInt32:\n    return UInt32(TABLE[i])\n", {4: 2}, 7),
+    ("def it(i:UInt32) -> UInt32:\n    return UInt32(WIDE[i]) " +
+    "+ UInt32(TABLE[1])\n",
      {4: 1}, 0x1236 + 6),
-    ("def it(i:U32) -> U32:\n    return U32(NAME[i])\n", {4: 0}, 0x82),
-    ("def it(i:U32, j:U32) -> U32:\n    return U32(GRID[i][j])\n",
+    ("def it(i:UInt32) -> UInt32:\n" +
+    "    return UInt32(NAME[i])\n", {4: 0}, 0x82),
+    ("def it(i:UInt32, j:UInt32) -> UInt32:\n    return UInt32(GRID[i][j])\n",
      {4: 1, 5: 0}, 3),
 ])
 def test_a_modules_array_is_placed_and_read_when_running(
@@ -120,10 +122,10 @@ def test_a_modules_array_is_placed_and_read_when_running(
     """
     source:str = (
         CHARSET +
-        "@constant()\nTABLE:U8[4] = [5, 6, 7, 8]\n"
-        "@constant()\nWIDE:U16[] = [0x1111, 0x1236]\n"
+        "@constant()\nTABLE:UInt8[4] = [5, 6, 7, 8]\n"
+        "@constant()\nWIDE:UInt16[] = [0x1111, 0x1236]\n"
         "@constant()\nNAME:Text[] = \"CAB\"\n"
-        "@constant()\nGRID:U8[2][2] = [[1, 2], [3, 4]]\n\n" +
+        "@constant()\nGRID:UInt8[2][2] = [[1, 2], [3, 4]]\n\n" +
         body
     )
     trace:mips_trace.Trace = array_test.ran(
@@ -140,8 +142,8 @@ def test_an_instruction_names_a_modules_array(tmp_path:pathlib.Path) -> None:
     that the operand has where it was placed.
     """
     source:str = (
-        "@constant()\nTABLE:U8[4] = [5, 6, 7, 8]\n\n"
-        "def it() -> U32:\n"
+        "@constant()\nTABLE:UInt8[4] = [5, 6, 7, 8]\n\n"
+        "def it() -> UInt32:\n"
         "    asm.lui(reg.t0, carried_high(TABLE + 2))\n"
         "    asm.lbu(reg.v0, offset(low(TABLE + 2), reg.t0))\n"
         "    asm.jr(reg.ra)\n"
@@ -175,10 +177,10 @@ def test_an_array_is_read_from_a_cartridge(
         project_test.CALLING_PATCH,
         bodies=(
             "from main import seen\n\n"
-            "@constant()\nTABLE:U16[3] = [5, 0x1234, 9]\n\n"
+            "@constant()\nTABLE:UInt16[3] = [5, 0x1234, 9]\n\n"
             "def rewritten():\n"
             "    seen = 1\n"
-            "    i:U16 = seen\n"
+            "    i:UInt16 = seen\n"
             "    seen = TABLE[i]\n"
         ),
     )
@@ -186,8 +188,8 @@ def test_an_array_is_read_from_a_cartridge(
     assert project_test.outcome(image)[0] == 0x1234
 
 @pytest.mark.parametrize("body, message", [
-    ("def it(i:U32):\n    TABLE[i] = 1\n", "cannot be assigned"),
-    ("def put(n:&U8):\n    n = 1\n\ndef it():\n    put(&TABLE[0])\n",
+    ("def it(i:UInt32):\n    TABLE[i] = 1\n", "cannot be assigned"),
+    ("def put(n:&UInt8):\n    n = 1\n\ndef it():\n    put(&TABLE[0])\n",
      "cannot be given by reference"),
 ])
 def test_an_array_in_the_image_is_not_written(
@@ -201,7 +203,8 @@ def test_an_array_in_the_image_is_not_written(
     """
     found:str = class_test.refused(
         tmp_path,
-        "class Counter:\n    n:U8\n\n@constant()\nTABLE:U8[2] = [1, 2]\n\n",
+        "class Counter:\n    n:UInt8\n\n@constant()\nTABLE:UInt8[2] " +
+        "= [1, 2]\n\n",
         body,
     )
 

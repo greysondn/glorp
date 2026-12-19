@@ -19,8 +19,8 @@ from . import (
 glorp = context.glorp
 
 LOOP:str = (
-    "def tried(a:U16) -> U16:" + "\n" +
-    "    total:U16 = 0" + "\n" +
+    "def tried(a:UInt16) -> UInt16:" + "\n" +
+    "    total:UInt16 = 0" + "\n" +
     "    label top" + "\n" +
     "    total = total + a" + "\n" +
     "    a = a - 1" + "\n" +
@@ -33,8 +33,8 @@ A sum of a down to 1, by a goto back from inside an if.
 """
 
 SKIP:str = (
-    "def tried(a:U16) -> U16:" + "\n" +
-    "    total:U16 = 1" + "\n" +
+    "def tried(a:UInt16) -> UInt16:" + "\n" +
+    "    total:UInt16 = 1" + "\n" +
     "    goto done" + "\n" +
     "    total = 7" + "\n" +
     "    label done" + "\n" +
@@ -45,8 +45,8 @@ A goto forward over a statement that is never reached.
 """
 
 CLASH:str = (
-    "def tried(a:U16) -> U16:" + "\n" +
-    "    total:U16 = 1" + "\n" +
+    "def tried(a:UInt16) -> UInt16:" + "\n" +
+    "    total:UInt16 = 1" + "\n" +
     "    if a == 0:" + "\n" +
     "        total = 2" + "\n" +
     "    else:" + "\n" +
@@ -151,12 +151,12 @@ def test_what_is_sure_at_a_label_is_what_every_way_in_agrees_on() -> None:
     wrong:list[str] = [
         "if a == 0:",
         "    goto skip",
-        "c:U32 = 1",
+        "c:UInt32 = 1",
         "label skip",
         "return c",
     ]
     fine:list[str] = [
-        "c:U32 = 1",
+        "c:UInt32 = 1",
         "if a == 0:",
         "    goto skip",
         "c = 2",
@@ -167,13 +167,13 @@ def test_what_is_sure_at_a_label_is_what_every_way_in_agrees_on() -> None:
     assert (
         "may not have a value yet" in checker_test.refused(
             wrong,
-            "def tried(a:U32) -> U32:",
+            "def tried(a:UInt32) -> UInt32:",
         )
     )
 
     # It is not refused, so nothing is raised by checking and lowering it.
     lowering_test.lowered(
-        "def tried(a:U32) -> U32:\n" +
+        "def tried(a:UInt32) -> UInt32:\n" +
         "".join(f"    {line}\n" for line in fine)
     )
 
@@ -187,27 +187,27 @@ def test_a_label_that_a_goto_back_reaches_is_checked_round_again() -> None:
         "label top",
         "if a == 0:",
         "    goto top",
-        "c:U32 = 1",
+        "c:UInt32 = 1",
         "return c",
     ]
 
     # c is assigned only after the if, and is not used before it.
     lowering_test.lowered(
-        "def tried(a:U32) -> U32:\n" +
+        "def tried(a:UInt32) -> UInt32:\n" +
         "".join(f"    {line}\n" for line in lines)
     )
 
     again:list[str] = [
-        "c:U32 = 1",
+        "c:UInt32 = 1",
         "label top",
-        "d:U32 = c",
+        "d:UInt32 = c",
         "if a == 0:",
         "    goto top",
         "return d",
     ]
 
     lowering_test.lowered(
-        "def tried(a:U32) -> U32:\n" +
+        "def tried(a:UInt32) -> UInt32:\n" +
         "".join(f"    {line}\n" for line in again)
     )
 
@@ -232,5 +232,5 @@ def test_what_is_wrong_with_a_label_or_goto_is_said(
         reason: part of what is said
     """
     assert (
-        reason in checker_test.refused(lines, "def tried(a:U32) -> U32:")
+        reason in checker_test.refused(lines, "def tried(a:UInt32) -> UInt32:")
     )

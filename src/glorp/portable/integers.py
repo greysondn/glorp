@@ -13,12 +13,12 @@ from glorp.lexparse.ast import (
     fixed_parts,
 )
 
-SIGNED:str = "S"
+SIGNED:str = "Int"
 """
 How the name of a signed type starts.
 """
 
-UNSIGNED:str = "U"
+UNSIGNED:str = "UInt"
 """
 How the name of an unsigned type starts.
 """
@@ -53,7 +53,7 @@ def bits(type_:str) -> int:
     Returns:
         its bits
     """
-    ret:int = int(type_[1:])
+    ret:int = int(type_.removeprefix(UNSIGNED).removeprefix(SIGNED))
 
     return ret
 
@@ -173,6 +173,6 @@ def integer_holding(type_:str) -> str:
     if (parts is not None):
         ret = parts[0]
     elif (type_ in (BOOL_TYPE, CHAR_TYPE)):
-        ret = "U8"
+        ret = "UInt8"
 
     return ret

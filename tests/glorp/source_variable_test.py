@@ -68,8 +68,8 @@ def fixture_ran(tmp_path:pathlib.Path, monkeypatch:pytest.MonkeyPatch):
 @pytest.mark.parametrize("source, expected", [
     # A number, set and then changed.
     (
-        "count:U32 = 5\n\n"
-        "def it() -> U32:\n"
+        "count:UInt32 = 5\n\n"
+        "def it() -> UInt32:\n"
         "    start_variables()\n"
         "    count = count + 1\n"
         "    return count\n",
@@ -77,32 +77,32 @@ def fixture_ran(tmp_path:pathlib.Path, monkeypatch:pytest.MonkeyPatch):
     ),
     # An array from a list, and a signed number.
     (
-        "table:U8[4] = [5, 6, 7, 8]\nlow:S8 = -2\n\n"
-        "def it() -> U32:\n"
+        "table:UInt8[4] = [5, 6, 7, 8]\nlow:Int8 = -2\n\n"
+        "def it() -> UInt32:\n"
         "    start_variables()\n"
         "    table[1] = 9\n"
-        "    return U32(table[1]) + U32(table[3]) + U32(low)\n",
+        "    return UInt32(table[1]) + UInt32(table[3]) + UInt32(low)\n",
         15,
     ),
     # Text of a charset, and a fill.
     (
         "class Text:\n    @static\n    CHARS = \"ABC 0\"\n\n"
-        "name:Text[] = \"CAB\"\nfill:U8[3] = 2\n\n"
-        "def it() -> U32:\n"
+        "name:Text[] = \"CAB\"\nfill:UInt8[3] = 2\n\n"
+        "def it() -> UInt32:\n"
         "    start_variables()\n"
-        "    return U32(name[0]) + U32(fill[2])\n",
+        "    return UInt32(name[0]) + UInt32(fill[2])\n",
         4,
     ),
     # A struct, and an array of them at an index known when running.
     (
-        "class Pair:\n    x:U16\n\n"
-        "one:Pair\npairs:Pair[3]\nTOTAL:U32\nflag:Bool = 1\n\n"
-        "def it(i:U32) -> U32:\n"
+        "class Pair:\n    x:UInt16\n\n"
+        "one:Pair\npairs:Pair[3]\nTOTAL:UInt32\nflag:Bool = 1\n\n"
+        "def it(i:UInt32) -> UInt32:\n"
         "    start_variables()\n"
         "    one.x = 100\n"
         "    pairs[2].x = 40\n"
         "    pairs[i].x = 2\n"
-        "    TOTAL = U32(pairs[0].x) + U32(pairs[2].x) + U32(one.x)\n"
+        "    TOTAL = UInt32(pairs[0].x) + UInt32(pairs[2].x) + UInt32(one.x)\n"
         "    if flag != 0:\n"
         "        TOTAL = TOTAL + 1\n"
         "    return TOTAL\n",
@@ -110,10 +110,10 @@ def fixture_ran(tmp_path:pathlib.Path, monkeypatch:pytest.MonkeyPatch):
     ),
     # A local of the same name covers the variable.
     (
-        "n:U32 = 5\n\n"
-        "def it() -> U32:\n"
+        "n:UInt32 = 5\n\n"
+        "def it() -> UInt32:\n"
         "    start_variables()\n"
-        "    n:U32 = 9\n"
+        "    n:UInt32 = 9\n"
         "    return n\n",
         9,
     ),
@@ -131,12 +131,12 @@ def test_a_variable_is_kept_in_free_ram(
 
 
 @pytest.mark.parametrize("declared, read, expected", [
-    ("c:Char = \"A\"", "U32(c)", 65),
-    ("c:Char[] = \"AB\"", "U32(c[1])", 66),
-    ("f:U16F8 = 1.5", "U32(f)", 0x180),
-    ("f:S16F8 = -1.5", "U32(U16(f))", 0xFE80),
-    ("f:U16F8[2] = [1.5, 2]", "U32(f[0]) + U32(f[1])", 0x380),
-    ("@constant()\nHALF:U16F8 = 2.5\nf:U16F8 = HALF", "U32(f)", 0x280),
+    ("c:Char = \"A\"", "UInt32(c)", 65),
+    ("c:Char[] = \"AB\"", "UInt32(c[1])", 66),
+    ("f:U16F8 = 1.5", "UInt32(f)", 0x180),
+    ("f:S16F8 = -1.5", "UInt32(UInt16(f))", 0xFE80),
+    ("f:U16F8[2] = [1.5, 2]", "UInt32(f[0]) + UInt32(f[1])", 0x380),
+    ("@constant()\nHALF:U16F8 = 2.5\nf:U16F8 = HALF", "UInt32(f)", 0x280),
 ])
 def test_a_variable_of_a_fixed_point_or_char_type(
     ran,
@@ -150,7 +150,7 @@ def test_a_variable_of_a_fixed_point_or_char_type(
     """
     trace:mips_trace.Trace = ran(
         f"{declared}\n\n"
-        "def it() -> U32:\n"
+        "def it() -> UInt32:\n"
         "    start_variables()\n"
         f"    return {read}\n"
     )
@@ -159,11 +159,11 @@ def test_a_variable_of_a_fixed_point_or_char_type(
 
 
 @pytest.mark.parametrize("declared, to, read, expected", [
-    ("count:U32 = 5", "9", "count", 9),
-    ("count:U32", "9", "count", 9),
-    ("low:S8 = 1", "-3", "U32(low)", 0xFFFFFFFD),
-    ("table:U8[] = [1]", "[4, 5]", "U32(table[1])", 5),
-    ("f:U16F8 = 1", "2.5", "U32(f)", 0x280),
+    ("count:UInt32 = 5", "9", "count", 9),
+    ("count:UInt32", "9", "count", 9),
+    ("low:Int8 = 1", "-3", "UInt32(low)", 0xFFFFFFFD),
+    ("table:UInt8[] = [1]", "[4, 5]", "UInt32(table[1])", 5),
+    ("f:U16F8 = 1", "2.5", "UInt32(f)", 0x280),
 ])
 def test_a_patch_says_what_a_variable_starts_with(
     ran,
@@ -205,7 +205,7 @@ def test_a_patch_says_what_a_variable_starts_with(
 
     trace:mips_trace.Trace = ran(
         f"{declared}\n\n"
-        "def it() -> U32:\n"
+        "def it() -> UInt32:\n"
         "    start_variables()\n"
         f"    return {read}\n"
     )
@@ -225,13 +225,13 @@ def test_an_annotated_variable_goes_in_its_range(
         "variables:\n",
         "variables:\n"
         "    -   {{name: fast, address: 0x100600, length: 16, " +
-        "type: 'Annotated(U8[16], \"zero_page\")'}}\n",
+        "type: 'Annotated(UInt8[16], \"zero_page\")'}}\n",
         1,
     ))
 
     trace:mips_trace.Trace = ran(
-        "near:Annotated(U32, \"zero_page\")\nfar:U32\n\n"
-        "def it() -> U32:\n"
+        "near:Annotated(UInt32, \"zero_page\")\nfar:UInt32\n\n"
+        "def it() -> UInt32:\n"
         "    near = 3\n"
         "    far = 4\n"
         "    return near + far\n"
@@ -246,7 +246,7 @@ def test_an_annotated_variable_prints_as_it_was_written() -> None:
     """
     Checks that its annotations read back from the printer.
     """
-    source:str = "near:Annotated(U8, \"zero_page\") = 1\n"
+    source:str = "near:Annotated(UInt8, \"zero_page\") = 1\n"
     printer = lexparse.Printer()
 
     assert printer.print_tree(
@@ -259,8 +259,8 @@ def test_an_instruction_names_a_variable(ran) -> None:
     Checks that an operand may be a variable's address.
     """
     trace:mips_trace.Trace = ran(
-        "count:U32\n\n"
-        "def it() -> U32:\n"
+        "count:UInt32\n\n"
+        "def it() -> UInt32:\n"
         "    asm.lui(reg.t0, carried_high(count))\n"
         "    asm.addiu(reg.t1, reg.zero, 9)\n"
         "    asm.sw(reg.t1, offset(low(count), reg.t0))\n"
@@ -278,9 +278,9 @@ def test_a_machine_function_declares_its_own_storage(ran) -> None:
     however another of the module's is named.
     """
     trace:mips_trace.Trace = ran(
-        "count:U32\n\n"
-        "def it() -> U32:\n"
-        "    count:U32\n"
+        "count:UInt32\n\n"
+        "def it() -> UInt32:\n"
+        "    count:UInt32\n"
         "    asm.lui(reg.t0, carried_high(count))\n"
         "    asm.addiu(reg.t1, reg.zero, 7)\n"
         "    asm.sw(reg.t1, offset(low(count), reg.t0))\n"
@@ -298,40 +298,41 @@ def test_a_declaration_in_a_body_prints_as_it_was_written() -> None:
     """
     printer = lexparse.Printer()
     first:str = printer.print_tree(modules_test.read(
-        {"main": "def f():\n    count:U8\n    asm.nop()\n"},
+        {"main": "def f():\n    count:UInt8\n    asm.nop()\n"},
     )["main"])
 
-    assert "    count:U8\n    asm.nop()\n" in first
+    assert "    count:UInt8\n    asm.nop()\n" in first
 
 
 @pytest.mark.parametrize("source, message", [
     (
-        "def it() -> U32:\n    n:U32\n    return 1\n",
+        "def it() -> UInt32:\n    n:UInt32\n    return 1\n",
         "only a machine level function declares storage",
     ),
     (
-        "count:U32 = 5\n\ndef it() -> U32:\n    return count\n",
+        "count:UInt32 = 5\n\ndef it() -> UInt32:\n    return count\n",
         "nothing built calls start_variables",
     ),
     (
-        "big:U8[4096]\n\ndef it() -> U32:\n    return U32(big[0])\n",
+        "big:UInt8[4096]\n\ndef it() -> UInt32:\n    return UInt32(big[0])\n",
         "there is no free RAM for better.big",
     ),
     (
-        "class Pair:\n    x:U16\n\np:Pair = 1\n\n"
-        "def it() -> U32:\n    return U32(p.x)\n",
+        "class Pair:\n    x:UInt16\n\np:Pair = 1\n\n"
+        "def it() -> UInt32:\n    return UInt32(p.x)\n",
         "cannot be given a value",
     ),
     (
-        "count = 5\n\ndef it() -> U32:\n    return U32(count)\n",
+        "count = 5\n\ndef it() -> UInt32:\n    return UInt32(count)\n",
         "say its type",
     ),
     (
-        "a:Annotated(U8, \"zero_page\")\n\ndef it() -> U32:\n    return U32(a)\n",
+        "a:Annotated(UInt8, \"zero_page\")\n\ndef it() -> UInt32:\n" +
+        "    return UInt32(a)\n",
         "needs \"zero_page\"",
     ),
     (
-        "a:U8[]\n\ndef it() -> U32:\n    return U32(a[0])\n",
+        "a:UInt8[]\n\ndef it() -> UInt32:\n    return UInt32(a[0])\n",
         "has no length",
     ),
 ])
@@ -354,7 +355,7 @@ def test_a_variable_prints_as_it_was_written() -> None:
     """
     Checks that variables read back from the printer the same.
     """
-    source:str = "count:U8\ntable:U16[] = [1, 2]\n"
+    source:str = "count:UInt8\ntable:UInt16[] = [1, 2]\n"
     printer = lexparse.Printer()
     first:str = printer.print_tree(
         modules_test.read({"main": source})["main"],
@@ -381,7 +382,7 @@ def test_variables_on_a_cartridge(
         "variables:\n",
     ))
     (tmp_path / "other.glorp").write_text(
-        "base:U16 = 0x1000\ntable:U16[3] = [5, 0x234, 9]\n",
+        "base:UInt16 = 0x1000\ntable:UInt16[3] = [5, 0x234, 9]\n",
         encoding="utf-8",
     )
 
@@ -395,7 +396,7 @@ def test_variables_on_a_cartridge(
             "    start_variables()\n"
             "    base = base + 1\n"
             "    seen = 1\n"
-            "    i:U16 = seen\n"
+            "    i:UInt16 = seen\n"
             "    seen = base + table[i]\n"
         ),
     )
@@ -410,19 +411,19 @@ def test_annotated_code_builds_and_runs(ran) -> None:
     """
     trace:mips_trace.Trace = ran(
         "@constant()\n"
-        "TWICE:Annotated(U32, \"factor\") = 2\n\n"
+        "TWICE:Annotated(UInt32, \"factor\") = 2\n\n"
         "@annotate(\"wire\")\n"
         "class Pair:\n"
-        "    x:Annotated(U16, \"odd\")\n"
+        "    x:Annotated(UInt16, \"odd\")\n"
         "    @annotate(\"reader\")\n"
-        "    def doubled(self) -> U32:\n"
-        "        return U32(self.x) + U32(self.x)\n\n"
+        "    def doubled(self) -> UInt32:\n"
+        "        return UInt32(self.x) + UInt32(self.x)\n\n"
         "one:Pair\n\n"
         "@annotate(\"hot\")\n"
-        "def it(a:Annotated(U32, \"left\"))"
-        " -> Annotated(U32, \"sum\"):\n"
+        "def it(a:Annotated(UInt32, \"left\"))"
+        " -> Annotated(UInt32, \"sum\"):\n"
         "    one.x = 20\n"
-        "    b:Annotated(U32, \"kept\") = a\n"
+        "    b:Annotated(UInt32, \"kept\") = a\n"
         "    return one.doubled() + b + TWICE - 2\n",
         {4: 2},
     )

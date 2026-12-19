@@ -77,7 +77,7 @@ SOURCE:str = lines(
     f"    {QUOTES}",
     "    A made up gizmo.",
     f"    {QUOTES}",
-    "    spin:U8 = 3",
+    "    spin:UInt8 = 3",
     f"    {QUOTES}",
     "    How fast.",
     f"    {QUOTES}",
@@ -88,10 +88,10 @@ SOURCE:str = lines(
     "",
     "class Widget(Gizmo):",
     "    @pack_into(spare, 1)",
-    "    tick:U8",
+    "    tick:UInt8",
     "    @pack_into(spare)",
-    "    tock:U8",
-    "    extra:S16 = -2",
+    "    tock:UInt8",
+    "    extra:Int16 = -2",
 )
 """
 A struct with a doc comment, a pad that is reserved, and a child that packs.
@@ -103,7 +103,7 @@ def test_struct_is_refused_for_class() -> None:
     The old word is still a word of its own, and says what is written now.
     """
     with pytest.raises(ValueError, match="now written class"):
-        parse("struct Box:\n    a:U8\n")
+        parse("struct Box:\n    a:UInt8\n")
 
 
 def test_a_struct_reads_with_its_fields_and_docs() -> None:
@@ -122,7 +122,7 @@ def test_a_struct_reads_with_its_fields_and_docs() -> None:
     assert ([each.name for each in gizmo.fields] == [
         "spin", "wobble", "spare", "gap",
     ])
-    assert (spin.type == "U8")
+    assert (spin.type == "UInt8")
     assert (spin.doc == "How fast.")
     assert (isinstance(spin.default, ast.ASTNumber))
     assert (spin.default.value == 3)
@@ -186,7 +186,7 @@ def test_a_struct_prints_between_the_constants_and_the_functions() -> None:
         "TOTAL = 2",
         "",
         "class Box:",
-        "    side:U8",
+        "    side:UInt8",
         "",
         "def a():",
         "    asm.jr(reg.ra)",
@@ -220,12 +220,12 @@ def test_a_doc_comment_is_not_part_of_what_a_struct_means() -> None:
         f"    {QUOTES}",
         "    A box.",
         f"    {QUOTES}",
-        "    side:U8",
+        "    side:UInt8",
         f"    {QUOTES}",
         "    One side.",
         f"    {QUOTES}",
     ))
-    without:ast.AST = parse(lines("class Box:", "    side:U8"))
+    without:ast.AST = parse(lines("class Box:", "    side:UInt8"))
 
     assert (with_doc.meaning() == without.meaning())
 
@@ -239,7 +239,7 @@ def test_a_length_value_and_offset_are_worked_out() -> None:
         "    a:Pad(WIDTH << 1)",
         "class Crate(Box):",
         "    @pack_into(a, WIDTH + 1)",
-        "    b:U8 = LOW | 4",
+        "    b:UInt8 = LOW | 4",
     ))
     crate:ast.ASTClass = tree.structs[1]
 
@@ -251,7 +251,7 @@ def test_a_length_value_and_offset_are_worked_out() -> None:
         "",
         "class Crate(Box):",
         "    @pack_into(a, WIDTH + 1)",
-        "    b:U8 = LOW | 4",
+        "    b:UInt8 = LOW | 4",
     ))
 
 
@@ -261,7 +261,7 @@ def test_a_module_doc_may_not_come_after_a_struct() -> None:
     """
     source:str = lines(
         "class Box:",
-        "    side:U8",
+        "    side:UInt8",
         f"{QUOTES}",
         "Late.",
         f"{QUOTES}",
@@ -274,19 +274,19 @@ def test_a_module_doc_may_not_come_after_a_struct() -> None:
 @pytest.mark.parametrize(
     "source, message",
     [
-        (["class box:", "    a:U8"], "no class name"),
-        (["class BOX:", "    a:U8"], "no class name"),
-        (["class Box_A:", "    a:U8"], "no class name"),
-        (["class Box(Box):", "    a:U8"], "its own parent"),
-        (["class Box:", "    A:U8"], "no field name"),
+        (["class box:", "    a:UInt8"], "no class name"),
+        (["class BOX:", "    a:UInt8"], "no class name"),
+        (["class Box_A:", "    a:UInt8"], "no class name"),
+        (["class Box(Box):", "    a:UInt8"], "its own parent"),
+        (["class Box:", "    A:UInt8"], "no field name"),
         (["class Box:", "    a:float"], "no type of field"),
         (["class Box:", "    a:Str"], "no type of field"),
-        (["class Box:", "    a:U8", "    a:U8"], "twice"),
+        (["class Box:", "    a:UInt8", "    a:UInt8"], "twice"),
         (["class Box:", "    a:Pad"], "Expected symbol of type .LPAREN"),
         (["class Box:", "    a:Pad()"], "RPAREN|number"),
         (["class Box:", "    a:Pad(2) = 1"], "holds no value"),
-        (["class Box:", "    a:U8(2)"], "Expected symbol of type .NEWLINE"),
-        (["class Box:", "    @reserved", "    a:U8"], "only a Pad"),
+        (["class Box:", "    a:UInt8(2)"], "Expected symbol of type .NEWLINE"),
+        (["class Box:", "    @reserved", "    a:UInt8"], "only a Pad"),
         (
             ["class Box:", "    @pack_into(x)", "    a:Pad(1)"],
             "is not packed",
@@ -296,27 +296,27 @@ def test_a_module_doc_may_not_come_after_a_struct() -> None:
                 "class Box:",
                 "    @pack_into(x)",
                 "    @pack_into(y)",
-                "    a:U8",
+                "    a:UInt8",
             ],
             "no decorator of a field",
         ),
         (
-            ["class Box:", "    @inline", "    a:U8"],
+            ["class Box:", "    @inline", "    a:UInt8"],
             "no decorator of a field",
         ),
         (
             ["class Box:", "    @reserved", "    @reserved", "    a:Pad(1)"],
             "no decorator of a field",
         ),
-        (["@inline", "class Box:", "    a:U8"], "of a function"),
+        (["@inline", "class Box:", "    a:UInt8"], "of a function"),
         (["@size(1)", "def a():", "    asm.jr(reg.ra)"], "of a struct"),
-        (["@size(1)", "@size(2)", "class Box:", "    a:U8"], "twice"),
-        (["class Box:", "    a:U8", "    pass"], "Expected symbol"),
-        (["class Box:", "    a:U8 = 1 + \"x\""], "with no quotes"),
+        (["@size(1)", "@size(2)", "class Box:", "    a:UInt8"], "twice"),
+        (["class Box:", "    a:UInt8", "    pass"], "Expected symbol"),
+        (["class Box:", "    a:UInt8 = 1 + \"x\""], "with no quotes"),
         (
             [
                 "class Box:",
-                "    a:U8",
+                "    a:UInt8",
                 f"    {QUOTES}",
                 "    One.",
                 f"    {QUOTES}",
@@ -348,7 +348,7 @@ def test_an_error_in_a_field_says_its_line() -> None:
     """
     The line is of the field, not the struct.
     """
-    source:str = lines("class Box:", "    a:U8", "    b:float")
+    source:str = lines("class Box:", "    a:UInt8", "    b:float")
 
     with pytest.raises(ValueError, match="line 3"):
         parse(source)
@@ -364,10 +364,10 @@ def test_a_field_that_is_built_wrongly_is_refused() -> None:
         ast.ASTField("a", "Pad")
 
     with pytest.raises(ValueError, match="has no length"):
-        ast.ASTField("a", "U8", length=length)
+        ast.ASTField("a", "UInt8", length=length)
 
     with pytest.raises(ValueError, match="no pad to be in"):
-        ast.ASTField("a", "U8", offset=length)
+        ast.ASTField("a", "UInt8", offset=length)
 
     with pytest.raises(ValueError, match="no type of field"):
         ast.ASTField("a", "Str")
@@ -380,9 +380,9 @@ def test_how_many_bytes_a_type_takes() -> None:
     Integers by their bits, fixed point by the integer that holds it, bool
     and char by one, and what is no type of field by none.
     """
-    assert (ast.field_bytes("U8") == 1)
-    assert (ast.field_bytes("S16") == 2)
-    assert (ast.field_bytes("U32") == 4)
+    assert (ast.field_bytes("UInt8") == 1)
+    assert (ast.field_bytes("Int16") == 2)
+    assert (ast.field_bytes("UInt32") == 4)
     assert (ast.field_bytes("U32F8") == 4)
     assert (ast.field_bytes("S16F4") == 2)
     assert (ast.field_bytes("Bool") == 1)
@@ -396,10 +396,10 @@ def test_array_fields_print_as_they_were_written() -> None:
     """
     text:str = (
         "class Box:\n"
-        "    a:U8[3] = [1, 2, 3]\n"
-        "    b:U16[2][2] = [[1, 2], [3, 4]]\n"
-        "    c:U8[4] = 7\n"
-        "    d:U8[] = [9, 8]\n"
+        "    a:UInt8[3] = [1, 2, 3]\n"
+        "    b:UInt16[2][2] = [[1, 2], [3, 4]]\n"
+        "    c:UInt8[4] = 7\n"
+        "    d:UInt8[] = [9, 8]\n"
     )
     tree:ast.AST = lexparse.Parser().parse(Lexer().tokenize(text))
 
@@ -419,7 +419,7 @@ def test_a_list_may_trail_a_comma_and_run_over_lines() -> None:
     """
     tree:ast.AST = lexparse.Parser().parse(Lexer().tokenize(
         "class Box:\n"
-        "    a:U8[3] = [\n"
+        "    a:UInt8[3] = [\n"
         "        1,\n"
         "        2,\n"
         "        3,\n"
@@ -434,7 +434,7 @@ def test_a_field_of_another_struct_prints_as_written() -> None:
     """
     text:str = (
         "class Voice:\n"
-        "    pitch:U16\n"
+        "    pitch:UInt16\n"
         "\n"
         "class Channel:\n"
         "    main:Voice\n"

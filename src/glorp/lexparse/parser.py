@@ -685,7 +685,8 @@ class Parser:
             if (self.current_token.type != TokenType.COLON):
                 raise ValueError(
                     f"{name} is a variable, so say its type, as " +
-                    f"{name}:U8, or mark it @{CONSTANT_WORD}() if it is a " +
+                    f"{name}:UInt8, or mark it @{CONSTANT_WORD}() " +
+                    f"if it is a " +
                     "constant"
                 )
 

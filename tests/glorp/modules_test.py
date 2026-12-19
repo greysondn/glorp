@@ -152,10 +152,10 @@ def test_locals_and_parameters_are_their_own() -> None:
     """
     trees:dict[str, Any] = read({
         "a": (
-            "def count(total:U8) -> U8:\n"
-            "    count:U8 = total\n"
+            "def count(total:UInt8) -> UInt8:\n"
+            "    count:UInt8 = total\n"
             "    return count\n"
-            "def total() -> U8:\n"
+            "def total() -> UInt8:\n"
             "    return 0\n"
         ),
     })
@@ -298,7 +298,7 @@ def test_a_label_that_hides_another_name_is_warned_of() -> None:
             "def other_fn():\n"
             "    pass\n"
             "def f(arg):\n"
-            "    local:U8 = 1\n"
+            "    local:UInt8 = 1\n"
             "    label LIMIT\n"
             "    label other_fn\n"
             "    label thing\n"

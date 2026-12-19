@@ -152,7 +152,7 @@ The decorator that says more of a whole function, struct or class.
 
 POINTER_TYPE:str = "Pointer"
 """
-The type of a pointer, written Pointer[U8] with the type it points at.
+The type of a pointer, written Pointer[UInt8] with the type it points at.
 """
 
 ASM_ROOT:str = "asm"
@@ -300,19 +300,21 @@ The word for the same place seen through another bank, as
 mirror(name, 0x00).
 """
 
-INTEGER_TYPES:tuple[str, ...] = ("U8", "S8", "U16", "S16", "U32", "S32")
+INTEGER_TYPES:tuple[str, ...] = (
+    "UInt8", "Int8", "UInt16", "Int16", "UInt32", "Int32",
+)
 """
 The portable level's types: signed or not, and how many bits.
 """
 
 LOAD_WORD:str = "load"
 """
-The call that reads at a computed address, as load(U16, address).
+The call that reads at a computed address, as load(UInt16, address).
 """
 
 STORE_WORD:str = "store"
 """
-The call that writes at a computed address, as store(U16, address, value).
+The call that writes at a computed address, as store(UInt16, address, value).
 """
 
 MULTIPLY_WORD:str = "multiply"
@@ -328,7 +330,7 @@ type, rounding toward zero.
 
 POINTER_WORD:str = "to_pointer"
 """
-The call that makes a pointer of an address, as to_pointer(U8, address): the
+The call that makes a pointer of an address, as to_pointer(UInt8, address): the
 type pointed at is said, as the address does not say it.
 """
 
@@ -368,6 +370,11 @@ OLD_TYPES:tuple[str, ...] = (
 )
 """
 How the types were spelled before they took a capital.
+"""
+
+SHORT_TYPE:re.Pattern[str] = re.compile(r"([USus])(8|16|32)")
+"""
+How an integer type was spelled before it took its long name.
 """
 
 OLD_FIXED:re.Pattern[str] = re.compile(r"[us](8|16|32)f[1-9][0-9]*")
@@ -970,7 +977,7 @@ class ASTFunctionCall(ASTNode):
         if ((is_access) and (type_ is None)):
             raise ValueError(
                 f"{reference.name} is given a type first, as " +
-                f"{reference.name}(U16, address)"
+                f"{reference.name}(UInt16, address)"
             )
 
         if ((not is_access) and (type_ is not None)):
@@ -2155,7 +2162,8 @@ class ASTField(ASTNode):
             offset: how many bytes into that pad, or None for its start
             reserved: whether nothing may be packed into the pad
             dims: for an array, how many elements in each dimension, the
-                  first being the outermost (`U8[3][4]` is 3, 4), each worked
+                  first being the outermost (`UInt8[3][4]` is 3, 4),
+                  each worked
                   out when building, or None for a first one a list gives;
                   none for a field that is not an array
 
@@ -2851,11 +2859,29 @@ def spelled_before(word:str) -> str|None:
             rest = word.removeprefix(start)
 
     if (rest != word):
-        if ((rest in OLD_TYPES) or (OLD_FIXED.fullmatch(rest) is not None)):
+        if (_is_old_type(rest)):
             kind:str = word.removesuffix(f"_{rest}")
             ret = f"{kind}({_capital(rest)}, ...)"
-    elif ((word in OLD_TYPES) or (OLD_FIXED.fullmatch(word) is not None)):
+    elif (_is_old_type(word)):
         ret = _capital(word)
+
+    return ret
+
+def _is_old_type(word:str) -> bool:
+    """
+    Say whether a word was a type's name and is not now.
+
+    Args:
+        word: a name as written
+
+    Returns:
+        whether it was
+    """
+    ret:bool = (
+        (word in OLD_TYPES) or
+        (OLD_FIXED.fullmatch(word) is not None) or
+        (SHORT_TYPE.fullmatch(word) is not None)
+    )
 
     return ret
 
@@ -2864,19 +2890,26 @@ def _capital(word:str) -> str:
     Spell an old type name as it is now.
 
     Args:
-        word: the old name, as u16, u16f8 or bool
+        word: the old name, as u16, U16, u16f8 or bool
 
     Returns:
-        the new one, as U16, U16F8 or Bool
+        the new one, as UInt16, U16F8 or Bool
     """
-    ret:str = word[:1].upper() + word[1:].replace("f", "F")
+    short:re.Match[str]|None = SHORT_TYPE.fullmatch(word)
+
+    if (short is not None):
+        start:str = "Int" if (short.group(1) in "Ss") else "UInt"
+        ret:str = f"{start}{short.group(2)}"
+    else:
+        ret = word[:1].upper() + word[1:].replace("f", "F")
 
     return ret
 
 ARRAY_TYPE:re.Pattern[str] = re.compile(r"([^\[\]]+)((?:\[[0-9]*\])+)")
 """
 How an array's type is spelled: an element's type, then each length in
-brackets, outermost first, as U8[3][4], or empty for one a value gives, as U8[].
+brackets, outermost first, as UInt8[3][4], or empty for one a value gives,
+as UInt8[].
 """
 
 class ArrayIndexError(ValueError, IndexError):
@@ -2911,7 +2944,7 @@ def reference_to(type_:str) -> str|None:
         type_: a type's name, as written
 
     Returns:
-        what it refers to (`U8[4]` of `&U8[4]`), or None when it is no
+        what it refers to (`UInt8[4]` of `&UInt8[4]`), or None when it is no
         reference's type
     """
     ret:str|None = None
@@ -2971,7 +3004,7 @@ def pointer_to(type_:str) -> str|None:
         type_: a type's name, as written
 
     Returns:
-        what it points at (`U8` of `Pointer[U8]`), or None when it is no
+        what it points at (`UInt8` of `Pointer[UInt8]`), or None when it is no
         pointer's type
     """
     ret:str|None = None
@@ -3491,7 +3524,8 @@ def fixed_parts(type_:str) -> tuple[str, int]|None:
         fraction:int = int(found.group(3))
 
         if (fraction <= int(found.group(2))):
-            ret = (f"{found.group(1)}{found.group(2)}", fraction)
+            start:str = "Int" if (found.group(1) == "S") else "UInt"
+            ret = (f"{start}{found.group(2)}", fraction)
 
     return ret
 
@@ -3514,7 +3548,7 @@ def field_bytes(type_:str) -> int|None:
         held = parts[0]
 
     if (held in INTEGER_TYPES):
-        ret = int(held[1:]) // 8
+        ret = int(held.removeprefix("UInt").removeprefix("Int")) // 8
     elif ((held == BOOL_TYPE) or (held == CHAR_TYPE)):
         ret = 1
     elif (held == PAD_TYPE):

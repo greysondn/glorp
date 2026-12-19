@@ -216,7 +216,7 @@ class InstructionSet:
         self.alignment:int = 1
         self.longest:int = LONGEST
         self.byte_order:str = "little"
-        self.pointer_type:str = "U16"
+        self.pointer_type:str = "UInt16"
         self.places:dict[str, tuple[int, ...]] = dict(PLACES)
         self._by_shape:dict[Shape, Definition] = {}
 

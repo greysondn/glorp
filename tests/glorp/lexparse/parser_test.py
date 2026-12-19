@@ -579,7 +579,7 @@ def test_constants_are_read_and_printed() -> None:
     """
     source:str = (
         "import a\n\n"
-        "@constant()\nTICK:U8 = 0x10\n"
+        "@constant()\nTICK:UInt8 = 0x10\n"
         "@constant()\nMASK = ~TICK & 0xFF\n"
         "@constant()\nNEXT = a.BASE + 1\n\n"
         "def f():\n"
@@ -590,7 +590,7 @@ def test_constants_are_read_and_printed() -> None:
     assert ([constant.name for constant in tree.constants] == [
         "TICK", "MASK", "NEXT",
     ])
-    assert (tree.constants[0].type == "U8")
+    assert (tree.constants[0].type == "UInt8")
     assert (lexparse.Printer().print_tree(tree) == source)
 
 @pytest.mark.parametrize("text, message", [
@@ -630,7 +630,7 @@ def test_decorators_are_read_and_printed() -> None:
 @pytest.mark.parametrize("text, message", [
     ("@foo\ndef f():\n    pass\n", "no decorator"),
     ("@inline\n@inline\ndef f():\n    pass\n", "twice"),
-    ("@inline\nX:U8 = 1\n", "of a definition"),
+    ("@inline\nX:UInt8 = 1\n", "of a definition"),
     ("@env_if\ndef f():\n    pass\n", "LPAREN"),
     ("@inline def f():\n    pass\n", "NEWLINE"),
     ("@env_if(\"a\")\ndef f():\n    pass\n", "Expected a value"),
@@ -644,17 +644,17 @@ def test_misshapen_decorators_are_refused(text:str, message:str) -> None:
         parse(text)
 
 @pytest.mark.parametrize("source, fix", [
-    ("def f(a:u8):\n    pass\n", "U8"),
-    ("def f() -> s16:\n    return 1\n", "S16"),
-    ("def f():\n    a:u32 = 1\n", "U32"),
+    ("def f(a:u8):\n    pass\n", "UInt8"),
+    ("def f() -> s16:\n    return 1\n", "Int16"),
+    ("def f():\n    a:u32 = 1\n", "UInt32"),
     ("@constant()\nA:u16f8 = 1\n", "U16F8"),
     ("@constant()\nA:str = \"x\"\n", "Str"),
     ("@constant()\nA:char = \"x\"\n", "Char"),
     ("@constant()\nA:bool = True\n", "Bool"),
-    ("class Box:\n    a:u8\n", "U8"),
-    ("def f(a:U8):\n    return u8(a)\n", "U8"),
-    ("def f(a:U16):\n    return load_u16(a)\n", "load(U16, ...)"),
-    ("def f(a:U16):\n    store_s8(a, 1)\n", "store(S8, ...)"),
+    ("class Box:\n    a:u8\n", "UInt8"),
+    ("def f(a:UInt8):\n    return u8(a)\n", "UInt8"),
+    ("def f(a:UInt16):\n    return load_u16(a)\n", "load(UInt16, ...)"),
+    ("def f(a:UInt16):\n    store_s8(a, 1)\n", "store(Int8, ...)"),
 ])
 def test_a_lower_case_type_is_refused_and_says_the_new_spelling(
     source:str,
@@ -673,40 +673,40 @@ def test_load_and_store_take_their_type_first_and_print_it_back() -> None:
     is kept apart from the arguments, and that it prints as written.
     """
     tree:ast.AST = parse(
-        "def f(a:U32) -> U16:\n"
-        "    store(U8, a, 1)\n"
-        "    return load(U16, a)\n"
+        "def f(a:UInt32) -> UInt16:\n"
+        "    store(UInt8, a, 1)\n"
+        "    return load(UInt16, a)\n"
     )
     function:ast.ASTFunctionDef = tree.body[0]
     store:ast.ASTFunctionCall = function.body[0]
 
-    assert (store.type == "U8")
+    assert (store.type == "UInt8")
     assert (len(store.arguments) == 2)
 
     with pytest.raises(ValueError, match="no type to load"):
-        parse("def f(a:U32):\n    return load(Pad, a)\n")
+        parse("def f(a:UInt32):\n    return load(Pad, a)\n")
 
-    with pytest.raises(ValueError, match="U16"):
-        parse("def f(a:U32):\n    return load(a)\n")
+    with pytest.raises(ValueError, match="UInt16"):
+        parse("def f(a:UInt32):\n    return load(a)\n")
 
 def test_constant_marker_is_kept_printed_and_changes_no_meaning() -> None:
     """
     Checks that @constant() is read, kept on the constant, printed back, and
     not part of what the constant means.
     """
-    marked:ast.AST = parse("@constant()\nTICK:U8 = 4\n")
-    plain:ast.AST = parse("@constant()\nTICK:U8 = 4\n")
+    marked:ast.AST = parse("@constant()\nTICK:UInt8 = 4\n")
+    plain:ast.AST = parse("@constant()\nTICK:UInt8 = 4\n")
     plain.constants[0].marked = False
 
     assert (marked.constants[0].marked)
     assert (not plain.constants[0].marked)
     assert (marked.meaning() == plain.meaning())
     assert (lexparse.Printer().print_tree(marked).startswith(
-        "@constant()\nTICK:U8 = 4\n"
+        "@constant()\nTICK:UInt8 = 4\n"
     ))
 
 @pytest.mark.parametrize("source, message", [
-    ("@constant()\ntick:U8 = 4\n", "all upper case"),
+    ("@constant()\ntick:UInt8 = 4\n", "all upper case"),
     ("@constant()\ndef f():\n    pass\n", "of an assignment"),
     ("@constant()\n@inline\nTICK = 1\n", "goes alone"),
     ("@constant()\n@constant()\nTICK = 1\n", "no decorator"),
@@ -729,27 +729,27 @@ def test_arrays_are_read_and_printed_wherever_a_type_is() -> None:
     """
     text:str = (
         "@constant()\n"
-        "TABLE:U8[3] = [1, 2, 3]\n"
+        "TABLE:UInt8[3] = [1, 2, 3]\n"
         "\n"
-        "def f(a:U8[4], n:U16) -> U8[2]:\n"
-        "    local:U8[2][2] = [[1, 2], [n, 4]]\n"
-        "    fill:U8[] = 0\n"
+        "def f(a:UInt8[4], n:UInt16) -> UInt8[2]:\n"
+        "    local:UInt8[2][2] = [[1, 2], [n, 4]]\n"
+        "    fill:UInt8[] = 0\n"
         "    return [1, n + 1]\n"
     )
     tree:ast.AST = parse(text)
 
     assert (lexparse.Printer().print_tree(tree) == text)
-    assert (ast.array_parts("U8[2][2]") == ("U8", (2, 2)))
-    assert (ast.array_parts("U8[]") == ("U8", (None,)))
-    assert (ast.array_parts("U8") is None)
-    assert (tree.body[0].parameters[0].type == "U8[4]")
+    assert (ast.array_parts("UInt8[2][2]") == ("UInt8", (2, 2)))
+    assert (ast.array_parts("UInt8[]") == ("UInt8", (None,)))
+    assert (ast.array_parts("UInt8") is None)
+    assert (tree.body[0].parameters[0].type == "UInt8[4]")
     assert (isinstance(tree.body[0].body[0].value, ast.ASTList))
 
 @pytest.mark.parametrize("source, message", [
-    ("def f(a:U8[2][]):\n    pass\n", "only the first length"),
-    ("def f(a:U8[0]):\n    pass\n", "at least one element"),
-    ("def f(a:u8[2]):\n    pass\n", "now written U8"),
-    ("def f(a:U8[2):\n    pass\n", "still open"),
+    ("def f(a:UInt8[2][]):\n    pass\n", "only the first length"),
+    ("def f(a:UInt8[0]):\n    pass\n", "at least one element"),
+    ("def f(a:u8[2]):\n    pass\n", "now written UInt8"),
+    ("def f(a:UInt8[2):\n    pass\n", "still open"),
     ("@constant()\nX = []\n", "at least one element"),
 ])
 def test_a_bad_array_type_or_list_is_refused(
@@ -768,7 +768,7 @@ def test_subscripts_are_read_and_printed_in_every_place() -> None:
     operand, nested for arrays of arrays, and prints as it was written.
     """
     text:str = (
-        "def f(a:U8[4], n:U16) -> U8:\n"
+        "def f(a:UInt8[4], n:UInt16) -> UInt8:\n"
         "    a[n + 1] = a[0] + 2\n"
         "    g[2][n] = 5\n"
         "    asm.mov(reg.a, game.physics.max_left[n + 1])\n"
@@ -787,11 +787,11 @@ def test_subscripts_are_read_and_printed_in_every_place() -> None:
     assert (isinstance(target.base, ast.ASTSubscript))
 
 @pytest.mark.parametrize("source, message", [
-    ("def f():\n    x:U8[2][0] = 1\n", "at least one element"),
-    ("def f(a:U8):\n    a[1]:U8 = 1\n", "Expected symbol"),
-    ("def f(a:U8):\n    return a[]\n", "Expected a value"),
-    ("def f(a:U8):\n    return a[1\n", "still open"),
-    ("def f(a:U8):\n    return (a)[1]\n", "Expected"),
+    ("def f():\n    x:UInt8[2][0] = 1\n", "at least one element"),
+    ("def f(a:UInt8):\n    a[1]:UInt8 = 1\n", "Expected symbol"),
+    ("def f(a:UInt8):\n    return a[]\n", "Expected a value"),
+    ("def f(a:UInt8):\n    return a[1\n", "still open"),
+    ("def f(a:UInt8):\n    return (a)[1]\n", "Expected"),
 ])
 def test_a_bad_subscript_is_refused(source:str, message:str) -> None:
     """
@@ -807,7 +807,7 @@ def test_a_field_of_an_element_is_read_and_printed() -> None:
     and in an operand, may be indexed in turn, and prints as written.
     """
     text:str = (
-        "def f(n:U16) -> U8:\n"
+        "def f(n:UInt16) -> UInt8:\n"
         "    channels[2].duty = channels[n].table[1].low + 1\n"
         "    asm.mov(reg.a, game.channels[n + 1].duty)\n"
         "    return channels[0].duty\n"

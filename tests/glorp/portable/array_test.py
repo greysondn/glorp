@@ -20,8 +20,9 @@ from glorp import portable
 glorp = context.glorp
 
 TABLE:str = (
-    "    -   {name: table, address: 0x100300, length: 8, type: 'U8[]'}\n" +
-    "    -   {name: grid, address: 0x100310, length: 12, type: 'U16[2][3]'}\n"
+    "    -   {name: table, address: 0x100300, length: 8, type: 'UInt8[]'}\n" +
+    "    -   {name: grid, address: 0x100310, length: " +
+    "12, type: 'UInt16[2][3]'}\n"
 )
 """
 A byte array and a grid of words, in the made-up map.
@@ -180,7 +181,7 @@ def test_an_element_is_read_at_a_run_time_index(
     """
     game:bytes = built(
         tmp_path,
-        "def it(i:U32) -> U32:\n    return U32(table[i])\n",
+        "def it(i:UInt32) -> UInt32:\n    return UInt32(table[i])\n",
     )
 
     assert ran(game, {4: index}).registers[2] == 10 + index
@@ -194,7 +195,7 @@ def test_an_element_is_written_at_a_run_time_index(
     """
     game:bytes = built(
         tmp_path,
-        "def it(i:U32, v:U8):\n    table[i] = v\n",
+        "def it(i:UInt32, v:UInt8):\n    table[i] = v\n",
     )
     trace:mips_trace.Trace = ran(game, {4: 3, 5: 99})
 
@@ -212,7 +213,8 @@ def test_a_grid_is_read_with_each_index_at_its_own_step(
     """
     game:bytes = built(
         tmp_path,
-        "def it(r:U32, c:U32) -> U32:\n    return U32(grid[r][c])\n",
+        "def it(r:UInt32, c:UInt32) -> UInt32:\n" +
+        "    return UInt32(grid[r][c])\n",
     )
 
     assert ran(game, {4: row, 5: column}).registers[2] == (
@@ -228,7 +230,7 @@ def test_an_index_known_when_building_is_checked_then(
     """
     game:bytes = built(
         tmp_path / "in",
-        "def it() -> U32:\n    return U32(table[5])\n",
+        "def it() -> UInt32:\n    return UInt32(table[5])\n",
     )
 
     assert ran(game, {}).registers[2] == 15
@@ -236,7 +238,7 @@ def test_an_index_known_when_building_is_checked_then(
     (tmp_path / "out").mkdir()
     written(
         tmp_path / "out",
-        bodies="def it() -> U32:\n    return U32(table[8])\n",
+        bodies="def it() -> UInt32:\n    return UInt32(table[8])\n",
     )
     with_tables(tmp_path / "out")
     made_up.patch_file(
@@ -258,7 +260,8 @@ def test_an_index_worked_out_twice_has_to_be_plain(
     tmp_path.mkdir(exist_ok=True)
     written(
         tmp_path,
-        bodies="def it(i:U32) -> U32:\n    return U32(grid[table[i]][0])\n",
+        bodies="def it(i:UInt32) -> UInt32:\n" +
+        "    return UInt32(grid[table[i]][0])\n",
     )
     with_tables(tmp_path)
     made_up.patch_file(
@@ -272,39 +275,39 @@ def test_an_index_worked_out_twice_has_to_be_plain(
 
 @pytest.mark.parametrize("source, registers, expected", [
     (
-        "def it(i:U32) -> U32:\n" +
-        "    a:U8[4] = [5, 6, 7, 8]\n" +
-        "    return U32(a[i])\n",
+        "def it(i:UInt32) -> UInt32:\n" +
+        "    a:UInt8[4] = [5, 6, 7, 8]\n" +
+        "    return UInt32(a[i])\n",
         {4: 2},
         7,
     ),
     (
-        "def it(i:U32) -> U32:\n" +
-        "    a:U16[3] = 9\n" +
+        "def it(i:UInt32) -> UInt32:\n" +
+        "    a:UInt16[3] = 9\n" +
         "    a[1] = 300\n" +
-        "    return U32(a[0]) + U32(a[1]) + U32(a[i])\n",
+        "    return UInt32(a[0]) + UInt32(a[1]) + UInt32(a[i])\n",
         {4: 2},
         318,
     ),
     (
-        "def it(r:U32, c:U32) -> U32:\n" +
-        "    g:U8[2][3] = [[1, 2, 3], [4, 5, 6]]\n" +
-        "    return U32(g[r][c])\n",
+        "def it(r:UInt32, c:UInt32) -> UInt32:\n" +
+        "    g:UInt8[2][3] = [[1, 2, 3], [4, 5, 6]]\n" +
+        "    return UInt32(g[r][c])\n",
         {4: 1, 5: 2},
         6,
     ),
     (
-        "def it(i:U32) -> U32:\n" +
-        "    a:U8[40] = 3\n" +
+        "def it(i:UInt32) -> UInt32:\n" +
+        "    a:UInt8[40] = 3\n" +
         "    a[39] = 4\n" +
-        "    return U32(a[39]) + U32(a[i])\n",
+        "    return UInt32(a[39]) + UInt32(a[i])\n",
         {4: 7},
         7,
     ),
     (
-        "def it(i:U32) -> U32:\n" +
-        "    a:S16[2] = [-5, 6]\n" +
-        "    return U32(a[i] + 5)\n",
+        "def it(i:UInt32) -> UInt32:\n" +
+        "    a:Int16[2] = [-5, 6]\n" +
+        "    return UInt32(a[i] + 5)\n",
         {4: 0},
         0,
     ),
@@ -325,13 +328,14 @@ def test_a_local_array_is_kept_in_the_frame(
     assert ran(game, registers).registers[2] == expected
 
 @pytest.mark.parametrize("source, reason", [
-    ("def it() -> U32:\n    a:U8[2] = [1, 2]\n    return U32(a[2])\n",
+    ("def it() -> UInt32:\n    a:UInt8[2] = [1, 2]\n    return UInt32(a[2])\n",
      "out of range"),
-    ("def it() -> U32:\n    a:U8[2] = [1, 2, 3]\n    return 1\n",
+    ("def it() -> UInt32:\n    a:UInt8[2] = [1, 2, 3]\n    return 1\n",
      "no padding"),
-    ("def it() -> U32:\n    a:U8[2] = 0\n    b:U8 = a\n    return 1\n",
+    ("def it() -> UInt32:\n    a:UInt8[2] = 0\n    b:UInt8 = a\n" +
+    "    return 1\n",
      "write which element"),
-    ("def it() -> U32:\n    a:U8[2] = 0\n    return U32(a[0][1])\n",
+    ("def it() -> UInt32:\n    a:UInt8[2] = 0\n    return UInt32(a[0][1])\n",
      "lengths"),
 ])
 def test_a_local_array_is_refused_when_wrong(
@@ -386,7 +390,7 @@ def built_with_helper(folder:pathlib.Path, bodies:str) -> bytes:
 
     return ret
 
-PUT:str = "def put(a:&U8[4], v:U8):\n    a[1] = v\n\n"
+PUT:str = "def put(a:&UInt8[4], v:UInt8):\n    a[1] = v\n\n"
 """
 A function that writes into an array it is given by reference.
 """
@@ -395,45 +399,45 @@ A function that writes into an array it is given by reference.
     # A reference is the callee's to change: nothing was copied.
     (
         PUT +
-        "def it() -> U32:\n" +
-        "    a:U8[4] = 0\n" +
+        "def it() -> UInt32:\n" +
+        "    a:UInt8[4] = 0\n" +
         "    put(&a, 9)\n" +
-        "    return U32(a[1])\n",
+        "    return UInt32(a[1])\n",
         9,
     ),
     # By value, the callee changes a copy, and the original is as it was.
     (
-        "def put(a:U8[2], v:U8):\n    a[1] = v\n\n" +
-        "def it() -> U32:\n" +
-        "    a:U8[2] = 3\n" +
+        "def put(a:UInt8[2], v:UInt8):\n    a[1] = v\n\n" +
+        "def it() -> UInt32:\n" +
+        "    a:UInt8[2] = 3\n" +
         "    put(a, 9)\n" +
-        "    return U32(a[1])\n",
+        "    return UInt32(a[1])\n",
         3,
     ),
     # An array in the map is given as it is.
     (
-        PUT.replace("U8[4]", "U8[8]") +
-        "def it() -> U32:\n" +
+        PUT.replace("UInt8[4]", "UInt8[8]") +
+        "def it() -> UInt32:\n" +
         "    put(&table, 99)\n" +
-        "    return U32(table[1])\n",
+        "    return UInt32(table[1])\n",
         99,
     ),
     # By value, a write to a scalar parameter reaches nothing outside.
     (
-        "def put(x:U8, v:U8):\n    x = 0\n\n" +
-        "def it() -> U32:\n" +
-        "    n:U8 = 1\n" +
+        "def put(x:UInt8, v:UInt8):\n    x = 0\n\n" +
+        "def it() -> UInt32:\n" +
+        "    n:UInt8 = 1\n" +
         "    put(n, 7)\n" +
-        "    return U32(n)\n",
+        "    return UInt32(n)\n",
         1,
     ),
     # A scalar by reference: a local, whose address is taken.
     (
-        "def put(x:&U8, v:U8):\n    x = v\n\n" +
-        "def it() -> U32:\n" +
-        "    n:U8 = 1\n" +
+        "def put(x:&UInt8, v:UInt8):\n    x = v\n\n" +
+        "def it() -> UInt32:\n" +
+        "    n:UInt8 = 1\n" +
         "    put(&n, 7)\n" +
-        "    return U32(n)\n",
+        "    return UInt32(n)\n",
         7,
     ),
 ])
@@ -451,45 +455,47 @@ def test_a_reference_is_the_callers_own_and_a_value_is_a_copy(
     assert ran(game, {}).registers[2] == expected
 
 @pytest.mark.parametrize("source, reason", [
-    ("def put(a:&U8[4], v:U8):\n    a[1] = v\n" +
-     "def it() -> U32:\n    a:U16[4] = 0\n    put(&a, 1)\n    return 1\n",
-     "is passed where U8"),
-    ("def put(a:&U8[4], v:U8):\n    a[1] = v\n" +
-     "def it() -> U32:\n    a:U8[3] = 0\n    put(&a, 1)\n    return 1\n",
-     "is passed where U8"),
-    ("def put(a:&U8[4], v:U8):\n    a[1] = v\n" +
-     "def it() -> U32:\n    put(1, 1)\n    return 1\n",
+    ("def put(a:&UInt8[4], v:UInt8):\n    a[1] = v\n" +
+     "def it() -> UInt32:\n    a:UInt16[4] = 0\n    put(&a, 1)\n" +
+     "    return 1\n",
+     "is passed where UInt8"),
+    ("def put(a:&UInt8[4], v:UInt8):\n    a[1] = v\n" +
+     "def it() -> UInt32:\n    a:UInt8[3] = 0\n    put(&a, 1)\n    return 1\n",
+     "is passed where UInt8"),
+    ("def put(a:&UInt8[4], v:UInt8):\n    a[1] = v\n" +
+     "def it() -> UInt32:\n    put(1, 1)\n    return 1\n",
      "write &name"),
-    ("def put(a:&U8[4], v:U8):\n    a[1] = v\n" +
-     "def it() -> U32:\n    a:U8[4] = 0\n    put(a, 1)\n    return 1\n",
+    ("def put(a:&UInt8[4], v:UInt8):\n    a[1] = v\n" +
+     "def it() -> UInt32:\n    a:UInt8[4] = 0\n    put(a, 1)\n    return 1\n",
      "write &name"),
-    ("def put(a:U8[4], v:U8):\n    pass\n" +
-     "def it() -> U32:\n    a:U8[4] = 0\n    put(&a, 1)\n    return 1\n",
+    ("def put(a:UInt8[4], v:UInt8):\n    pass\n" +
+     "def it() -> UInt32:\n    a:UInt8[4] = 0\n    put(&a, 1)\n    return 1\n",
      "so & is not written"),
-    ("def put(a:U8, v:U8):\n    pass\n" +
-     "def it() -> U32:\n    n:U8 = 0\n    put(&n, 1)\n    return 1\n",
+    ("def put(a:UInt8, v:UInt8):\n    pass\n" +
+     "def it() -> UInt32:\n    n:UInt8 = 0\n    put(&n, 1)\n    return 1\n",
      "is written where a value is taken"),
-    ("def put(x:&U8, v:U8):\n    pass\n" +
-     "def it() -> U32:\n    put(5, 1)\n    return 1\n",
+    ("def put(x:&UInt8, v:UInt8):\n    pass\n" +
+     "def it() -> UInt32:\n    put(5, 1)\n    return 1\n",
      "write &name"),
-    ("def put(x:&U8, v:U8):\n    pass\n" +
-     "def it() -> U32:\n    put(&5, 1)\n    return 1\n",
+    ("def put(x:&UInt8, v:UInt8):\n    pass\n" +
+     "def it() -> UInt32:\n    put(&5, 1)\n    return 1\n",
      "before a variable's name"),
-    ("def put(x:&U8, v:U8):\n    pass\n" +
-     "def it() -> U32:\n    n:U16 = 1\n    put(&n, 1)\n    return 1\n",
-     "is passed where U8"),
-    ("def put(a:U8[], v:U8):\n    pass\n" +
-     "def it(b:U8[]) -> U32:\n    put(b, 1)\n    return 1\n",
+    ("def put(x:&UInt8, v:UInt8):\n    pass\n" +
+     "def it() -> UInt32:\n    n:UInt16 = 1\n    put(&n, 1)\n    return 1\n",
+     "is passed where UInt8"),
+    ("def put(a:UInt8[], v:UInt8):\n    pass\n" +
+     "def it(b:UInt8[]) -> UInt32:\n    put(b, 1)\n    return 1\n",
      "no length known"),
-    ("def put(a:U8[2]) -> U8:\n    return a[0]\n" +
-     "def it() -> U32:\n    a:U8[2] = 0\n" +
+    ("def put(a:UInt8[2]) -> UInt8:\n    return a[0]\n" +
+     "def it() -> UInt32:\n    a:UInt8[2] = 0\n" +
      "    while put(a) < 1:\n        a[0] = 1\n    return 1\n",
      "not allowed in a condition"),
     ("def put():\n    pass\n" +
-     "def it() -> U32:\n    a:U8[2] = 0\n    b:U8 = &a\n    return 1\n",
+     "def it() -> UInt32:\n    a:UInt8[2] = 0\n    b:UInt8 = &a\n" +
+     "    return 1\n",
      "write &name|arguments of a call"),
-    ("def put(x:&U8):\n    pass\n" +
-     "def it() -> U32:\n    n:&U8 = 1\n    return 1\n",
+    ("def put(x:&UInt8):\n    pass\n" +
+     "def it() -> UInt32:\n    n:&UInt8 = 1\n    return 1\n",
      "Expected symbol"),
 ])
 def test_passing_is_refused_when_it_does_not_fit(
@@ -516,14 +522,15 @@ def test_passing_is_refused_when_it_does_not_fit(
 
 @pytest.mark.parametrize("helper, call, expected", [
     # Only read: nothing to tell from a copy.
-    ("def put(a:U8[2]) -> U32:\n    return U32(a[1])\n\n",
+    ("def put(a:UInt8[2]) -> UInt32:\n    return UInt32(a[1])\n\n",
      "put(a)", 4),
     # Written: the callee changes a copy, and the original stays as it was.
-    ("def put(a:U8[2]) -> U32:\n    a[1] = 9\n    return U32(a[1])\n\n",
-     "put(a) + U32(a[1])", 13),
+    ("def put(a:UInt8[2]) -> UInt32:\n    a[1] = 9\n" +
+    "    return UInt32(a[1])\n\n",
+     "put(a) + UInt32(a[1])", 13),
     # Read, but a reference to the same array is also given.
-    ("def put(a:U8[2], b:&U8[2]) -> U32:\n" +
-     "    b[1] = 9\n    return U32(a[1])\n\n",
+    ("def put(a:UInt8[2], b:&UInt8[2]) -> UInt32:\n" +
+     "    b[1] = 9\n    return UInt32(a[1])\n\n",
      "put(a, &a)", 4),
 ])
 def test_a_value_has_the_same_answer_whether_or_not_it_was_copied(
@@ -540,8 +547,8 @@ def test_a_value_has_the_same_answer_whether_or_not_it_was_copied(
     game:bytes = built_with_helper(
         tmp_path,
         helper +
-        "def it() -> U32:\n" +
-        "    a:U8[2] = [3, 4]\n" +
+        "def it() -> UInt32:\n" +
+        "    a:UInt8[2] = [3, 4]\n" +
         f"    return {call}\n",
     )
 
@@ -562,8 +569,8 @@ def stores_in(helper:str, call:str) -> int:
     tree:Any = glorp.lexparse.Parser().parse(
         glorp.lexparse.Lexer().tokenize(
             helper +
-            "def it() -> U32:\n" +
-            "    a:U8[2] = [3, 4]\n" +
+            "def it() -> UInt32:\n" +
+            "    a:UInt8[2] = [3, 4]\n" +
             f"    return {call}\n"
         ),
         namespace="main",
@@ -591,7 +598,7 @@ def stores_in(helper:str, call:str) -> int:
     checked:portable.Checked = portable.Checker(
         caller,
         scope,
-        "U32",
+        "UInt32",
         functions["main.it"],
     ).check()
     ret:int = sum(
@@ -603,17 +610,21 @@ def stores_in(helper:str, call:str) -> int:
     return ret
 
 @pytest.mark.parametrize("helper, call, copies", [
-    ("def put(a:U8[2]) -> U32:\n    return U32(a[1])\n", "put(a)", False),
-    ("def put(a:U8[2]) -> U32:\n    a[1] = 9\n    return U32(a[1])\n",
+    ("def put(a:UInt8[2]) -> UInt32:\n" +
+    "    return UInt32(a[1])\n", "put(a)", False),
+    ("def put(a:UInt8[2]) -> UInt32:\n    a[1] = 9\n    return UInt32(a[1])\n",
      "put(a)", True),
-    ("def put(a:U8[2], b:&U8[2]) -> U32:\n    return U32(a[1])\n",
+    ("def put(a:UInt8[2], b:&UInt8[2]) -> UInt32:\n    return UInt32(a[1])\n",
      "put(a, &a)", True),
-    ("def put(a:U8[2]) -> U32:\n    inner(&a)\n    return U32(a[1])\n" +
-     "def inner(b:&U8[2]):\n    b[1] = 9\n", "put(a)", True),
-    ("def put(a:U8[2]) -> U32:\n    inner(&a)\n    return U32(a[1])\n" +
-     "def inner(b:&U8[2]):\n    pass\n", "put(a)", False),
-    ("def put(a:U8[2]) -> U32:\n    inner(a)\n    return U32(a[1])\n" +
-     "def inner(b:U8[2]):\n    b[1] = 9\n", "put(a)", False),
+    ("def put(a:UInt8[2]) -> UInt32:\n    inner(&a)\n" +
+    "    return UInt32(a[1])\n" +
+     "def inner(b:&UInt8[2]):\n    b[1] = 9\n", "put(a)", True),
+    ("def put(a:UInt8[2]) -> UInt32:\n    inner(&a)\n" +
+    "    return UInt32(a[1])\n" +
+     "def inner(b:&UInt8[2]):\n    pass\n", "put(a)", False),
+    ("def put(a:UInt8[2]) -> UInt32:\n    inner(a)\n" +
+    "    return UInt32(a[1])\n" +
+     "def inner(b:UInt8[2]):\n    b[1] = 9\n", "put(a)", False),
 ])
 def test_a_copy_is_skipped_only_where_nobody_could_tell(
     helper:str,
@@ -652,12 +663,13 @@ def test_an_element_is_given_by_reference(tmp_path:pathlib.Path) -> None:
     changes.
     """
     trace = ran_helped(
-        "def put(x:&U8, v:U8):\n    x = v\n\n" +
-        "def it() -> U32:\n" +
-        "    a:U8[4] = 1\n" +
+        "def put(x:&UInt8, v:UInt8):\n    x = v\n\n" +
+        "def it() -> UInt32:\n" +
+        "    a:UInt8[4] = 1\n" +
         "    put(&a[2], 7)\n" +
-        "    return U32(a[0]) + (U32(a[1]) << 4) + (U32(a[2]) << 8) + " +
-        "(U32(a[3]) << 12)\n",
+        "    return UInt32(a[0]) + (UInt32(a[1]) << 4) + (UInt32(a[2]) " +
+        "<< 8) + " +
+        "(UInt32(a[3]) << 12)\n",
         tmp_path,
         {},
     )
@@ -667,15 +679,15 @@ def test_an_element_is_given_by_reference(tmp_path:pathlib.Path) -> None:
 @pytest.mark.parametrize("source, address, expected", [
     # An element in the map, at a run time index.
     (
-        "def put(x:&U8, v:U8):\n    x = v\n\n" +
-        "def it(i:U32):\n    put(&table[i], 99)\n",
+        "def put(x:&UInt8, v:UInt8):\n    x = v\n\n" +
+        "def it(i:UInt32):\n    put(&table[i], 99)\n",
         0x80100300,
         bytes([10, 11, 12, 99, 14, 15, 16, 17]),
     ),
     # A word of a grid.
     (
-        "def put(x:&U16, v:U16):\n    x = v\n\n" +
-        "def it(i:U32):\n    put(&grid[1][2], 999)\n",
+        "def put(x:&UInt16, v:UInt16):\n    x = v\n\n" +
+        "def it(i:UInt32):\n    put(&grid[1][2], 999)\n",
         0x80100310,
         b"".join(
             number.to_bytes(2, "little")
@@ -684,8 +696,8 @@ def test_an_element_is_given_by_reference(tmp_path:pathlib.Path) -> None:
     ),
     # A row of the grid, by reference, is written by its callee.
     (
-        "def put(r:&U16[3], v:U16):\n    r[1] = v\n\n" +
-        "def it(i:U32):\n    put(&grid[1], 7)\n",
+        "def put(r:&UInt16[3], v:UInt16):\n    r[1] = v\n\n" +
+        "def it(i:UInt32):\n    put(&grid[1], 7)\n",
         0x80100310,
         b"".join(
             number.to_bytes(2, "little")
@@ -710,41 +722,41 @@ def test_an_element_or_row_in_the_map_is_given_by_reference(
 @pytest.mark.parametrize("source, registers, expected", [
     # A row of a local grid, by value.
     (
-        "def put(r:U8[3]) -> U32:\n    return U32(r[2])\n\n" +
-        "def it() -> U32:\n" +
-        "    g:U8[2][3] = [[1, 2, 3], [4, 5, 6]]\n" +
+        "def put(r:UInt8[3]) -> UInt32:\n    return UInt32(r[2])\n\n" +
+        "def it() -> UInt32:\n" +
+        "    g:UInt8[2][3] = [[1, 2, 3], [4, 5, 6]]\n" +
         "    return put(g[1])\n",
         {},
         6,
     ),
     # At a run time index.
     (
-        "def put(r:U8[3]) -> U32:\n    return U32(r[1])\n\n" +
-        "def it(i:U32) -> U32:\n" +
-        "    g:U8[2][3] = [[1, 2, 3], [4, 5, 6]]\n" +
+        "def put(r:UInt8[3]) -> UInt32:\n    return UInt32(r[1])\n\n" +
+        "def it(i:UInt32) -> UInt32:\n" +
+        "    g:UInt8[2][3] = [[1, 2, 3], [4, 5, 6]]\n" +
         "    return put(g[i])\n",
         {4: 0},
         2,
     ),
     (
-        "def put(r:U8[3]) -> U32:\n    return U32(r[1])\n\n" +
-        "def it(i:U32) -> U32:\n" +
-        "    g:U8[2][3] = [[1, 2, 3], [4, 5, 6]]\n" +
+        "def put(r:UInt8[3]) -> UInt32:\n    return UInt32(r[1])\n\n" +
+        "def it(i:UInt32) -> UInt32:\n" +
+        "    g:UInt8[2][3] = [[1, 2, 3], [4, 5, 6]]\n" +
         "    return put(g[i])\n",
         {4: 1},
         5,
     ),
     # A row of a grid in the map, by value, is copied.
     (
-        "def put(r:U16[3]) -> U32:\n    return U32(r[1])\n\n" +
-        "def it(i:U32) -> U32:\n    return put(grid[1])\n",
+        "def put(r:UInt16[3]) -> UInt32:\n    return UInt32(r[1])\n\n" +
+        "def it(i:UInt32) -> UInt32:\n    return put(grid[1])\n",
         {},
         104,
     ),
     # A row of a grid passed in by reference, given on by value.
     (
-        "def put(r:U16[3]) -> U32:\n    return U32(r[2])\n\n" +
-        "def it(i:U32) -> U32:\n    return put(grid[0])\n",
+        "def put(r:UInt16[3]) -> UInt32:\n    return UInt32(r[2])\n\n" +
+        "def it(i:UInt32) -> UInt32:\n    return put(grid[0])\n",
         {},
         102,
     ),
@@ -771,11 +783,11 @@ def test_a_row_by_reference_is_the_locals_own(
     not the other row.
     """
     trace = ran_helped(
-        "def put(r:&U8[3], v:U8):\n    r[0] = v\n\n" +
-        "def it() -> U32:\n" +
-        "    g:U8[2][3] = 1\n" +
+        "def put(r:&UInt8[3], v:UInt8):\n    r[0] = v\n\n" +
+        "def it() -> UInt32:\n" +
+        "    g:UInt8[2][3] = 1\n" +
         "    put(&g[1], 9)\n" +
-        "    return U32(g[0][0]) + (U32(g[1][0]) << 4)\n",
+        "    return UInt32(g[0][0]) + (UInt32(g[1][0]) << 4)\n",
         tmp_path,
         {},
     )
@@ -784,24 +796,27 @@ def test_a_row_by_reference_is_the_locals_own(
 
 @pytest.mark.parametrize("source, reason", [
     ("def put():\n    pass\n" +
-     "def it() -> U32:\n    g:U8[2][3] = 0\n    x:U8 = g[1]\n    return 1\n",
+     "def it() -> UInt32:\n    g:UInt8[2][3] = 0\n    x:UInt8 = g[1]\n" +
+     "    return 1\n",
      "is a row"),
     ("def put():\n    pass\n" +
-     "def it() -> U32:\n    return U32(grid[1])\n",
+     "def it() -> UInt32:\n    return UInt32(grid[1])\n",
      "is a row"),
-    ("def put(x:&U8):\n    pass\n" +
-     "def it() -> U32:\n    g:U8[2][3] = 0\n    put(&g[1][2][0])\n" +
+    ("def put(x:&UInt8):\n    pass\n" +
+     "def it() -> UInt32:\n    g:UInt8[2][3] = 0\n    put(&g[1][2][0])\n" +
      "    return 1\n",
      "indexes"),
-    ("def put(r:U8[3]) -> U32:\n    return 1\n" +
-     "def it() -> U32:\n    g:U8[2][4] = 0\n    return put(g[1])\n",
-     "is passed where U8"),
-    ("def put(r:U8[3]) -> U32:\n    return 1\n" +
-     "def it() -> U32:\n    g:U8[2][3] = 0\n    return put(g[table[0]])\n",
+    ("def put(r:UInt8[3]) -> UInt32:\n    return 1\n" +
+     "def it() -> UInt32:\n    g:UInt8[2][4] = 0\n    return put(g[1])\n",
+     "is passed where UInt8"),
+    ("def put(r:UInt8[3]) -> UInt32:\n    return 1\n" +
+     "def it() -> UInt32:\n    g:UInt8[2][3] = 0\n" +
+     "    return put(g[table[0]])\n",
      "worked out more than once"),
-    ("def put(x:&U8):\n    pass\n" +
-     "def it() -> U32:\n    g:U8[2][3] = 0\n    put(&g[1])\n    return 1\n",
-     "is passed where U8"),
+    ("def put(x:&UInt8):\n    pass\n" +
+     "def it() -> UInt32:\n    g:UInt8[2][3] = 0\n    put(&g[1])\n" +
+     "    return 1\n",
+     "is passed where UInt8"),
 ])
 def test_a_row_is_refused_where_it_does_not_fit(
     tmp_path:pathlib.Path,
@@ -829,7 +844,7 @@ def test_a_row_is_refused_where_it_does_not_fit(
      0x80100300, bytes([1, 2, 3, 4, 5, 6, 7, 8])),
     ("def it():\n    table = 5\n",
      0x80100300, bytes([5] * 8)),
-    ("def it(i:U32):\n    table = U8(i)\n",
+    ("def it(i:UInt32):\n    table = UInt8(i)\n",
      0x80100300, bytes([3] * 8)),
     ("def it():\n    grid = [[1, 2, 3], [4, 5, 6]]\n",
      0x80100310,
@@ -873,15 +888,15 @@ def test_a_map_array_is_refused_a_list_of_the_wrong_length(
 
 PHYSICS:str = (
     "class Phys:\n" +
-    "    mode:U8\n" +
-    "    force:U8[3]\n" +
-    "    grid:U16[2][3]\n" +
+    "    mode:UInt8\n" +
+    "    force:UInt8[3]\n" +
+    "    grid:UInt16[2][3]\n" +
     "    flags:Bool[2]\n" +
     "    gain:U16F8\n\n" +
     "class Voice:\n" +
-    "    pitch:U16\n" +
-    "    volume:U8\n" +
-    "    table:U8[2]\n\n"
+    "    pitch:UInt16\n" +
+    "    volume:UInt8\n" +
+    "    table:UInt8[2]\n\n"
 )
 """
 A struct with arrays in it, held by a variable in the map.
@@ -944,9 +959,12 @@ def built_with_struct(
     return ret
 
 @pytest.mark.parametrize("source, registers, expected", [
-    ("def it(i:U32) -> U32:\n    return U32(phys.force[i])\n", {4: 2}, 43),
-    ("def it(i:U32) -> U32:\n    return U32(phys.force[1])\n", {4: 0}, 42),
-    ("def it(i:U32, j:U32) -> U32:\n    return U32(phys.grid[i][j])\n",
+    ("def it(i:UInt32) -> UInt32:\n" +
+    "    return UInt32(phys.force[i])\n", {4: 2}, 43),
+    ("def it(i:UInt32) -> UInt32:\n" +
+    "    return UInt32(phys.force[1])\n", {4: 0}, 42),
+    ("def it(i:UInt32, j:UInt32) -> UInt32:\n" +
+    "    return UInt32(phys.grid[i][j])\n",
      {4: 1, 5: 1},
      int.from_bytes(bytes([44 + 8, 44 + 9]), "little")),
 ])
@@ -968,11 +986,11 @@ def test_an_element_of_a_struct_field_array_is_read(
     assert trace.registers[2] == expected
 
 @pytest.mark.parametrize("source, expected", [
-    ("def it(i:U32):\n    phys.force[i] = 99\n",
+    ("def it(i:UInt32):\n    phys.force[i] = 99\n",
      bytes([40, 41, 42, 99])),
-    ("def it(i:U32):\n    phys.force = 7\n",
+    ("def it(i:UInt32):\n    phys.force = 7\n",
      bytes([40, 7, 7, 7])),
-    ("def it(i:U32):\n    phys.force = [1, 2, 3]\n",
+    ("def it(i:UInt32):\n    phys.force = [1, 2, 3]\n",
      bytes([40, 1, 2, 3])),
 ])
 def test_a_struct_field_array_is_written(
@@ -994,15 +1012,15 @@ def test_a_struct_field_array_is_written(
 
 @pytest.mark.parametrize("source, expected", [
     # By reference, the field itself is changed.
-    ("def put(a:&U8[3], v:U8):\n    a[1] = v\n\n" +
+    ("def put(a:&UInt8[3], v:UInt8):\n    a[1] = v\n\n" +
      "def it():\n    put(&phys.force, 9)\n",
      bytes([40, 41, 9, 43])),
     # A row of the field's grid, by reference.
-    ("def put(r:&U16[3], v:U16):\n    r[0] = v\n\n" +
+    ("def put(r:&UInt16[3], v:UInt16):\n    r[0] = v\n\n" +
      "def it():\n    put(&phys.grid[1], 7)\n",
      None),
     # By value, a copy is changed and the field is not.
-    ("def put(a:U8[3], v:U8):\n    a[1] = v\n\n" +
+    ("def put(a:UInt8[3], v:UInt8):\n    a[1] = v\n\n" +
      "def it():\n    put(phys.force, 9)\n",
      bytes([40, 41, 42, 43])),
 ])
@@ -1028,21 +1046,22 @@ def test_a_struct_field_array_is_given_to_a_function(
 
 @pytest.mark.parametrize("source, expected", [
     # From being given to a function that takes an array.
-    ("def put(a:U8[3]) -> U32:\n    return U32(a[2])\n\n" +
-     "def it() -> U32:\n    a = [4, 5, 6]\n    return put(a)\n",
+    ("def put(a:UInt8[3]) -> UInt32:\n    return UInt32(a[2])\n\n" +
+     "def it() -> UInt32:\n    a = [4, 5, 6]\n    return put(a)\n",
      6),
     # From being given by reference.
-    ("def put(a:&U16[2]):\n    a[1] = 700\n\n" +
-     "def it() -> U32:\n    a = [1, 2]\n    put(&a)\n    return U32(a[1])\n",
+    ("def put(a:&UInt16[2]):\n    a[1] = 700\n\n" +
+     "def it() -> UInt32:\n    a = [1, 2]\n    put(&a)\n" +
+     "    return UInt32(a[1])\n",
      700),
     # From an element read into a variable that is declared.
     ("def put():\n    pass\n\n" +
-     "def it() -> U32:\n    a = [300, 2]\n    x:U16 = a[0]\n" +
-     "    return U32(x)\n",
+     "def it() -> UInt32:\n    a = [300, 2]\n    x:UInt16 = a[0]\n" +
+     "    return UInt32(x)\n",
      300),
     # Of rows.
-    ("def put(r:U8[2]) -> U32:\n    return U32(r[1])\n\n" +
-     "def it() -> U32:\n    g = [[1, 2], [3, 4]]\n    return put(g[1])\n",
+    ("def put(r:UInt8[2]) -> UInt32:\n    return UInt32(r[1])\n\n" +
+     "def it() -> UInt32:\n    g = [[1, 2], [3, 4]]\n    return put(g[1])\n",
      4),
 ])
 def test_a_bare_list_is_typed_from_its_first_use(
@@ -1069,7 +1088,7 @@ def test_a_bare_list_with_no_use_to_say_is_refused(
         tmp_path,
         bodies=(
             "def put():\n    pass\n\n" +
-            "def it() -> U32:\n    a = [1, 2]\n    return 1\n"
+            "def it() -> UInt32:\n    a = [1, 2]\n    return 1\n"
         ),
     )
     with_tables(tmp_path)
@@ -1088,23 +1107,27 @@ def test_a_bare_list_with_no_use_to_say_is_refused(
 
 @pytest.mark.parametrize("source, registers, expected", [
     # A scalar field of an instance.
-    ("def it() -> U32:\n    return U32(phys.mode)\n", {}, 40),
+    ("def it() -> UInt32:\n    return UInt32(phys.mode)\n", {}, 40),
     # A word field.
-    ("def it() -> U32:\n    return U32(phys.gain)\n", {},
+    ("def it() -> UInt32:\n    return UInt32(phys.gain)\n", {},
      int.from_bytes(bytes([58, 59]), "little")),
     # A field of an element of an array of structs.
-    ("def it(i:U32) -> U32:\n    return U32(voices[i].volume)\n", {4: 1},
+    ("def it(i:UInt32) -> UInt32:\n" +
+    "    return UInt32(voices[i].volume)\n", {4: 1},
      67),
     # (An odd place would be an unaligned word, which a MIPS load refuses.)
-    ("def it(i:U32) -> U32:\n    return U32(voices[i].pitch)\n", {4: 0},
+    ("def it(i:UInt32) -> UInt32:\n" +
+    "    return UInt32(voices[i].pitch)\n", {4: 0},
      int.from_bytes(bytes([60, 61]), "little")),
     # An array in an element.
-    ("def it(i:U32, j:U32) -> U32:\n    return U32(voices[i].table[j])\n",
+    ("def it(i:UInt32, j:UInt32) -> UInt32:\n" +
+    "    return UInt32(voices[i].table[j])\n",
      {4: 1, 5: 1}, 69),
-    ("def it() -> U32:\n    return U32(voices[0].table[0])\n", {}, 63),
+    ("def it() -> UInt32:\n    return UInt32(voices[0].table[0])\n", {}, 63),
     # Bools in an array.
-    ("def it(i:U32) -> U32:\n    return U32(phys.flags[i])\n", {4: 1}, 57),
-    ("def it(i:U32) -> U32:\n    return U32(flags[i])\n", {4: 2}, 0),
+    ("def it(i:UInt32) -> UInt32:\n" +
+    "    return UInt32(phys.flags[i])\n", {4: 1}, 57),
+    ("def it(i:UInt32) -> UInt32:\n    return UInt32(flags[i])\n", {4: 2}, 0),
 ])
 def test_a_field_and_an_element_of_structs_are_read(
     tmp_path:pathlib.Path,
@@ -1126,9 +1149,9 @@ def test_a_field_and_an_element_of_structs_are_read(
 
 @pytest.mark.parametrize("source, address, expected", [
     ("def it():\n    phys.mode = 5\n", 0x80100320, bytes([5, 41])),
-    ("def it(i:U32):\n    voices[i].volume = 99\n", 0x80100347,
+    ("def it(i:UInt32):\n    voices[i].volume = 99\n", 0x80100347,
      bytes([99, 68])),
-    ("def it(i:U32):\n    voices[1].table[i] = 7\n", 0x80100348,
+    ("def it(i:UInt32):\n    voices[1].table[i] = 7\n", 0x80100348,
      bytes([68, 7])),
 ])
 def test_a_field_of_an_element_is_written(
@@ -1149,16 +1172,16 @@ def test_a_field_of_an_element_is_written(
     assert trace.peek(address, len(expected)) == expected
 
 @pytest.mark.parametrize("source, expected", [
-    ("def put(a:&Bool[3], v:U8):\n    a[1] = v\n\n" +
-     "def it() -> U32:\n    a:Bool[3] = 0\n    put(&a, 1)\n" +
-     "    return U32(a[1]) + U32(a[0])\n",
+    ("def put(a:&Bool[3], v:UInt8):\n    a[1] = v\n\n" +
+     "def it() -> UInt32:\n    a:Bool[3] = 0\n    put(&a, 1)\n" +
+     "    return UInt32(a[1]) + UInt32(a[0])\n",
      1),
-    ("def put(a:Char[2]) -> U32:\n    return U32(a[1])\n\n" +
-     "def it() -> U32:\n    a:Char[2] = [65, 66]\n    return put(a)\n",
+    ("def put(a:Char[2]) -> UInt32:\n    return UInt32(a[1])\n\n" +
+     "def it() -> UInt32:\n    a:Char[2] = [65, 66]\n    return put(a)\n",
      66),
-    ("def put(a:&U16F8[2], v:U16):\n    a[1] = v\n\n" +
-     "def it() -> U32:\n    a:U16F8[2] = 0\n    put(&a, 700)\n" +
-     "    return U32(a[1])\n",
+    ("def put(a:&U16F8[2], v:UInt16):\n    a[1] = v\n\n" +
+     "def it() -> UInt32:\n    a:U16F8[2] = 0\n    put(&a, 700)\n" +
+     "    return UInt32(a[1])\n",
      700),
 ])
 def test_bools_chars_and_fixed_point_numbers_are_arrays_of_their_bytes(

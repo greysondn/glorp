@@ -17,18 +17,18 @@ Node = tuple[Any, ...]
 One part of a program: its kind, its type where it has one, then its parts.
 """
 
-TYPES:tuple[str, ...] = ("U8", "S8", "U16", "S16", "U32", "S32")
+TYPES:tuple[str, ...] = ("UInt8", "Int8", "UInt16", "Int16", "UInt32", "Int32")
 """
 The types.
 """
 
 VARIABLES:dict[str, tuple[str, int]] = {
-    "seen_u8":  ("U8", 0x80177FFC),
-    "seen_s8":  ("S8", 0x80177FFF),
-    "seen_u16": ("U16", 0x80178002),
-    "seen_s16": ("S16", 0x8017FFFE),
-    "seen_u32": ("U32", 0x80188000),
-    "seen_s32": ("S32", 0x80190004),
+    "seen_u8":  ("UInt8", 0x80177FFC),
+    "seen_s8":  ("Int8", 0x80177FFF),
+    "seen_u16": ("UInt16", 0x80178002),
+    "seen_s16": ("Int16", 0x8017FFFE),
+    "seen_u32": ("UInt32", 0x80188000),
+    "seen_s32": ("Int32", 0x80190004),
 }
 """
 The variables, each side of where a low half turns negative.
@@ -50,16 +50,21 @@ How much of it is after.
 """
 
 CALLEES:dict[str, tuple[int, tuple[str, ...], str|None]] = {
-    "none_given":  (0x80120000, (), "U32"),
-    "one_given":   (0x80120010, ("S8",), "U8"),
-    "three_given": (0x80120020, ("U16", "S32", "U8"), "S16"),
-    "five_given":  (0x80120030, ("U32", "S16", "U8", "S8", "U16"), "S8"),
+    "none_given":  (0x80120000, (), "UInt32"),
+    "one_given":   (0x80120010, ("Int8",), "UInt8"),
+    "three_given": (0x80120020, ("UInt16", "Int32", "UInt8"), "Int16"),
+    "five_given":  (
+        0x80120030, ("UInt32", "Int16", "UInt8", "Int8", "UInt16"), "Int8",
+    ),
     "eight_given": (
         0x80120040,
-        ("S32", "U8", "U32", "S16", "S8", "U16", "U32", "S8"),
-        "U16",
+        (
+            "Int32", "UInt8", "UInt32", "Int16",
+            "Int8", "UInt16", "UInt32", "Int8",
+        ),
+        "UInt16",
     ),
-    "gives_none":  (0x80120050, ("S32", "U16"), None),
+    "gives_none":  (0x80120050, ("Int32", "UInt16"), None),
 }
 """
 The functions that are called: where, what they take and what they give.
@@ -139,7 +144,7 @@ def bits(type_:str) -> int:
     Returns:
         its bits
     """
-    ret:int = int(type_[1:])
+    ret:int = int(type_.removeprefix("UInt").removeprefix("Int"))
 
     return ret
 
@@ -157,7 +162,7 @@ def wrapped(value:int, type_:str) -> int:
     width:int = bits(type_)
     ret:int = value % (1 << width)
 
-    if ((type_.startswith("S")) and (ret >= (1 << (width - 1)))):
+    if ((type_.startswith("Int")) and (ret >= (1 << (width - 1)))):
         ret -= (1 << width)
 
     return ret
@@ -347,7 +352,7 @@ class Generator:
         elif (chance < 0.96):
             ret = self._call(type_, depth - 1)
         else:
-            where:Node = ("address", "U32", "buffer")
+            where:Node = ("address", "UInt32", "buffer")
             ret = ("convert", type_, where)
 
         return ret
@@ -372,7 +377,9 @@ class Generator:
                 count:int = self._random.randrange(bits(type_))
                 right = ("number", type_, count)
             else:
-                unsigned:str = self._random.choice(("U8", "U16", "U32"))
+                unsigned:str = self._random.choice(
+                    ("UInt8", "UInt16", "UInt32"),
+                )
                 right = self._typed(self._value(unsigned, depth))
 
         if (operator in ("divide", "%")):
@@ -398,23 +405,25 @@ class Generator:
             it
         """
         size:int = bits(type_) // 8
-        middle:Node = ("address", "U32", "buffer")
+        middle:Node = ("address", "UInt32", "buffer")
         offset:int = self._random.randrange(0, AFTER_BUFFER, size)
-        ret:Node = ("binary", "U32", "+", middle, ("number", "U32", offset))
+        ret:Node = (
+            "binary", "UInt32", "+", middle, ("number", "UInt32", offset),
+        )
         chance:float = self._random.random()
 
         if (chance < 0.25):
             back:int = self._random.randrange(size, BEFORE_BUFFER + 1, size)
-            behind:Node = ("number", "U32", wrapped(-back, "U32"))
-            ret = ("binary", "U32", "+", middle, behind)
+            behind:Node = ("number", "UInt32", wrapped(-back, "UInt32"))
+            ret = ("binary", "UInt32", "+", middle, behind)
         elif (chance < 0.5):
-            mask:Node = ("number", "U32", (AFTER_BUFFER - 1) & ~(size - 1))
+            mask:Node = ("number", "UInt32", (AFTER_BUFFER - 1) & ~(size - 1))
             within:Node = (
-                "binary", "U32", "&", self._value("U32", depth), mask,
+                "binary", "UInt32", "&", self._value("UInt32", depth), mask,
             )
-            ret = ("binary", "U32", "+", middle, within)
+            ret = ("binary", "UInt32", "+", middle, within)
         elif (chance < 0.6):
-            ret = ("number", "U32", self.world.buffer + offset)
+            ret = ("number", "UInt32", self.world.buffer + offset)
         else:
             # A constant on the end is what can go in the instruction.
             pass
@@ -583,9 +592,9 @@ class Generator:
         elif (chance < 0.85):
             self._counters += 1
             counter:str = f"left{self._counters}"
-            rounds:Node = ("number", "U32", self._random.randint(0, 3))
+            rounds:Node = ("number", "UInt32", self._random.randint(0, 3))
 
-            ret.append(("set", counter, rounds, "U32"))
+            ret.append(("set", counter, rounds, "UInt32"))
             ret.append((
                 "while",
                 counter,

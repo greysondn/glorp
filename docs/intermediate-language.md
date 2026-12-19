@@ -284,7 +284,7 @@ leads to, branches included, knows its facts. (Built.)
   "SNESAI", 0)`. Each string is its characters' bytes and each number one
   byte. A terminator is written, never added. `ascii` is the only encoding
   so far.
-- **A declared array is data too.** `@constant()` and then `NAME:U16[2] =
+- **A declared array is data too.** `@constant()` and then `NAME:UInt16[2] =
   [1, 2]` in a body are its bytes there, and `NAME` is a label. At a module's
   top level it is placed in free space when built code names it. (Built
   2026-12-19; see language-todo.md, "Arrays in the image".)
@@ -406,15 +406,15 @@ Look again if a second translation target becomes real.
 **Decided, and built for MIPS I.** Only enough to write a replacement body,
 and to prove the toolchain on MIPS I and then the 65816:
 
-- integers of stated width: `U8`, `S8`, `U16`, `S16`, `U32`, `S32`. They
+- integers of stated width: `UInt8`, `Int8`, `UInt16`, `Int16`, `UInt32`, `Int32`. They
   wrap. A processor with no lowering for a width refuses it, by name;
-- locals state their type when first assigned (`count:U16 = 0`), and a bare
+- locals state their type when first assigned (`count:UInt16 = 0`), and a bare
   literal takes the type of what it is used with, or is an error;
 - no implicit widening, and no mixing of signed and unsigned. A conversion
-  is a call named for the type (`U16(x)`);
+  is a call named for the type (`UInt16(x)`);
 - named variables from the map, read and written with their stated width;
 - memory at a computed address only through named calls that state the
-  width (`load(U16, address)`, `store(U16, address, value)`);
+  width (`load(UInt16, address)`, `store(UInt16, address, value)`);
 - arguments and one result, placed by the convention;
 - calls, assignment, add, subtract, `%`, bitwise, shifts, compare, `if`,
   `elif`, `else`, `while`, `return` and `pass`;
@@ -442,7 +442,7 @@ does.
 integer type and gives that type. A bare number takes the other's type, and
 two bare numbers are refused. A product keeps what fits the type, as a sum
 does. A quotient is rounded toward zero, as the processors do and Python does
-not, and the one with no room (`S8` -128 by -1) wraps. A divisor written as 0
+not, and the one with no room (`Int8` -128 by -1) wraps. A divisor written as 0
 is refused; one that turns out to be 0 is not checked, and what comes back is
 whatever the processor or the loop gives, which is not to be relied on. MIPS I
 uses `multu`, `div` or `divu` and `mflo`, with no-ops where the next one would
@@ -496,7 +496,7 @@ patch binds it), arrays, pointers and charsets are described in
 be a class (`glorp/class_values.py`):
 
 ```python
-def made(low:U8) -> Pair:
+def made(low:UInt8) -> Pair:
     p:Pair = Pair()       # zero, but where a field says otherwise
     p.low = low
     return p
@@ -532,8 +532,8 @@ lowered shape). Each processor says its branches through `branch` and
 the limits.
 
 ```python
-def add_gems(amount:U8) -> U32:
-    total:U32 = gems + U32(amount)
+def add_gems(amount:UInt8) -> UInt32:
+    total:UInt32 = gems + UInt32(amount)
     if total > 9999:
         total = 9999
     gems = total
@@ -555,7 +555,7 @@ def add_gems(amount:U8) -> U32:
   computed one of the width or more gives what shifting one bit at a time
   would (0, or all sign), whatever the processor does.
 - **`address_of(name)`** gives an address, in the processor's pointer type
-  (`U32` on MIPS I).
+  (`UInt32` on MIPS I).
 - **The level's own words** (the types, `address_of`, `load` and `store`) cannot also be names in the map that a body sees. Give the
   map's a `symbol`.
 - **Every read or write that is written is one access**, left to right,
@@ -616,7 +616,7 @@ def add_gems(amount:U8) -> U32:
   below the stack pointer.
 - **32 bits are two accesses,** low first, as the processor has no wider.
   An interrupt can fall between them.
-- **`address_of(name)`** is a `U32`, as no portable type is three bytes.
+- **`address_of(name)`** is a `UInt32`, as no portable type is three bytes.
 
 ## Constants, types and choices made when building
 
@@ -629,7 +629,7 @@ for constants.
 
 - **A constant** is an assignment at the top level of a file, and its name
   is in upper case and marked: `@constant()` on its own line, then
-  `TICK = 0x10`, or typed, `TICK:U8 = 0x10`. glorp enforces the case. An
+  `TICK = 0x10`, or typed, `TICK:UInt8 = 0x10`. glorp enforces the case. An
   unmarked top-level declaration is a variable (language-todo.md, "Variables
   declared in source"). A constant is defined once, may be used
   before it is defined, and may not refer to itself through others.
@@ -649,9 +649,9 @@ for constants.
   code has its constants put in as typed numbers, and its arithmetic is
   left to wrap at run time.
 - **A typed constant is checked where it is defined and where it is used.**
-  `TICK:U8 = 0x1FF` is an error. In portable code it is its type, and a
-  conversion is written (`U16(TICK)`). At the machine level its type has to
-  fit the field it goes in, so `imm8(TICK)` of a `U16` is an error even
+  `TICK:UInt8 = 0x1FF` is an error. In portable code it is its type, and a
+  conversion is written (`UInt16(TICK)`). At the machine level its type has to
+  fit the field it goes in, so `imm8(TICK)` of a `UInt16` is an error even
   when the value fits. The 65816, the SPC700 and data check this; MIPS I
   does not yet. An untyped constant is as a bare literal is: it takes
   the type of what it is used with, and only its value is checked.
@@ -709,7 +709,7 @@ and a name of another module is reached only through an import:
   body shares its full name any more.
 - A module's name comes from its path, so the parser is given it, as it is
   given the main processor.
-- A module may not take one of the language's own words (`U16`,
+- A module may not take one of the language's own words (`UInt16`,
   `load`, `store`, `address_of` and the rest) as a name, by a function or an
   import, as a call of it could mean either. `as` gives it another.
 - After imports are read, every reference is written as its full name
@@ -722,14 +722,14 @@ Every type name starts with a capital (decided 2026-12-18), so that a type
 used raw reads as a type and not as a function. The lower case spellings
 (`u8`, `bool`, `u16f8`, `load_u16`, `store_u16`) are refused by the parser,
 and the error says what to write. `load` and `store` take their type as the
-first argument, raw: `load(U16, address)`, `store(U16, address, value)`.
+first argument, raw: `load(UInt16, address)`, `store(UInt16, address, value)`.
 
 | Type | Is | When |
 |---|---|---|
-| `U8`, `S8`, `U16`, `S16`, `U32`, `S32` | integers of stated width | built |
+| `UInt8`, `Int8`, `UInt16`, `Int16`, `UInt32`, `Int32` | integers of stated width | built |
 | `Bool` | true or false: `True`, `False`; one byte, 0 or 1, where it is kept | built for constants: `True` and `False` are 1 and 0 anywhere, as in Python |
 | `Str` | text. Where it is written into data it says its encoding, ASCII when not said; a terminator is written, never added | built for constants: it goes only in data of a text format. An untyped constant of text is a `Str` |
-| `Char` | a `Str` of one character, whose byte is its encoding's | built for constants: a `U8` where a number goes |
+| `Char` | a `Str` of one character, whose byte is its encoding's | built for constants: a `UInt8` where a number goes |
 | fixed point | a stated width and a stated count of fraction bits | built for constants: where used, a constant is its bits, a number of the type it is held in |
 | `F32`, `F64` | for working out constants only: no target has floating point at run time, and a conversion to an integer or fixed type is written | when needed |
 

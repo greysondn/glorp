@@ -525,7 +525,7 @@ def _space(name:str, class_:str, pointer_type:str) -> list[ASTNode]:
     """
     at:str = name + STORE_SUFFIX
     store:ASTAssignment = ASTAssignment(
-        ASTReference(at), ASTNumber(0), "U32[1]",
+        ASTReference(at), ASTNumber(0), "UInt32[1]",
     )
     # How many words is put in where the class's size is known.
     store.annotations[CLASS_STORE] = class_

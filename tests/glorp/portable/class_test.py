@@ -16,25 +16,26 @@ from . import array_test
 
 CLASSES:str = (
     "class Voice:\n" +
-    "    pitch:U16\n" +
-    "    volume:U8\n" +
-    "    table:U8[2]\n\n" +
-    "    def louder(self, by:U8):\n" +
+    "    pitch:UInt16\n" +
+    "    volume:UInt8\n" +
+    "    table:UInt8[2]\n\n" +
+    "    def louder(self, by:UInt8):\n" +
     "        self.volume = self.volume + by\n\n" +
-    "    def level(self) -> U8:\n" +
+    "    def level(self) -> UInt8:\n" +
     "        return self.volume\n\n" +
     "class Loud(Voice):\n" +
-    "    gain:U8\n\n" +
-    "    def level(self) -> U8:\n" +
+    "    gain:UInt8\n\n" +
+    "    def level(self) -> UInt8:\n" +
     "        return Super.level(self) + 1\n\n" +
-    "class Tally:\n    n:U8\n\n" +
-    "    @static\n    def twice(x:U32) -> U32:\n        return x + x\n\n" +
+    "class Tally:\n    n:UInt8\n\n" +
+    "    @static\n    def twice(x:UInt32) -> UInt32:\n        return x + x\n" +
+    "\n" +
     "class Counter:\n" +
-    "    n:U8\n\n" +
+    "    n:UInt8\n\n" +
     "    def bump(self):\n" +
     "        self.n = self.n + 1\n\n" +
     "class Both(Voice, Counter):\n" +
-    "    spare:U8\n\n"
+    "    spare:UInt8\n\n"
 )
 """
 Classes held by variables in the map.
@@ -116,18 +117,19 @@ def built_with_classes(
 @pytest.mark.parametrize("rig, source, expected", [
     # A method that writes a field, then one that reads it back.
     ("Voice",
-     "def it() -> U32:\n    rig.louder(5)\n    return U32(rig.level())\n",
+     "def it() -> UInt32:\n    rig.louder(5)\n" +
+     "    return UInt32(rig.level())\n",
      47),
     # The actual type's method runs, and Super reaches the one before it.
-    ("Loud", "def it() -> U32:\n    return U32(rig.level())\n", 43),
-    ("Voice", "def it() -> U32:\n    return U32(rig.level())\n", 42),
+    ("Loud", "def it() -> UInt32:\n    return UInt32(rig.level())\n", 43),
+    ("Voice", "def it() -> UInt32:\n    return UInt32(rig.level())\n", 42),
     # A method of a later base works on that base's place.
     ("Both",
-     "def it() -> U32:\n    rig.bump()\n    return U32(rig.n)\n",
+     "def it() -> UInt32:\n    rig.bump()\n    return UInt32(rig.n)\n",
      46),
     # A method of an inherited class, through self.
     ("Loud",
-     "def it() -> U32:\n    rig.louder(2)\n    return U32(rig.volume)\n",
+     "def it() -> UInt32:\n    rig.louder(2)\n    return UInt32(rig.volume)\n",
      44),
 ])
 def test_a_method_runs_the_type_of_the_variable(
@@ -156,7 +158,7 @@ def test_a_method_on_an_element_of_an_array_of_classes(
     trace:mips_trace.Trace = array_test.ran(
         built_with_classes(
             tmp_path,
-            "def it(i:U32):\n    voices[i].louder(1)\n",
+            "def it(i:UInt32):\n    voices[i].louder(1)\n",
         ),
         {4: 1},
     )
@@ -164,8 +166,8 @@ def test_a_method_on_an_element_of_an_array_of_classes(
     assert trace.peek(0x80100347, 2) == bytes([68, 68])
 
 @pytest.mark.parametrize("source, message", [
-    ("def it() -> U32:\n    return U32(rig.nothing())\n", "nothing"),
-    ("def it():\n    x:U32 = 1\n    x.louder(1)\n", "x"),
+    ("def it() -> UInt32:\n    return UInt32(rig.nothing())\n", "nothing"),
+    ("def it():\n    x:UInt32 = 1\n    x.louder(1)\n", "x"),
 ])
 def test_a_call_is_refused_when_the_method_is_not_found(
     tmp_path:pathlib.Path,
@@ -241,10 +243,10 @@ A body that calls a method of `rig`.
 
 @pytest.mark.parametrize("classes, message", [
     # An inconsistent order of bases.
-    ("class Aa:\n    a:U8\n\nclass Bb:\n    b:U8\n\n" +
-     "class Cc(Aa, Bb):\n    c:U8\n\nclass Dd(Bb, Aa):\n    d:U8\n\n" +
-     "class Ee(Cc, Dd):\n    e:U8\n\n" +
-     "class Counter:\n    n:U8\n\n    def bump(self):\n        pass\n",
+    ("class Aa:\n    a:UInt8\n\nclass Bb:\n    b:UInt8\n\n" +
+     "class Cc(Aa, Bb):\n    c:UInt8\n\nclass Dd(Bb, Aa):\n    d:UInt8\n\n" +
+     "class Ee(Cc, Dd):\n    e:UInt8\n\n" +
+     "class Counter:\n    n:UInt8\n\n    def bump(self):\n        pass\n",
      "order"),
 ])
 def test_a_method_is_refused_where_it_cannot_be_laid_out(
@@ -277,12 +279,12 @@ def test_a_method_is_a_function_of_its_own(
     function and not laid out in what calls it.
     """
     classes:str = (
-        "class Ticker:\n    n:U8\n\n    def bump(self):\n" + method + "\n"
+        "class Ticker:\n    n:UInt8\n\n    def bump(self):\n" + method + "\n"
     )
     trace:mips_trace.Trace = array_test.ran(
         built_with_classes(
             tmp_path,
-            "def it() -> U32:\n    rig.bump()\n    return U32(rig.n)\n",
+            "def it() -> UInt32:\n    rig.bump()\n    return UInt32(rig.n)\n",
             "Ticker",
             classes,
         ),
@@ -301,23 +303,23 @@ def test_a_static_function_is_reached_by_the_type_or_an_instance(
     trace:mips_trace.Trace = array_test.ran(
         built_with_classes(
             tmp_path,
-            "def it() -> U32:\n    return Tally.twice(21)\n",
+            "def it() -> UInt32:\n    return Tally.twice(21)\n",
         ),
         {},
     )
 
     assert trace.registers[2] == 42
 
-SHOW:str = "def show(v:&Voice) -> U32:\n    return U32(v.level())\n\n"
+SHOW:str = "def show(v:&Voice) -> UInt32:\n    return UInt32(v.level())\n\n"
 """
 A function that takes a class, and calls a method of what it is given.
 """
 
 @pytest.mark.parametrize("source, expected", [
     # What it is given is a Loud, so Loud's level runs.
-    (SHOW + "def it() -> U32:\n    return show(&rig)\n", 43),
+    (SHOW + "def it() -> UInt32:\n    return show(&rig)\n", 43),
     # One function, made for each class it is given.
-    (SHOW + "def it() -> U32:\n    return show(&rig) + show(&voices[1])\n",
+    (SHOW + "def it() -> UInt32:\n    return show(&rig) + show(&voices[1])\n",
      43 + 67),
 ])
 def test_a_function_that_takes_a_class_is_made_for_the_class_given(
@@ -345,7 +347,7 @@ def test_a_method_of_a_class_passed_in_is_refused_where_it_is_bound(
     """
     message:str = refused(
         tmp_path,
-        "class Counter:\n    n:U8\n\n    def bump(self):\n" +
+        "class Counter:\n    n:UInt8\n\n    def bump(self):\n" +
         "        self.n = 1\n\n",
         "def it(v:&Counter):\n    v.bump()\n",
     )
@@ -354,14 +356,14 @@ def test_a_method_of_a_class_passed_in_is_refused_where_it_is_bound(
 
 OTHER:str = (
     "class Voice:\n" +
-    "    pitch:U16\n" +
-    "    volume:U8\n\n" +
-    "    def louder(self, by:U8):\n" +
+    "    pitch:UInt16\n" +
+    "    volume:UInt8\n\n" +
+    "    def louder(self, by:UInt8):\n" +
     "        self.volume = self.volume + by\n\n" +
-    "    def level(self) -> U8:\n" +
+    "    def level(self) -> UInt8:\n" +
     "        return self.volume\n\n" +
     "    @static\n" +
-    "    def twice(x:U32) -> U32:\n" +
+    "    def twice(x:UInt32) -> UInt32:\n" +
     "        return x + x\n"
 )
 """
@@ -372,8 +374,8 @@ HERE:str = (
     "from voices import Voice\n" +
     "import voices\n\n" +
     "class Loud(Voice):\n" +
-    "    gain:U8\n\n" +
-    "    def level(self) -> U8:\n" +
+    "    gain:UInt8\n\n" +
+    "    def level(self) -> UInt8:\n" +
     "        return Super.level(self) + 1\n\n"
 )
 """
@@ -382,17 +384,18 @@ A class that has the other module's as its base.
 
 @pytest.mark.parametrize("source, expected", [
     # A method found in the base, in another module.
-    ("def it() -> U32:\n    rig.louder(3)\n    return U32(rig.volume)\n", 45),
+    ("def it() -> UInt32:\n    rig.louder(3)\n" +
+    "    return UInt32(rig.volume)\n", 45),
     # An override that reaches the other module's with Super.
-    ("def it() -> U32:\n    return U32(rig.level())\n", 43),
+    ("def it() -> UInt32:\n    return UInt32(rig.level())\n", 43),
     # A method called on an array of the other module's class.
-    ("def it() -> U32:\n    voices[1].louder(2)\n" +
-     "    return U32(voices[1].level())\n", 67),
+    ("def it() -> UInt32:\n    voices[1].louder(2)\n" +
+     "    return UInt32(voices[1].level())\n", 67),
     # A static function of the other module's class, by its type.
-    ("def it() -> U32:\n    return voices.Voice.twice(21)\n", 42),
+    ("def it() -> UInt32:\n    return voices.Voice.twice(21)\n", 42),
     # A function of this module that takes the other module's class.
-    ("def show(v:&Voice) -> U32:\n    return U32(v.level())\n\n" +
-     "def it() -> U32:\n    return show(&rig) + show(&voices[0])\n",
+    ("def show(v:&Voice) -> UInt32:\n    return UInt32(v.level())\n\n" +
+     "def it() -> UInt32:\n    return show(&rig) + show(&voices[0])\n",
      43 + 62),
 ])
 def test_a_class_of_another_module_is_used_as_in_python(
@@ -420,34 +423,34 @@ def test_a_class_of_another_module_is_used_as_in_python(
 
 MORE:str = (
     "class Clock:\n" +
-    "    n:U8\n\n" +
+    "    n:UInt8\n\n" +
     "    def bump(self):\n" +
     "        self.n = self.n + 1\n\n" +
     "    def twice(self):\n" +
     "        self.bump()\n" +
     "        self.bump()\n\n" +
-    "    def seen(self) -> U32:\n" +
+    "    def seen(self) -> UInt32:\n" +
     "        return peek(&self)\n\n" +
     "    @static\n" +
-    "    def triple(x:U32) -> U32:\n" +
+    "    def triple(x:UInt32) -> UInt32:\n" +
     "        return x + x + x\n\n"
 )
 """
 A class whose methods call one another, and a static function.
 """
 
-PEEK:str = "def peek(t:&Clock) -> U32:\n    return U32(t.n)\n\n"
+PEEK:str = "def peek(t:&Clock) -> UInt32:\n    return UInt32(t.n)\n\n"
 """
 A function that takes the class, called from one of its methods.
 """
 
 @pytest.mark.parametrize("source, expected", [
     # A method calls another on self.
-    ("def it() -> U32:\n    rig.twice()\n    return U32(rig.n)\n", 42),
+    ("def it() -> UInt32:\n    rig.twice()\n    return UInt32(rig.n)\n", 42),
     # A method gives its own address to a function that takes the class.
-    ("def it() -> U32:\n    rig.bump()\n    return rig.seen()\n", 41),
+    ("def it() -> UInt32:\n    rig.bump()\n    return rig.seen()\n", 41),
     # A static function is reached from an instance too.
-    ("def it() -> U32:\n    return rig.triple(5)\n", 15),
+    ("def it() -> UInt32:\n    return rig.triple(5)\n", 15),
 ])
 def test_methods_call_methods_and_pass_themselves_on(
     tmp_path:pathlib.Path,
@@ -479,7 +482,7 @@ def test_a_method_of_what_a_pointer_points_at_is_refused(
     """
     message:str = refused(
         tmp_path,
-        "class Counter:\n    n:U8\n\n    def bump(self):\n" +
+        "class Counter:\n    n:UInt8\n\n    def bump(self):\n" +
         "        self.n = 1\n\n",
         "def it():\n    p:Pointer[Counter] = *rig\n    p.bump()\n",
     )

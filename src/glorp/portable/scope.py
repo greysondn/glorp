@@ -392,7 +392,7 @@ def _agreed(
 
     if (ret is None):
         raise ValueError(
-            f"{what} has no type: write {what}:U32 (or another type), or " +
+            f"{what} has no type: write {what}:UInt32 (or another type), or " +
             f"give it in {where}"
         )
 

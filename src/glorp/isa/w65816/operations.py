@@ -277,7 +277,7 @@ class Operations(LabelMaker):
             added: slots for what is added, the left shifted up
             bits_left: slots for what is left of the right
         """
-        whole:str = f"U{len(into) * WORD_BITS}"
+        whole:str = f"UInt{len(into) * WORD_BITS}"
         again:str = self.new_label("multiply")
         skipped:str = self.new_label("no_add")
 
@@ -334,7 +334,7 @@ class Operations(LabelMaker):
                              goes where `remainder` says, and not the
                              quotient
         """
-        whole:str = f"U{len(into) * WORD_BITS}"
+        whole:str = f"UInt{len(into) * WORD_BITS}"
         is_signed:bool = integers.is_signed(type_)
         again:str = self.new_label("divide")
         over:str = self.new_label("over")

@@ -20,17 +20,19 @@ CHARSET:str = (
     "    @static\n"
     "    CHARS = \"ABC 0\"\n"
     "    @static\n"
-    "    CODES:U8[5] = [0x80, 0x81, 0x82, 0xFF, 0x10]\n\n"
+    "    CODES:UInt8[5] = [0x80, 0x81, 0x82, 0xFF, 0x10]\n\n"
 )
 """
 A charset whose codes are not the places of its characters.
 """
 
 @pytest.mark.parametrize("source, expected", [
-    ("def it() -> U32:\n    return U32(Text(\"C\"))\n", 0x82),
-    ("def it() -> U32:\n    x:U8 = Text(\" \")\n    return U32(x) + 1\n",
+    ("def it() -> UInt32:\n    return UInt32(Text(\"C\"))\n", 0x82),
+    ("def it() -> UInt32:\n    x:UInt8 = Text(\" \")\n    return UInt32(x) " +
+    "+ 1\n",
      0x100),
-    ("def it() -> U32:\n    return U32(table[1]) + U32(Text(\"0\"))\n", 27),
+    ("def it() -> UInt32:\n    return UInt32(table[1]) " +
+    "+ UInt32(Text(\"0\"))\n", 27),
 ])
 def test_a_charset_gives_a_character_its_byte(
     tmp_path:pathlib.Path,
@@ -56,8 +58,8 @@ def test_a_character_outside_the_charset_is_refused_in_portable_code(
     """
     message:str = class_test.refused(
         tmp_path,
-        CHARSET + "class Counter:\n    n:U8\n\n",
-        "def it() -> U32:\n    return U32(Text(\"Z\"))\n",
+        CHARSET + "class Counter:\n    n:UInt8\n\n",
+        "def it() -> UInt32:\n    return UInt32(Text(\"Z\"))\n",
     )
 
     assert "not in the charset" in message

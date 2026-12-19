@@ -84,8 +84,8 @@ not `>`: Windows PowerShell 5's `>` does not write UTF-8.
 A body can be portable, and `glorp apply` lowers it. Nothing else is typed.
 
 ```python
-def add_gems(amount:U8) -> U32:
-    total:U32 = gems + U32(amount)
+def add_gems(amount:UInt8) -> UInt32:
+    total:UInt32 = gems + UInt32(amount)
     if total > 9999:
         total = 9999
     gems = total

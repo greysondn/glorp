@@ -60,7 +60,7 @@ BYTE_ORDERS:tuple[str, ...] = ("little", "big")
 The ends a word can start from. The PlayStation's is little.
 """
 
-POINTER_TYPE:str = "U32"
+POINTER_TYPE:str = "UInt32"
 """
 The portable type that holds an address.
 """

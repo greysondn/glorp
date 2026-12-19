@@ -32,7 +32,7 @@ checker and lowering the tests use (`tests/glorp/portable/*_lowering_test.py`,
 `lowered(...)`, then `printed(...)`). These are the evidence the ideas below
 point at; line counts are what was written, not a measurement of cycles.
 
-**65816, `seen_u16 = seen_u16 + U16(seen_u8) + 3`:**
+**65816, `seen_u16 = seen_u16 + UInt16(seen_u8) + 3`:**
 
 ```
 php / rep #$38 / phy / phx / pha / tsc / sec / sbc #6 / tcs      ; open: 9
@@ -48,7 +48,7 @@ Eighteen instructions of frame around seventeen of work, and every
 intermediate goes to a stack slot and comes straight back (`sta stack(5)`
 then `lda stack(5)`): about half of the seventeen are spills.
 
-**65816, `i = i + 1` on a `U8` local kept in a 16-bit slot:**
+**65816, `i = i + 1` on a `UInt8` local kept in a 16-bit slot:**
 `clc / lda stack(1) / adc #1 / and #$ff / sta stack(5) / lda stack(5) /
 sta stack(1)`.
 
@@ -62,7 +62,7 @@ whether or not the target is near.
 arguments written to stack slots, read back into A, X and Y, and
 `sep #$30` / `rep #$38` around the `jsr`.
 
-**MIPS I, a loop adding to a `U32` global:** `lui at` is written twice for
+**MIPS I, a loop adding to a `UInt32` global:** `lui at` is written twice for
 the same global, the load's delay is a no-op, the branch's delay slot is a
 no-op, and the test is `sltiu / bne` after an `andi 0xff` that the loop's
 own bound already makes pointless.
@@ -86,11 +86,11 @@ the checker already knows every value's type, so it knows the widths.
 
 ### 2. Know how wide a value really is (portable, then both compilers)
 
-The compilers keep a `U8` in a 16-bit slot and mask with `and #$ff` after
+The compilers keep a `UInt8` in a 16-bit slot and mask with `and #$ff` after
 every add. A range for each value (a type's own range, narrowed by a
 constant, by a mask or by a compare that dominates it) says when the mask
 cannot matter: `i + 1` where `i < 5` was just tested; `seen_u8 + 1` stored
-straight into a `U8`, where the store takes the low byte and the mask is
+straight into a `UInt8`, where the store takes the low byte and the mask is
 done by the store itself. It also says when an add needs no carry clear
 (the first add after a constant) and when a 16-bit compare could be 8-bit.
 **Needs:** a range per checked node, held beside `Checked.types`. The same

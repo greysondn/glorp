@@ -399,7 +399,7 @@ def placed(
                 f"there is no room for {name}, which is " +
                 f"{variable['length']} bytes and needs {words}: the map " +
                 "says where that is, as a variable of type " +
-                f"Annotated(U8[n], {words})"
+                f"Annotated(UInt8[n], {words})"
             )
 
         if (name not in ret):

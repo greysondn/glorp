@@ -48,21 +48,21 @@ How many programs are tried.
 
 WORLD:random_program.World = random_program.World(
     variables={
-        "seen_u8":  ("U8", 0x7E1234),
-        "seen_s8":  ("S8", 0x7FFFFF),
-        "seen_u16": ("U16", 0x7E3FFF),
-        "seen_s16": ("S16", 0x0021F0),
-        "seen_u32": ("U32", 0x7E2FFE),
-        "seen_s32": ("S32", 0x700123),
+        "seen_u8":  ("UInt8", 0x7E1234),
+        "seen_s8":  ("Int8", 0x7FFFFF),
+        "seen_u16": ("UInt16", 0x7E3FFF),
+        "seen_s16": ("Int16", 0x0021F0),
+        "seen_u32": ("UInt32", 0x7E2FFE),
+        "seen_s32": ("Int32", 0x700123),
     },
     buffer=0x7F0008,
     callees={
-        "none_given":  (0x808000, (), "U32"),
-        "one_given":   (0x808010, ("S8",), "U8"),
-        "three_given": (0x808020, ("U16", "S8", "U8"), "S16"),
-        "wide_first":  (0x818030, ("U32", "S16"), "S32"),
-        "wide_last":   (0x9F8040, ("U16", "U32"), "U16"),
-        "gives_none":  (0x808050, ("S32",), None),
+        "none_given":  (0x808000, (), "UInt32"),
+        "one_given":   (0x808010, ("Int8",), "UInt8"),
+        "three_given": (0x808020, ("UInt16", "Int8", "UInt8"), "Int16"),
+        "wide_first":  (0x818030, ("UInt32", "Int16"), "Int32"),
+        "wide_last":   (0x9F8040, ("UInt16", "UInt32"), "UInt16"),
+        "gives_none":  (0x808050, ("Int32",), None),
     },
     asm_lines=(),
     most_words=3,
@@ -101,7 +101,7 @@ def value_block(type_:str) -> dict[str, Any]:
     """
     format_:str = "uint"
 
-    if (type_.startswith("S")):
+    if (type_.startswith("Int")):
         format_ = "int"
 
     ret:dict[str, Any] = {
@@ -692,7 +692,7 @@ def test_word_is_not_passed_in_a_byte_of_x() -> None:
     """
     with pytest.raises(ValueError, match="x 1"):
         lowered(
-            "def tried() -> U32:\n    return seen_u32\n",
+            "def tried() -> UInt32:\n    return seen_u32\n",
             entered={"m": 1, "x": 1},
         )
 
@@ -701,7 +701,8 @@ def test_four_words_are_refused() -> None:
     A, X and Y hold three.
     """
     with pytest.raises(NotImplementedError, match="4 words"):
-        lowered("def tried(first:U32, second:U32):\n    seen_u32 = first\n")
+        lowered("def tried(first:UInt32, second:UInt32):\n    seen_u32 " +
+        "= first\n")
 
 def test_too_deep_a_frame_is_refused() -> None:
     """
@@ -710,7 +711,7 @@ def test_too_deep_a_frame_is_refused() -> None:
     lines:list[str] = ["def tried():"]
 
     for number in range(70):
-        lines.append(f"    held{number}:U32 = seen_u32")
+        lines.append(f"    held{number}:UInt32 = seen_u32")
 
     with pytest.raises(ValueError, match="255"):
         built(lowered("\n".join(lines) + "\n"))
@@ -728,8 +729,8 @@ def test_an_element_of_a_map_array_lowers_to_a_load_and_a_store() -> None:
     and lays out. (What the load and store do is the random programs'.)
     """
     for source, mark in (
-        ("def tried(i:U32) -> U32:\n    return U32(t[i])\n", "lda"),
-        ("def tried(i:U32, v:U8):\n    t[i] = v\n", "sta"),
+        ("def tried(i:UInt32) -> UInt32:\n    return UInt32(t[i])\n", "lda"),
+        ("def tried(i:UInt32, v:UInt8):\n    t[i] = v\n", "sta"),
     ):
         body:Any = parsed(source)
 
@@ -742,7 +743,7 @@ def test_an_element_of_a_map_array_lowers_to_a_load_and_a_store() -> None:
 
             node.annotations[glorp.lexparse.ast.ARRAY_PLACE] = (
                 glorp.lexparse.ast.ASTReference("main.buffer", 2),
-                "U8",
+                "UInt8",
                 [(node.index, 4)],
             )
 
@@ -769,32 +770,32 @@ def test_an_element_of_a_map_array_lowers_to_a_load_and_a_store() -> None:
 
 @pytest.mark.parametrize("source, given, expected", [
     (
-        "def tried(i:U16) -> U16:\n" +
-        "    a:U8[4] = [5, 6, 7, 8]\n" +
-        "    return U16(a[i])\n",
+        "def tried(i:UInt16) -> UInt16:\n" +
+        "    a:UInt8[4] = [5, 6, 7, 8]\n" +
+        "    return UInt16(a[i])\n",
         3,
         8,
     ),
     (
-        "def tried(i:U16) -> U16:\n" +
-        "    a:U16[3] = 9\n" +
+        "def tried(i:UInt16) -> UInt16:\n" +
+        "    a:UInt16[3] = 9\n" +
         "    a[1] = 300\n" +
         "    return a[0] + a[1] + a[i]\n",
         2,
         318,
     ),
     (
-        "def tried(i:U16) -> U16:\n" +
-        "    g:U16[2][3] = [[1, 2, 3], [4, 5, 6]]\n" +
+        "def tried(i:UInt16) -> UInt16:\n" +
+        "    g:UInt16[2][3] = [[1, 2, 3], [4, 5, 6]]\n" +
         "    return g[1][2] + g[0][1] + g[i][i]\n",
         1,
         13,
     ),
     (
-        "def tried(i:U16) -> U16:\n" +
-        "    a:U8[40] = 3\n" +
+        "def tried(i:UInt16) -> UInt16:\n" +
+        "    a:UInt8[40] = 3\n" +
         "    a[39] = 4\n" +
-        "    return U16(a[39]) + U16(a[i])\n",
+        "    return UInt16(a[39]) + UInt16(a[i])\n",
         7,
         7,
     ),
@@ -818,12 +819,12 @@ def test_an_array_that_is_passed_in_is_reached_through_its_address() -> None:
     """
     Checks that a body given an array reads and writes the caller's own
     bytes, with the address in A and X as a 24 bit pointer, and a length
-    only the caller knows (`U8[]`) as well as one it states.
+    only the caller knows (`UInt8[]`) as well as one it states.
     """
     code:bytes = built(lowered(
-        "def tried(a:U8[4], i:U16) -> U16:\n" +
+        "def tried(a:UInt8[4], i:UInt16) -> UInt16:\n" +
         "    a[1] = 77\n" +
-        "    return U16(a[i]) + U16(a[3])\n",
+        "    return UInt16(a[i]) + UInt16(a[3])\n",
     ))
     memory:dict[int, int] = {
         0x7E1000 + place: 10 + place for place in range(4)
@@ -836,8 +837,8 @@ def test_an_array_that_is_passed_in_is_reached_through_its_address() -> None:
     assert (after == [10, 77, 12, 13])
 
     open_ended:bytes = built(lowered(
-        "def tried(a:U8[], i:U16) -> U16:\n" +
-        "    return U16(a[i])\n",
+        "def tried(a:UInt8[], i:UInt16) -> UInt16:\n" +
+        "    return UInt16(a[i])\n",
     ))
     trace, _ = ran(open_ended, [0x1000, 0x7E, 3], memory, 0, False, 1)
 
@@ -845,11 +846,12 @@ def test_an_array_that_is_passed_in_is_reached_through_its_address() -> None:
 
 def test_a_scalar_reference_is_read_and_written_through_its_address() -> None:
     """
-    Checks that a body given `&U16` reads and writes the caller's variable
-    through the address in A and X, and that a plain U16 beside it is a value.
+    Checks that a body given `&UInt16` reads and writes the caller's variable
+    through the address in A and X, and that a plain UInt16 beside it is a
+    value.
     """
     code:bytes = built(lowered(
-        "def tried(x:&U16, i:U16) -> U16:\n" +
+        "def tried(x:&UInt16, i:UInt16) -> UInt16:\n" +
         "    x = x + i\n" +
         "    return x\n",
     ))

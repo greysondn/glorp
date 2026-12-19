@@ -90,7 +90,7 @@ middle, were an instruction to start there. It is reached, so none does.
 BODIES:str = """
 from main import bumped, doubled, seen
 
-def twice(value:U16) -> U16:
+def twice(value:UInt16) -> UInt16:
     return value + value
 
 def by_more():
@@ -99,8 +99,8 @@ def by_more():
     asm.rtl()
 
 def rewritten():
-    total:U16 = doubled(0x1234)
-    seen = U16(bumped(U8(total)))
+    total:UInt16 = doubled(0x1234)
+    seen = UInt16(bumped(UInt8(total)))
 """
 """
 What is put in it: portable, machine, and portable that calls both.
@@ -713,7 +713,7 @@ def test_an_unbound_helper_is_placed_and_called(
 
     image:bytes = applied(tmp_path, CALLING_PATCH, bodies=(
         "from main import seen\n\n"
-        "def add(a:U16, b:U16) -> U16:\n    return a + b\n\n"
+        "def add(a:UInt16, b:UInt16) -> UInt16:\n    return a + b\n\n"
         "def keep():\n    seen = add(0x1000, 0x234)\n\n"
         "def rewritten():\n    keep()\n    seen = add(seen, 1)\n"
     ))

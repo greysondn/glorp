@@ -12,12 +12,12 @@ from . import array_test
 
 CLASSES:str = (
     "class Pair:\n" +
-    "    low:U8\n" +
-    "    spare:U8 = 9\n" +
-    "    wide:U16\n" +
-    "    table:U8[2]\n\n" +
-    "    def total(self) -> U32:\n" +
-    "        return U32(self.low) + U32(self.wide)\n\n" +
+    "    low:UInt8\n" +
+    "    spare:UInt8 = 9\n" +
+    "    wide:UInt16\n" +
+    "    table:UInt8[2]\n\n" +
+    "    def total(self) -> UInt32:\n" +
+    "        return UInt32(self.low) + UInt32(self.wide)\n\n" +
     "    def bump(self):\n" +
     "        self.low = self.low + 1\n\n"
 )
@@ -45,34 +45,35 @@ def result_of(folder:pathlib.Path, source:str) -> int:
 
 @pytest.mark.parametrize("source, expected", [
     # A new one is zero, but where a field says otherwise.
-    ("def it() -> U32:\n    p:Pair = Pair()\n" +
-     "    return U32(p.low) + U32(p.spare)\n", 9),
-    ("def it() -> U32:\n    p:Pair = Pair()\n    p.low = 3\n" +
+    ("def it() -> UInt32:\n    p:Pair = Pair()\n" +
+     "    return UInt32(p.low) + UInt32(p.spare)\n", 9),
+    ("def it() -> UInt32:\n    p:Pair = Pair()\n    p.low = 3\n" +
      "    p.wide = 0x100\n    return p.total()\n", 0x103),
     # A copy is its own.
-    ("def it() -> U32:\n    p:Pair = Pair()\n    p.low = 3\n" +
+    ("def it() -> UInt32:\n    p:Pair = Pair()\n    p.low = 3\n" +
      "    q:Pair = p\n    q.bump()\n" +
-     "    return U32(q.low) + (U32(p.low) << 4)\n", 0x34),
-    ("def it() -> U32:\n    p:Pair = Pair()\n    p.table[1] = 7\n" +
-     "    q:Pair = Pair()\n    q = p\n    return U32(q.table[1])\n", 7),
+     "    return UInt32(q.low) + (UInt32(p.low) << 4)\n", 0x34),
+    ("def it() -> UInt32:\n    p:Pair = Pair()\n    p.table[1] = 7\n" +
+     "    q:Pair = Pair()\n    q = p\n    return UInt32(q.table[1])\n", 7),
     # A parameter is a copy, so the caller's is as it was.
-    ("def changed(v:Pair) -> U32:\n    v.bump()\n    return v.total()\n\n" +
-     "def it() -> U32:\n    p:Pair = Pair()\n    p.low = 3\n" +
-     "    seen:U32 = changed(p)\n" +
-     "    return seen + (U32(p.low) << 8)\n", 0x304),
+    ("def changed(v:Pair) -> UInt32:\n    v.bump()\n    return v.total()\n\n" +
+     "def it() -> UInt32:\n    p:Pair = Pair()\n    p.low = 3\n" +
+     "    seen:UInt32 = changed(p)\n" +
+     "    return seen + (UInt32(p.low) << 8)\n", 0x304),
     # A result is written into the caller's.
-    ("def made(low:U8) -> Pair:\n    p:Pair = Pair()\n    p.low = low\n" +
+    ("def made(low:UInt8) -> Pair:\n    p:Pair = Pair()\n    p.low = low\n" +
      "    return p\n\n" +
-     "def it() -> U32:\n    q:Pair = made(5)\n    q = made(6)\n" +
+     "def it() -> UInt32:\n    q:Pair = made(5)\n    q = made(6)\n" +
      "    return q.total()\n", 6),
     ("def more(v:Pair) -> Pair:\n    v.bump()\n    return v\n\n" +
-     "def it() -> U32:\n    p:Pair = Pair()\n    q:Pair = more(p)\n" +
-     "    p = more(q)\n    return U32(p.low) + (U32(q.low) << 8)\n", 0x102),
+     "def it() -> UInt32:\n    p:Pair = Pair()\n    q:Pair = more(p)\n" +
+     "    p = more(q)\n    return UInt32(p.low) + (UInt32(q.low) " +
+     "<< 8)\n", 0x102),
     # One of the map's is given by value, and is as it was.
-    ("def get(v:Phys) -> U32:\n    v.mode = 1\n" +
-     "    return U32(v.mode)\n\n" +
-     "def it() -> U32:\n    seen:U32 = get(phys)\n" +
-     "    return seen + (U32(phys.mode) << 8)\n", 1 + (40 << 8)),
+    ("def get(v:Phys) -> UInt32:\n    v.mode = 1\n" +
+     "    return UInt32(v.mode)\n\n" +
+     "def it() -> UInt32:\n    seen:UInt32 = get(phys)\n" +
+     "    return seen + (UInt32(phys.mode) << 8)\n", 1 + (40 << 8)),
 ])
 def test_a_class_is_a_value(
     tmp_path:pathlib.Path,
@@ -85,15 +86,15 @@ def test_a_class_is_a_value(
     assert result_of(tmp_path, source) == expected
 
 @pytest.mark.parametrize("source, message", [
-    ("def it() -> U32:\n    p:Pair = 1\n    return 0\n",
+    ("def it() -> UInt32:\n    p:Pair = 1\n    return 0\n",
      "it takes another one by name"),
     ("def made() -> Pair:\n    p:Pair = Pair()\n    return p\n\n" +
      "def it():\n    made()\n",
      "has to be given to a local"),
     ("def made() -> Pair:\n    p:Pair = Pair()\n    return p\n\n" +
-     "def it() -> U32:\n    return U32(made())\n",
+     "def it() -> UInt32:\n    return UInt32(made())\n",
      "has to be given to a local"),
-    ("def it() -> U32:\n    p:Pair = phys\n    return 0\n",
+    ("def it() -> UInt32:\n    p:Pair = phys\n    return 0\n",
      "is no better.Pair"),
 ])
 def test_refused(
@@ -130,7 +131,7 @@ def test_on_the_65816(
 
     body:str = (
         "from main import seen\n\n" +
-        "class Pair:\n    low:U8\n    wide:U16\n\n" +
+        "class Pair:\n    low:UInt8\n    wide:UInt16\n\n" +
         "def made() -> Pair:\n" +
         "    p:Pair = Pair()\n" +
         "    p.low = 3\n" +
@@ -138,7 +139,7 @@ def test_on_the_65816(
         "    return p\n\n" +
         "def work():\n" +
         "    q:Pair = made()\n" +
-        "    seen = q.wide + U16(q.low)\n\n" +
+        "    seen = q.wide + UInt16(q.low)\n\n" +
         "def rewritten():\n" +
         "    work()\n"
     )

@@ -16,25 +16,26 @@ from . import array_test
 
 @pytest.mark.parametrize("source, registers, expected", [
     # A field is read through a reference to a struct in the map.
-    ("def get(v:&Phys) -> U32:\n    return U32(v.mode)\n\n" +
-     "def it() -> U32:\n    return get(&phys)\n",
+    ("def get(v:&Phys) -> UInt32:\n    return UInt32(v.mode)\n\n" +
+     "def it() -> UInt32:\n    return get(&phys)\n",
      {}, 40),
     # A field is written through it, and the map shows it.
-    ("def set(v:&Phys, n:U8):\n    v.mode = n\n\n" +
-     "def it() -> U32:\n    set(&phys, 9)\n    return U32(phys.mode)\n",
+    ("def set(v:&Phys, n:UInt8):\n    v.mode = n\n\n" +
+     "def it() -> UInt32:\n    set(&phys, 9)\n    return UInt32(phys.mode)\n",
      {}, 9),
     # An element of an array of structs is given.
-    ("def get(v:&Voice) -> U32:\n    return U32(v.volume)\n\n" +
-     "def it(i:U32) -> U32:\n    return get(&voices[i])\n",
+    ("def get(v:&Voice) -> UInt32:\n    return UInt32(v.volume)\n\n" +
+     "def it(i:UInt32) -> UInt32:\n    return get(&voices[i])\n",
      {4: 1}, 67),
     # An array in a struct is reached through it.
-    ("def get(v:&Voice, i:U32) -> U32:\n    return U32(v.table[i])\n\n" +
-     "def it(i:U32) -> U32:\n    return get(&voices[1], i)\n",
+    ("def get(v:&Voice, i:UInt32) -> UInt32:\n" +
+    "    return UInt32(v.table[i])\n\n" +
+     "def it(i:UInt32) -> UInt32:\n    return get(&voices[1], i)\n",
      {4: 1}, 69),
     # The reference is passed on.
-    ("def inner(v:&Phys) -> U32:\n    return U32(v.mode)\n\n" +
-     "def outer(v:&Phys) -> U32:\n    return inner(&v)\n\n" +
-     "def it() -> U32:\n    return outer(&phys)\n",
+    ("def inner(v:&Phys) -> UInt32:\n    return UInt32(v.mode)\n\n" +
+     "def outer(v:&Phys) -> UInt32:\n    return inner(&v)\n\n" +
+     "def it() -> UInt32:\n    return outer(&phys)\n",
      {}, 40),
 ])
 def test_a_struct_is_taken_by_reference(
@@ -56,12 +57,12 @@ def test_a_struct_is_taken_by_reference(
 
 @pytest.mark.parametrize("source, message", [
     # Another struct than the one taken.
-    ("def get(v:&Phys) -> U32:\n    return U32(v.mode)\n\n" +
-     "def it() -> U32:\n    return get(&voices[0])\n",
+    ("def get(v:&Phys) -> UInt32:\n    return UInt32(v.mode)\n\n" +
+     "def it() -> UInt32:\n    return get(&voices[0])\n",
      "better.Voice is passed where better.Phys is taken"),
     # A field the struct does not have.
-    ("def get(v:&Phys) -> U32:\n    return U32(v.nothing)\n\n" +
-     "def it() -> U32:\n    return get(&phys)\n",
+    ("def get(v:&Phys) -> UInt32:\n    return UInt32(v.nothing)\n\n" +
+     "def it() -> UInt32:\n    return get(&phys)\n",
      "nothing"),
 ])
 def test_a_struct_is_refused_where_it_does_not_fit(

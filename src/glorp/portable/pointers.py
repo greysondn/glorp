@@ -1,5 +1,5 @@
 """
-Pointers in a portable body: a type of their own, `Pointer[U8]`, that holds
+Pointers in a portable body: a type of their own, `Pointer[UInt8]`, that holds
 an address and what it points at. See docs/language-todo.md, "Four things,
 not one".
 
@@ -570,7 +570,7 @@ class PointerMixin:
         if (pointee == UNKNOWN):
             raise ValueError(
                 "What this pointer points at is not known, so how far it " +
-                "steps is not: declare a pointer, as p:Pointer[U8] = ..."
+                "steps is not: declare a pointer, as p:Pointer[UInt8] = ..."
             )
 
         held:str = integers.integer_holding(pointee)

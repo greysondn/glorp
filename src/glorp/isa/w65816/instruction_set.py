@@ -54,7 +54,7 @@ NAME:str = "w65816"
 The isa of the 65816's instructions.
 """
 
-POINTER_TYPE:str = "U32"
+POINTER_TYPE:str = "UInt32"
 """
 The portable type that holds an address, as none is three bytes.
 """
