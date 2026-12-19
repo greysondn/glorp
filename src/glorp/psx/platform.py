@@ -14,6 +14,7 @@ from glorp.address import (
 )
 from glorp.isa.mips_i.asm.operand import WORD_BYTES
 from glorp.isa.mips_i.instruction_set import InstructionSet
+from glorp.psx import registers
 
 NAME:str = "psx"
 """
@@ -53,6 +54,19 @@ Where the scratchpad shows.
 SCRATCHPAD_BYTES:int = 0x400
 """
 How big the scratchpad is.
+"""
+
+RAM_KINDS:tuple[tuple[int, int, tuple[str, ...]], ...] = (
+    (0x80000000, 0x80010000, ("kernel_ram", "main_ram")),
+    (0x80010000, 0x80200000, ("user_ram", "main_ram")),
+    (0x1F800000, 0x1F800400, ("scratchpad",)),
+)
+"""
+Each stretch of RAM that is of a kind: its first address, one past its last,
+and the words of every kind it is in. The first 64 KB of main RAM is the
+BIOS's, which a program leaves alone; the rest is the program's. The
+scratchpad is 1 KB of RAM that is read and written without the bus, so it is
+faster, and is where the stack is often put.
 """
 
 BUS_END:int = 1 << 32
@@ -158,6 +172,42 @@ class Platform:
                 offset = SCRATCHPAD_SEGMENTS[0] + (number - segment)
 
         ret:Address = Address(NAME, None, offset)
+
+        return ret
+
+    def ram_ranges(self) -> list[tuple[AddressRange, tuple[str, ...]]]:
+        """
+        List where RAM is of a kind, by what a variable that asks for the
+        kind needs. They are facts of the machine: whether any of it is free
+        is for the map to say.
+
+        Returns:
+            each range, in canonical addresses, and what it provides
+        """
+        ret:list[tuple[AddressRange, tuple[str, ...]]] = []
+
+        for first, end, provides in RAM_KINDS:
+            start:Address = self.address(first)
+
+            ret.append((
+                AddressRange(start, start.offset + end - first),
+                provides,
+            ))
+
+        return ret
+
+    def hardware(self) -> list[dict[str, int|str]]:
+        """
+        List the registers as variables of a map, which every program for
+        the machine may name without a map saying where they are.
+
+        Returns:
+            each as a map writes a variable: its name, address and length
+        """
+        ret:list[dict[str, int|str]] = []
+
+        for name, address, length in registers.variables():
+            ret.append({"name": name, "address": address, "length": length})
 
         return ret
 

@@ -15,7 +15,8 @@ INIDISP_BLANK = 0x80
 @constant()
 INIDISP_BRIGHTNESS = 0x0F
 
-# OBSEL: the sprites: their size, the gap between their two tables and where the first is.
+# OBSEL: the sprites: their size, the gap between their two tables and where
+# the first is.
 @constant()
 OBSEL_SIZE = 0xE0
 @constant()
@@ -37,7 +38,8 @@ BGMODE_BG3_TILE_16 = 0x40
 @constant()
 BGMODE_BG4_TILE_16 = 0x80
 
-# VMAIN: the video RAM port: which byte steps the address, how far, and the remap.
+# VMAIN: the video RAM port: which byte steps the address, how far, and the
+# remap.
 @constant()
 VMAIN_STEP_ON_HIGH = 0x80
 @constant()
@@ -127,7 +129,8 @@ HVBJOY_JOYPAD_BUSY = 0x01
 @constant()
 MEMSEL_FAST_ROM = 0x01
 
-# DMAP: a DMA channel's control byte: the direction, indirect HDMA, the step and the mode.
+# DMAP: a DMA channel's control byte: the direction, indirect HDMA, the step
+# and the mode.
 @constant()
 DMAP_FROM_B = 0x80
 @constant()

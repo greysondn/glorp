@@ -1,0 +1,4 @@
+# The Game Boy's names that a program imports: the bits of its registers.
+# A project includes it as glorp:gbc/map.yaml.
+bodies:
+    -   file: bits.glorp

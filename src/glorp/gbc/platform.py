@@ -24,6 +24,7 @@ from glorp.address import (
 from glorp.gbc import (
     header,
     mappers,
+    memory,
 )
 from glorp.isa.sm83 import (
     ENTRY_POINT,
@@ -87,6 +88,43 @@ ERASED:int = 0xFF
 What an unused interrupt vector reads as in a padded ROM: not an entry.
 """
 
+RAM_KINDS:tuple[tuple[int, int, tuple[str, ...]], ...] = (
+    (0xA000, 0xC000, ("sram",)),
+    (0xC000, 0xE000, ("wram",)),
+    (0xFF80, 0xFFFF, ("high_ram",)),
+)
+"""
+Each stretch of RAM that is of a kind: its first address, one past its last,
+and the words of every kind it is in. Cartridge RAM (which a board may have
+and may keep by a battery) is at 0xA000, work RAM at 0xC000, and high RAM, the
+only RAM that is not shut off while DMA runs, at 0xFF80 to 0xFFFE.
+"""
+
+RENAMED:dict[str, str] = {"IF": "interrupt_flags"}
+"""
+The registers whose names are words of the language, and what they are called
+instead.
+"""
+
+def listed_registers() -> list[tuple[str, int, int]]:
+    """
+    List the registers: those every Game Boy has, those only a Color has and
+    the wave RAM, by the manual's name in lowercase.
+
+    Returns:
+        each name, its address and its length
+    """
+    ret:list[tuple[str, int, int]] = []
+
+    for table in (memory.REGISTERS, memory.COLOR_REGISTERS):
+        for name, address in table.items():
+            ret.append((RENAMED.get(name, name.lower()), address, 1))
+
+    ret.append(("wave_ram", memory.WAVE_RAM_START, 16))
+    ret.sort(key=lambda each: each[1])
+
+    return ret
+
 ENTRIES:tuple[tuple[str, int], ...] = (
     ("the entry point", ENTRY_POINT),
     ("the vertical blank vector", VECTOR_VBLANK),
@@ -149,6 +187,42 @@ class Platform:
             raise ValueError(f"{number:#x} is past the Game Boy's 16 bit bus")
 
         ret:Address = Address(NAME, _bank_of(number, bank), place(number))
+
+        return ret
+
+    def ram_ranges(self) -> list[tuple[AddressRange, tuple[str, ...]]]:
+        """
+        List where RAM is of a kind, by what a variable that asks for the
+        kind needs. They are facts of the machine: whether any of it is free
+        is for the map to say.
+
+        Returns:
+            each range, in canonical addresses, and what it provides
+        """
+        ret:list[tuple[AddressRange, tuple[str, ...]]] = []
+
+        for first, end, provides in RAM_KINDS:
+            start:Address = self.address(first)
+
+            ret.append((
+                AddressRange(start, start.offset + end - first),
+                provides,
+            ))
+
+        return ret
+
+    def hardware(self) -> list[dict[str, int|str]]:
+        """
+        List the registers as variables of a map, which every program for
+        the machine may name without a map saying where they are.
+
+        Returns:
+            each as a map writes a variable: its name, address and length
+        """
+        ret:list[dict[str, int|str]] = []
+
+        for name, address, length in listed_registers():
+            ret.append({"name": name, "address": address, "length": length})
 
         return ret
 

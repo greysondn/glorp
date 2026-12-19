@@ -1,0 +1,4 @@
+# The sound processor's names that a program imports: the bits of its registers and the DSP's numbers.
+# A project includes it as glorp:snes_apu/map.yaml.
+bodies:
+    -   file: bits.glorp

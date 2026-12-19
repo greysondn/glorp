@@ -48,6 +48,44 @@ RAM_BYTES:int = 0x10000
 How much sound RAM there is, which is all it can address.
 """
 
+REGISTERS:tuple[tuple[str, int], ...] = (
+    ("test", 0xF0),
+    ("control", 0xF1),
+    ("dsp_address", 0xF2),
+    ("dsp_data", 0xF3),
+    ("cpu_io0", 0xF4),
+    ("cpu_io1", 0xF5),
+    ("cpu_io2", 0xF6),
+    ("cpu_io3", 0xF7),
+    ("aux_io4", 0xF8),
+    ("aux_io5", 0xF9),
+    ("timer0_target", 0xFA),
+    ("timer1_target", 0xFB),
+    ("timer2_target", 0xFC),
+    ("timer0_out", 0xFD),
+    ("timer1_out", 0xFE),
+    ("timer2_out", 0xFF),
+)
+"""
+The sound processor's registers at 0xF0 to 0xFF, by the names the community
+uses, in lowercase. The ports are cpu_io0 to cpu_io3: what the main processor
+sees at 0x2140 to 0x2143. The DSP's own registers are reached through
+dsp_address and dsp_data, so they are not at addresses of their own.
+"""
+
+RAM_KINDS:tuple[tuple[int, int, tuple[str, ...]], ...] = (
+    (0x0000, 0x00F0, ("zero_page", "apu_ram")),
+    (0x0100, 0x0200, ("stack_page", "apu_ram")),
+    (0x0200, 0xFFC0, ("apu_ram",)),
+)
+"""
+Each stretch of RAM that is of a kind: its first address, one past its last,
+and the words of every kind it is in. The zero page is what a direct address
+reaches (or the next page, when the processor's page flag is set), the stack
+page is where the stack is, fixed by the processor, and the boot ROM shows
+over the top 64 bytes.
+"""
+
 LAYOUT_WORDS:frozenset[str] = frozenset(("ram",))
 """
 The layouts a made image may say, in lowercase: sound RAM from 0.
@@ -67,6 +105,7 @@ class Platform:
         self.pointer_bytes:int = POINTER_BYTES
         self.made_extension:str = MADE_EXTENSION
         self.instruction_set:InstructionSet = InstructionSet()
+        self.ram_in_image:bool = True
 
     def address(
         self,
@@ -99,6 +138,42 @@ class Platform:
             raise ValueError(f"{number:#x} is not in sound RAM")
 
         ret:Address = Address(SPACE, bank, number)
+
+        return ret
+
+    def ram_ranges(self) -> list[tuple[AddressRange, tuple[str, ...]]]:
+        """
+        List where RAM is of a kind, by what a variable that asks for the
+        kind needs. They are facts of the machine: whether any of it is free
+        is for the map to say.
+
+        Returns:
+            each range, in canonical addresses, and what it provides
+        """
+        ret:list[tuple[AddressRange, tuple[str, ...]]] = []
+
+        for first, end, provides in RAM_KINDS:
+            start:Address = self.address(first)
+
+            ret.append((
+                AddressRange(start, start.offset + end - first),
+                provides,
+            ))
+
+        return ret
+
+    def hardware(self) -> list[dict[str, int|str]]:
+        """
+        List the registers as variables of a map, which every program for
+        the machine may name without a map saying where they are.
+
+        Returns:
+            each as a map writes a variable: its name, address and length
+        """
+        ret:list[dict[str, int|str]] = []
+
+        for name, address in REGISTERS:
+            ret.append({"name": name, "address": address, "length": 1})
 
         return ret
 

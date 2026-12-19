@@ -21,7 +21,10 @@ from glorp.isa.mos6502 import (
     RESET_VECTOR,
     Reader,
 )
-from glorp.nes import header
+from glorp.nes import (
+    header,
+    memory,
+)
 
 NAME:str = "nes"
 """
@@ -79,6 +82,38 @@ NROM:int = 0
 The mapper number of the board with no switching.
 """
 
+RAM_KINDS:tuple[tuple[int, int, tuple[str, ...]], ...] = (
+    (0x0000, 0x0100, ("zero_page", "cpu_ram")),
+    (0x0100, 0x0200, ("stack_page", "cpu_ram")),
+    (0x0200, 0x0800, ("cpu_ram",)),
+    (0x6000, 0x8000, ("prg_ram",)),
+)
+"""
+Each stretch of RAM that is of a kind: its first address, one past its last,
+and the words of every kind it is in. The 2 KB of work RAM shows again every
+2 KB to 0x2000; the zero page is what an 8 bit address reaches and the stack
+page is where the stack is, fixed by the processor. Program RAM, which a
+board may have and may keep by a battery, is at 0x6000 to 0x7FFF.
+"""
+
+def listed_registers() -> list[tuple[str, int, int]]:
+    """
+    List the registers: each of the picture processor's and the sound and
+    input registers, by the manual's name in lowercase.
+
+    Returns:
+        each name, its address and its length
+    """
+    ret:list[tuple[str, int, int]] = []
+
+    for table in (memory.PPU_REGISTERS, memory.APU_REGISTERS):
+        for name, address in table.items():
+            ret.append((name.lower(), address, 1))
+
+    ret.sort(key=lambda each: each[1])
+
+    return ret
+
 VECTORS:tuple[tuple[str, int], ...] = (
     ("nmi", NMI_VECTOR),
     ("reset", RESET_VECTOR),
@@ -133,6 +168,42 @@ class Platform:
             raise ValueError(f"{number:#x} is past the NES's 16 bit bus")
 
         ret:Address = Address(NAME, bank, place(number))
+
+        return ret
+
+    def ram_ranges(self) -> list[tuple[AddressRange, tuple[str, ...]]]:
+        """
+        List where RAM is of a kind, by what a variable that asks for the
+        kind needs. They are facts of the machine: whether any of it is free
+        is for the map to say.
+
+        Returns:
+            each range, in canonical addresses, and what it provides
+        """
+        ret:list[tuple[AddressRange, tuple[str, ...]]] = []
+
+        for first, end, provides in RAM_KINDS:
+            start:Address = self.address(first)
+
+            ret.append((
+                AddressRange(start, start.offset + end - first),
+                provides,
+            ))
+
+        return ret
+
+    def hardware(self) -> list[dict[str, int|str]]:
+        """
+        List the registers as variables of a map, which every program for
+        the machine may name without a map saying where they are.
+
+        Returns:
+            each as a map writes a variable: its name, address and length
+        """
+        ret:list[dict[str, int|str]] = []
+
+        for name, address, length in listed_registers():
+            ret.append({"name": name, "address": address, "length": length})
 
         return ret
 

@@ -1,0 +1,68 @@
+# The bits of the Game Boy's registers, by name, as constants. A project
+# includes glorp:gbc/map.yaml and imports what it uses:
+#
+#     from gbc.bits import LCDC_LCD_ENABLE
+#
+# A name is the register's, an underscore and the bit's. A mask of several bits
+# (STAT_MODE) is the bits together, not shifted. They are for reading code: the
+# Game Boy is a machine code is read from, and nothing is built for it. What
+# the bits do is from the Game Boy's documentation.
+
+# LCDC ($FF40)
+@constant()
+LCDC_BACKGROUND_ENABLE = 0x01
+@constant()
+LCDC_SPRITES_ENABLE = 0x02
+@constant()
+LCDC_SPRITES_8X16 = 0x04
+@constant()
+LCDC_BACKGROUND_MAP_9C00 = 0x08
+@constant()
+LCDC_TILE_DATA_8000 = 0x10
+@constant()
+LCDC_WINDOW_ENABLE = 0x20
+@constant()
+LCDC_WINDOW_MAP_9C00 = 0x40
+@constant()
+LCDC_LCD_ENABLE = 0x80
+
+# STAT ($FF41): the mode the screen is in, whether LY is LYC, and what asks
+# for an interrupt.
+@constant()
+STAT_MODE = 0x03
+@constant()
+STAT_LYC_EQUAL = 0x04
+@constant()
+STAT_HBLANK_INTERRUPT = 0x08
+@constant()
+STAT_VBLANK_INTERRUPT = 0x10
+@constant()
+STAT_OAM_INTERRUPT = 0x20
+@constant()
+STAT_LYC_INTERRUPT = 0x40
+
+# IE ($FFFF) and interrupt_flags ($FF0F): one bit for each interrupt.
+@constant()
+INTERRUPT_VBLANK = 0x01
+@constant()
+INTERRUPT_STAT = 0x02
+@constant()
+INTERRUPT_TIMER = 0x04
+@constant()
+INTERRUPT_SERIAL = 0x08
+@constant()
+INTERRUPT_JOYPAD = 0x10
+
+# JOYP ($FF00): the buttons, low when pressed, in the group that is picked low.
+@constant()
+JOYP_SELECT_BUTTONS = 0x20
+@constant()
+JOYP_SELECT_DIRECTIONS = 0x10
+@constant()
+JOYP_DOWN_START = 0x08
+@constant()
+JOYP_UP_SELECT = 0x04
+@constant()
+JOYP_LEFT_B = 0x02
+@constant()
+JOYP_RIGHT_A = 0x01

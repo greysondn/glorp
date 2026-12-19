@@ -76,8 +76,9 @@ trace; where something is said of the 65816 it was tried or read there.
 - Optimization (section 6).
 - The documentation generator (section 2), and doc comments on map entries.
 - A map for each platform ("Variables, maps and platforms"). The SNES's
-  vectors, registers, register bits and RAM ranges are built (2026-12-19). The
-  other platforms' are not.
+  vectors, registers, register bits and RAM ranges are built (2026-12-19), and
+  the registers, bits and RAM ranges of the NES, the Game Boy, the PlayStation
+  and the SNES's sound processor. Their entries (a `Main`) are not.
 - Bringing the data format hints up to the types (section 0).
 
 **For the author to review:** the spellings and rulings I made while
@@ -560,9 +561,35 @@ level, which is placed too; and a body that machine code names in an operand
 (`asm.jsl(long(game))`) is placed when a vector reaches it, as one that a
 portable body calls is.
 
-Not built: a register's bits as names in the registers'
-own namespace (a bit is a constant, not a field of `nmitimen`), a cartridge's
-battery RAM size from its header, and the NES's and Game Boy's registers.
+**The other platforms: built 2026-12-19.** The same three things (registers
+named with no map, kinds of RAM to ask for by annotation, bits as constants in a
+library module) for each machine, by the machine's own manual:
+
+| Machine | Registers (lowercase) | Kinds of RAM | Bits |
+|---|---|---|---|
+| NES (read) | `ppuctrl`, `oamdma`, `joy1`, `sq1_vol` | `zero_page`, `stack_page`, `cpu_ram`, `prg_ram` | `nes.bits` |
+| Game Boy (read) | `lcdc`, `ie`, `interrupt_flags` (for `IF`, a word of the language), `wave_ram` | `sram`, `wram`, `high_ram` | `gbc.bits` |
+| PlayStation | `i_stat`, `gp0`, `dma_gpu_chcr`, `timer1_mode`, `voice3_rate`, `spu_control` | `kernel_ram`, `user_ram`, `main_ram`, `scratchpad` | `psx.bits` |
+| SNES sound | `cpu_io0`, `control`, `dsp_address`, `timer0_target` | `zero_page`, `stack_page`, `apu_ram` | `snes_apu.bits` |
+
+The NES and the Game Boy are machines that code is read from and nothing is
+built for, so their names are for reading and for the map; they have no `Main`.
+The PlayStation has no made image yet, so no `Main` either: a program for it is
+bodies over an executable's functions, and its variables are put in the RAM the
+map says is free, in the kind they ask for. The sound processor has no vectors:
+its entry is where the main processor starts it, so there is no `Main`. Its
+DSP registers are reached through `dsp_address` and `dsp_data`, so
+`snes_apu.bits` holds their numbers as constants and they are not variables. A
+machine that is an image of another build (the sound processor's RAM in a SNES
+build) has its registers in that image, and a project that is for the sound
+processor alone has them in its one image. A project includes
+`glorp:nes/map.yaml`, `glorp:gbc/map.yaml`, `glorp:psx/map.yaml` or
+`glorp:snes_apu/map.yaml` for the bits. The values are from each machine's
+documentation and were not checked against a cartridge or a disc.
+
+Not built: a register's bits as names in the registers' own namespace (a bit is
+a constant, not a field of `nmitimen`), and a cartridge's battery RAM size from
+its header.
 
 **`Main` says it, in source (the author, 2026-12-19; built the same day).** The
 `vector:` patch is the low form. A program says how it is entered by one class

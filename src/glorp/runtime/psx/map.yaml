@@ -1,0 +1,4 @@
+# The PlayStation's names that a program imports: the bits of its registers.
+# A project includes it as glorp:psx/map.yaml.
+bodies:
+    -   file: bits.glorp

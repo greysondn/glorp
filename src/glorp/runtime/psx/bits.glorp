@@ -1,0 +1,68 @@
+# The bits of the PlayStation's registers, by name, as constants. A project
+# includes glorp:psx/map.yaml and imports what it uses:
+#
+#     from psx.bits import INTERRUPT_VBLANK
+#
+# A name is the register's, an underscore and the bit's. They are for i_stat
+# and i_mask (INTERRUPT_), a DMA channel's chcr (CHCR_), dpcr and dicr, and the
+# GPU's status (GPUSTAT_). What the bits do is from psx-spx.
+
+# i_stat and i_mask: one bit for each source of interrupts.
+@constant()
+INTERRUPT_VBLANK = 0x0001
+@constant()
+INTERRUPT_GPU = 0x0002
+@constant()
+INTERRUPT_CDROM = 0x0004
+@constant()
+INTERRUPT_DMA = 0x0008
+@constant()
+INTERRUPT_TIMER0 = 0x0010
+@constant()
+INTERRUPT_TIMER1 = 0x0020
+@constant()
+INTERRUPT_TIMER2 = 0x0040
+@constant()
+INTERRUPT_CONTROLLER = 0x0080
+@constant()
+INTERRUPT_SIO = 0x0100
+@constant()
+INTERRUPT_SPU = 0x0200
+@constant()
+INTERRUPT_LIGHTPEN = 0x0400
+
+# A DMA channel's chcr: the direction, and what starts a transfer and says it
+# is going.
+@constant()
+CHCR_FROM_RAM = 0x00000001
+@constant()
+CHCR_BACKWARD = 0x00000002
+@constant()
+CHCR_START = 0x01000000
+@constant()
+CHCR_TRIGGER = 0x10000000
+
+# The DMA channels, as the number of each, which is how dpcr and dicr count
+# them.
+@constant()
+DMA_MDEC_IN = 0x0
+@constant()
+DMA_MDEC_OUT = 0x1
+@constant()
+DMA_GPU = 0x2
+@constant()
+DMA_CDROM = 0x3
+@constant()
+DMA_SPU = 0x4
+@constant()
+DMA_PIO = 0x5
+@constant()
+DMA_OTC = 0x6
+
+# The GPU's status, as gpustat reads it.
+@constant()
+GPUSTAT_READY_COMMAND = 0x04000000
+@constant()
+GPUSTAT_READY_VRAM = 0x08000000
+@constant()
+GPUSTAT_READY_DMA = 0x10000000

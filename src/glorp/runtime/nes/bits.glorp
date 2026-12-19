@@ -1,0 +1,69 @@
+# The bits of the NES's registers, by name, as constants. A project includes
+# glorp:nes/map.yaml and imports what it uses:
+#
+#     from nes.bits import PPUCTRL_NMI_ENABLE
+#
+# A name is the register's, an underscore and the bit's. A mask of several bits
+# (PPUCTRL_NAMETABLE_SELECT) is the bits together, not shifted. They are for
+# reading code: the NES is a machine code is read from, and nothing is built
+# for it. What the bits do is from the NES's documentation.
+
+# PPUCTRL ($2000)
+@constant()
+PPUCTRL_NAMETABLE_SELECT = 0x03
+@constant()
+PPUCTRL_VRAM_INCREMENT_32 = 0x04
+@constant()
+PPUCTRL_SPRITE_TABLE_1000 = 0x08
+@constant()
+PPUCTRL_BACKGROUND_TABLE_1000 = 0x10
+@constant()
+PPUCTRL_SPRITES_8X16 = 0x20
+@constant()
+PPUCTRL_MASTER_SLAVE = 0x40
+@constant()
+PPUCTRL_NMI_ENABLE = 0x80
+
+# PPUMASK ($2001)
+@constant()
+PPUMASK_GREYSCALE = 0x01
+@constant()
+PPUMASK_SHOW_BACKGROUND_LEFT = 0x02
+@constant()
+PPUMASK_SHOW_SPRITES_LEFT = 0x04
+@constant()
+PPUMASK_SHOW_BACKGROUND = 0x08
+@constant()
+PPUMASK_SHOW_SPRITES = 0x10
+@constant()
+PPUMASK_EMPHASIZE_RED = 0x20
+@constant()
+PPUMASK_EMPHASIZE_GREEN = 0x40
+@constant()
+PPUMASK_EMPHASIZE_BLUE = 0x80
+
+# PPUSTATUS ($2002)
+@constant()
+PPUSTATUS_SPRITE_OVERFLOW = 0x20
+@constant()
+PPUSTATUS_SPRITE_ZERO_HIT = 0x40
+@constant()
+PPUSTATUS_VBLANK = 0x80
+
+# The joypads, as read a bit at a time from JOY1 and JOY2, A first.
+@constant()
+BUTTON_A = 0x80
+@constant()
+BUTTON_B = 0x40
+@constant()
+BUTTON_SELECT = 0x20
+@constant()
+BUTTON_START = 0x10
+@constant()
+BUTTON_UP = 0x08
+@constant()
+BUTTON_DOWN = 0x04
+@constant()
+BUTTON_LEFT = 0x02
+@constant()
+BUTTON_RIGHT = 0x01

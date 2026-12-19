@@ -987,23 +987,26 @@ class Project:
         register whose name the map uses, or whose place it gives to
         another variable, is left out.
         """
-        hardware:Any = getattr(self.platform, "hardware", None)
+        taken:set[str] = set()
+        spans:list[AddressRange] = []
 
-        if (hardware is not None):
-            taken:set[str] = set()
-            spans:list[AddressRange] = []
+        for variable in self.variables:
+            taken.update((variable["name"], variable["symbol"]))
+            spans.append(variable["span"])
 
-            for variable in self.variables:
-                taken.update((variable["name"], variable["symbol"]))
-                spans.append(variable["span"])
+        for function in self.functions:
+            taken.update((function["name"], function["symbol"]))
 
-            for function in self.functions:
-                taken.update((function["name"], function["symbol"]))
+        for machine, bank in self._machines_here():
+            hardware:Any = getattr(machine, "hardware", None)
 
-            for block in hardware():
+            for block in (hardware() if (hardware is not None) else []):
+                if (bank is not None):
+                    block = {**block, "bank": bank}
+
                 entry:Entry = Entry(
                     value=block,
-                    where=f"{self.platform.name}'s registers",
+                    where=f"{machine.name}'s registers",
                 )
                 variable = self._reader.variable(entry)
 
@@ -1015,6 +1018,39 @@ class Project:
                     ))
                 ):
                     self.variables.append(variable)
+
+    def _machines_here(self) -> list[tuple[Platform, str|None]]:
+        """
+        List the machines the project is for, and the image each one's
+        addresses are in: the build's own, and one for each image of another.
+
+        A machine whose RAM is its image (the sound processor's) has the
+        project's one image of its own as its bank, and one of another
+        machine's is listed only when its RAM is its image too.
+
+        Returns:
+            each machine and its image, or None where its addresses are in
+            no image
+        """
+        own:list[str] = sorted(
+            name for name in self.images
+            if (name not in self.machines)
+        )
+        bank:str|None = None
+
+        if ((getattr(self.platform, "ram_in_image", False)) and
+                (len(own) == 1)):
+            bank = own[0]
+
+        ret:list[tuple[Platform, str|None]] = [(self.platform, bank)]
+
+        # What is in another machine's image has its registers outside it,
+        # so only a machine whose RAM is the image has them there.
+        for name, machine in self.machines.items():
+            if (getattr(machine, "ram_in_image", False)):
+                ret.append((machine, name))
+
+        return ret
 
     def _warn_of_keys(self, entry:Entry) -> None:
         """
@@ -1385,20 +1421,20 @@ class Project:
         RAM: a program that has a `Main` is entered here, so the stack is
         its own and nothing else may be put in it.
         """
-        reserved:Any = getattr(self.platform, "reserved_ram", None)
+        kept:list[free_space.Free] = list(self.ram)
 
-        if (reserved is not None):
-            kept:list[free_space.Free] = list(self.ram)
+        for machine, bank in self._machines_here():
+            reserved:Any = getattr(machine, "reserved_ram", None)
 
-            for span in reserved(self.settings):
+            for span in (reserved(self.settings) if reserved else []):
                 parts:list[free_space.Free] = []
 
                 for stretch in kept:
-                    parts.extend(_without(stretch, span))
+                    parts.extend(_without(stretch, _in_bank(span, bank)))
 
                 kept = parts
 
-            self.ram[:] = kept
+        self.ram[:] = kept
 
     def _replaced_by(self) -> dict[str, set[str]]:
         """
@@ -2595,13 +2631,14 @@ class Project:
             each stretch of both, and what it provides
         """
         ret:list[tuple[AddressRange, tuple[str, ...]]] = []
-        known:Any = getattr(self.platform, "ram_ranges", None)
 
-        if (known is not None):
-            for span, provides in known():
+        for machine, bank in self._machines_here():
+            known:Any = getattr(machine, "ram_ranges", None)
+
+            for span, provides in (known() if (known) else []):
                 for stretch in self.ram:
                     shared:AddressRange|None = _shared(
-                        span,
+                        _in_bank(span, bank),
                         stretch["span"],
                     )
 
@@ -2755,6 +2792,27 @@ def _without(
                 whole.end,
             )
             ret.append(after)
+
+    return ret
+
+def _in_bank(span:AddressRange, bank:str|None) -> AddressRange:
+    """
+    Put a range in an image, when it is in one.
+
+    Args:
+        span: the range, in no bank
+        bank: the image, or None
+
+    Returns:
+        the range, with the image in its addresses
+    """
+    ret:AddressRange = span
+
+    if (bank is not None):
+        ret = AddressRange(
+            Address(span.start.space, bank, span.start.offset),
+            span.end,
+        )
 
     return ret
 
