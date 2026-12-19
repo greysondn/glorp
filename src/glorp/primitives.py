@@ -282,6 +282,50 @@ def byte_count(name:str) -> int:
     return ret
 
 
+def resolve_operator(
+    name:str,
+    operator:Operator,
+    is_unary:bool=False,
+) -> tuple[str, OperatorMethod]|None:
+    """
+    Find the method an operator calls on a class, and which class has it.
+
+    Args:
+        name: the class of the left operand (the only operand of a unary one)
+        operator: the operator
+        is_unary: whether it has one operand, as `-a` has
+
+    Returns:
+        the class that supplies the method and how the operator calls it, or
+        None when the name is not a primitive class, which this does not
+        decide
+
+    Raises:
+        ValueError: when the class is a primitive and has no such method
+    """
+    ret:tuple[str, OperatorMethod]|None = None
+    method:OperatorMethod|None = None
+
+    if (is_unary):
+        if (operator in UNARY_METHODS):
+            method = OperatorMethod(UNARY_METHODS[operator], False, False)
+    else:
+        method = OPERATOR_METHODS.get(operator)
+
+    if ((method is not None) and (lookup(name) is not None)):
+        supplier:str|None = method_of(name, method.name)
+
+        if (supplier is None):
+            raise ValueError(
+                f"{name} has no method {method.name}, so " +
+                f"{operator.value} is not defined on it"
+            )
+
+        ret = (supplier, method)
+
+    return ret
+
+
 def method_of(name:str, method:str) -> str|None:
     """
     Find which class supplies a method to a class.

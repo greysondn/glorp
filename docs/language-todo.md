@@ -1016,7 +1016,15 @@ methods the compiler supplies, and `order` and `method_of` find a method in the
 child and then the parent. `portable.integers` reads a width and a sign from it,
 so the spelling of a name is no longer how a width is known. The binary and
 unary operators are tied to their method names there (`OPERATOR_METHODS`,
-`UNARY_METHODS`), and nothing calls those tables yet. Not in the registry:
+`UNARY_METHODS`). **The checker calls them (2026-12-19):** each operator on a
+primitive class is resolved to the method of its left operand's class
+(`primitives.resolve_operator`), the answer is kept as `Checked.methods`, as
+`UInt.add`, and an operator the class has no method for is refused by name.
+That refuses what went through as integers before: `+` or `-` on a `Bool`, `<`
+on a `Bool`, `&` on a `Char`. A class that is not a primitive is not decided
+here yet, so a class with its own methods is untouched and is what overloading
+is built on next. Lowering does not read `Checked.methods` yet. Not in the
+registry:
 fixed point classes (open, below), and `mult`, `div` and `pow`, which wait for
 `multiply` and `divide` to become methods. **Proposed, and built that way:** the
 four comparisons with no method in the table (`!=`, `>`, `<=`, `>=`) are made

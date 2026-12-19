@@ -5,6 +5,7 @@ operators as calls of reserved methods.
 
 import pytest
 
+from .. import context
 from glorp import primitives
 from glorp.lexparse.ast import (
     INTEGER_TYPES,
@@ -98,3 +99,36 @@ def test_comparisons_are_made_of_two_methods() -> None:
         found:primitives.OperatorMethod = primitives.OPERATOR_METHODS[operator]
 
         assert (found.name, found.swapped, found.negated) == expected
+
+def test_an_operator_resolves_to_the_parents_method() -> None:
+    """
+    Check that `a + b` on a UInt8 calls `add` as the class UInt supplies it,
+    that a comparison made of `less` says it swaps and negates, and that a
+    name which is no primitive is left undecided.
+    """
+    found = primitives.resolve_operator("UInt8", Operator.ADD)
+
+    assert found is not None
+    assert found[0] == "UInt"
+    assert found[1].name == "add"
+
+    unary = primitives.resolve_operator("Int16", Operator.SUBTRACT, True)
+
+    assert unary is not None
+    assert unary[1].name == "neg"
+
+    ordered = primitives.resolve_operator("Int8", Operator.LESS_EQUAL)
+
+    assert ordered is not None
+    assert (ordered[1].name, ordered[1].swapped, ordered[1].negated) == (
+        "less", True, True,
+    )
+    assert primitives.resolve_operator("Pair", Operator.ADD) is None
+
+def test_an_operator_with_no_method_is_refused() -> None:
+    """
+    Check that a primitive class without the method gives an error that
+    names the class and the method.
+    """
+    with pytest.raises(ValueError, match="Bool has no method add"):
+        primitives.resolve_operator("Bool", Operator.ADD)

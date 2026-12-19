@@ -159,3 +159,54 @@ def test_a_subscript_that_is_not_known_when_building_is_refused_for_now(
         ["t[b] = 1", *lines],
         "def tried(a:UInt32, b:UInt8) -> UInt32:",
     ))
+
+
+@pytest.mark.parametrize("head, line, reason", [
+    (
+        "def tried(a:Bool, b:Bool) -> Bool:",
+        "return a + b",
+        "Bool has no method add, so + is not defined on it",
+    ),
+    (
+        "def tried(a:Bool, b:Bool) -> Bool:",
+        "return -a",
+        "Bool has no method neg, so - is not defined on it",
+    ),
+    (
+        "def tried(a:Char, b:Char) -> Char:",
+        "return a & b",
+        "Char has no method bit_and, so & is not defined on it",
+    ),
+])
+def test_an_operator_needs_a_method_on_the_class(
+    head:str,
+    line:str,
+    reason:str,
+) -> None:
+    """
+    Check that an operator is refused on a class that has no method for it,
+    saying which method is missing.
+
+    Args:
+        head: the function's first line
+        line: the one line of its body
+        reason: what the error says
+    """
+    assert reason in refused([line], head=head)
+
+def test_a_comparison_needs_less_on_the_class() -> None:
+    """
+    Check that `<` is refused on a Bool, which can be equal and not ordered,
+    and that `==` is not.
+    """
+    head:str = "def tried(a:Bool, b:Bool) -> UInt32:"
+    ordered:list[str] = [
+        "if (a < b):", "    return UInt32(1)", "return UInt32(0)",
+    ]
+    equal:list[str] = [
+        "if (a == b):", "    return UInt32(1)", "return UInt32(0)",
+    ]
+
+    assert "Bool has no method less" in refused(ordered, head=head)
+
+    lowering_test.lowered(head + "\n    " + "\n    ".join(equal) + "\n")

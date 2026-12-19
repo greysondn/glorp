@@ -14,6 +14,7 @@ from typing import TypedDict
 from glorp import (
     condition,
     names,
+    primitives,
     values,
 )
 from glorp.address import Address
@@ -190,6 +191,11 @@ class Checked:
         self.types:dict[ASTNode, str] = {}
         self.variables:dict[ASTNode, values.Variable] = {}
         self.calls:dict[ASTNode, Callee] = {}
+        self.methods:dict[ASTNode, str] = {}
+        """
+        The method each operator calls, as `Class.method`, by the operator's
+        node: the class that supplies it, which may be the operand's parent.
+        """
         self.falls_through:bool = True
 
         for place, parameter in enumerate(function.parameters):
@@ -2532,6 +2538,7 @@ class Checker(PointerMixin):
                     "one, as in UInt32(1)"
                 )
 
+            self._operator_called(node, type_)
             self._value(node.left, type_)
             self._value(node.right, type_)
         else:
@@ -2570,9 +2577,11 @@ class Checker(PointerMixin):
                 pass
             case ASTUnaryOperation():
                 self._check_not_condition(node.operator)
+                self._operator_called(node, wanted)
                 self._value(node.operand, wanted)
             case ASTBinaryOperation():
                 self._check_not_condition(node.operator)
+                self._operator_called(node, wanted)
                 self._value(node.left, wanted)
 
                 if (node.operator in SHIFTS):
@@ -2660,6 +2669,29 @@ class Checker(PointerMixin):
                 f"{_described(given[1])} is passed where " +
                 f"{_described(wanted[1])} is taken"
             )
+
+    def _operator_called(self, node:ASTNode, type_:str) -> None:
+        """
+        Find the method an operator calls on the class of its left operand,
+        and keep it with the node.
+
+        Args:
+            node: the operation
+            type_: the class of its left operand
+
+        Raises:
+            ValueError: when that class has no such method
+        """
+        found:tuple[str, primitives.OperatorMethod]|None = (
+            primitives.resolve_operator(
+                type_,
+                node.operator,
+                isinstance(node, ASTUnaryOperation),
+            )
+        )
+
+        if (found is not None):
+            self._checked.methods[node] = f"{found[0]}.{found[1].name}"
 
     def _check_not_condition(self, operator:Operator) -> None:
         """
