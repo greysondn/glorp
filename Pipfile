@@ -16,6 +16,7 @@ isort = "7.0.0"
 pytest-isort = "4.0.0"
 pylint = "4.0.4"
 pytest-timeout = "*"
+pytest-xdist = "*"
 
 [requires]
 python_version = "3.13"

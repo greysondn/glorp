@@ -123,7 +123,9 @@ It runs pytest with `-o addopts=`, because `pyproject.toml` turns `--isort`
 on, which the standard forbids, and `--cov`, whose tracer is slow enough to
 trip a short timeout (the old command, with a 10 second timeout, died on
 `snesai_test.py`). Coverage is `invoke test --cov`; the timeout is
-`--timeout`, 60 seconds by default (the slowest test takes about 4). 3,405
+`--timeout`, 60 seconds by default. The tests run in parallel
+(`pytest-xdist`, `--workers`, one a core by default; `--workers 0` for one
+process). 3,405
 tests passed on 2026-12-17, at `5b20a96` on the pipenv's 3.13, in about two
 minutes. 3.11 and 3.15 are claimed in `pyproject.toml` and have never been
 tested. `GLORP_FUZZ_CASES` sets how many cases the graph's fuzz makes (100

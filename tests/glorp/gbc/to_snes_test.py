@@ -385,12 +385,15 @@ def run_translated(code:bytes, built:bytes, state:Any) -> Any:
     ret.routines = Routines(state)
     ret.routines.install(ret)
 
+    # A page at a time, as every case fills these.
     for page in pages_of(code):
-        for address in range(page * 0x100, (page + 1) * 0x100):
-            ret.poke(
-                (DATA_BANK << 16) | address,
-                bytes((state.read_byte(address),)),
-            )
+        ret.poke(
+            (DATA_BANK << 16) | (page * 0x100),
+            bytes(map(
+                state.read_byte,
+                range(page * 0x100, (page + 1) * 0x100),
+            )),
+        )
 
     for name, offset in to_snes.OFFSETS.items():
         ret.poke(offset, bytes((state.registers[name],)))

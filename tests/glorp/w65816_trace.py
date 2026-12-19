@@ -9,6 +9,7 @@ emulation mode and memory instructions the NES's shims use. It is not a
 SNES: no interrupts, DMA, timing or devices.
 """
 
+import functools
 from collections.abc import Callable
 from typing import Any
 
@@ -156,6 +157,7 @@ What works on memory and not A, and where.
 """
 
 
+@functools.cache
 def hirom_spot(address:int) -> int:
     """
     Give the one number for a place on a HiROM bus.
@@ -183,6 +185,7 @@ def hirom_spot(address:int) -> int:
 
     return ret
 
+@functools.cache
 def spot(address:int) -> int:
     """
     Give the one number for a place on a LoROM bus.
@@ -269,8 +272,11 @@ class Trace:
             address: where
             held: the bytes
         """
-        for place, byte in enumerate(held):
-            self.memory[self.bus(address + place)] = byte
+        # Without a loop in Python, as the tests fill memory often.
+        self.memory.update(zip(
+            map(self.bus, range(address, address + len(held))),
+            held,
+        ))
 
     def peek(self, address:int, size:int) -> int:
         """

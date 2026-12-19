@@ -105,22 +105,30 @@ def dump(ctx:Context, output:str="code.txt") -> None:
 
 
 @task
-def test(ctx:Context, cov:bool=False, timeout:int=60) -> None:
+def test(
+    ctx:Context,
+    cov:bool=False,
+    timeout:int=60,
+    workers:str="auto",
+) -> None:
     """
     Run the tests, with pyproject.toml's --isort and --cov switched off.
 
     The coding standard forbids isort, and coverage's tracer makes the
     slowest tests run several times over, past a short timeout. Coverage
-    is off unless asked for.
+    is off unless asked for. The tests run in parallel, and Python keeps its
+    compiled files between runs (they are ignored by git).
 
     Args:
         ctx: invoke's context
         cov: whether to measure coverage of src, into an html report
         timeout: the most seconds one test may take
+        workers: how many processes run tests, "auto" for one a core, or
+                 "0" to run them in this one, as for a debugger
     """
     command:str = (
-        "python -B -m pytest -o addopts= -p no:cacheprovider --showlocals -s " +
-        f"--timeout={timeout} --timeout-method=thread"
+        "python -m pytest -o addopts= -p no:cacheprovider --showlocals -s " +
+        f"--timeout={timeout} --timeout-method=thread -n {workers}"
     )
 
     if (cov):
