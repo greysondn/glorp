@@ -41,7 +41,7 @@ CLASSES:str = (
 Classes held by variables in the map.
 """
 
-SIZES:dict[str, int] = {"Voice":5, "Loud":6, "Counter":1, "Both":7, "Ticker":1, "Tally":1, "Clock":1}
+SIZES:dict[str, int] = {"Voice":5, "Loud":6, "Counter":1, "Both":7, "Ticker":1, "Tally":1, "Clock":1, "Meter":1}
 """
 How big each class is.
 """
@@ -488,3 +488,121 @@ def test_a_method_of_what_a_pointer_points_at_is_refused(
     )
 
     assert "not known here" in message
+
+
+METER:str = (
+    "class Meter:\n" +
+    "    n:UInt8\n\n" +
+    "    def add(self, other:UInt8) -> UInt8:\n" +
+    "        return self.n + other\n\n" +
+    "    def neg(self) -> UInt8:\n" +
+    "        return 0 - self.n\n\n" +
+    "    def is_eq(self, other:UInt8) -> Bool:\n" +
+    "        if (self.n == other):\n" +
+    "            return True\n\n" +
+    "        return False\n\n" +
+    "    def less(self, other:UInt8) -> Bool:\n" +
+    "        if (self.n < other):\n" +
+    "            return True\n\n" +
+    "        return False\n\n"
+)
+"""
+A class that defines the operators of a number.
+"""
+
+@pytest.mark.parametrize("source, expected", [
+    # + is add, and - in front is neg.
+    ("    return UInt32(rig + 3)\n", 8),
+    ("    return UInt32(-rig)\n", 251),
+    # == and != are made of is_eq.
+    ("    if (rig == 5):\n        return 1\n    return 2\n", 1),
+    ("    if (rig != 5):\n        return 1\n    return 2\n", 2),
+    # < is less, >= is its answer negated.
+    ("    if (rig < 6):\n        return 1\n    return 2\n", 1),
+    ("    if (rig >= 6):\n        return 1\n    return 2\n", 2),
+    ("    if (rig >= 5):\n        return 1\n    return 2\n", 1),
+])
+def test_an_operator_on_a_class_calls_its_method(
+    tmp_path:pathlib.Path,
+    source:str,
+    expected:int,
+) -> None:
+    """
+    Checks that an operator whose left operand is an instance of a class
+    runs that class's method, on the trace, and that the comparisons with no
+    method of their own are made of `is_eq` and `less`.
+    """
+    trace:mips_trace.Trace = array_test.ran(
+        built_with_classes(
+            tmp_path,
+            "def it() -> UInt32:\n    rig.n = 5\n" + source,
+            "Meter",
+            METER,
+        ),
+        {},
+    )
+
+    assert trace.registers[2] == expected
+
+@pytest.mark.parametrize("source, message", [
+    # No method of that name.
+    (
+        "def it() -> UInt32:\n    return UInt32(rig - 1)\n",
+        "Counter has no method sub, so - is not defined on it",
+    ),
+    (
+        "def it() -> UInt32:\n    return UInt32(rig & 1)\n",
+        "Counter has no method bit_and",
+    ),
+])
+def test_an_operator_is_refused_where_the_class_has_no_method(
+    tmp_path:pathlib.Path,
+    source:str,
+    message:str,
+) -> None:
+    """
+    Checks that an operator on an instance of a class with no method for it
+    is refused, naming the class and the method.
+    """
+    found:str = refused(
+        tmp_path,
+        "class Counter:\n    n:UInt8\n\n",
+        source,
+    )
+
+    assert message in found
+
+def test_a_comparison_has_to_give_back_a_bool(tmp_path:pathlib.Path) -> None:
+    """
+    Checks that a method that compares and gives back a number is refused.
+    """
+    found:str = refused(
+        tmp_path,
+        "class Counter:\n    n:UInt8\n\n" +
+        "    def is_eq(self, other:UInt8) -> UInt8:\n" +
+        "        return self.n\n\n",
+        "def it() -> UInt32:\n    if (rig == 1):\n        return 1\n" +
+        "    return 2\n",
+    )
+
+    assert "gives back a Bool" in found
+
+def test_a_greater_than_needs_the_class_on_the_right(
+    tmp_path:pathlib.Path,
+) -> None:
+    """
+    Checks that `>`, made of `less` with the operands swapped, says so when
+    the right operand is no instance of a class.
+    """
+    found:str = refused(
+        tmp_path,
+        "class Counter:\n    n:UInt8\n\n" +
+        "    def less(self, other:UInt8) -> Bool:\n" +
+        "        if (self.n < other):\n" +
+        "            return True\n\n" +
+        "        return False\n\n",
+        "def it() -> UInt32:\n    if (rig > 1):\n        return 1\n" +
+        "    return 2\n",
+    )
+
+    assert "the class on its right is the one asked" in found

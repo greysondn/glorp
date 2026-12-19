@@ -124,6 +124,18 @@ The binary operators' methods. A class defines `is_eq` and `less` and the
 other four comparisons are made of them.
 """
 
+COMPARING:frozenset[Operator] = frozenset((
+    Operator.EQUAL,
+    Operator.NOT_EQUAL,
+    Operator.LESS,
+    Operator.GREATER,
+    Operator.LESS_EQUAL,
+    Operator.GREATER_EQUAL,
+))
+"""
+The operators that compare: their methods give back a `Bool`.
+"""
+
 UNARY_METHODS:dict[Operator, str] = {
     Operator.SUBTRACT: "neg",
     Operator.INVERT:   "invert",

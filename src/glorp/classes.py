@@ -18,7 +18,10 @@ docs/language-todo.md, section 4.
 import copy
 from collections.abc import Mapping
 
-from glorp import names
+from glorp import (
+    names,
+    primitives,
+)
 from glorp.lexparse.ast import (
     AST,
     SELF_NAME,
@@ -32,12 +35,14 @@ from glorp.lexparse.ast import (
     ASTList,
     ASTMember,
     ASTNode,
+    ASTNumber,
     ASTReference,
     ASTReturn,
     ASTSubscript,
     ASTUnaryOperation,
     ASTWhile,
     REFERENCE_MARK,
+    Operator,
     REFERENCE_WORD,
     RECEIVER,
     UNTRACEABLE,
@@ -644,11 +649,16 @@ class _Expander:
                 node.index = self._expr(node.index, ctx)
             case ASTMember():
                 node.base = self._expr(node.base, ctx)
-            case ASTUnaryOperation():
-                node.operand = self._expr(node.operand, ctx)
-            case ASTBinaryOperation():
-                node.left = self._expr(node.left, ctx)
-                node.right = self._expr(node.right, ctx)
+            case ASTUnaryOperation() | ASTBinaryOperation():
+                called:ASTNode|None = self._operator_call(node, ctx)
+
+                if (called is not None):
+                    ret = called
+                elif (isinstance(node, ASTUnaryOperation)):
+                    node.operand = self._expr(node.operand, ctx)
+                else:
+                    node.left = self._expr(node.left, ctx)
+                    node.right = self._expr(node.right, ctx)
             case ASTList():
                 node.elements = [
                     self._expr(each, ctx) for each in node.elements
@@ -668,6 +678,119 @@ class _Expander:
                 ret = self._call(node, ctx)
             case _:
                 pass
+
+        return ret
+
+    def _operand_class(self, operand:ASTNode, ctx:_Context) -> str|None:
+        """
+        Say which class an operand is an instance of, when it is a name or
+        an element of an array of the map. A field of one is not looked at.
+
+        Args:
+            operand: the operand
+            ctx: what the function is
+
+        Returns:
+            the class's full name, or None when the operand is not an
+            instance of a class that is known here
+        """
+        ret:str|None = None
+
+        if (isinstance(operand, (ASTReference, ASTSubscript))):
+            ret = self._class_of(self._type_of_place(operand, ctx))
+
+        return ret
+
+    def _operator_call(
+        self,
+        node:ASTUnaryOperation|ASTBinaryOperation,
+        ctx:_Context,
+    ) -> ASTNode|None:
+        """
+        Make an operator on an instance of a class a call of the method it
+        stands for: `a + b` is `a.add(b)`, and the comparisons that have no
+        method of their own are made of `is_eq` and `less`. The left
+        operand's class is the one that is asked. A comparison is a test of
+        what the method gives back, which has to be a `Bool`.
+
+        Args:
+            node: the operation
+            ctx: what the function is
+
+        Returns:
+            the call, as it is to be, or None when the operator is not on an
+            instance of a class
+
+        Raises:
+            ValueError: when the class has no such method, a method that
+                        compares gives back no `Bool`, or an operator that
+                        swaps its operands has no class on its right
+        """
+        ret:ASTNode|None = None
+        method:primitives.OperatorMethod|None = None
+
+        if (isinstance(node, ASTUnaryOperation)):
+            operand:ASTNode = node.operand
+
+            if (node.operator in primitives.UNARY_METHODS):
+                method = primitives.OperatorMethod(
+                    primitives.UNARY_METHODS[node.operator], False, False
+                )
+        else:
+            operand = node.left
+            method = primitives.OPERATOR_METHODS.get(node.operator)
+
+        concrete:str|None = self._operand_class(operand, ctx)
+
+        if ((method is not None) and (concrete is not None)):
+            receiver:ASTNode = operand
+            given:list[ASTNode] = []
+
+            if (isinstance(node, ASTBinaryOperation)):
+                given = [node.right]
+
+                if (method.swapped):
+                    receiver = node.right
+                    given = [node.left]
+                    concrete = self._operand_class(receiver, ctx)
+
+                    if (concrete is None):
+                        raise ValueError(
+                            f"{ctx.name}: {node.operator.value} is made of " +
+                            f"{method.name} with its operands the other way " +
+                            "round, so the class on its right is the one " +
+                            "asked: write it with the class on the left"
+                        )
+
+            found:tuple[str, ASTFunctionDef, bool]|None = self.h.find(
+                concrete, method.name
+            )
+
+            if ((found is None) or (found[2])):
+                raise ValueError(
+                    f"{ctx.name}: {_short(concrete)} has no method " +
+                    f"{method.name}, so {node.operator.value} is not " +
+                    "defined on it"
+                )
+
+            call:ASTFunctionCall = ASTFunctionCall(
+                ASTReference(method.name), given
+            )
+            call.annotations[RECEIVER] = receiver
+            ret = self._call(call, ctx)
+
+            if (node.operator in primitives.COMPARING):
+                if (found[1].result != "Bool"):
+                    raise ValueError(
+                        f"{ctx.name}: {method.name} of {_short(concrete)} " +
+                        "makes a comparison, so it gives back a Bool"
+                    )
+
+                ret = ASTBinaryOperation(
+                    Operator.EQUAL if (method.negated) else Operator.NOT_EQUAL,
+                    ret,
+                    ASTNumber(0),
+                )
 
         return ret
 

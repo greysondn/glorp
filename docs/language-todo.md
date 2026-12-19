@@ -1023,8 +1023,23 @@ primitive class is resolved to the method of its left operand's class
 That refuses what went through as integers before: `+` or `-` on a `Bool`, `<`
 on a `Bool`, `&` on a `Char`. A class that is not a primitive is not decided
 here yet, so a class with its own methods is untouched and is what overloading
-is built on next. Lowering does not read `Checked.methods` yet. Not in the
-registry:
+is built on next. Lowering does not read `Checked.methods`, and does not need to: the backends'
+operator matching is how the primitive methods are built.
+
+**Operators on a class are built (2026-12-19), in the class expansion**
+(`classes.py`, before checking, where method calls are already made calls). An
+operator whose left operand is a name or an array element of the map that is an
+instance of a class becomes a call of the method in the table: `a + b` is
+`a.add(b)`, `-a` is `a.neg()`, found in the class's order as any method is. The
+four comparisons with no method are made of `is_eq` and `less`, and a method
+that compares has to give back a `Bool`; the call is then tested against 0, as
+a condition. A class with no such method is a build error that names it. Not
+built: `>` and `<=` swap their operands, so they need an instance on the right
+too (the class on the left cannot be asked, as the method is `less`; `a > 3`
+is an error until a number may take the other operand's type); a field as the
+operand (`one.x + 1` is not looked at); an operand that is an expression; the
+method taking a class by value; and several overloads of one name picked by the
+other operand's type, which is the next step. Not in the registry:
 fixed point classes (open, below), and `mult`, `div` and `pow`, which wait for
 `multiply` and `divide` to become methods. **Proposed, and built that way:** the
 four comparisons with no method in the table (`!=`, `>`, `<=`, `>=`) are made
