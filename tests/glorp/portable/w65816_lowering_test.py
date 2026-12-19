@@ -770,6 +770,33 @@ def test_a_condition_that_jumps_is_one_branch_where_it_reaches() -> None:
     }
     check_kept(trace, before, 5, "UInt16")
 
+def test_low_ram_is_reached_by_a_three_byte_address_from_bank_zero() -> None:
+    """
+    Where the data bank is said to be 0, a variable in the work RAM's first
+    8 KB is read and written by an absolute address seen through bank 0, and
+    where it is not said, or is a bank that has no such mirror, by a long one.
+    """
+    source:str = (
+        "def tried() -> UInt8:\n" +
+        "    seen_u8 = 7\n" +
+        "    return seen_u8\n"
+    )
+
+    banks:tuple[tuple[int|None, bool], ...] = (
+        (0, True), (0x7E, True), (0x80, True), (0x7F, False), (None, False),
+    )
+
+    for bank, is_short in banks:
+        entered:dict[str, int] = {"m": 0, "x": 0}
+
+        if (bank is not None):
+            entered["db"] = bank
+
+        shown:str = printed(lowered(source, entered=entered))
+
+        assert ("absolute(" in shown) == is_short, bank
+        assert ("long(" in shown) == (not is_short), bank
+
 def test_convention_is_never_guessed() -> None:
     """
     With none said it is refused, as rts and rtl are not the same.

@@ -173,7 +173,8 @@ def _lines(nodes:list[ASTNode]) -> list[_Line]:
         line.x = widths["x"]
         ret.append(line)
 
-        if (line.mnemonic is None):
+        if ((line.mnemonic is None) or (line.mnemonic == states.ASSUME)):
+            # A label, or a word about what is so, which does nothing.
             continue
 
         if (line.mnemonic in ("rep", "sep")):

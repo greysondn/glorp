@@ -15,6 +15,7 @@ from glorp.isa.w65816.frame import (
     WORD_BITS,
 )
 from glorp.isa.w65816.state import (
+    ASSUME,
     M_BIT,
     X_BIT,
 )
@@ -107,6 +108,20 @@ class Emitter:
             self._comment = None
 
         self.nodes.append(node)
+
+    def assume(self, facts:dict[str, int]) -> None:
+        """
+        Say what is so from here, as an instruction of no length.
+
+        Args:
+            facts: each fact by its name, such as the data bank
+        """
+        said:list[ASTOperand] = [
+            ASTOperand(name, [ASTNumber(value)])
+            for name, value in facts.items()
+        ]
+
+        self.op(ASSUME, *said)
 
     def on_accumulator(self, mnemonic:str) -> None:
         """

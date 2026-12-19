@@ -61,6 +61,43 @@ last bytes of 32 bits are still within it.
 """
 
 
+IN_BANK:str = "in bank"
+"""
+A variable that is in the data bank.
+"""
+
+MIRRORED:str = "mirrored"
+"""
+A variable that the data bank shows, as the low RAM is shown.
+"""
+
+BANK_BITS:int = 16
+"""
+How far up the bank is in an address.
+"""
+
+BANK_MASK:int = 0xFFFF
+"""
+The bits of an address inside its bank.
+"""
+
+WORK_RAM_BANK:int = 0x7E
+"""
+The bank the work RAM is in.
+"""
+
+LOW_RAM_SIZE:int = 0x2000
+"""
+How much of the work RAM's start is seen from the low banks too.
+"""
+
+MIRRORING_BANKS:int = 0x40
+"""
+How many banks, from 00 and from 80, see the registers and the low RAM at
+their start.
+"""
+
+
 class Pointed(NamedTuple):
     """
     Memory reached by an address that is worked out as the body runs.
@@ -100,6 +137,7 @@ class Expressions:
         out:emitter.Emitter,
         entered:Mapping[ASTNode, states.State],
         conventions:Mapping[ASTNode, str],
+        data_bank:int|None=None,
     ) -> None:
         """
         Get ready to lower.
@@ -110,12 +148,15 @@ class Expressions:
             out: where instructions are written
             entered: the state that each call has to make
             conventions: how each call is made
+            data_bank: the data bank the body is entered in, or None where
+                       it is not said, so that a long address is used
         """
         self._checked:Checked = checked
         self._frame:Frame = frame
         self._out:emitter.Emitter = out
         self._entered:Mapping[ASTNode, states.State] = entered
         self._conventions:Mapping[ASTNode, str] = conventions
+        self._data_bank:int|None = data_bank
         self.operations:operations.Operations = operations.Operations(out)
         # The arrays whose address is taken as a number.
         self.taken:set[str] = set()
@@ -908,6 +949,7 @@ class Expressions:
             self._out.op("plb")
             self._out.op("plb")
             self._out.pushed -= WORD_BYTES
+            self._bank_is_back()
 
     def _accessed(self, place:Place, offset:int) -> ASTOperand:
         """
@@ -938,6 +980,51 @@ class Expressions:
                     addend=place.addend + offset,
                 )
                 ret = ASTOperand("long", [named])
+
+                seen:str|None = self._seen_from_bank(place)
+
+                if (seen is not None):
+                    # In the data bank, or in the low RAM that its bank
+                    # shows, so the bank is not written.
+                    if (seen == MIRRORED):
+                        named.mirror = self._data_bank
+
+                    ret = ASTOperand("absolute", [named])
+
+        return ret
+
+    def _seen_from_bank(self, place:ASTReference) -> str|None:
+        """
+        Say whether a variable is reached by a 16 bit address from the data
+        bank the body is entered in: it is in that bank, or in the low RAM
+        that the banks 00 to 3F and 80 to BF show as bank 7E's.
+
+        Args:
+            place: the variable, as an access names it
+
+        Returns:
+            how a three byte instruction reaches it: IN_BANK, MIRRORED, or
+            None where it has to be a long one
+        """
+        ret:str|None = None
+        variable:Any = self._checked.variables.get(place)
+
+        if ((self._data_bank is not None) and (variable is not None)):
+            where:int = variable["span"].start.offset + place.addend
+            bank:int = where >> BANK_BITS
+            is_low_ram:bool = (
+                (bank == WORK_RAM_BANK) and
+                ((where & BANK_MASK) < LOW_RAM_SIZE) and
+                (
+                    (self._data_bank < MIRRORING_BANKS) or
+                    (0x80 <= self._data_bank < 0x80 + MIRRORING_BANKS)
+                )
+            )
+
+            if (bank == self._data_bank):
+                ret = IN_BANK
+            elif (is_low_ram):
+                ret = MIRRORED
 
         return ret
 
@@ -1007,7 +1094,7 @@ class Expressions:
         Args:
             entered: the state it wants
         """
-        if (entered.db is not None):
+        if (self._sets_bank(entered)):
             self._out.op("phb")
             self._out.immediate("pea", entered.db * BOTH_BYTES)
             self._out.op("plb")
@@ -1020,6 +1107,32 @@ class Expressions:
             self._out.op("pld")
             self._out.pushed += WORD_BYTES
 
+    def _bank_is_back(self) -> None:
+        """
+        Say that the data bank is the one the body was entered in, after
+        pulling it back, where it is known.
+        """
+        if (self._data_bank is not None):
+            self._out.assume({"db": self._data_bank})
+
+    def _sets_bank(self, entered:states.State) -> bool:
+        """
+        Say whether a call has to change the data bank: it wants one, and the
+        body, which never changes it, is not in that one already.
+
+        Args:
+            entered: the state the callee wants
+
+        Returns:
+            whether it does
+        """
+        ret:bool = (
+            (entered.db is not None) and
+            (entered.db != self._data_bank)
+        )
+
+        return ret
+
     def _leave(self, entered:states.State) -> None:
         """
         Put back the data bank and direct page after a call.
@@ -1031,9 +1144,10 @@ class Expressions:
             self._out.op("pld")
             self._out.pushed -= WORD_BYTES
 
-        if (entered.db is not None):
+        if (self._sets_bank(entered)):
             self._out.op("plb")
             self._out.pushed -= 1
+            self._bank_is_back()
 
 def _is_bank(word:Word) -> bool:
     """
