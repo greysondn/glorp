@@ -725,6 +725,26 @@ def test_an_address_split_into_its_parts_is_two_immediates() -> None:
     assert "lsr" not in shown
     assert "ror" not in shown
 
+def test_a_run_of_byte_stores_of_numbers_stays_in_byte_mode() -> None:
+    """
+    Byte stores of numbers are loaded as bytes, with one switch of mode for
+    the run and not one around each store.
+    """
+    source:str = (
+        "def tried():\n" +
+        "    seen_u8 = 1\n" +
+        "    seen_u8 = 2\n" +
+        "    seen_u8 = 3\n"
+    )
+    machine:Any = lowered(source)
+    shown:str = printed(machine)
+    memory:dict[int, int] = dict.fromkeys(reachable(), 0)
+    trace, _ = ran(built(machine), [0, 0, 0], memory, 0, False, 1)
+
+    assert shown.count("asm.sep(") == 1
+    assert shown.count("asm.lda(imm8(") == 3
+    assert trace.peek(WORLD.variables["seen_u8"][1], 1) == 3
+
 def test_convention_is_never_guessed() -> None:
     """
     With none said it is refused, as rts and rtl are not the same.

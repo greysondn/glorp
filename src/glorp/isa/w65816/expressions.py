@@ -637,7 +637,14 @@ class Expressions:
             )
         )
 
-        if (not is_same):
+        if (is_same):
+            pass
+        elif (_is_bank(held[0]) and (words_in(type_) == 1) and
+              (not integers.is_signed(type_)) and
+              (integers.bits(type_) >= WORD_BITS // 2)):
+            # The bank of an address is a byte, so nothing is left to cut.
+            ret = (held[0],)
+        else:
             ret = self._frame.acquire(words_in(type_))
             self.operations.convert(ret, held, type_, was)
             self._frame.release(held)
@@ -695,10 +702,20 @@ class Expressions:
         self._reach(target)
 
         for place, word in enumerate(held):
-            self._out.on_word("lda", word)
-
-            if (is_byte):
+            if (is_byte and (isinstance(word, ASTNumber) or _is_bank(word))):
+                # A number needs no word: the byte is loaded in byte mode,
+                # and the switch back and the next one cancel out.
                 self._out.set_flags(states.M_BIT)
+                self._out.immediate(
+                    "lda",
+                    _as_byte(word),
+                    WORD_BITS // 2,
+                )
+            else:
+                self._out.on_word("lda", word)
+
+                if (is_byte):
+                    self._out.set_flags(states.M_BIT)
 
             self._out.op("sta", self._accessed(target, place * WORD_BYTES))
 
@@ -1017,6 +1034,42 @@ class Expressions:
         if (entered.db is not None):
             self._out.op("plb")
             self._out.pushed -= 1
+
+def _is_bank(word:Word) -> bool:
+    """
+    Say whether a word is the bank of an address.
+
+    Args:
+        word: the word
+
+    Returns:
+        whether it is, and so is at most a byte
+    """
+    ret:bool = (
+        isinstance(word, ASTReference) and
+        (word.part == Part.BANK)
+    )
+
+    return ret
+
+
+def _as_byte(word:Word) -> ASTNode|int:
+    """
+    Give what a byte immediate holds of a number, or of a bank.
+
+    Args:
+        word: a number or the bank of an address
+
+    Returns:
+        the low byte of the number, or the bank as it is
+    """
+    ret:ASTNode|int = word
+
+    if (isinstance(word, ASTNumber)):
+        ret = word.value & emitter.BYTE_MASK
+
+    return ret
+
 
 def _split(node:ASTNode) -> tuple[ASTNode, int]:
     """
