@@ -32,6 +32,7 @@ from glorp.lexparse.ast import (
     ASTAssignment,
     ASTBinaryOperation,
     ASTData,
+    ASTDecimal,
     ASTFunctionCall,
     ASTFunctionDef,
     ASTIf,
@@ -47,6 +48,7 @@ from glorp.lexparse.ast import (
     ASTReference,
     ASTReturn,
     ASTSubscript,
+    ASTText,
     ASTUnaryOperation,
     ASTWhile,
     COMPARISONS,
@@ -2570,6 +2572,17 @@ class Checker(PointerMixin):
                     raise ValueError("Nothing divides by zero")
             case ASTFunctionCall():
                 self._arguments(node, self._callee(node))
+            case ASTDecimal():
+                # A fixed point local's are made bits before this.
+                raise ValueError(
+                    "A number with a fraction is a value only where it " +
+                    "meets a fixed point local"
+                )
+            case ASTText():
+                raise ValueError(
+                    f"\"{node.text}\" is text, which is a value only " +
+                    "where it meets a Char local"
+                )
             case _:
                 raise ValueError(f"{type(node).__name__} is not a value")
 

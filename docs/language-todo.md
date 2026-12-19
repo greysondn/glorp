@@ -20,10 +20,11 @@ trace; where something is said of the 65816 it was tried or read there.
   `while True` is refused (a condition is a comparison). `break`,
   `continue`, `+=` and its like are not wanted, by design, and are no part of
   this list.
-- **Scalar locals** are integers only: no `Bool`, `Char` or fixed point
-  (arrays of them work, and so do variables declared in source). No
-  arithmetic knows about fixed point, and no number with a fraction or
-  `Char`'s text can be written.
+- **`Bool`, `Char` and fixed point** work for scalar locals
+  (`intermediate-language.md`), and not yet elsewhere: no parameter or result
+  is of them, and an array element or a variable is given its integer, so
+  `v + 1` on a fixed point variable adds one of its smallest steps. Fixed
+  point cannot be multiplied or divided by fixed point.
 
 ### Structs and classes
 
@@ -527,8 +528,7 @@ Rules made while building, for the author to review:
 **Added the same day:**
 
 - **`Char` and fixed point** are held as integers of their width. A start value
-  is worked out to those bits when building, and code reads the bits. Portable
-  code still cannot write a number with a fraction, or a `Char`'s text.
+  is worked out to those bits when building, and code reads the bits.
 - **In a machine level function**, `name:Type` on its own line is storage that
   only that function's text names. It takes no value. In portable code it is an
   error: a local there says what it starts with.

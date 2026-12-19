@@ -25,6 +25,7 @@ from glorp import (
     entries,
     fields,
     free_space,
+    held_locals,
     image,
     inline,
     jumps,
@@ -1197,6 +1198,7 @@ class Project:
         classes.expand(trees, typed)
         self.env_read, dropped = inline.expand(trees, self.settings)
         self._diagnostics.extend(dropped)
+        held_locals.give_bits(trees)
         isa:InstructionSet = self.platform.instruction_set
         self._diagnostics.extend(constants.fold(
             trees,

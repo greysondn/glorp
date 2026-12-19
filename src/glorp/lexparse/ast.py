@@ -1123,7 +1123,11 @@ class ASTBinaryOperation(ASTNode):
         self.operator:Operator = operator
         self.left:ASTNode = left
         self.right:ASTNode = right
-        self.depth:int = _depth_over([left, right])
+        # Text is no term of arithmetic, but a Char can be compared with it.
+        self.depth:int = _depth_over([
+            child for child in (left, right)
+            if (not _is_compared_text(operator, child))
+        ])
 
 
 class ASTAssignment(ASTNode):
@@ -1174,7 +1178,13 @@ class ASTAssignment(ASTNode):
         _check_written(value)
 
         if (type_ is not None):
-            _check_type(type_)
+            # A local may also be one of these by itself, which is held as
+            # an integer. A parameter and a result may not.
+            if (
+                (type_ not in (BOOL_TYPE, CHAR_TYPE)) and
+                (fixed_parts(type_) is None)
+            ):
+                _check_type(type_)
 
             # Only a local is declared, and a local has no namespace.
             if ("." in target.name):
@@ -2742,10 +2752,26 @@ def _check_expression(node:ASTNode) -> None:
         case ASTUnaryOperation():
             _check_expression(node.operand)
         case ASTBinaryOperation():
-            _check_expression(node.left)
-            _check_expression(node.right)
+            for child in (node.left, node.right):
+                if (not _is_compared_text(node.operator, child)):
+                    _check_expression(child)
         case _:
             pass
+
+def _is_compared_text(operator:Operator, node:ASTNode) -> bool:
+    """
+    Say whether a node is text that a comparison is on.
+
+    Args:
+        operator: the operator it is under
+        node: the node
+
+    Returns:
+        True when it is
+    """
+    ret:bool = ((operator in COMPARISONS) and (isinstance(node, ASTText)))
+
+    return ret
 
 def _check_term(node:ASTNode) -> None:
     """

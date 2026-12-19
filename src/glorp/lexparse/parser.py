@@ -2356,11 +2356,17 @@ class Parser:
         while (operator is not None):
             self._advance()
             binding:int = BINARY_BINDING[operator]
-            ret = ASTBinaryOperation(
-                operator,
-                ret,
-                self._read_expression(binding + 1),
-            )
+            right:ASTNode
+
+            if (
+                (operator in COMPARISONS) and
+                (self.current_token.type == TokenType.STRING)
+            ):
+                right = ASTText(self._read_text())
+            else:
+                right = self._read_expression(binding + 1)
+
+            ret = ASTBinaryOperation(operator, ret, right)
 
             following:Operator|None = self._operator_between(loosest)
 
@@ -2477,6 +2483,9 @@ class Parser:
                 ret = self._read_truth()
             case TokenType.STRING if (self._strings_are_text):
                 ret = ASTText(self._read_text())
+            case TokenType.DECIMAL:
+                # What it is for is known when the types are.
+                ret = self._read_decimal()
             case TokenType.LBRACKET:
                 ret = self._read_list(False)
             case TokenType.LPAREN:

@@ -452,6 +452,36 @@ long, and slow. The SNES's multiplier and divider registers are not used, as
 they are the machine's and not the processor's, and an interrupt may be using
 them.
 
+**Scalar locals of `Bool`, `Char` and fixed point** (built 2026-12-19). Each
+is held as the integer of its width, as a variable or an array element of
+that type is (`glorp/held_locals.py`). What is written where it meets such a
+local, in its value or on the other side of a comparison, is a value of the
+local's type:
+
+```python
+def step():
+    speed:S16F8 = -1.5
+    speed = speed + 0.25
+    letter:Char = "A"
+    done:Bool = False
+    if letter == "A":
+        done = True
+```
+
+- `speed + 1` on a fixed point number adds one, not one of its smallest
+  steps. A number it cannot hold exactly is an error.
+- A `Char` takes one ASCII character, and no number. In a comparison, text is
+  written on the right. A `Bool` takes `True`, `False`, 0 or 1. It is not a
+  condition by itself: write `done == True`.
+- Two of these types are not mixed. A plain integer is not told from them, as
+  both are integers once held, so mixing with one is not refused.
+- Bitwise operators and shifts act on the bits, and a number there is bits.
+- `multiply` takes at most one fixed point number (the other a count), and
+  `divide` divides one by a count only.
+- A constant is bits already, so give it the local's type.
+- Only locals do this. A parameter or a result cannot be of these types, and
+  an array element or a variable is still given its integer in portable code.
+
 Classes (each method a function of its own, placed in free space where no
 patch binds it), arrays, pointers and charsets are described in
 `language-todo.md`, sections 3 and 4 and "Arrays: the meaning".
@@ -673,7 +703,8 @@ A fixed-point type is written as its width and its fraction bits:
 `U16F8` is unsigned, 16 bits, of which 8 are fraction (**decided** by the
 author, 2026-12-16, and built). A literal (`1.5`) has to be
 exact in its type, or be converted with the rounding said (rounding is not
-built). A number with a fraction is written only in a constant, which needs
+built). A number with a fraction is written only in a constant, a variable's
+start value, or where it meets a fixed point local. A constant of it needs
 a fixed-point type; it has `+` and `-`, and other constants are their exact
 values in it. `RATE:U16F8 = 1.5` is `0x180` where it is used. Adding, subtracting and comparing two of one type are the
 integer instructions. Another type is a written conversion. Multiplying and

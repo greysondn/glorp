@@ -714,6 +714,8 @@ class Printer:
         match node:
             case ASTText():
                 ret = f"\"{node.text}\""
+            case ASTDecimal():
+                ret = self._decimal(node)
             case ASTList():
                 ret = "[" + ", ".join(
                     self._expression(element) for element in node.elements
