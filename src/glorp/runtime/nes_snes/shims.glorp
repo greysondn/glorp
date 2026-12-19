@@ -13,104 +13,156 @@
 # nothing here is from a game.
 
 # The bank the program and these shims run in.
+@constant()
 NES_BANK = 0x01
 
 # PPUCTRL: the NMI at the vertical blank, the background's pattern table,
 # and the high bit of the horizontal scroll.
+@constant()
 PPUCTRL_NMI = 0x80
+@constant()
 PPUCTRL_BACKGROUND_TABLE_SHIFT = 4
+@constant()
 PPUCTRL_HORIZONTAL_HIGH = 0x01
 # The bits whose change the SNES has to be told of: the NMI, the background's
 # pattern table and the scroll's high bit. A write that changes only others
 # (the step, the sprite table, the nametable) is kept and nothing more.
+@constant()
 PPUCTRL_SEEN = 0x91
 
 # PPUMASK: the background and the sprites shown. The sprites' bit is the
 # same bit as the SNES's main screen's for objects.
+@constant()
 PPUMASK_BACKGROUND = 0x08
+@constant()
 PPUMASK_SPRITES = 0x10
+@constant()
 PPUMASK_SHOWN = 0x18
 
 # PPUADDR: the PPU's addresses are 14 bits.
+@constant()
 PPUADDR_HIGH = 0x3F
 
 # The SNES's side.
+@constant()
 NMITIMEN_PAD = 0x01
+@constant()
 IRQ_EACH_LINE = 0x10
+@constant()
 INIDISP_BLANK = 0x80
+@constant()
 INIDISP_FULL = 0x0F
+@constant()
 TM_BG1 = 0x01
+@constant()
 TM_OBJ = 0x10
 # PPUMASK's bits that show the background and the sprites in the leftmost
 # eight pixels. When one is clear the NES hides them there; the SNES does it
 # with window 1 over those pixels (x 0 to 7) on the main screen.
+@constant()
 PPUMASK_BACKGROUND_LEFT = 0x02
+@constant()
 PPUMASK_SPRITES_LEFT = 0x04
+@constant()
 LEFT_EDGE_LAST = 7
 # The window setting for BG1 and for the objects: window 1 on, not inverted.
+@constant()
 WINDOW_1_ON = 0x02
+@constant()
 RDNMI_VBLANK = 0x80
+@constant()
 HVBJOY_READING = 0x01
 
 # The NES pad's byte, read from its top: A, B, Select, Start, Up, Down,
 # Left, Right. The SNES's high byte has Select to Right in the same bits,
 # and B and Y on top; its low byte has A and X on top.
+@constant()
 PAD_SAME = 0x3F
+@constant()
 PAD_FACE = 0xC0
+@constant()
 PAD_A = 0x80
+@constant()
 PAD_B = 0x40
 
 # What a read of an NES pad's port gives besides its bit: the bus's last
 # byte, the port's high byte, on the NES.
+@constant()
 PAD_OPEN_BUS = 0x20  # shifted left once, with the bit coming in
 
 
 # PPUCTRL: the VRAM's step for PPUDATA, and the sprites' pattern table.
+@constant()
 PPUCTRL_STEP_32 = 0x04
+@constant()
 PPUCTRL_SPRITE_TABLE = 0x08
 
 # The PPU's address space, by its high byte: the nametables from 0x20, and
 # the palettes from 0x3F. Within a nametable (0x400 bytes) the tiles are the
 # first 0x3C0 and the attributes the last 0x40.
+@constant()
 PPU_NAMETABLES = 0x20
+@constant()
 PPU_PALETTES = 0x3F
+@constant()
 ATTRIBUTES_AT = 0xC0
 
 # The nametables on the SNES: BG1's 64 by 32 tilemap at word 0x1800. The two
 # nametables the NES shows side by side are its two 32 by 32 screens, and
 # the other two are the same, as a cartridge wired for vertical mirroring
 # has them.
+@constant()
 TILEMAP_HIGH = 0x18
+@constant()
 TILEMAP_SCREEN = 0x04
 
 # VMAIN: the word's address steps after its low byte or its high byte.
+@constant()
 VMAIN_LOW = 0x00
+@constant()
 VMAIN_HIGH = 0x80
 
 # An attribute byte colours four squares of 2 by 2 tiles, two bits each.
 # The SNES's palette is bits 2 to 4 of the tile's high byte.
+@constant()
 ATTRIBUTE_SQUARES = 4
+@constant()
 ATTRIBUTE_ROW_WORDS = 32
+@constant()
 PALETTE_SHIFT = 2
 
 # The palettes: the NES's 32 entries, the backgrounds' and the sprites'.
 # The sprites' palette 0 entry 0 is the backdrop's, and entry 0 of each
 # other palette is transparent.
+@constant()
 PALETTE_ENTRIES = 0x1F
+@constant()
 PALETTE_MIRRORED = 0x13
+@constant()
 PALETTE_SPRITES = 0x10
+@constant()
 PALETTE_BACKGROUND = 0x0F
+@constant()
 PALETTE_COLOUR = 0x03
+@constant()
 COLOURS = 0x3F
+@constant()
 SPRITE_CGRAM = 0x80
+@constant()
 SPRITE_PALETTE = 0x0C
 
 # The sprites: 64 of four bytes, which is the byte count of a page.
+@constant()
 SPRITE_BYTES = 4
+@constant()
 SPRITES_END = 0
+@constant()
 ATTRIBUTE_PALETTE = 0x03
+@constant()
 ATTRIBUTE_BEHIND = 0x20
+@constant()
 ATTRIBUTE_FLIPS = 0xC0
+@constant()
 SNES_FRONT = 0x20
 
 
@@ -120,33 +172,52 @@ SNES_FRONT = 0x20
 # here looks at the tiles. It is reported LEAD lines early, as the program's
 # writes that follow a hit take that many lines here, and the horizontal
 # scroll is then applied at the end of the line of the hit.
+@constant()
 SPRITE_HIDDEN = 0xEF
 
 # The SNES's sprite table: 128 sprites of 4 bytes and a high table of 32.
+@constant()
 SNES_OAM_BYTES = 0x220
 # The direct page that makes nes_oam_pointer the one at 0 of the direct page.
+@constant()
 POINTER_PAGE = 0x0900
 
 # Where nes_snes_oam is, and how long, as bytes (map.yaml has them whole).
+@constant()
 OAM_TABLE_LOW = 0x00
+@constant()
 OAM_TABLE_HIGH = 0x0C
+@constant()
 SNES_OAM_LOW = 0x20
+@constant()
 SNES_OAM_HIGH = 0x02
+@constant()
 DMA_TO_ONE_REGISTER = 0x00
+@constant()
 OAMDATA_LOW = 0x04
+@constant()
 CHANNEL_0 = 0x01
 
 # Where the SNES puts a sprite below its picture, of 224 lines or more.
+@constant()
 SNES_BELOW = 0xF0
+@constant()
 HIT_LINE_AFTER_Y = 2
+@constant()
 LEAD = 3
+@constant()
 RENDERING = 0x18
+@constant()
 HIT = 0x40
+@constant()
 FIRST_LINE = 1
+@constant()
 PICTURE_END = 240
 # The low byte of the first SNES line (260) that the flag is clear from, of
 # the lines 256 to 261 that are the high byte's.
+@constant()
 PRE_RENDER_LOW = 4
+@constant()
 LINE_END_DOT = 0x01
 
 # ---- What the stores do, with the value in A. They keep X and Y. ----

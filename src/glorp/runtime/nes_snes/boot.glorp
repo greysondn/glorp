@@ -15,47 +15,72 @@
 # Written for glorp, after snesai's docs/excitebike-notes.md, section 7.
 
 # The bank the program runs in.
+@constant()
 NES_BANK = 0x01
 
 # How far each of the NES's vectors is into nes_program_vectors.
+@constant()
 NMI_VECTOR = 0
+@constant()
 RESET_VECTOR = 2
+@constant()
 IRQ_VECTOR = 4
 
 # How much of the shims' state there is, from nes_ppuctrl: all of it starts
 # 0.
+@constant()
 STATE_BYTES = 0x50
 
 # The sprites' table: the 64 sprites the NES has are the first 256 bytes,
 # made by every conversion; the rest are put out of sight once, and the high
 # table follows them.
+@constant()
 FIRST_HIDDEN = 0x100
+@constant()
 HIGH_TABLE = 0x200
+@constant()
 HIDDEN_SPRITE_BYTES = 0x100
+@constant()
 SNES_OAM_BYTES = 0x220
 # Where nes_snes_oam is, and how long, as bytes (map.yaml has them whole).
 # Where nes_nmi_tail is, in the program's bank.
+@constant()
 NMI_TAIL = 0xA000
+@constant()
 OAM_TABLE_LOW = 0x00
+@constant()
 OAM_TABLE_HIGH = 0x0C
+@constant()
 SNES_OAM_LOW = 0x20
+@constant()
 SNES_OAM_HIGH = 0x02
+@constant()
 DMA_TO_ONE_REGISTER = 0x00
+@constant()
 OAMDATA_LOW = 0x04
+@constant()
 CHANNEL_0 = 0x01
+@constant()
 BELOW_PICTURE = 0xF0
+@constant()
 OAM_HIGH_BYTES = 32
 
 # The picture as boot leaves it: blank, mode 0, BG1's tiles at word 0 and
 # its 64 by 32 tilemap at word 0x1800. PPUCTRL picks the pattern table, at
 # word 0 or 0x1000.
+@constant()
 INIDISP_BLANK = 0x80
+@constant()
 BG1SC_TILEMAP = 0x19
+@constant()
 NMITIMEN_PAD = 0x01
+@constant()
 NMI_BIT = 0x80
+@constant()
 IRQ_EACH_LINE = 0x10
 
 # The beam's counters are latched by reading, which needs this bit of WRIO.
+@constant()
 WRIO_LATCH = 0xFF
 
 # The picture's memory: BG1's tiles for the NES's two pattern tables, at
@@ -64,27 +89,47 @@ WRIO_LATCH = 0xFF
 # them (glorp.nes.tiles) and puts them in bank 0xC1's lower half, where the
 # map names them: boot sends each table by DMA, the 2 bits a pixel ones 4 KB
 # each, the sprites' 4 bits a pixel 16 KB in one.
+@constant()
 BG_TABLE_0 = 0x0000
+@constant()
 BG_TABLE_1 = 0x1000
+@constant()
 TILEMAP_WORD = 0x1800
+@constant()
 TILEMAP_WORDS = 0x0800
+@constant()
 SPRITE_WORD = 0x4000
+@constant()
 TABLE_BYTES = 0x1000
+@constant()
 SPRITE_TILE_BYTES = 0x4000
+@constant()
 BG_TILES_LOW = 0x0000
+@constant()
 SPRITE_TILES_LOW = 0x2000
+@constant()
 TILES_BANK = 0xC1
+@constant()
 DMA_TO_VRAM = 0x01
+@constant()
 VMDATAL_LOW = 0x18
+@constant()
 OBSEL_SPRITES_AT_0X4000 = 0x02
 
 # The chip's boot protocol.
+@constant()
 BLOCK_SIZE = 7
+@constant()
 SIZE_AT = 5
+@constant()
 READY_0 = 0xAA
+@constant()
 READY_1 = 0xBB
+@constant()
 FIRST_KICK = 0xCC
+@constant()
 SETINI_OVERSCAN = 0x04
+@constant()
 VMAIN_HIGH = 0x80
 
 # Copy one of the NES's vectors into a pointer in work RAM, with the bank.

@@ -3,6 +3,7 @@
 # on to the sound chip. Written by tools/make_nes_apu.py: change that, not
 # this.
 
+@constant()
 NES_BANK = 0x01
 
 # Each keeps A, X, Y and the flags. The value is in A, or X or Y; it and the

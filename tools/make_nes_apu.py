@@ -165,6 +165,7 @@ def glorp_text() -> str:
         "# on to the sound chip. Written by tools/make_nes_apu.py: change that, not",
         "# this.",
         "",
+        "@constant()",
         "NES_BANK = 0x01",
         "",
         PRELUDE,
