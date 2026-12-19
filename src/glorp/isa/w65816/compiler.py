@@ -368,6 +368,7 @@ class Compiler:
             whether it always returns
         """
         ret:bool = False
+        pushed:int = self._out.pushed
 
         for number, node in enumerate(body):
             # What cannot be reached has no state to check widths by, but a
@@ -377,6 +378,12 @@ class Compiler:
                     node,
                     ((is_last) and (number == len(body) - 1)),
                 )
+
+        if ((not ret) and (self._out.pushed != pushed)):
+            raise ValueError(
+                "A block pulls all that it pushes, and only that: a push " +
+                "and its pull are in one block"
+            )
 
         return ret
 
@@ -404,6 +411,7 @@ class Compiler:
             case ASTFunctionCall():
                 self._expressions.call_statement(node)
             case ASTReturn():
+                self._leave_clean("return")
                 self._return(node, is_last)
                 ret = True
             case ASTIf():
@@ -413,12 +421,29 @@ class Compiler:
             case ASTLabel():
                 self._out.label(node.name)
             case ASTGoto():
+                self._leave_clean("goto")
                 self._out.jump(node.target.name)
                 ret = True
             case _:
                 raise TypeError(f"{type(node).__name__} is not a statement")
 
         return ret
+
+    def _leave_clean(self, word:str) -> None:
+        """
+        Refuse to leave with something pushed that is not pulled.
+
+        Args:
+            word: what leaves
+
+        Raises:
+            ValueError: when something is
+        """
+        if (self._out.pushed != 0):
+            raise ValueError(
+                f"A {word} is after a push that is not pulled yet, which " +
+                "would lose the stack: pull it first"
+            )
 
     def _return(self, node:ASTReturn, is_last:bool) -> None:
         """

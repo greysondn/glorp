@@ -57,6 +57,8 @@ from glorp.lexparse.ast import (
     LINE,
     LOAD_WORD,
     Operator,
+    PULL_WORD,
+    PUSH_WORD,
     STORE_WORD,
     blocks_of,
     check_index,
@@ -100,8 +102,10 @@ The named call that gives where something is.
 """
 
 OWN_WORDS:frozenset[str] = frozenset(
-    (ADDRESS_OF, LOAD_WORD, STORE_WORD, REFERENCE_WORD, POINTER_WORD) +
-    INTEGER_TYPES
+    (
+        ADDRESS_OF, LOAD_WORD, STORE_WORD, REFERENCE_WORD, POINTER_WORD,
+        PUSH_WORD, PULL_WORD,
+    ) + INTEGER_TYPES
 )
 """
 The level's own words, which a module may not take as a name of its own.
@@ -137,6 +141,8 @@ class Kind(Enum):
     STORE = "a store"
     ADDRESS_OF = "an address"
     LOCAL_ADDRESS = "the address of a local array"
+    PUSH = "a push on the stack"
+    PULL = "a pull off the stack"
 
 
 class Callee(TypedDict):
@@ -2784,7 +2790,10 @@ class Checker(PointerMixin):
                 callee:Callee = self._callee(node)
                 ret = callee["type"]
 
-                if ((callee["kind"] == Kind.STORE) or (ret is None)):
+                if (
+                    (callee["kind"] in (Kind.STORE, Kind.PUSH)) or
+                    (ret is None)
+                ):
                     raise ValueError(
                         f"{node.name} gives nothing back that is known, " +
                         "so it is no value. A function's result is " +
@@ -2899,6 +2908,15 @@ class Checker(PointerMixin):
             ret["kind"] = Kind.STORE
             ret["type"] = node.type
             ret["parameters"] = [self._pointer, node.type]
+        elif (word == PUSH_WORD):
+            _check_count(node, 1)
+            ret["kind"] = Kind.PUSH
+            ret["type"] = node.type
+            ret["parameters"] = [node.type]
+        elif (word == PULL_WORD):
+            _check_count(node, 0)
+            ret["kind"] = Kind.PULL
+            ret["type"] = node.type
         else:
             ret = self._function_called(node)
 

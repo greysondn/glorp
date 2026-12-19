@@ -71,6 +71,15 @@ class Vocabulary:
         self._widths:Mapping[str, int] = widths
         self._arrays:Mapping[str, tuple[int, int]]|None = arrays
 
+    def bits(self) -> int|None:
+        """
+        Say how many bits the accumulator is.
+
+        Returns:
+            the bits: it is a byte
+        """
+        return BYTE_BITS
+
     def token(self, node:ASTNode) -> Token|None:
         """
         Say what a statement is.

@@ -1102,6 +1102,7 @@ class Parser:
                         class cannot have
         """
         static:bool = False
+        inline:bool = False
         annotated:tuple[str, ...] = ()
         line:int = self.current_token.line
 
@@ -1111,19 +1112,29 @@ class Parser:
 
             if ((word == STATIC_WORD) and (not static)):
                 static = True
+            elif ((word == INLINE_WORD) and (not inline)):
+                inline = True
             elif (word == ANNOTATE_WORD):
                 annotated = self._read_annotate(annotated)
             else:
                 raise ValueError(
                     f"@{word} at line {line} is no decorator of a method, " +
-                    f"or is there twice: they are @{STATIC_WORD} and " +
+                    f"or is there twice: they are @{STATIC_WORD}, " +
+                    f"@{INLINE_WORD} of a static function, and " +
                     f"@{ANNOTATE_WORD}(word)"
                 )
 
             self._expect(TokenType.NEWLINE)
             line = self.current_token.line
 
-        method:ASTFunctionDef = self._handle_def(attach=False)
+        if ((inline) and (not static)):
+            raise ValueError(
+                f"@{INLINE_WORD} at line {line} is no decorator of a method " +
+                "that has a self: only of a static function, as one that " +
+                "has a self is not yet laid out where it is called"
+            )
+
+        method:ASTFunctionDef = self._handle_def(inline, attach=False)
         method.annotated = annotated
 
         try:

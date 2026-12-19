@@ -323,7 +323,23 @@ The call that makes a pointer of an address, as to_pointer(UInt8, address): the
 type pointed at is said, as the address does not say it.
 """
 
-ACCESS_WORDS:tuple[str, ...] = (LOAD_WORD, STORE_WORD, POINTER_WORD)
+PUSH_WORD:str = "stack_push"
+"""
+The call that puts a value on the processor's stack, as
+stack_push(UInt16, value). The stack is the machine's own, so only a machine
+that has one lowers it.
+"""
+
+PULL_WORD:str = "stack_pull"
+"""
+The call that takes a value of a type off the processor's stack, as
+stack_pull(UInt16): the last that was pushed, which is dropped when the call
+stands alone.
+"""
+
+ACCESS_WORDS:tuple[str, ...] = (
+    LOAD_WORD, STORE_WORD, POINTER_WORD, PUSH_WORD, PULL_WORD,
+)
 """
 The calls that take a type as their first argument.
 """

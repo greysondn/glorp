@@ -54,11 +54,14 @@ from glorp.lexparse.ast import (
     ASTLabel,
     ASTLoop,
     ASTNode,
+    ASTFunctionCall,
     ASTNumber,
     ASTReference,
     ASTSubscript,
     ASTWhile,
     Operator,
+    PULL_WORD,
+    PUSH_WORD,
 )
 
 LOAD:str = "load"
@@ -108,6 +111,16 @@ STEP_MEMORY:str = "step memory"
 Adds one to or takes one from memory.
 """
 
+PUSH:str = "push"
+"""
+Puts the accumulator on the stack.
+"""
+
+PULL:str = "pull"
+"""
+Takes the top of the stack into the accumulator.
+"""
+
 LONGEST:int = 8
 """
 The most statements a fragment is: a load, up to six steps and a store.
@@ -133,6 +146,15 @@ class Vocabulary(Protocol):
     """
     What one processor says its instructions are.
     """
+
+    def bits(self) -> int|None:
+        """
+        Say how many bits the accumulator is, where it is.
+
+        Returns:
+            the bits, or None where they are not known
+        """
+        ...
 
     def token(self, node:ASTNode) -> Token|None:
         """
@@ -306,6 +328,9 @@ class Raiser:
                     ret.append(found[0])
 
                 number += found[1]
+
+        if ((ret is not None) and (not _is_balanced(ret))):
+            ret = None
 
         return ret
 
@@ -660,6 +685,8 @@ class Raiser:
             self._stepped,
             self._in_memory,
             self._copied,
+            self._pushed,
+            self._pulled,
         ):
             if (ret is None):
                 ret = matcher(tokens)
@@ -845,6 +872,118 @@ class Raiser:
                 ret = (ASTAssignment(into, value), 2)
 
         return ret
+
+
+    def _pushed(self, tokens:list[Token]) -> Raised|None:
+        """
+        Read a load of a variable or a number, and a push of it.
+
+        Args:
+            tokens: the next statements
+
+        Returns:
+            the statement, or None
+        """
+        ret:Raised|None = None
+        bits:int|None = self._words.bits()
+
+        if (
+            (bits is not None) and
+            (len(tokens) > 1) and
+            ([tokens[0].kind, tokens[1].kind] == [LOAD, PUSH])
+        ):
+            value:ASTNode|None = self._words.value(tokens[0].written)
+
+            if (value is not None):
+                ret = (_stack_call(PUSH_WORD, bits, [value]), 2)
+
+        return ret
+
+    def _pulled(self, tokens:list[Token]) -> Raised|None:
+        """
+        Read a pull, and a store of it, or a pull alone that drops the top.
+
+        Args:
+            tokens: the next statements
+
+        Returns:
+            the statement, or None
+        """
+        ret:Raised|None = None
+        bits:int|None = self._words.bits()
+
+        if (
+            (bits is not None) and
+            (len(tokens) > 0) and
+            (tokens[0].kind == PULL)
+        ):
+            into:ASTNode|None = None
+
+            if ((len(tokens) > 1) and (tokens[1].kind == STORE)):
+                into = self._words.variable(tokens[1].written)
+
+            if (into is None):
+                ret = (_stack_call(PULL_WORD, bits, []), 1)
+            else:
+                ret = (
+                    ASTAssignment(into, _stack_call(PULL_WORD, bits, [])),
+                    2,
+                )
+
+        return ret
+
+
+def _stack_call(word:str, bits:int, given:list[ASTNode]) -> ASTFunctionCall:
+    """
+    Write a push or a pull of an unsigned integer as wide as the accumulator.
+
+    Args:
+        word: the call
+        bits: the width
+        given: what it is given besides the type
+
+    Returns:
+        the call
+    """
+    ret:ASTFunctionCall = ASTFunctionCall(
+        ASTReference(word),
+        given,
+        f"UInt{bits}",
+    )
+
+    return ret
+
+
+def _is_balanced(statements:list[ASTNode]) -> bool:
+    """
+    Say whether a block pulls all it pushes, and never pulls before it
+    pushes. What is inside a statement of it is a block of its own.
+
+    Args:
+        statements: the block
+
+    Returns:
+        whether it does
+    """
+    held:int = 0
+    ret:bool = True
+
+    for each in statements:
+        call:ASTNode = each
+
+        if (isinstance(each, ASTAssignment)):
+            call = each.value
+
+        if (isinstance(call, ASTFunctionCall)):
+            if (call.name == PUSH_WORD):
+                held += 1
+            elif (call.name == PULL_WORD):
+                held -= 1
+                ret = ((ret) and (held >= 0))
+
+    ret = ((ret) and (held == 0))
+
+    return ret
 
 
 def variable_of(

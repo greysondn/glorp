@@ -3,3 +3,4 @@
 bodies:
     -   file: entry.glorp
     -   file: bits.glorp
+    -   file: stack.glorp

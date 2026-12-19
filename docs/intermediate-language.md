@@ -639,6 +639,8 @@ def add_gems(amount:UInt8) -> UInt32:
 - **32 bits are two accesses,** low first, as the processor has no wider.
   An interrupt can fall between them.
 - **`address_of(name)`** is a `UInt32`, as no portable type is three bytes.
+- **`stack_push(T, v)` and `stack_pull(T)`** are `pha` and `pla`, a long as two
+  words with the high one first; a push is pulled in the block it is in.
 
 ## Constants, types and choices made when building
 

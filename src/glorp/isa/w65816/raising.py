@@ -50,9 +50,16 @@ BY_MNEMONIC:dict[str, tuple[str, Operator|None]] = {
     "and": (raising.OPERATION, Operator.BIT_AND),
     "ora": (raising.OPERATION, Operator.BIT_OR),
     "eor": (raising.OPERATION, Operator.BIT_XOR),
+    "pha": (raising.PUSH, None),
+    "pla": (raising.PULL, None),
 }
 """
 What each instruction that works through the accumulator is.
+"""
+
+WITH_NO_OPERAND:tuple[str, ...] = ("clc", "sec", "pha", "pla")
+"""
+The instructions of those that are written with nothing to work on.
 """
 
 STEPS:dict[str, Operator] = {"inc": Operator.ADD, "dec": Operator.SUBTRACT}
@@ -148,9 +155,9 @@ class IndexVocabulary:
         if (len(node.operands) == 1):
             written = node.operands[0]
 
-        if ((node.mnemonic in BY_MNEMONIC) and (node.mnemonic in (
-            "clc", "sec",
-        ) or written is not None)):
+        if ((node.mnemonic in BY_MNEMONIC) and (
+            (node.mnemonic in WITH_NO_OPERAND) or (written is not None)
+        )):
             kind, operator = BY_MNEMONIC[node.mnemonic]
             ret = Token(kind, operator, written)
         elif ((node.mnemonic in STEPS) and (written is not None)):

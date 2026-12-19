@@ -382,6 +382,8 @@ class Expressions:
                 self._call(node, ())
             case Kind.STORE:
                 self._store(node)
+            case Kind.PUSH:
+                self._push(node)
             case _:
                 # A load alone still reads, as that may be the point.
                 self._frame.release(self.evaluate(node))
@@ -734,6 +736,8 @@ class Expressions:
                         part=Part.BANK,
                     ),
                 )
+            case Kind.PULL:
+                ret = self._pull(type_)
             case Kind.LOCAL_ADDRESS:
                 # The stack is in bank 0, and the array is that far on.
                 self.taken.add(node.arguments[0].name)
@@ -931,6 +935,61 @@ class Expressions:
                 self._out.clear_flags(states.M_BIT)
 
         self._let_go(target)
+
+    def _push(self, node:ASTFunctionCall) -> None:
+        """
+        Lower a push on the stack: the high word of a long one first, so
+        that the low word is on top and is pulled first.
+
+        Args:
+            node: the push
+        """
+        type_:str = self._checked.calls[node]["type"]
+        held:Value = self.evaluate(node.arguments[0])
+        is_byte:bool = (integers.bits(type_) < WORD_BITS)
+
+        for word in reversed(held):
+            self._out.on_word("lda", word)
+
+            if (is_byte):
+                # Only the byte is pushed, as the accumulator is one wide.
+                self._out.set_flags(states.M_BIT)
+                self._out.op("pha")
+                self._out.clear_flags(states.M_BIT)
+                self._out.pushed += 1
+            else:
+                self._out.op("pha")
+                self._out.pushed += WORD_BYTES
+
+        self._frame.release(held)
+
+    def _pull(self, type_:str) -> Value:
+        """
+        Lower a pull off the stack, the low word first.
+
+        Args:
+            type_: what is pulled
+
+        Returns:
+            the value, which the caller releases
+        """
+        ret:Value = self._frame.acquire(words_in(type_))
+        is_byte:bool = (integers.bits(type_) < WORD_BITS)
+
+        for word in ret:
+            if (is_byte):
+                self._out.set_flags(states.M_BIT)
+                self._out.op("pla")
+                self._out.clear_flags(states.M_BIT)
+                self._out.pushed -= 1
+                self.operations.extend(type_)
+            else:
+                self._out.op("pla")
+                self._out.pushed -= WORD_BYTES
+
+            self._out.on_word("sta", word)
+
+        return ret
 
     def _store(self, node:ASTFunctionCall) -> None:
         """

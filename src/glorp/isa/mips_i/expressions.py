@@ -729,6 +729,12 @@ class Expressions(LabelMaker):
                     STACK,
                     self._frame.arrays[node.arguments[0].name],
                 )
+            case Kind.PUSH | Kind.PULL:
+                raise ValueError(
+                    "MIPS I has no stack to push on or pull off: its stack " +
+                    "is memory that a register points into, so it is " +
+                    "reached as an array or a load and a store"
+                )
             case _:
                 raise TypeError("A store is not a value")
 

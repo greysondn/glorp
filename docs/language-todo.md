@@ -59,7 +59,8 @@ trace; where something is said of the 65816 it was tried or read there.
   works: `intermediate-language.md`, "Classes by value".)
 - A constant worked out of a field's offset (`N = Pair.y + 1`), the `Offset`
   class that is to replace the offset forms, and declared statics.
-- `@inline` on a method.
+- `@inline` on a method that has a self. (On a `@static` function it is built:
+  see the stack.)
 - A method called on a class held in a struct field, or on an element of an
   array of classes declared in source (an array in the map works).
 - A method bound to an existing translated routine, and calling conventions:
@@ -586,6 +587,30 @@ stops. A vector may now enter a body written at the machine
 level, which is placed too; and a body that machine code names in an operand
 (`asm.jsl(long(game))`) is placed when a vector reaches it, as one that a
 portable body calls is.
+
+**The stack: built 2026-12-19.** The processor's stack is reached by two
+words of the language, written like `load` and `store` with the type first:
+`stack_push(UInt16, value)` and `stack_pull(UInt16)`, which as a statement drops
+the top. The library class `Stack` (`from snes.stack import Stack`, in
+`glorp:snes/map.yaml`) is a static `@inline` method of each, laid out where it
+is called: `Stack.push_u16(x)`, `Stack.pop_u16(x)` (which is
+`x = stack_pull(UInt16)`) and `Stack.drop_u16()`, for `u8`, `u16` and `u32`.
+There is one for each width because a static method is not chosen by what it
+is given, and a pull is given what it is pulled into because an inline is
+laid out as statements, so has no value to give back; `stack_pull` itself is a
+value, `x = stack_pull(UInt16) + 1`. The 65816 lowers them as `pha` and `pla`
+(a byte with `m` set, a long as two words, the high one pushed first). The
+frame is read from the stack pointer, so what is pushed is added to every
+slot as it is (what lowering did already for its own pushes). **A block pulls
+all that it pushes and only that:** the push and its pull are in one block,
+and a `return` or `goto` after a push that is not pulled is refused, as what is
+left would be taken for the caller's address. The processors that have one
+raise `pha` and `pla` back (the 65816 at the width `m` says, the 6502 a byte)
+where the push and pull pair up in a block; a function that does not is left
+as the instructions. MIPS I has no stack instruction, and refuses it with
+that reason. The Game Boy's `push` and `pop` of register pairs, the SPC700's
+`push a`, and `phx`, `phy`, `phb` and `php` are not raised. A `Stack` of
+signed types, and a pull that is a value of an inline, are not built.
 
 **The other platforms: built 2026-12-19.** The same three things (registers
 named with no map, kinds of RAM to ask for by annotation, bits as constants in a
