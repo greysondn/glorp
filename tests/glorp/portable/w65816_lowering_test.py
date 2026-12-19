@@ -904,3 +904,67 @@ def test_a_constant_offset_is_carried_by_the_instruction() -> None:
     # lda $0002,x and sta $0004,x: the offsets are the instructions'.
     assert (b"\xbd\x02\x00" in code)
     assert (b"\x9d\x04\x00" in code)
+
+def instructions(source:str) -> list[str]:
+    """
+    Lower a body and write each instruction short.
+
+    Args:
+        source: its source
+
+    Returns:
+        each one's mnemonic and, where it names the stack, the distance
+    """
+    ret:list[str] = []
+
+    for node in lowered(source).body:
+        word:str = getattr(node, "mnemonic", "")
+
+        for operand in getattr(node, "operands", ()):
+            if (getattr(operand, "kind", None) == "stack"):
+                word = f"{word} {operand.values[0].value}"
+
+        ret.append(word)
+
+    return ret
+
+def test_a_value_is_not_copied_through_slots_nothing_reads() -> None:
+    """
+    Checks that what is worked out is stored once, where it is wanted.
+    """
+    listed:list[str] = instructions(
+        "def tried():\n" +
+        "    a:UInt16 = seen_u16\n" +
+        "    b:UInt16 = a\n" +
+        "    seen_u16 = b\n",
+    )
+    body:list[str] = listed[listed.index("tcs") + 1:]
+
+    # The variable is read once and written once, with no slot between.
+    assert (body[:2] == ["lda", "sta"]), body
+
+def test_a_read_of_memory_is_kept_though_nothing_uses_it() -> None:
+    """
+    Checks that only the stack is left out, as other memory may be hardware.
+    """
+    listed:list[str] = instructions(
+        "def tried():\n" +
+        "    a:UInt16 = seen_u16\n" +
+        "    b:UInt16 = seen_u16\n",
+    )
+
+    assert (listed.count("lda") == 2), listed
+
+def test_a_statement_keeps_its_comment_when_its_first_goes() -> None:
+    """
+    Checks that what is left of a statement still says which it is.
+    """
+    text:str = printed(lowered(
+        "def tried():\n" +
+        "    a:UInt16 = 7\n" +
+        "    b:UInt16 = a + 1\n" +
+        "    seen_u16 = b\n",
+    ))
+
+    assert ("b:UInt16 = a + 1" in text)
+    assert ("seen_u16 = b" in text)

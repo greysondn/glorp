@@ -14,6 +14,7 @@ from glorp.isa.w65816 import (
     emitter,
     frame,
     state as states,
+    tidy,
 )
 from glorp.isa.w65816.expressions import Expressions
 from glorp.isa.w65816.operations import Operations
@@ -177,10 +178,19 @@ class Compiler:
                 # The frame's size is known only once the body is done.
                 opening:emitter.Emitter = emitter.Emitter(self._isa)
 
+                received:emitter.Emitter = emitter.Emitter(self._isa)
+                answered:emitter.Emitter = emitter.Emitter(self._isa)
+
                 self._open(opening)
+                self._receive(received)
+                self._answer(answered)
                 self._close(closing)
                 closing.op(ends_with)
-                nodes = opening.nodes + self._out.nodes
+                nodes = opening.nodes + tidy.tidied(
+                    received.nodes + self._out.nodes + answered.nodes,
+                    self._private(),
+                    self._kept(),
+                )
         except ValueError as error:
             raise ValueError(f"{self._checked.name}: {error}") from error
 
@@ -471,6 +481,37 @@ class Compiler:
 
         return ret
 
+    def _private(self) -> set[int]:
+        """
+        Say which of the frame only instructions that name it reach.
+
+        Returns:
+            the bytes, counted from 1: all but the arrays whose address is
+            taken
+        """
+        ret:set[int] = set(range(1, self._frame.size + 1))
+
+        for name in self._expressions.taken:
+            element, dims = self._checked.arrays[name]
+            start:int = self._frame.arrays[name]
+            size:int = integers.bits(element) // 8 * math.prod(dims)
+
+            ret -= set(range(start, start + size))
+
+        return ret
+
+    def _kept(self) -> set[int]:
+        """
+        Say which bytes above the frame hold the saved A, X and Y.
+
+        Returns:
+            them, counted as the frame's are
+        """
+        first:int = self._frame.size + 1
+        ret:set[int] = set(range(first, first + (3 * frame.WORD_BYTES)))
+
+        return ret
+
     def _open(self, out:emitter.Emitter) -> None:
         """
         Write what is before the body.
@@ -491,6 +532,13 @@ class Compiler:
             out.immediate("sbc", self._frame.size)
             out.op("tcs")
 
+    def _receive(self, out:emitter.Emitter) -> None:
+        """
+        Write the arguments to their homes.
+
+        Args:
+            out: where to write
+        """
         saved:frame.Value = self._saved()
         given:int = 0
         operations_out:Operations = Operations(out)
@@ -504,9 +552,9 @@ class Compiler:
                 out.on_word("sta", slot)
                 given += 1
 
-    def _close(self, out:emitter.Emitter) -> None:
+    def _answer(self, out:emitter.Emitter) -> None:
         """
-        Write what is after the body, short of the return itself.
+        Write where the body is left, and its result to where it is given.
 
         Args:
             out: where to write
@@ -514,12 +562,21 @@ class Compiler:
         if (self._exit_used):
             out.label(self._exit)
 
-        out.begin(self._checked.function, "back to the caller")
+        out.begin(self._checked.function, "the result, to where it is given")
         saved:frame.Value = self._saved()
 
         # A result goes where A, and then X, is pulled from.
         for place, word in enumerate(self._result):
             out.copy(saved[place], word)
+
+    def _close(self, out:emitter.Emitter) -> None:
+        """
+        Write what is after the body, short of the return itself.
+
+        Args:
+            out: where to write
+        """
+        out.begin(self._checked.function, "back to the caller")
 
         if (self._frame.size > 0):
             out.op("tsc")

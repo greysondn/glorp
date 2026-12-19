@@ -117,6 +117,8 @@ class Expressions:
         self._entered:Mapping[ASTNode, states.State] = entered
         self._conventions:Mapping[ASTNode, str] = conventions
         self.operations:operations.Operations = operations.Operations(out)
+        # The arrays whose address is taken as a number.
+        self.taken:set[str] = set()
         self._stacked:dict[str, int] = self._stack_pointers()
         self._unread:set[str] = self._only_reached()
 
@@ -421,6 +423,7 @@ class Expressions:
                 )
             case Kind.LOCAL_ADDRESS:
                 # The stack is in bank 0, and the array is that far on.
+                self.taken.add(node.arguments[0].name)
                 ret = self._frame.acquire(words_in(type_))
                 self._out.op("tsc")
                 self._out.op("clc")

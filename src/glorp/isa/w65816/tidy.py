@@ -1,0 +1,628 @@
+"""
+Tidies the 65816 code that lowering writes.
+
+Lowering walks a tree and gives each value it works out a slot on the stack,
+so it copies from slot to slot and never looks past one instruction. This
+looks across them, and does three things until nothing changes:
+
+- reads a value from where it first was, rather than from a copy of it, and
+  leaves out a load or a store of what is already there;
+- leaves out what writes only what nothing reads: a register, a flag, or
+  bytes of the frame;
+- joins the switches between a byte and a word of accumulator.
+
+Only registers, flags and the body's own frame are touched. A read or write
+of anything else is left as written, as it may be hardware, and so is what
+is in a part of the frame whose address was taken.
+"""
+
+from collections.abc import Collection
+from typing import Any
+
+from glorp.isa.w65816 import (
+    effects,
+    state as states,
+)
+from glorp.isa.w65816.definitions import (
+    ACCUMULATOR,
+    IMMEDIATE,
+)
+from glorp.isa.w65816.emitter import (
+    BYTE_MASK,
+    LOWERED_FROM,
+    ORIGIN,
+)
+from glorp.lexparse.ast import (
+    ASTInstruction,
+    ASTLabel,
+    ASTNode,
+    ASTNumber,
+    ASTOperand,
+)
+
+STACK:str = "stack"
+"""
+The operand kind that is a distance from the stack pointer.
+"""
+
+BY_WIDTH:frozenset[str] = frozenset((
+    "lda", "sta", "adc", "sbc", "and", "ora", "eor", "cmp", "pha", "asl",
+    "lsr", "rol", "ror", "inc", "dec", "txa", "tya",
+))
+"""
+The mnemonics that use only A's low byte when it is a byte wide.
+"""
+
+OF_X:frozenset[str] = frozenset(("ldx", "ldy", "stx", "sty", "cpx", "cpy"))
+"""
+The mnemonics whose memory is as wide as the index registers.
+"""
+
+FROM_SLOT:frozenset[str] = frozenset((
+    "lda", "adc", "sbc", "and", "ora", "eor", "cmp",
+))
+"""
+The mnemonics that may take their value from elsewhere that holds it.
+"""
+
+REMOVABLE:frozenset[str] = FROM_SLOT | frozenset((
+    "sta", "tax", "txa", "tsc", "clc", "sec",
+))
+"""
+What may be left out when nothing reads what it writes.
+"""
+
+UNCONDITIONAL:frozenset[str] = frozenset(("bra", "brl", "jmp"))
+"""
+The jumps that are never passed.
+"""
+
+CALLS:frozenset[str] = frozenset(("jsr", "jsl"))
+"""
+The calls, which come back with the stack as it was.
+"""
+
+TRACKED:frozenset[str] = frozenset(("p.n", "p.v", "p.z", "p.c", "x", "y"))
+"""
+What liveness follows besides A's two bytes and the frame's.
+"""
+
+
+class _Line:
+    """
+    One node, with what is known where it is.
+    """
+
+    def __init__(self, node:ASTNode) -> None:
+        """
+        Read a node.
+
+        Args:
+            node: an instruction or a label
+        """
+        self.node:ASTNode = node
+        self.mnemonic:str|None = None
+        self.kind:str|None = None
+        self.number:int|None = None
+        self.target:str|None = None
+        self.label:str|None = None
+        self.m:int = 0
+        self.x:int = 0
+
+        # The bytes of the frame it names, however much is pushed by then.
+        self.slot:int|None = None
+        self.size:int = 0
+        self.reads:set = set()
+        self.writes:set = set()
+
+        if (isinstance(node, ASTLabel)):
+            self.label = node.name
+        else:
+            self.mnemonic = node.mnemonic
+            self._operand(node)
+
+    def _operand(self, node:ASTInstruction) -> None:
+        """
+        Read an instruction's operand.
+
+        Args:
+            node: the instruction
+        """
+        for operand in node.operands:
+            if (not isinstance(operand, ASTOperand)):
+                self.kind = ACCUMULATOR
+            elif (operand.kind == "relative"):
+                self.kind = operand.kind
+                self.target = operand.values[0].name
+            else:
+                self.kind = operand.kind
+
+                if (isinstance(operand.values[0], ASTNumber)):
+                    self.number = operand.values[0].value
+
+def _lines(nodes:list[ASTNode]) -> list[_Line]:
+    """
+    Read a run of nodes, with the widths and what each reads and writes.
+
+    Args:
+        nodes: instructions and labels, which start with both registers wide
+
+    Returns:
+        the lines
+    """
+    ret:list[_Line] = []
+    widths:dict[str, int] = {"m": 0, "x": 0}
+    pushed:int = 0
+
+    for node in nodes:
+        line:_Line = _Line(node)
+
+        line.m = widths["m"]
+        line.x = widths["x"]
+        ret.append(line)
+
+        if (line.mnemonic is None):
+            continue
+
+        if (line.mnemonic in ("rep", "sep")):
+            for name, bit in (("m", states.M_BIT), ("x", states.X_BIT)):
+                if (line.number & bit):
+                    widths[name] = int(line.mnemonic == "sep")
+
+        used = effects.effects_of(
+            line.mnemonic,
+            line.kind,
+            line.number,
+            states.State(m=line.m, x=line.x),
+        )
+        width:int = line.x if (line.mnemonic in OF_X) else line.m
+
+        if (line.kind == STACK):
+            line.slot = line.number - pushed
+            line.size = 2 - width
+
+        _uses(line, used)
+
+        if (line.mnemonic not in CALLS):
+            pushed += used.stack or 0
+
+    return ret
+
+def _uses(line:_Line, used) -> None:
+    """
+    Say what a line reads and writes, of what liveness follows.
+
+    Args:
+        line: the line
+        used: its effects
+    """
+    low:bool = ((line.m == 1) and (line.mnemonic in BY_WIDTH))
+    halves:tuple[str, ...] = ("a.l",) if (low) else ("a.l", "a.h")
+
+    for names, into in (
+        (used.reads, line.reads),
+        (used.writes, line.writes),
+    ):
+        into.update(names & TRACKED)
+
+        if ("a" in names):
+            into.update(halves)
+
+    if (line.slot is not None):
+        held:range = range(line.slot, line.slot + line.size)
+
+        if (used.reads_memory):
+            line.reads.update(held)
+
+        if (used.writes_memory):
+            line.writes.update(held)
+
+    if (line.mnemonic in CALLS):
+        # The arguments are in them, and a callee may leave any as it was.
+        line.reads.update(("a.l", "a.h", "x", "y"))
+        line.writes.clear()
+
+def _alive(lines:list[_Line]) -> list[set]:
+    """
+    Say what is read after each line, before it is written again.
+
+    Args:
+        lines: the lines
+
+    Returns:
+        for each line, what is still wanted once it is done
+    """
+    labels:dict[str, int] = {
+        line.label: place
+        for place, line in enumerate(lines) if (line.label is not None)
+    }
+    before:list[set] = [set() for _ in lines]
+    after:list[set] = [set() for _ in lines]
+    changed:bool = True
+
+    while (changed):
+        changed = False
+
+        for place in range(len(lines) - 1, -1, -1):
+            line:_Line = lines[place]
+            wanted:set = set()
+
+            if (
+                (line.mnemonic not in UNCONDITIONAL) and
+                (place + 1 < len(lines))
+            ):
+                wanted |= before[place + 1]
+
+            if (line.target in labels):
+                wanted |= before[labels[line.target]]
+
+            after[place] = wanted
+            needed:set = (wanted - line.writes) | line.reads
+
+            if (needed != before[place]):
+                before[place] = needed
+                changed = True
+
+    return after
+
+def _with_operand(
+    line:_Line,
+    symbol:tuple|None,
+    slot:int|None,
+    mnemonic:str|None=None,
+) -> ASTNode:
+    """
+    Write an instruction again with its value taken from elsewhere.
+
+    Args:
+        line: the instruction
+        symbol: what it reads, where that is a number to write in it
+        slot: where it is to read from otherwise
+        mnemonic: the new one, or None for the same
+
+    Returns:
+        the new instruction
+    """
+    operand:ASTOperand|None = None
+
+    if (slot is None):
+        width:int = 8 * (2 - line.m)
+        number:int = symbol[1] & ((1 << width) - 1)
+        operand = ASTOperand(IMMEDIATE, [ASTNumber(number)], width)
+    else:
+        # What is pushed moves it as far as it moved the one it replaces.
+        operand = ASTOperand(
+            STACK, [ASTNumber(slot + line.number - line.slot)],
+        )
+
+    ret:ASTInstruction = ASTInstruction(
+        line.node.isa, mnemonic or line.mnemonic, [operand],
+    )
+    ret.annotations.update(line.node.annotations)
+
+    return ret
+
+def _forwarded(lines:list[_Line], private:Collection[int]) -> list[ASTNode]:
+    """
+    Take each value from where it first was, and leave out a load or a store
+    of what is there already. It knows only what a run of instructions that
+    nothing jumps into has done.
+
+    Args:
+        lines: the lines
+        private: the bytes of the frame that only instructions that name
+                 them reach
+
+    Returns:
+        the nodes
+    """
+    after:list[set] = _alive(lines)
+    ret:list[ASTNode] = []
+
+    # What A and each word of the frame hold, and where each was first.
+    held:dict = {}
+    first:dict[tuple, int] = {}
+
+    for place, line in enumerate(lines):
+        node:ASTNode = line.node
+
+        if ((line.label is not None) or (line.mnemonic in UNCONDITIONAL)):
+            held.clear()
+            first.clear()
+            ret.append(node)
+            continue
+
+        is_own:bool = (
+            (line.slot is not None) and
+            (line.slot in private) and
+            (line.slot + line.size - 1 in private)
+        )
+        symbol:tuple|None = None
+
+        if (line.kind == IMMEDIATE):
+            if (line.number is not None):
+                symbol = ("c", line.number)
+        elif (is_own):
+            symbol = held.get(line.slot)
+
+        byte:int|None = None
+
+        if (line.m == 1):
+            byte = _byte_of(held, line, is_own)
+
+            if ((line.mnemonic in FROM_SLOT) and (is_own) and (byte is not None)):
+                symbol = ("c", byte)
+
+        if (
+            (line.mnemonic == "and") and
+            (symbol == ("c", BYTE_MASK)) and
+            (line.m == 0) and
+            (held.get("low") is not None)
+        ):
+            # The byte that is kept is known, so the whole of A is.
+            symbol = ("c", held["low"])
+            node = _with_operand(line, symbol, None, "lda")
+            held["a"] = symbol
+            ret.append(node)
+            continue
+
+        if ((line.mnemonic in FROM_SLOT) and (is_own)):
+            if ((symbol is not None) and (symbol[0] == "c")):
+                node = _with_operand(line, symbol, None)
+            elif (symbol is not None):
+                origin:int|None = first.get(symbol)
+
+                if (
+                    (origin is not None) and
+                    (origin != line.slot) and
+                    (held.get(origin) == symbol)
+                ):
+                    node = _with_operand(line, None, origin)
+            elif (line.m == 0):
+                symbol = ("v", place)
+                held[line.slot] = symbol
+                first[symbol] = line.slot
+            else:
+                # A byte of it says nothing of the word.
+                pass
+
+        is_left_out:bool = False
+
+        if ((line.mnemonic == "lda") and (line.m == 0)):
+            is_left_out = (
+                (symbol is not None) and
+                (held.get("a") == symbol) and
+                (not (after[place] & {"p.n", "p.z"}))
+            )
+
+            if (symbol is None):
+                symbol = ("v", place)
+
+            held["a"] = symbol
+        elif ((line.mnemonic == "sta") and (is_own) and (line.m == 0)):
+            symbol = held.get("a", ("v", place))
+            held["a"] = symbol
+            is_left_out = (held.get(line.slot) == symbol)
+
+            if (not is_left_out):
+                _forget(held, line)
+                held[line.slot] = symbol
+                first.setdefault(symbol, line.slot)
+
+                if (held.get(first[symbol]) != symbol):
+                    first[symbol] = line.slot
+        else:
+            if (line.writes & {"a.l", "a.h"}) or (line.mnemonic in CALLS):
+                held.pop("a", None)
+
+            if ((line.slot is not None) and (line.writes - TRACKED)):
+                _forget(held, line)
+
+        _keep_bytes(held, line, symbol, byte, is_own)
+
+        if (not is_left_out):
+            ret.append(node)
+
+    return ret
+
+def _byte_of(held:dict, line:_Line, is_own:bool) -> int|None:
+    """
+    Say what byte a line reads, when A is a byte wide and it is known.
+
+    Args:
+        held: what each place holds
+        line: the line
+        is_own: whether it names the body's own bytes
+
+    Returns:
+        the byte, or None
+    """
+    ret:int|None = None
+
+    if ((line.kind == IMMEDIATE) and (line.number is not None)):
+        ret = line.number & BYTE_MASK
+    elif (is_own):
+        ret = held.get(("byte", line.slot))
+    else:
+        # Nothing is said of what is elsewhere.
+        pass
+
+    return ret
+
+def _keep_bytes(
+    held:dict,
+    line:_Line,
+    symbol:tuple|None,
+    byte:int|None,
+    is_own:bool,
+) -> None:
+    """
+    Keep which bytes are known numbers once a line is done: A's low one, and
+    those of the frame written from it.
+
+    Args:
+        held: what each place holds, which is changed
+        line: the line
+        symbol: what A or the operand holds, where that is known
+        byte: the byte the line reads when A is a byte wide
+        is_own: whether it names the body's own bytes
+    """
+    if ((line.mnemonic == "lda") and (line.m == 1)):
+        held["low"] = byte
+    elif (line.mnemonic == "lda"):
+        is_number:bool = ((symbol is not None) and (symbol[0] == "c"))
+        held["low"] = (symbol[1] & BYTE_MASK) if (is_number) else None
+    elif (line.writes & {"a.l", "a.h"}) or (line.mnemonic in CALLS):
+        held["low"] = None
+    elif ((line.mnemonic == "sta") and (is_own) and (line.m == 1)):
+        held[("byte", line.slot)] = held.get("low")
+    else:
+        # Neither A nor a byte that is kept changes.
+        pass
+
+def _forget(held:dict, line:_Line) -> None:
+    """
+    Drop what was known of the words that a line writes over.
+
+    Args:
+        held: what each place holds
+        line: the line, which writes to the frame
+    """
+    for slot in range(line.slot - 1, line.slot + line.size):
+        held.pop(slot, None)
+
+    for slot in range(line.slot, line.slot + line.size):
+        held.pop(("byte", slot), None)
+
+def _used(lines:list[_Line], private:Collection[int]) -> list[ASTNode]:
+    """
+    Leave out what writes only what nothing reads.
+
+    Args:
+        lines: the lines
+        private: the bytes of the frame that only instructions that name
+                 them reach
+
+    Returns:
+        the nodes
+    """
+    after:list[set] = _alive(lines)
+    ret:list[ASTNode] = []
+
+    for place, line in enumerate(lines):
+        is_dead:bool = (
+            (line.mnemonic in REMOVABLE) and
+            # A read of anything but the frame is seen from outside.
+            (line.kind in (None, ACCUMULATOR, IMMEDIATE, STACK)) and
+            (not (line.writes & after[place])) and
+            (all(
+                (byte in private)
+                for byte in line.writes if (isinstance(byte, int))
+            ))
+        )
+
+        if (not is_dead):
+            ret.append(line.node)
+
+    return ret
+
+def _joined(lines:list[_Line]) -> list[ASTNode]:
+    """
+    Leave out a switch of A's width that the next instruction switches back.
+
+    Args:
+        lines: the lines
+
+    Returns:
+        the nodes
+    """
+    kept:list[_Line] = []
+
+    for line in lines:
+        last:_Line|None = kept[-1] if (kept) else None
+
+        if (
+            (last is not None) and
+            (line.mnemonic in ("rep", "sep")) and
+            (last.mnemonic in ("rep", "sep")) and
+            (line.mnemonic != last.mnemonic) and
+            (line.number == states.M_BIT) and
+            (last.number == states.M_BIT) and
+            # The first of the two changed it, so both can go.
+            (last.m != int(last.mnemonic == "sep"))
+        ):
+            kept.pop()
+        else:
+            kept.append(line)
+
+    ret:list[ASTNode] = [line.node for line in kept]
+
+    return ret
+
+def _commented(before:list[ASTNode], after:list[ASTNode]) -> None:
+    """
+    Keep each statement's comment on the first of what is left of it.
+
+    Args:
+        before: the nodes as they were
+        after: the nodes as they are, whose annotations are added to
+    """
+    still:set[tuple[int, str]] = {
+        (id(node.annotations.get(LOWERED_FROM)), node.annotations[ORIGIN])
+        for node in after if (ORIGIN in node.annotations)
+    }
+    lost:list[tuple[Any, str]] = [
+        (node.annotations.get(LOWERED_FROM), node.annotations[ORIGIN])
+        for node in before
+        if (
+            (ORIGIN in node.annotations) and
+            ((id(node.annotations.get(LOWERED_FROM)),
+              node.annotations[ORIGIN]) not in still)
+        )
+    ]
+
+    for source, comment in lost:
+        for node in after:
+            if (
+                (node.annotations.get(LOWERED_FROM) is source) and
+                (ORIGIN not in node.annotations)
+            ):
+                node.annotations[ORIGIN] = comment
+                break
+
+def tidied(
+    nodes:list[ASTNode],
+    private:Collection[int],
+    saved:Collection[int],
+) -> list[ASTNode]:
+    """
+    Tidy a body's instructions.
+
+    Args:
+        nodes: its instructions and labels, from where both registers are
+               wide and nothing is pushed, to where the frame is dropped
+        private: the bytes of the frame, counted from 1, that only
+                 instructions that name them reach
+        saved: the bytes above it where A, X and Y are kept, which are read
+               once the body is done
+
+    Returns:
+        the nodes that do the same
+    """
+    ret:list[ASTNode] = list(nodes)
+    changed:bool = True
+
+    while (changed):
+        was:list[ASTNode] = ret
+
+        ret = _forwarded(_lines(ret), set(private) | set(saved))
+        ret = _used(_lines(ret), private)
+        ret = _joined(_lines(ret))
+        changed = (
+            (len(ret) != len(was)) or
+            (any((new is not old) for new, old in zip(ret, was)))
+        )
+
+    _commented(nodes, ret)
+
+    return ret

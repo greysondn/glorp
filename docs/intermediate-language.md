@@ -607,8 +607,12 @@ def add_gems(amount:UInt8) -> UInt32:
   with `m` and `x`, unless it is lowered as well. Where that says `db` or
   `dp`, lowering sets them for the call. A word is never passed through X or
   Y to or from what is entered with `x: 1`: that is an error.
-- **A value is one or two words on the stack.** There is no allocation and
-  the code is slow. A frame past what stack-relative reaches, 255 bytes, is
+- **A value is one or two words on the stack.** There is no register
+  allocation. Lowering gives each value it works out a slot of its own, and
+  the body is then tidied (`glorp.isa.w65816.tidy`): a value is read from
+  where it first was rather than from a copy, what writes only what nothing
+  reads is left out, and needless width switches are joined. Only registers,
+  flags and the body's own frame are touched, never other memory. A frame past what stack-relative reaches, 255 bytes, is
   an error.
 - **Variables are reached long,** so no bank need be known. A computed
   address is reached by setting the data bank for that one access, so **an
