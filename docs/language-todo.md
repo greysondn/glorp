@@ -1202,6 +1202,33 @@ now would name registers and addresses.
   so raising it as a method would be another function. What it needs is the
   map to say the function is a method, and which `self` the calls pass.
 
+**To do: `if`, `while` and `do while` on MIPS I.** The structure of
+`raising.py` (labels gone to as the structure says, nested, ending where
+another does) is not processor specific, but its condition is: it reads a
+load and a compare and branch on the accumulator. MIPS has no flags and no
+compare: it branches on two registers being equal, and writes every other
+comparison with a `slt` family instruction into a register, then branches on
+that against `zero`. How:
+- Give `isa/mips_i/raising.py` the labels, jumps and branches, and keep the
+  register values it already follows (numbers, variables, one operation) at
+  each label. Where two jumps reach a label, the values that differ are
+  dropped (not known), as `flow.py` joins state for the decoder.
+- Read a condition as a branch: `beq a, b` and `bne a, b` of two held values
+  is `a == b` or `a != b`; a `slt`, `sltu`, `slti` or `sltiu` into a register
+  and then a `bne`/`beq` of it against `zero` is `a < b` (unsigned for the
+  `u` forms) and its reverse, so the `>=`, `>` and `<=` forms are a `slt`
+  with the operands swapped and the branch reversed. Signed `slt` has no
+  portable form yet (signed relations are a language gap), so only `sltu` and
+  `sltiu` are read at first.
+- Treat the branch's delay slot: it is done either way, so it is read before
+  the branch, and a delay slot that is not a nop or that the target reads is
+  refused.
+- Share the shape code (`_if`, `_while`, `_do_while`, `_only_inside`) with
+  the accumulator raiser, by asking the processor for the condition and the
+  state to compare, so that it is written once.
+- Test as the 65816's are: the bytes run on the trace against the raised
+  text lowered again.
+
 ## 6. Optimization
 
 **Wanted.** Everything here is opt-in. snesai's builds are compared byte for
