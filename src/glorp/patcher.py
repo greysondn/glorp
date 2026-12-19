@@ -1820,17 +1820,24 @@ class Patcher:
             f"there is no free space for {patch['body']}, graded " +
             f"{patch['needs'].name.lower()} or surer"
         )
+
+        if ("bank" in patch):
+            problem += f", in the bank {patch['bank']}"
+
         found:tuple[AddressRange, bytes]|None = None
         tops:list[Address] = []
 
         # They go at the far end of free space, as a function written over
         # another grows into the space just after it.
         for stretch in self._project.free:
+            limit:int|None = _bank_limit(patch.get("bank"), stretch["span"])
+
             if (
                 (stretch["grade"] >= patch["needs"]) and
+                (limit is not None) and
                 (self._is_enterable(patch, stretch["span"]))
             ):
-                top:int = stretch["span"].end
+                top:int = limit
 
                 for written in self._state.written:
                     if (
@@ -1851,6 +1858,16 @@ class Patcher:
                     found = self._laid_below(patch, body, top_at)
                 except ValueError as error:
                     problem = str(error)
+
+                if (
+                    (found is not None) and
+                    (not _is_in_bank(patch.get("bank"), found[0]))
+                ):
+                    problem = (
+                        f"{patch['body']} asks for the bank " +
+                        f"{patch['bank']}, which has no room for it"
+                    )
+                    found = None
 
         if (found is None):
             raise ValueError(problem)
@@ -3286,6 +3303,79 @@ class Patcher:
             ret.append((place["sha1"], number))
 
         return ret
+
+def _number_bank(wanted:str) -> int|None:
+    """
+    Read a bank an array asks for as a number, the high byte of an address.
+
+    Args:
+        wanted: what its annotation says
+
+    Returns:
+        the number, or None when it is the name of a bank
+    """
+    ret:int|None = None
+
+    try:
+        ret = int(wanted, 0)
+    except ValueError:
+        pass
+
+    return ret
+
+
+def _bank_limit(wanted:str|None, span:AddressRange) -> int|None:
+    """
+    Say how far up a stretch of free space may be used by a body that asks
+    for a bank.
+
+    Args:
+        wanted: the bank it asks for, or None
+        span: the stretch
+
+    Returns:
+        the offset one past the last it may use; None when none of the
+        stretch is in the bank
+    """
+    ret:int|None = span.end
+    number:int|None = (None if (wanted is None) else _number_bank(wanted))
+
+    if (number is not None):
+        low:int = number << 16
+        high:int = low + 0x10000
+
+        if ((span.end <= low) or (span.start.offset >= high)):
+            ret = None
+        else:
+            ret = min(span.end, high)
+    elif ((wanted is not None) and (span.start.bank != wanted)):
+        ret = None
+
+    return ret
+
+
+def _is_in_bank(wanted:str|None, span:AddressRange) -> bool:
+    """
+    Say whether a placed body lies wholly in the bank it asked for.
+
+    Args:
+        wanted: the bank it asks for, or None
+        span: where it went
+
+    Returns:
+        whether it does
+    """
+    number:int|None = (None if (wanted is None) else _number_bank(wanted))
+    ret:bool = True
+
+    if (number is not None):
+        ret = (
+            ((span.start.offset >> 16) == number) and
+            (((span.end - 1) >> 16) == number)
+        )
+
+    return ret
+
 
 def _offset_of(address:Address) -> int:
     """

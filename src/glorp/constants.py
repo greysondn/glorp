@@ -14,6 +14,7 @@ import copy
 import itertools
 import math
 import operator
+import re
 from fractions import Fraction
 from collections.abc import (
     Callable,
@@ -137,6 +138,11 @@ The type of text of any length, and of text a constant does not type.
 
 CHAR_TYPE:str = "Char"
 
+BANK_ANNOTATION:re.Pattern[str] = re.compile(r"bank\(([A-Za-z0-9_]+)\)")
+"""
+An annotation that says which bank an array is placed in.
+"""
+
 CHARS_STATIC:str = "CHARS"
 """
 The static of a charset class that is its characters, in one text.
@@ -173,6 +179,7 @@ class PlacedTable(TypedDict):
         data: its bytes, as data
         length: how many they are
         users: the full names of the functions that name it
+        bank: the bank its annotation `bank(...)` asks for, or None
     """
 
     module:str
@@ -180,6 +187,7 @@ class PlacedTable(TypedDict):
     data:ASTData
     length:int
     users:set[str]
+    bank:str|None
 
 
 class DeclaredVariable(TypedDict):
@@ -331,6 +339,7 @@ def fold(
                     data=data,
                     length=length,
                     users=set(),
+                    bank=known.table_bank(name),
                 ))
                 table["users"].add(user)
 
@@ -1581,6 +1590,35 @@ class _Known:
         ret:ASTData = _data_of(values, element)
 
         return (ret, ret.length)
+
+    def table_bank(self, name:str) -> str|None:
+        """
+        Say which bank an array asks to be placed in: its annotation
+        `bank(name)` or `bank(number)`.
+
+        Args:
+            name: the array's full name
+
+        Returns:
+            what is in the brackets, or None when it asks for none
+
+        Raises:
+            ValueError: when it has more than one
+        """
+        found:list[str] = []
+
+        for annotation in self._defined[name].annotated:
+            parsed:re.Match[str]|None = BANK_ANNOTATION.fullmatch(annotation)
+
+            if (parsed is not None):
+                found.append(parsed.group(1))
+
+        if (len(found) > 1):
+            raise ValueError(f"{name} asks for more than one bank")
+
+        ret:str|None = (found[0] if (found) else None)
+
+        return ret
 
     def _use_table(self, name:str) -> None:
         """

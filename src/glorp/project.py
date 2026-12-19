@@ -289,6 +289,7 @@ class Patch(TypedDict):
     overwrites:bool
     where:str
     vector:NotRequired[Vector]
+    bank:NotRequired[str]
 
 
 def _field_slots(
@@ -417,6 +418,8 @@ class Project:
         self._setters:set[str] = set()
         # The modules' arrays that code names as places.
         self.tables:dict[str, constants.PlacedTable] = {}
+        # The bank an array's annotation asks for, by its body's name.
+        self.table_banks:dict[str, str] = {}
         self.symbols:dict[str, Address] = {}
         self.banks:dict[str, AddressRange] = {}
         self.segments:list[image.Segment] = []
@@ -2641,6 +2644,9 @@ class Project:
                 where=name,
             ))
 
+            if (name in self.table_banks):
+                made[-1]["bank"] = self.table_banks[name]
+
         self.patches[:0] = made
 
     def _take_tables(self, built:set[str]) -> list[str]:
@@ -2684,7 +2690,34 @@ class Project:
             self.bodies[name] = body
             ret.append(name)
 
+            if (table["bank"] is not None):
+                self._check_bank(name, table["bank"])
+                self.table_banks[name] = table["bank"]
+
         return ret
+
+    def _check_bank(self, name:str, bank:str) -> None:
+        """
+        Check that a bank an array asks for is one: a number, which is the
+        high byte of an address, or the name of a bank of the project.
+
+        Args:
+            name: the array's name
+            bank: what its annotation says
+
+        Raises:
+            ValueError: when it is neither
+        """
+        if (
+            (not bank.isdigit()) and
+            (not bank.lower().startswith("0x")) and
+            (bank not in self.banks) and
+            (bank not in self.images)
+        ):
+            raise ValueError(
+                f"{name} asks for the bank {bank}, which is no number and " +
+                "no bank of the map"
+            )
 
     def _take_variables(self, built:set[str]) -> None:
         """

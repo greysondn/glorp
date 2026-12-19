@@ -209,3 +209,96 @@ def test_an_array_in_the_image_is_not_written(
     )
 
     assert message in found
+
+def _two_banks(monkeypatch:pytest.MonkeyPatch) -> None:
+    """
+    Give the 65816 test map free space in two banks. The cartridge has the
+    first only, so the second can be asked for and never be built into.
+
+    Args:
+        monkeypatch: to change the map
+    """
+    monkeypatch.setattr(project_test, "MAP", project_test.MAP.replace(
+        "variables:\n",
+        "    regions:\n        rom:\n            free:\n"
+        "                -   {{start: 0x809000, end: 0x809100, " +
+        "grade: certain, evidence: it is made empty}}\n"
+        "                -   {{start: 0x829000, end: 0x829100, " +
+        "grade: certain, evidence: it is made empty}}\n"
+        "variables:\n",
+    ))
+
+
+def _placed_with_bank(tmp_path:pathlib.Path, annotation:str) -> int:
+    """
+    Build a project with a table that asks for a bank, and say where in the
+    image the table went.
+
+    Args:
+        tmp_path: a folder
+        annotation: the type of the table, which may be annotated
+
+    Returns:
+        where the table's bytes are in the image
+    """
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    image:bytes = project_test.applied(
+        tmp_path,
+        project_test.CALLING_PATCH,
+        bodies=(
+            "from main import seen\n\n"
+            "@constant()\nTABLE:" + annotation + " = [0x5A, 0xA5, 0x3C, 0xC3]"
+            "\n\n"
+            "def rewritten():\n"
+            "    i:UInt16 = seen\n"
+            "    seen = UInt16(TABLE[i])\n"
+        ),
+    )
+    ret:int = image.find(bytes([0x5A, 0xA5, 0x3C, 0xC3]))
+
+    return ret
+
+
+def test_an_array_goes_in_the_bank_it_asks_for(
+    tmp_path:pathlib.Path,
+    monkeypatch:pytest.MonkeyPatch,
+) -> None:
+    """
+    Checks that an array asking for the bank the cartridge has is placed, and
+    that it is placed in free space of that bank.
+    """
+    _two_banks(monkeypatch)
+
+    plain:int = _placed_with_bank(tmp_path / "a", "UInt8[4]")
+    asked:int = _placed_with_bank(
+        tmp_path / "b", "Annotated(UInt8[4], \"bank(0x80)\")",
+    )
+
+    assert (asked >= 0)
+    assert (asked < 0x8000)
+    assert (plain >= 0)
+
+
+@pytest.mark.parametrize("bank, message", [
+    ("0x81", "in the bank 0x81"),
+    ("nowhere", "no number and no bank"),
+])
+def test_an_array_that_asks_for_a_bank_with_no_room_is_refused(
+    tmp_path:pathlib.Path,
+    monkeypatch:pytest.MonkeyPatch,
+    capsys:pytest.CaptureFixture[str],
+    bank:str,
+    message:str,
+) -> None:
+    """
+    Checks that a bank with no free space, and one that is no bank, are
+    refused saying so.
+    """
+    _two_banks(monkeypatch)
+
+    with pytest.raises(AssertionError):
+        _placed_with_bank(
+            tmp_path, f"Annotated(UInt8[4], \"bank({bank})\")",
+        )
+
+    assert message in capsys.readouterr().err

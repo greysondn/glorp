@@ -78,7 +78,6 @@ trace; where something is said of the 65816 it was tried or read there.
 
 - An array result (ruled: nothing to build until use shows what is wanted).
 - A whole constant array given to a function, by value or by `&`.
-- Saying which bank a placed array goes in.
 - `data(...)` is ruled to go and is still accepted.
 
 ### Machine level
@@ -839,6 +838,14 @@ way (below). `data("Text", n, "...")` still works.
 (`rig`, `voices[i]`, or a pointer) takes the place of `self` in the copy, so
 `self.n` is `rig.n`; an inline method may call another on the same self. A
 function marked `@inline` that has a result is refused, saying why.
+
+**Bank of a placed array (built 2026-12-19).** A module's `@constant()` array
+that code names is placed in free space; `NAME:Annotated(UInt8[4], "bank(0x82)")
+= [...]` holds it to that bank. A number is the high byte of an address (the
+array must lie wholly in it); a name is a bank of the map (an overlay or image)
+and takes free space of that bank. A bank with no room, or no such bank, is
+refused saying so. An array in a function's body is not placed (it is where it
+is written), so it has no bank to ask for.
 
 **Charset calls, finished (built 2026-12-19).** In a portable body
 `Text("AB")` is the list of the bytes of its characters wherever a value is
