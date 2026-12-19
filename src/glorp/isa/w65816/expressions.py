@@ -150,7 +150,19 @@ class Stacked(NamedTuple):
     slot:int
 
 
-Place = ASTReference|Pointed|Stacked
+class Fixed(NamedTuple):
+    """
+    Memory at an address that is a number when the body is built, as an
+    element of an array at a known index is.
+
+    Attributes:
+        address: where it is, with its bank
+    """
+
+    address:int
+
+
+Place = ASTReference|Pointed|Stacked|Fixed
 
 
 class Expressions:
@@ -935,7 +947,7 @@ class Expressions:
         self._done_with(place)
         self._frame.release(held)
 
-    def _place(self, node:ASTNode) -> Pointed|Stacked:
+    def _place(self, node:ASTNode) -> Place:
         """
         Work out where a load or a store goes.
 
@@ -947,16 +959,24 @@ class Expressions:
         """
         base, offset = _split(node)
         slot:int|None = self._slot_of(base, offset)
-        ret:Pointed|Stacked|None = None
+        ret:Place|None = None
 
-        if (slot is None):
-            ret = Pointed(self.evaluate(base), offset)
-        else:
+        if (slot is not None):
             ret = Stacked(slot)
+        elif (isinstance(base, ASTNumber)):
+            # No instruction has to work it out: it is the long address.
+            ret = Fixed(base.value + offset)
+        elif (self._is_address_of(base)):
+            # An element at a known index is the variable's name and the
+            # bytes past it, as an operand.
+            named:ASTReference = base.arguments[0]
+            ret = ASTReference(named.name, addend=named.addend + offset)
+        else:
+            ret = Pointed(self.evaluate(base), offset)
 
         return ret
 
-    def _done_with(self, place:Pointed|Stacked) -> None:
+    def _done_with(self, place:Place) -> None:
         """
         Give back the slots a place's address was worked out in.
 
@@ -993,6 +1013,24 @@ class Expressions:
         # The last bytes of 32 bits have to be reached too.
         if ((start is not None) and (start + offset + WORD_BYTES <= REACH)):
             ret = start + offset
+
+        return ret
+
+    def _is_address_of(self, node:ASTNode) -> bool:
+        """
+        Say whether an expression is the address of a variable of the map.
+
+        Args:
+            node: the expression
+
+        Returns:
+            whether it is
+        """
+        ret:bool = (
+            (isinstance(node, ASTFunctionCall)) and
+            (self._checked.calls[node]["kind"] == Kind.ADDRESS_OF) and
+            (isinstance(node.arguments[0], ASTReference))
+        )
 
         return ret
 
@@ -1128,6 +1166,11 @@ class Expressions:
                 ret = ASTOperand(
                     "stack",
                     [ASTNumber(place.slot + self._out.pushed + offset)],
+                )
+            case Fixed():
+                ret = ASTOperand(
+                    "long",
+                    [ASTNumber(place.address + offset)],
                 )
             case _:
                 named:ASTReference = ASTReference(

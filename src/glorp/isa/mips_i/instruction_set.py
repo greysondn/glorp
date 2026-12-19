@@ -455,6 +455,7 @@ class InstructionSet:
         body:Sequence[ASTNode],
         widths:Mapping[str, int],
         places:Mapping[int, str]|None=None,
+        arrays:Mapping[str, tuple[int, int]]|None=None,
     ) -> list[ASTNode]|None:
         """
         Raise a whole decoded function to portable statements, by following
@@ -464,6 +465,7 @@ class InstructionSet:
             body: its statements
             widths: the bits of each variable, by its name in source
             places: each variable's name by its address
+            arrays: not read yet
 
         Returns:
             the statements, or None where some of it is not read, in which

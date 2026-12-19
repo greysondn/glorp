@@ -82,15 +82,22 @@ class IndexVocabulary:
     byte for a width.
     """
 
-    def __init__(self, widths:Mapping[str, int]) -> None:
+    def __init__(
+        self,
+        widths:Mapping[str, int],
+        arrays:Mapping[str, tuple[int, int]]|None=None,
+    ) -> None:
         """
         Get ready.
 
         Args:
             widths: the bits of each variable, by the name that source
                     writes it with
+            arrays: for each array, the bits of an element and how many
+                    there are, by that name
         """
         self._widths:Mapping[str, int] = widths
+        self._arrays:Mapping[str, tuple[int, int]]|None = arrays
 
     def bits(self) -> int|None:
         """
@@ -195,11 +202,14 @@ class IndexVocabulary:
             (written.kind in PLACES) and
             (len(written.values) == 1) and
             (isinstance(written.values[0], ASTReference)) and
-            (written.values[0].addend == 0) and
-            (written.values[0].part == Part.ALL) and
-            (self._widths.get(written.values[0].name) == self.bits())
+            (written.values[0].part == Part.ALL)
         ):
-            ret = ASTReference(written.values[0].name)
+            ret = raising.variable_of(
+                written.values[0],
+                self.bits(),
+                self._widths,
+                self._arrays,
+            )
 
         return ret
 
@@ -237,15 +247,21 @@ class Vocabulary(IndexVocabulary):
     says.
     """
 
-    def __init__(self, widths:Mapping[str, int]) -> None:
+    def __init__(
+        self,
+        widths:Mapping[str, int],
+        arrays:Mapping[str, tuple[int, int]]|None=None,
+    ) -> None:
         """
         Get ready.
 
         Args:
             widths: the bits of each variable, by the name that source
                     writes it with
+            arrays: for each array, the bits of an element and how many
+                    there are, by that name
         """
-        super().__init__(widths)
+        super().__init__(widths, arrays)
         self._m:int|None = None
 
     def bits(self) -> int|None:

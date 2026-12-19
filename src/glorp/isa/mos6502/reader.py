@@ -310,6 +310,7 @@ class Reader:
         body:Sequence[ASTNode],
         widths:Mapping[str, int],
         places:Mapping[int, str]|None=None,
+        arrays:Mapping[str, tuple[int, int]]|None=None,
     ) -> list[ASTNode]|None:
         """
         Raise a whole decoded function to portable statements.
@@ -318,12 +319,14 @@ class Reader:
             body: its statements
             widths: the bits of each variable, by its name in source
             places: not read: these processors' operands name a variable
+            arrays: for each array, the bits of an element and how many
+                    there are, by its name
 
         Returns:
             the statements, or None where some of it is not a fragment that
             is defined, in which case none of it is raised
         """
-        ret:list[ASTNode]|None = Raiser(raising.Vocabulary(widths)).raised(
+        ret:list[ASTNode]|None = Raiser(raising.Vocabulary(widths, arrays)).raised(
             body,
         )
 

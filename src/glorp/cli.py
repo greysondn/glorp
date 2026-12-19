@@ -294,6 +294,7 @@ def decode_command(options:argparse.Namespace) -> None:
         found.platform.instruction_set,
         found.original.read,
         found.names_by_address(),
+        found.array_elements(),
     ).decode(name, extent, namespace, data, found.entry_states)
 
     decoder.lift_jumps(body, found.platform.instruction_set)
@@ -307,11 +308,14 @@ def decode_command(options:argparse.Namespace) -> None:
         for symbol, bits in found.field_variables().values():
             widths[symbol] = bits
 
+        arrays:dict[str, tuple[int, int]] = found.array_variables()
+
         if (not decoder.raise_function(
             body,
             found.platform.instruction_set,
             widths,
             found.names_by_address(),
+            arrays,
         )):
             LOG.warning(NOT_RAISED_NOTE)
 

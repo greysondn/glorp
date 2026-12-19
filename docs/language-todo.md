@@ -1202,6 +1202,33 @@ now would name registers and addresses.
   so raising it as a method would be another function. What it needs is the
   map to say the function is a method, and which `self` the calls pass.
 
+**Arrays (built 2026-12-19, constant indexes).** Lowering: an element of a
+map's array at an index known when building is the array's name and the bytes
+past it, on the 65816 as on MIPS I. The 65816 used to work the address out as
+the body ran (the bank pushed, X loaded, an indexed load: about 20 bytes); it
+is now `lda long(table + 2)`, the same four bytes as a variable
+(`isa/w65816/expressions.py`, `_place`). Raising: where the bytes after an
+array's name are a whole element inside it of the width the accumulator is,
+the operand is `table[2]`, so `lda long(table+2)`, `sta` is `x = table[2]`
+and `table[1] = x`, on the 65816, the 6502, the Game Boy and the SPC700
+(`raising.variable_of`). The map says where the elements are, so the decoder
+may name an address that is inside an array (`Project.array_elements`, a
+`Decoder` argument); nothing is guessed from nearness. A map array of one
+dimension of numbers, `Bool`, `Char` or fixed point is read.
+**To do, for arrays:**
+- **A variable index.** `lda table,x` with X loaded from a variable is
+  `table[i]`. On the 65816 and the 6502 that is `ldx i` (or `lda i`, `tax`),
+  then the indexed load or store, so the vocabulary has to follow what X
+  holds, as the MIPS raiser follows registers; a byte element is the index, a
+  wider one is the index scaled (`asl`) before it is moved to X. The decoder
+  does not name direct page operands, so a direct page index variable is not
+  read until it does.
+- **MIPS I.** `addu base, base, index` and then a load: the register holds a
+  number (the array's start) and a variable, which is an array and an index.
+  `Held` in `isa/mips_i/raising.py` needs that third kind.
+- **More than one dimension, and an array field of an instance**
+  (`player.table[i]`), and a local array (in the frame, not the map's).
+
 **To do: `if`, `while` and `do while` on MIPS I.** The structure of
 `raising.py` (labels gone to as the structure says, nested, ending where
 another does) is not processor specific, but its condition is: it reads a

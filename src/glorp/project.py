@@ -562,6 +562,58 @@ class Project:
 
         return ret
 
+    def array_variables(self) -> dict[str, tuple[int, int]]:
+        """
+        List the map's arrays of numbers, of one dimension.
+
+        Returns:
+            for each, by its name in source, the bits of an element and how
+            many there are
+        """
+        ret:dict[str, tuple[int, int]] = {}
+
+        for variable in self.variables:
+            parts:tuple[str, tuple[int|None, ...]]|None = None
+            written:str|None = variable.get("type")
+
+            if (written is not None):
+                parts = lexparse.ast.array_parts(written)
+
+            if ((parts is not None) and (len(parts[1]) == 1)):
+                size:int|None = lexparse.ast.field_bytes(parts[0])
+                length:int|None = parts[1][0]
+
+                if ((size is not None) and (length is not None)):
+                    ret[variable["symbol"]] = (size * BYTE_BITS, length)
+
+        return ret
+
+    def array_elements(self) -> dict[Address, tuple[str, int]]:
+        """
+        List where each element of the map's arrays of numbers is, past the
+        first.
+
+        Returns:
+            each element's address, and its array's name and how many bytes
+            in it is
+        """
+        ret:dict[Address, tuple[str, int]] = {}
+        shapes:dict[str, tuple[int, int]] = self.array_variables()
+
+        for variable in self.variables:
+            name:str = variable["symbol"]
+
+            if (name in shapes):
+                size:int = shapes[name][0] // BYTE_BITS
+
+                for index in range(1, shapes[name][1]):
+                    ret[variable["span"].start.plus(index * size)] = (
+                        name,
+                        index * size,
+                    )
+
+        return ret
+
     def names_by_address(self) -> dict[Address, str]:
         """
         List what is known to be where, for the decoder to write.

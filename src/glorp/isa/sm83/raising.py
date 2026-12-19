@@ -54,15 +54,22 @@ class Vocabulary:
     The Game Boy's instructions.
     """
 
-    def __init__(self, widths:Mapping[str, int]) -> None:
+    def __init__(
+        self,
+        widths:Mapping[str, int],
+        arrays:Mapping[str, tuple[int, int]]|None=None,
+    ) -> None:
         """
         Get ready.
 
         Args:
             widths: the bits of each variable, by the name that source
                     writes it with
+            arrays: for each array, the bits of an element and how many
+                    there are, by that name
         """
         self._widths:Mapping[str, int] = widths
+        self._arrays:Mapping[str, tuple[int, int]]|None = arrays
 
     def token(self, node:ASTNode) -> Token|None:
         """
@@ -155,11 +162,14 @@ class Vocabulary:
             (written.kind == "absolute") and
             (len(written.values) == 1) and
             (isinstance(written.values[0], ASTReference)) and
-            (written.values[0].addend == 0) and
-            (written.values[0].part == Part.ALL) and
-            (self._widths.get(written.values[0].name) == BYTE_BITS)
+            (written.values[0].part == Part.ALL)
         ):
-            ret = ASTReference(written.values[0].name)
+            ret = raising.variable_of(
+                written.values[0],
+                BYTE_BITS,
+                self._widths,
+                self._arrays,
+            )
 
         return ret
 

@@ -72,6 +72,7 @@ class Decoder:
         instruction_set:Reader,
         read_source:Read,
         names:Optional[Mapping[Address, str]]=None,
+        elements:Optional[Mapping[Address, tuple[str, int]]]=None,
     ) -> None:
         """
         Make a decoder.
@@ -80,6 +81,9 @@ class Decoder:
             instruction_set: the processor
             read_source: reads the user's own copy
             names: what is known to be where, as source writes names
+            elements: where each element of an array is past its start, as
+                      the array's name and how many bytes in, which the map
+                      says and is not a guess
         """
         self._instruction_set:Reader = instruction_set
         self._read_source:Read = read_source
@@ -89,6 +93,8 @@ class Decoder:
         self._labeled:dict[str, Address] = {}
         self._said:dict[int, Mapping[str, Any]] = {}
         self._known:dict[int, Any] = {}
+
+        self._elements:dict[Address, tuple[str, int]] = dict(elements or {})
 
         if (names is not None):
             self._names.update(names)
@@ -466,6 +472,8 @@ class Decoder:
             ret = ASTLabelReference(label)
         elif (address in self._names):
             ret = ASTReference(self._names[address])
+        elif (address in self._elements):
+            ret = ASTReference(*self._elements[address])
         else:
             ret = None
 
@@ -723,6 +731,7 @@ def raise_function(
     instruction_set:Reader,
     widths:Mapping[str, int],
     places:Mapping[Address, str]|None=None,
+    arrays:Mapping[str, tuple[int, int]]|None=None,
 ) -> bool:
     """
     Raise a whole decoded function to portable statements, where every
@@ -739,6 +748,8 @@ def raise_function(
         widths: the bits of each variable, by the name source writes it with
         places: what each variable is called where it is, for a processor
                 that reaches memory through a register that holds the address
+        arrays: for each array, the bits of an element and how many there
+                are, by the name source writes it with
 
     Returns:
         whether it was raised
@@ -751,6 +762,7 @@ def raise_function(
             function.body,
             widths,
             {address.offset: name for address, name in (places or {}).items()},
+            arrays,
         )
 
     if (raised is not None):

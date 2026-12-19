@@ -33,7 +33,10 @@ Anything else, a call, a jump that is not one of those, a label that is
 gone to otherwise, is not one, and the function is left as it is.
 """
 
-from collections.abc import Sequence
+from collections.abc import (
+    Mapping,
+    Sequence,
+)
 from typing import (
     Any,
     NamedTuple,
@@ -52,6 +55,8 @@ from glorp.lexparse.ast import (
     ASTLoop,
     ASTNode,
     ASTNumber,
+    ASTReference,
+    ASTSubscript,
     ASTWhile,
     Operator,
 )
@@ -840,6 +845,50 @@ class Raiser:
                 ret = (ASTAssignment(into, value), 2)
 
         return ret
+
+
+def variable_of(
+    reference:ASTReference,
+    bits:int|None,
+    widths:Mapping[str, int],
+    arrays:Mapping[str, tuple[int, int]]|None,
+) -> ASTNode|None:
+    """
+    Read a name and the bytes after it as a variable of a width: the
+    variable itself, or an element of an array of that width, where the
+    bytes after it are a whole number of elements inside it.
+
+    Args:
+        reference: the operand's name, with the bytes after it
+        bits: the width wanted
+        widths: the bits of each variable, by name
+        arrays: for each array, the bits of an element and how many there
+                are, by name
+
+    Returns:
+        the reference, or `name[index]`, or None where it is neither
+    """
+    ret:ASTNode|None = None
+    shape:tuple[int, int]|None = (arrays or {}).get(reference.name)
+    size:int = (bits or 0) // 8
+
+    if (bits is None):
+        pass
+    elif (shape is None):
+        if ((reference.addend == 0) and (
+            widths.get(reference.name) == bits
+        )):
+            ret = ASTReference(reference.name)
+    elif ((shape[0] == bits) and (reference.addend % size == 0)):
+        index:int = reference.addend // size
+
+        if (0 <= index < shape[1]):
+            ret = ASTSubscript(
+                ASTReference(reference.name),
+                ASTNumber(index),
+            )
+
+    return ret
 
 
 def _through(label:int, end:int) -> int:
