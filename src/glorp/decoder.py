@@ -732,6 +732,7 @@ def raise_function(
     widths:Mapping[str, int],
     places:Mapping[Address, str]|None=None,
     arrays:Mapping[str, tuple[int, int]]|None=None,
+    unsigned:frozenset[str]|None=None,
 ) -> bool:
     """
     Raise a whole decoded function to portable statements, where every
@@ -750,6 +751,8 @@ def raise_function(
                 that reaches memory through a register that holds the address
         arrays: for each array, the bits of an element and how many there
                 are, by the name source writes it with
+        unsigned: the variables that are known to have no sign, which a
+                  division of them needs
 
     Returns:
         whether it was raised
@@ -763,6 +766,7 @@ def raise_function(
             widths,
             {address.offset: name for address, name in (places or {}).items()},
             arrays,
+            unsigned,
         )
 
     if (raised is not None):

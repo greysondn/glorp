@@ -100,6 +100,7 @@ ON_A:dict[int, tuple[str, str]] = {
     0x0D: ("ora", "absolute"),
     0x4D: ("eor", "absolute"),
     0xCD: ("cmp", "absolute"),
+    0xCF: ("cmp", "long"),
     0xC3: ("cmp", "stack"),
     0xA5: ("lda", "direct"),
     0x85: ("sta", "direct"),

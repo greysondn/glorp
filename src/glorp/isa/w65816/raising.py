@@ -311,7 +311,7 @@ class Vocabulary(IndexVocabulary):
         if (isinstance(node, ASTInstruction) and (
             node.mnemonic in ("sep", "rep")
         )):
-            mask:int|None = _immediate(
+            mask:int|None = immediate_of(
                 node.operands[0] if node.operands else None,
             )
             ret = ((mask is not None) and ((mask & ~WIDTH_BITS) == 0))
@@ -322,7 +322,7 @@ class Vocabulary(IndexVocabulary):
         return ret
 
 
-def _immediate(operand:ASTNode|None) -> int|None:
+def immediate_of(operand:ASTNode|None) -> int|None:
     """
     Read an immediate operand as its number.
 

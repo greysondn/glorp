@@ -24,7 +24,9 @@ glorp = context.glorp
 B:str = raising.BYTE_AT
 W:str = raising.WORD_AT
 
-BRANCHES:dict[str, str] = {"bcc": "90", "bcs": "b0", "bra": "80", "beq": "f0"}
+BRANCHES:dict[str, str] = {
+    "bcc": "90", "bcs": "b0", "bra": "80", "beq": "f0", "bne": "d0",
+}
 """
 The branches these functions use, by mnemonic.
 """

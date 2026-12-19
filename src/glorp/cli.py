@@ -309,6 +309,10 @@ def decode_command(options:argparse.Namespace) -> None:
             widths[symbol] = bits
 
         arrays:dict[str, tuple[int, int]] = found.array_variables()
+        unsigned:frozenset[str] = frozenset(
+            variable["symbol"] for variable in found.variables
+            if (variable.get("format") == "uint")
+        )
 
         if (not decoder.raise_function(
             body,
@@ -316,6 +320,7 @@ def decode_command(options:argparse.Namespace) -> None:
             widths,
             found.names_by_address(),
             arrays,
+            unsigned,
         )):
             LOG.warning(NOT_RAISED_NOTE)
 

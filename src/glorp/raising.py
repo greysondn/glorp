@@ -249,9 +249,10 @@ ZERO_CONDITIONS:dict[str, Operator] = {
 The branches that read a load as a variable that is, or is not, zero.
 """
 
-Raised = tuple[ASTNode|None, int]
+Raised = tuple[ASTNode|list[ASTNode]|None, int]
 """
-A statement, or None for what is no work, and how many statements it was.
+A statement, or several, or None for what is no work, and how many statements
+it was.
 """
 
 
@@ -282,14 +283,26 @@ class Raiser:
     Raises one function, once.
     """
 
-    def __init__(self, vocabulary:Vocabulary) -> None:
+    def __init__(
+        self,
+        vocabulary:Vocabulary,
+        unsigned:frozenset[str]|None=None,
+        shapes:Any=None,
+    ) -> None:
         """
         Get ready.
 
         Args:
             vocabulary: what the processor's instructions are
+            unsigned: the variables that are known to have no sign
+            shapes: for a processor that has loops to read as one statement,
+                    what makes the reader of them, given the vocabulary, the
+                    body, the jumps and the labels, and the unsigned
         """
         self._words:Vocabulary = vocabulary
+        self._unsigned:frozenset[str]|None = unsigned
+        self._make_shapes:Any = shapes
+        self._shapes:Any = None
 
     def raised(self, body:Sequence[ASTNode]) -> list[ASTNode]|None:
         """
@@ -317,6 +330,15 @@ class Raiser:
                 elif (isinstance(node, (ASTGoto, ASTBranch, ASTCompareBranch))):
                     self._jumps.setdefault(node.target.name, []).append(number)
 
+            if (self._make_shapes is not None):
+                self._shapes = self._make_shapes(
+                    self._words,
+                    self._body,
+                    self._jumps,
+                    self._labels,
+                    self._unsigned,
+                )
+
             ret = self._block(0, len(self._body))
 
         return ret
@@ -341,7 +363,9 @@ class Raiser:
             if (found is None):
                 ret = None
             else:
-                if (found[0] is not None):
+                if (isinstance(found[0], list)):
+                    ret.extend(found[0])
+                elif (found[0] is not None):
                     ret.append(found[0])
 
                 number += found[1]
@@ -364,9 +388,15 @@ class Raiser:
         """
         ret:Raised|None = None
         node:ASTNode = self._body[number]
+        shaped:Raised|None = None
+
+        if (self._shapes is not None):
+            shaped = self._shapes.shape(number, end)
 
         if (self._words.is_no_work(node, number == len(self._body) - 1)):
             ret = (None, 1)
+        elif (shaped is not None):
+            ret = shaped
         elif (isinstance(node, ASTLabel)):
             ret = self._labelled(number, end)
         elif (self._is_test(number, end)):

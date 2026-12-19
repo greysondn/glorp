@@ -456,6 +456,7 @@ class InstructionSet:
         widths:Mapping[str, int],
         places:Mapping[int, str]|None=None,
         arrays:Mapping[str, tuple[int, int]]|None=None,
+        unsigned:frozenset[str]|None=None,
     ) -> list[ASTNode]|None:
         """
         Raise a whole decoded function to portable statements, by following
@@ -467,6 +468,8 @@ class InstructionSet:
             places: each variable's name by its address
             arrays: not read yet
 
+            unsigned: the variables that are known to have no sign, which a
+                      division of them needs
         Returns:
             the statements, or None where some of it is not read, in which
             case none of it is raised

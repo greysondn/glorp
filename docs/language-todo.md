@@ -1243,17 +1243,41 @@ with the `else`. Two jumps to one label from a block that is then in another is
 read as an `and` of the two, not as a nested `if`: they are the same program.
 Tried on the trace against the instructions, on the 65816, and as text on the
 6502. **Not raised:**
-- **A formula that needs a place to keep a part.** `x * y + (b - c)` has a
-  multiply, which no processor here has an instruction for, and a group, which
-  an accumulator can only hold by storing it (to a variable, which then is a
+- **A formula that needs a place to keep a part.** A group, which an
+  accumulator can only hold by storing it (to a variable, which then is a
   statement of its own, as it is) or on the stack. Raising stored parts as
   statements works now; the stack form (`pha` of the group, then an operand
-  that is the stack) is not read, nor is the loop that lowering writes for a
-  multiply or divide, nor a formula that stores part way and goes on with what
-  A holds.
+  that is the stack) is not read, nor is a formula that stores part way and
+  goes on with what A holds.
 - **A condition across widths** (a byte test then a word test): the `sep` or
   `rep` between the tests is not skipped, so each is a nested `if`.
 - **A `do while` of more than one test.**
+
+**Multiply, divide and modulo loops (raised, built 2026-12-19, 65816).** The
+processor has neither, so a hand writes the textbook loops over named
+variables, and `isa/w65816/loops.py` reads two of them whole, a turn for each
+bit with the count in X. The shift-and-add (`lda n`, `lsr a`, `sta n`, `bcc`
+over `lda r`, `adc m`, `sta r`, then `lda m`, `asl a`, `sta m`, `dex`, `bne`)
+is `r = m * n` where `r` was made 0 just before, else `r = r + m * n`; the
+loop shifts both operands away, so `m = 0` and `n = 0` are written after it,
+which is what the instructions did and keeps the raised function equal on the
+trace. The shift-and-take-away (`d` shifted left, the bit rotated into `q`,
+`bcs take` for a bit out of the top, `cmp v` and `bcc next`, `take:` `q - v`,
+`d | 1`) with `q` made 0 first is `q = d % v` then `d = d / v`; a divisor of 0
+gives all ones and the dividend, as lowering's loop does, so it is the same
+for every divisor. Only the exact forms are read: the turns have to be the
+bits of the variables, the variables all different, each label gone to once.
+Division needs the variables to be unsigned, which the map says (`format:
+uint`, passed to `raise_function` as `unsigned`); a variable that may have a
+sign, or a field (whose format is not looked up), is left as the
+instructions, as a signed `/` rounds another way. A product is the same low
+bits of signed numbers, so it does not need that. Not read: the loop with
+fewer turns than bits (a byte multiplier in a word), shifts done in memory
+(`lsr` of an address, which the decoder does not name), the loop lowering
+writes itself (its slots are the frame's, and the function around it is not
+raised yet), a loop with the multiplier kept in A, and a division with no
+`bcs` for the bit out. The 6502, Game Boy and SPC700 have the same loops and
+are not read yet.
 
 **Arrays (built 2026-12-19, constant indexes).** Lowering: an element of a
 map's array at an index known when building is the array's name and the bytes
