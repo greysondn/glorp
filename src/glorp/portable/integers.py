@@ -5,7 +5,10 @@ They are the same on every processor, and they wrap. See
 docs/intermediate-language.md, "The portable level, first version".
 """
 
-from glorp import values
+from glorp import (
+    primitives,
+    values,
+)
 from glorp.lexparse.ast import (
     BOOL_TYPE,
     CHAR_TYPE,
@@ -39,7 +42,7 @@ def is_signed(type_:str) -> bool:
     Returns:
         True when it has
     """
-    ret:bool = type_.startswith(SIGNED)
+    ret:bool = primitives.is_signed(type_)
 
     return ret
 
@@ -53,7 +56,7 @@ def bits(type_:str) -> int:
     Returns:
         its bits
     """
-    ret:int = int(type_.removeprefix(UNSIGNED).removeprefix(SIGNED))
+    ret:int = primitives.byte_count(type_) * BYTE_BITS
 
     return ret
 
@@ -67,7 +70,7 @@ def byte_count(type_:str) -> int:
     Returns:
         the bytes
     """
-    ret:int = bits(type_) // BYTE_BITS
+    ret:int = primitives.byte_count(type_)
 
     return ret
 

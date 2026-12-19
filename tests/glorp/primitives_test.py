@@ -1,0 +1,100 @@
+"""
+Tests of the primitive classes: the integers as classes with parents, and the
+operators as calls of reserved methods.
+"""
+
+import pytest
+
+from glorp import primitives
+from glorp.lexparse.ast import (
+    INTEGER_TYPES,
+    Operator,
+)
+from glorp.portable import integers
+
+def test_every_integer_type_is_a_class() -> None:
+    """
+    Check that the registry and the parser's list of integer types say the
+    same names, so neither can drift from the other.
+    """
+    named:set[str] = {
+        name for name in primitives.PRIMITIVES if primitives.is_integer(name)
+    }
+
+    assert named == set(INTEGER_TYPES)
+
+@pytest.mark.parametrize("name", INTEGER_TYPES)
+def test_integer_helpers_agree_with_the_class(name:str) -> None:
+    """
+    Check that the width and sign the integer helpers give are the class's.
+
+    Args:
+        name: an integer type
+    """
+    expected_bits:int = int(name.removeprefix("UInt").removeprefix("Int"))
+
+    assert integers.bits(name) == expected_bits
+    assert integers.byte_count(name) == expected_bits // 8
+    assert integers.is_signed(name) == (not name.startswith("UInt"))
+
+def test_a_width_is_a_child_of_its_sign() -> None:
+    """
+    Check that UInt8 is a child of UInt and Int16 of Int, and that the common
+    class is searched after the child.
+    """
+    assert primitives.order("UInt8") == ["UInt8", "UInt"]
+    assert primitives.order("Int16") == ["Int16", "Int"]
+
+def test_the_parent_has_no_size_and_the_child_does() -> None:
+    """
+    Check that a parent such as UInt is no type of values and refuses a size.
+    """
+    assert primitives.byte_count("UInt32") == 4
+
+    with pytest.raises(ValueError, match="no primitive class with a size"):
+        primitives.byte_count("UInt")
+
+def test_a_method_is_found_in_the_parent() -> None:
+    """
+    Check that a child inherits the parent's methods and that a class with no
+    such method says so.
+    """
+    assert primitives.method_of("UInt8", "add") == "UInt"
+    assert primitives.method_of("Int32", "less") == "Int"
+    assert primitives.method_of("Bool", "add") is None
+    assert primitives.method_of("Char", "less") == "Char"
+
+def test_an_unknown_class_is_refused() -> None:
+    """
+    Check that a name that is no primitive's gives an error, not a guess.
+    """
+    with pytest.raises(ValueError, match="is not a primitive class"):
+        primitives.order("Pair")
+
+def test_each_operator_is_a_method_an_integer_has() -> None:
+    """
+    Check that every binary operator written for integers names a method an
+    integer is given, so no operator is left with nothing to call.
+    """
+    for operator, method in primitives.OPERATOR_METHODS.items():
+        assert primitives.method_of("UInt16", method.name) == "UInt", operator
+
+    for operator, name in primitives.UNARY_METHODS.items():
+        assert primitives.method_of("Int8", name) == "Int", operator
+
+def test_comparisons_are_made_of_two_methods() -> None:
+    """
+    Check that the four comparisons with no method of their own are made of
+    `is_eq` and `less` by swapping the operands, negating the answer, or both.
+    """
+    table:dict[Operator, tuple[str, bool, bool]] = {
+        Operator.NOT_EQUAL:     ("is_eq", False, True),
+        Operator.GREATER:       ("less", True, False),
+        Operator.LESS_EQUAL:    ("less", True, True),
+        Operator.GREATER_EQUAL: ("less", False, True),
+    }
+
+    for operator, expected in table.items():
+        found:primitives.OperatorMethod = primitives.OPERATOR_METHODS[operator]
+
+        assert (found.name, found.swapped, found.negated) == expected

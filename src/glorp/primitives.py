@@ -1,0 +1,306 @@
+"""
+The language's own classes: what a primitive type is, as a class.
+
+Everything is a class (docs/language-todo.md, section 7), the integers
+included. A primitive is a class whose size and methods the compiler
+supplies, with parents as any class has: `UInt8` is a child of `UInt`, which
+holds what every unsigned integer shares. This module is the one place that
+says which primitives there are, how wide each is, and which methods an
+operator means, so that nothing else has to know a type by its spelling.
+
+An operator is written by its operator and is a call of a method with a
+reserved name (`a + b` is `a.add(b)`). Which class's method runs is decided
+when building, by the class of the left operand.
+"""
+
+from dataclasses import dataclass
+
+from glorp.lexparse.ast import Operator
+
+BYTE_BITS:int = 8
+"""
+How many bits a byte has.
+"""
+
+UNSIGNED_ROOT:str = "UInt"
+"""
+The class every unsigned integer inherits from.
+"""
+
+SIGNED_ROOT:str = "Int"
+"""
+The class every signed integer inherits from.
+"""
+
+INTEGER_METHODS:tuple[str, ...] = (
+    "add",
+    "sub",
+    "mod",
+    "neg",
+    "bit_and",
+    "bit_or",
+    "bit_xor",
+    "invert",
+    "bit_lshift",
+    "bit_rshift",
+    "less",
+    "is_eq",
+)
+"""
+The methods the compiler supplies to an integer. `mult` and `div` are not
+here: they are the named calls `multiply` and `divide` until they are
+methods, and `**` is not an operator yet.
+"""
+
+
+@dataclass(frozen=True)
+class Primitive:
+    """
+    One primitive class.
+    """
+
+    name:str
+    """
+    The class's name, a capital first.
+    """
+
+    bases:tuple[str, ...]
+    """
+    The classes it inherits from, in order.
+    """
+
+    size:int|None
+    """
+    How many bytes an instance takes in memory, or None for a class that is
+    only a parent of others and has no instances of its own.
+    """
+
+    methods:tuple[str, ...]
+    """
+    The methods the compiler supplies to it, besides what it inherits.
+    """
+
+
+@dataclass(frozen=True)
+class OperatorMethod:
+    """
+    How an operator is a call of a method.
+    """
+
+    name:str
+    """
+    The method's reserved name.
+    """
+
+    swapped:bool
+    """
+    Whether the operands are given the other way round: `a > b` is `b < a`.
+    """
+
+    negated:bool
+    """
+    Whether the method's answer is negated: `a != b` is `not (a == b)`.
+    """
+
+
+OPERATOR_METHODS:dict[Operator, OperatorMethod] = {
+    Operator.ADD:         OperatorMethod("add", False, False),
+    Operator.SUBTRACT:    OperatorMethod("sub", False, False),
+    Operator.MODULO:      OperatorMethod("mod", False, False),
+    Operator.BIT_AND:     OperatorMethod("bit_and", False, False),
+    Operator.BIT_OR:      OperatorMethod("bit_or", False, False),
+    Operator.BIT_XOR:     OperatorMethod("bit_xor", False, False),
+    Operator.SHIFT_LEFT:  OperatorMethod("bit_lshift", False, False),
+    Operator.SHIFT_RIGHT: OperatorMethod("bit_rshift", False, False),
+    Operator.EQUAL:       OperatorMethod("is_eq", False, False),
+    Operator.LESS:        OperatorMethod("less", False, False),
+    Operator.NOT_EQUAL:   OperatorMethod("is_eq", False, True),
+    Operator.GREATER:     OperatorMethod("less", True, False),
+    Operator.LESS_EQUAL:  OperatorMethod("less", True, True),
+    Operator.GREATER_EQUAL: OperatorMethod("less", False, True),
+}
+"""
+The binary operators' methods. A class defines `is_eq` and `less` and the
+other four comparisons are made of them.
+"""
+
+UNARY_METHODS:dict[Operator, str] = {
+    Operator.SUBTRACT: "neg",
+    Operator.INVERT:   "invert",
+}
+"""
+The unary operators' methods.
+"""
+
+INTEGER_WIDTHS:tuple[int, ...] = (8, 16, 32)
+"""
+The widths an integer class is made in.
+"""
+
+
+def _build() -> dict[str, Primitive]:
+    """
+    Make every primitive class.
+
+    Returns:
+        the classes, by name
+    """
+    ret:dict[str, Primitive] = {}
+
+    ret[UNSIGNED_ROOT] = Primitive(
+        UNSIGNED_ROOT, (), None, INTEGER_METHODS
+    )
+    ret[SIGNED_ROOT] = Primitive(SIGNED_ROOT, (), None, INTEGER_METHODS)
+
+    for root in (SIGNED_ROOT, UNSIGNED_ROOT):
+        for width in INTEGER_WIDTHS:
+            name:str = f"{root}{width}"
+            ret[name] = Primitive(name, (root,), width // BYTE_BITS, ())
+
+    ret["Bool"] = Primitive("Bool", (), 1, ("is_eq",))
+    ret["Char"] = Primitive("Char", (), 1, ("is_eq", "less"))
+    ret["Str"] = Primitive("Str", (), None, ())
+    ret["Pointer"] = Primitive("Pointer", (), None, ())
+    ret["Array"] = Primitive("Array", (), None, ())
+    ret["Function"] = Primitive("Function", (), None, ())
+    ret["Float"] = Primitive("Float", (), None, ())
+
+    return ret
+
+
+PRIMITIVES:dict[str, Primitive] = _build()
+"""
+Every primitive class, by name. Fixed point classes are not here: whether
+they are built on these or are a form of `Float` is not settled.
+"""
+
+
+def lookup(name:str) -> Primitive|None:
+    """
+    Find a primitive class.
+
+    Args:
+        name: the class's name
+
+    Returns:
+        the class, or None when the name is not a primitive's
+    """
+    ret:Primitive|None = PRIMITIVES.get(name)
+
+    return ret
+
+
+def order(name:str) -> list[str]:
+    """
+    Say where a class's methods are looked for: itself, then its parents.
+
+    Args:
+        name: a primitive class's name
+
+    Returns:
+        the names, the class first
+
+    Raises:
+        ValueError: when the name is not a primitive's
+    """
+    found:Primitive|None = lookup(name)
+
+    if (found is None):
+        raise ValueError(f"{name!r} is not a primitive class")
+
+    ret:list[str] = [name]
+
+    for base in found.bases:
+        for inherited in order(base):
+            if (inherited not in ret):
+                ret.append(inherited)
+
+    return ret
+
+
+def is_integer(name:str) -> bool:
+    """
+    Say whether a class is a sized integer.
+
+    Args:
+        name: the class's name
+
+    Returns:
+        True when it is one of the signed or unsigned integers, which have
+        a width
+    """
+    found:Primitive|None = lookup(name)
+    ret:bool = False
+
+    if (found is not None):
+        ret = (
+            (found.size is not None) and
+            ((SIGNED_ROOT in found.bases) or (UNSIGNED_ROOT in found.bases))
+        )
+
+    return ret
+
+
+def is_signed(name:str) -> bool:
+    """
+    Say whether an integer class has a sign.
+
+    Args:
+        name: the integer class's name
+
+    Returns:
+        True when it inherits from `Int`
+
+    Raises:
+        ValueError: when it is not a primitive class
+    """
+    ret:bool = SIGNED_ROOT in order(name)
+
+    return ret
+
+
+def byte_count(name:str) -> int:
+    """
+    Say how many bytes an instance of a class takes in memory.
+
+    Args:
+        name: the class's name
+
+    Returns:
+        its bytes
+
+    Raises:
+        ValueError: when it is not a primitive class, or has no size
+    """
+    found:Primitive|None = lookup(name)
+
+    if ((found is None) or (found.size is None)):
+        raise ValueError(f"{name!r} is no primitive class with a size")
+
+    ret:int = found.size
+
+    return ret
+
+
+def method_of(name:str, method:str) -> str|None:
+    """
+    Find which class supplies a method to a class.
+
+    Args:
+        name: the class that is called on
+        method: the method's name
+
+    Returns:
+        the name of the class in its order that has it, or None when none
+        does
+
+    Raises:
+        ValueError: when the class is not a primitive's
+    """
+    ret:str|None = None
+
+    for candidate in order(name):
+        if ((ret is None) and (method in PRIMITIVES[candidate].methods)):
+            ret = candidate
+
+    return ret

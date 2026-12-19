@@ -1008,6 +1008,21 @@ Little of this is built yet: `class` is the one kind of type with fields, and
 classes are held by value. Other types are still names the compiler knows, and
 there is no overloading.
 
+**Built (2026-12-19): the registry.** `glorp.primitives` holds the primitive
+classes as classes: `UInt` and `Int` as parents with no size, `UInt8` to
+`Int32` as their children with one, and `Bool`, `Char`, `Str`, `Pointer`,
+`Array`, `Function` and `Float`. A class has a bases list, a size and the
+methods the compiler supplies, and `order` and `method_of` find a method in the
+child and then the parent. `portable.integers` reads a width and a sign from it,
+so the spelling of a name is no longer how a width is known. The binary and
+unary operators are tied to their method names there (`OPERATOR_METHODS`,
+`UNARY_METHODS`), and nothing calls those tables yet. Not in the registry:
+fixed point classes (open, below), and `mult`, `div` and `pow`, which wait for
+`multiply` and `divide` to become methods. **Proposed, and built that way:** the
+four comparisons with no method in the table (`!=`, `>`, `<=`, `>=`) are made
+of `is_eq` and `less`, by swapping the operands, negating the answer, or both,
+so a class writes two methods and not six.
+
 ### The model
 
 **Decided.**
@@ -1166,6 +1181,9 @@ bits of fraction. The floating point widths are `Float32` and `Float64`.
 
 1. The primitives as classes, whose methods the compiler supplies, in place
    of type names it has special cases for (`held_values.py` among them).
+   The registry is built, and the integer helpers read it. Still special
+   cased by spelling: `INTEGER_TYPES` in the tree, `fixed_parts`, and the
+   checks in `held_values.py`, `constants.py` and the checker.
 2. Operators as dunder methods, with overloading. `multiply`, `divide`,
    `load`, `store` and the conversions become methods or overloads.
 
