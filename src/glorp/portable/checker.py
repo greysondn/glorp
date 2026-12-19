@@ -67,6 +67,8 @@ from glorp.lexparse.ast import (
     reference_to,
     spelled_before,
     statements_in,
+    CLASS_STORE,
+    CLASS_VALUE,
 )
 from glorp.portable import integers
 from glorp.portable.pointers import (
@@ -615,6 +617,11 @@ class Checker(PointerMixin):
                         its length is not known
         """
         for node in statements_in(body):
+            if (CLASS_VALUE in node.annotations):
+                self._struct_refs[node.target.name] = (
+                    node.annotations[CLASS_VALUE]
+                )
+
             if (not _is_local_array(node)):
                 continue
 
@@ -686,6 +693,8 @@ class Checker(PointerMixin):
                     (isinstance(part.arguments[0], ASTReference)) and
                     (part.arguments[0].name in declared) and
                     (part.arguments[0].name not in self._arrays) and
+                    # A class is in memory already.
+                    (part.arguments[0].name not in self._struct_refs) and
                     (part.arguments[0].name not in taken)
                 ):
                     taken.append(part.arguments[0].name)
@@ -735,7 +744,10 @@ class Checker(PointerMixin):
 
                 if (
                     (isinstance(part, ASTFunctionCall)) and
-                    (part.name not in NO_ARRAY_WORDS)
+                    (
+                        (part.name not in NO_ARRAY_WORDS) or
+                        (CLASS_STORE in part.annotations)
+                    )
                 ):
                     for argument in part.arguments:
                         kept.add(id(argument))

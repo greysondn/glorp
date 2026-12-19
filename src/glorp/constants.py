@@ -11,6 +11,7 @@ choices made when building".
 """
 
 import copy
+import itertools
 import math
 import operator
 from fractions import Fraction
@@ -81,6 +82,10 @@ from glorp.lexparse.ast import (
     remainder_of,
     PAD_TYPE,
     Part,
+    CLASS_COPY,
+    CLASS_NEW,
+    CLASS_STORE,
+    CLASS_VALUE,
 )
 from glorp.portable import integers
 
@@ -281,6 +286,11 @@ def fold(
             }
             pointed:dict[str, str] = {}
 
+            # A class held by value is reached through its address too.
+            for each in statements_in(function.body):
+                if (CLASS_VALUE in each.annotations):
+                    taken[each.target.name] = each.annotations[CLASS_VALUE]
+
             # A pointer to a struct is reached the same way.
             for parameter in function.parameters:
                 inner:str|None = pointer_to(parameter.type or "")
@@ -295,7 +305,9 @@ def fold(
                     if ((inner is not None) and (is_struct_type(inner))):
                         pointed[each.target.name] = inner
 
+            known.size_stores(function.body)
             known.take(taken, pointed)
+            known.write_values(function.body)
             known._user = _full_name(module, function.name)
             known.lay_tables(function.body, module)
             known._spell_function(function, module)
@@ -326,6 +338,55 @@ def fold(
 
     return ret
 
+
+def _element(name:str, place:tuple[int, ...]) -> ASTNode:
+    """
+    Write an element of an array.
+
+    Args:
+        name: the array
+        place: an index for each of its lengths
+
+    Returns:
+        the subscripts
+    """
+    ret:ASTNode = ASTReference(name)
+
+    for index in place:
+        ret = ASTSubscript(ret, ASTNumber(index))
+
+    return ret
+
+def _started(name:str, fields_:tuple) -> list[ASTNode]:
+    """
+    Write what a new class value's fields start with, where not zero.
+
+    Args:
+        name: the value
+        fields_: its class's fields (see `structs.Slot`)
+
+    Returns:
+        the assignments
+    """
+    ret:list[ASTNode] = []
+
+    for slot in fields_:
+        if (slot.default):
+            ret.append(ASTAssignment(
+                ASTReference(f"{name}.{slot.name}"), ASTNumber(slot.default),
+            ))
+        elif (slot.values is not None):
+            ret.extend(
+                ASTAssignment(_element(f"{name}.{slot.name}", place),
+                              ASTNumber(value))
+                for place, value in zip(
+                    itertools.product(*map(range, slot.dims)), slot.values,
+                )
+            )
+        elif (slot.inner is not None):
+            ret.extend(_started(f"{name}.{slot.name}", slot.inner))
+
+    return ret
 
 def _holds_text(value:ASTNode) -> bool:
     """
@@ -585,6 +646,7 @@ class _Known:
 
         self._spell_declarations(trees)
         self._work_out_all()
+        self._fields_of:dict[str, tuple] = {}
         self._add_structs(trees)
         self._add_instances(instances or {})
 
@@ -1164,6 +1226,9 @@ class _Known:
 
                 self._note_shapes(
                     module, f"{layout.name}", layout.fields,
+                )
+                self._fields_of[_full_name(module, layout.name)] = (
+                    layout.fields
                 )
 
                 for name, value in made.items():
@@ -2360,6 +2425,112 @@ class _Known:
                 pass
 
         return ret
+
+    def write_values(self, block:list[ASTNode]) -> None:
+        """
+        Write each copy of a class value, and each new one's start values,
+        out field by field.
+
+        Args:
+            block: a function's body or one in it, changed where it stands
+
+        Raises:
+            ValueError: when a field cannot be copied
+        """
+        written:list[ASTNode] = []
+
+        for node in block:
+            if (CLASS_COPY in node.annotations):
+                class_:str = node.annotations[CLASS_COPY]
+                source:str = node.value.name
+
+                if (self._instances.get(source) != class_):
+                    raise ValueError(
+                        f"{source} is no {class_}, and only one of those " +
+                        "can be copied to another"
+                    )
+
+                written.extend(self._copied(
+                    node.target.name, source, self._fields_of[class_],
+                ))
+            elif (CLASS_NEW in node.annotations):
+                written.extend(_started(
+                    node.target.name,
+                    self._fields_of[node.annotations[CLASS_NEW]],
+                ))
+            else:
+                if (isinstance(node, (ASTIf, ASTWhile))):
+                    self.write_values(node.body)
+
+                if (isinstance(node, ASTIf)):
+                    self.write_values(node.otherwise)
+
+                written.append(node)
+
+        block[:] = written
+
+    def _copied(
+        self,
+        target:str,
+        source:str,
+        fields_:tuple,
+    ) -> list[ASTNode]:
+        """
+        Write the copy of each field of one class value onto another's.
+
+        Args:
+            target: the name of the one written
+            source: the name of the one read
+            fields_: their fields (see `structs.Slot`)
+
+        Returns:
+            the assignments
+
+        Raises:
+            ValueError: when a field is an array of classes
+        """
+        ret:list[ASTNode] = []
+
+        for slot in fields_:
+            if (slot.type == PAD_TYPE):
+                continue
+
+            to:str = f"{target}.{slot.name}"
+            from_:str = f"{source}.{slot.name}"
+
+            if ((slot.inner is not None) and (len(slot.dims) > 0)):
+                raise ValueError(
+                    f"{slot.name} is an array of classes, which cannot be " +
+                    "copied yet"
+                )
+
+            if (slot.inner is not None):
+                ret.extend(self._copied(to, from_, slot.inner))
+            elif (len(slot.dims) > 0):
+                for place in itertools.product(*map(range, slot.dims)):
+                    ret.append(ASTAssignment(
+                        _element(to, place), _element(from_, place),
+                    ))
+            else:
+                ret.append(ASTAssignment(
+                    ASTReference(to), ASTReference(from_),
+                ))
+
+        return ret
+
+    def size_stores(self, body:list[ASTNode]) -> None:
+        """
+        Make the space of each class held by value as long as its class, in
+        whole words, so that every field is aligned.
+
+        Args:
+            body: a function's body, changed where it stands
+        """
+        for node in statements_in(body):
+            if (CLASS_STORE in node.annotations):
+                class_:str = node.annotations[CLASS_STORE]
+                size:int = self._values[_full_name(class_, SIZE_NAME)].value
+                node.type = f"U32[{max(1, (size + 3) // 4)}]"
 
     def take(
         self,

@@ -1062,6 +1062,21 @@ class _Expander:
             ):
                 self._pointers.add(node.target.name)
 
+        # A class held by value is exactly the class it says it is.
+        known:dict[str, str] = {
+            parameter.name: parameter.type
+            for parameter in function.parameters
+            if (parameter.type in self.h.classes)
+        }
+        known.update({
+            node.target.name: node.type
+            for node in statements_in(function.body)
+            if (
+                (isinstance(node, ASTAssignment)) and
+                (node.type in self.h.classes)
+            )
+        })
+        ctx.types = {**ctx.types, **known}
         self._work(module, function, ctx)
         self._current_parameters = before
         self._pointers = before_pointers

@@ -58,6 +58,30 @@ index known when building), the element's type, and the (index, bytes) of each
 index that is only known at run time.
 """
 
+CLASS_STORE:str = "class_store"
+"""
+The annotation that says a local array is the space of a class by value, and
+which class: how long it is is put in where the class's size is known.
+"""
+
+CLASS_VALUE:str = "class_value"
+"""
+The annotation that says a local is the address of a class held by value, and
+which class.
+"""
+
+CLASS_COPY:str = "class_copy"
+"""
+The annotation that says an assignment copies a class by value onto another,
+and which class.
+"""
+
+CLASS_NEW:str = "class_new"
+"""
+The annotation that says an assignment gives a new class value the values its
+fields start with, and which class.
+"""
+
 UNTRACEABLE:str = "untraceable"
 """
 The annotation that says a call of a method cannot be told which method it
@@ -1185,7 +1209,7 @@ class ASTAssignment(ASTNode):
         if (type_ is not None):
             # A local may also be one of these by itself, which is held as
             # an integer. A parameter and a result may not.
-            if (not is_held_type(type_)):
+            if ((not is_held_type(type_)) and (not is_struct_type(type_))):
                 _check_type(type_)
 
             # Only a local is declared, and a local has no namespace.
@@ -1801,7 +1825,12 @@ class ASTFunctionDef(ASTNodeWithBody):
 
             seen.add(parameter.name)
 
-        if ((result is not None) and (not is_held_type(result))):
+        if (
+            (result is not None) and
+            (not is_held_type(result)) and
+            # A class by value is made a place of before it is checked.
+            (not is_struct_type(result))
+        ):
             _check_type(result)
 
         if (env_if is not None):

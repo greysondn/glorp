@@ -492,6 +492,34 @@ Classes (each method a function of its own, placed in free space where no
 patch binds it), arrays, pointers and charsets are described in
 `language-todo.md`, sections 3 and 4 and "Arrays: the meaning".
 
+**Classes by value** (built 2026-12-19). A local, a parameter and a result may
+be a class (`glorp/class_values.py`):
+
+```python
+def made(low:U8) -> Pair:
+    p:Pair = Pair()       # zero, but where a field says otherwise
+    p.low = low
+    return p
+
+def use():
+    q:Pair = made(5)
+    r:Pair = q            # a copy of its own
+```
+
+- A local takes `Name()`, another of its class by name (a local, a parameter
+  or a variable), or what a function gives back.
+- A parameter is a copy: the function is given the address and copies from
+  it. A result is written into space the caller names. A call that gives a
+  class back stands only as a local's whole value.
+- `self` is still passed by reference.
+- A local is stack space in whole words. Fields are where the class puts
+  them, so on MIPS I a field off its width's alignment cannot be reached,
+  as for any class.
+- Copying is field by field. An array of classes inside one cannot be copied
+  yet, and a class is not yet held by value in a field or a local array.
+- The code is long on the 65816: making one of two fields, giving it back and
+  adding them came to more than 256 bytes.
+
 **Branches and loops at the machine level** (built 2026-12-18) are written
 `if flags.zero: goto done`, `if reg.a >= imm8(5): goto done` and `while
 reg.a < imm8(5):`. They are lowered by layout (`layout.expand_gotos`: loops

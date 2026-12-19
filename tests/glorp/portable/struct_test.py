@@ -55,10 +55,6 @@ def test_a_struct_is_taken_by_reference(
     assert trace.registers[2] == expected
 
 @pytest.mark.parametrize("source, message", [
-    # By value is not built: the reference is written.
-    ("def get(v:Phys) -> U32:\n    return 1\n\n" +
-     "def it() -> U32:\n    return get(phys)\n",
-     "by reference"),
     # Another struct than the one taken.
     ("def get(v:&Phys) -> U32:\n    return U32(v.mode)\n\n" +
      "def it() -> U32:\n    return get(&voices[0])\n",

@@ -29,8 +29,9 @@ trace; where something is said of the 65816 it was tried or read there.
 
 ### Structs and classes
 
-- A class by value, as a local, a parameter or a result (write `&`), and so no
-  local array of them.
+- A class by value in a field or an array, so no local array of them; copying
+  one with an array of classes inside. (As a local, parameter or result it
+  works: `intermediate-language.md`, "Classes by value".)
 - A constant worked out of a field's offset (`N = Pair.y + 1`), the `Offset`
   class that is to replace the offset forms, and declared statics.
 - `@inline` on a method.
@@ -1004,8 +1005,9 @@ traces in `tests/glorp` are the way, since there is no emulator).
 
 ## 7. Everything is a class (the author, 2026-12-19)
 
-None of this is built. Portable code today has types that are names the
-compiler knows, `struct` beside `class`, and no overloading.
+Little of this is built yet: `class` is the one kind of type with fields, and
+classes are held by value. Other types are still names the compiler knows, and
+there is no overloading.
 
 ### The model
 
@@ -1067,28 +1069,55 @@ take parameters, and a user's declarations may not. A kind of collection is
 added when one is met in real use. Run-time dynamic behaviour, as Python's
 lists and dicts have, costs too much for these machines.
 
+### Types and operators (the author, 2026-12-19)
+
+**Decided.**
+
+- `struct` is folded into `class`. Fields are written as before, with the
+  static and constant notations. (Built.)
+- Classes are held by value. (Built.)
+- The existing types become classes.
+- Operations become dunder methods, called by their operators by preference
+  (`*`, `/`, `=`, from each side). The dunders need not be Python's.
+- The primitives, none of which is of one platform; an annotation, or
+  optimization when compiling, chooses what each platform does:
+
+| Primitive | Is |
+|---|---|
+| `Int` | a signed integer |
+| `UInt` | an unsigned integer |
+| `Bool` | true or false |
+| `Pointer` | a pointer, a generic |
+| `Array` | an array, a generic |
+| `Function` | a function |
+| `Float` | a floating point number of any precision |
+| `Char` | one character, of any kind |
+| `Str` | an array of chars, with functions of both arrays and strings |
+
+**Open:**
+
+- How a width is said, where it decides what the bytes are: a field, a
+  variable of the map, a hardware register. What `Int` with none said holds,
+  and whether it wraps.
+- Whether `=` is assignment that a class may define, or `==`.
+- What `Float` is on a machine with no floating point.
+- Where fixed point is: a class built on these, or a form of `Float`.
+
 ### What has to change for it
 
 **Proposed**, in this order:
 
-1. A class by value, as a local, a parameter and a result: a class holding one
-   `U16` has to sit in a register.
-2. Types as classes, in place of names the compiler has special cases for
-   (`held_values.py` among them).
-3. The primitives, classes whose methods the compiler supplies: the integers
-   of stated width, `Bool`, `Pointer[T]`, `T[n]` and `Function`. `Char`,
-   `Str`, charsets and fixed point are then classes built on them.
-4. `multiply`, `divide`, `load`, `store` and the conversions as methods or
-   overloads.
+1. The primitives as classes, whose methods the compiler supplies, in place
+   of type names it has special cases for (`held_values.py` among them).
+2. Operators as dunder methods, with overloading. `multiply`, `divide`,
+   `load`, `store` and the conversions become methods or overloads.
 
 The search for what is used follows ordinary calls only, not the operands of
 assembly or `address_of`. Not tried: what a function reached only that way
 does.
 
-### Open
+### Also open
 
 - How `self` is passed: by value, which needs no address, or by reference,
   as section 4 has it now, which a method that writes it needs.
-- Whether `struct` goes, a class being allowed no methods.
-- Which types are primitives: the list above has not been agreed.
 

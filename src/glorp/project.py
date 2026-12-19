@@ -18,6 +18,7 @@ from typing import (
 )
 
 from glorp import (
+    class_values,
     classes,
     condition,
     constants,
@@ -1198,8 +1199,9 @@ class Project:
         classes.expand(trees, typed)
         self.env_read, dropped = inline.expand(trees, self.settings)
         self._diagnostics.extend(dropped)
-        held_values.give_bits(trees, self._replaced_by())
         isa:InstructionSet = self.platform.instruction_set
+        class_values.expand(trees, isa.pointer_type)
+        held_values.give_bits(trees, self._replaced_by())
         self._diagnostics.extend(constants.fold(
             trees,
             {isa.name: isa.places},
