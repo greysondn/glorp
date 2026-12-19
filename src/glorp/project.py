@@ -33,6 +33,7 @@ from glorp import (
     jumps,
     lexparse,
     lowering,
+    main_class,
     modules,
     names,
     overloads,
@@ -380,6 +381,7 @@ class Project:
         self._take_symbols()
         self._take_imports(loader.imports)
         self._take_patches(self._patch_entries)
+        self._take_main()
         self._take_new_functions()
         self._bind_bodies()
         self.entry_states:dict[Address, dict[Any, Any]] = {}
@@ -1225,7 +1227,8 @@ class Project:
             named.update(bodies)
 
         overloads.expand(trees, typed, named)
-        classes.expand(trees, typed)
+        statics:dict[str, str] = classes.expand(trees, typed)
+        self._entered_by_main:dict[str, str] = self._read_main(trees, statics)
         self.env_read, dropped = inline.expand(trees, self.settings)
         self._diagnostics.extend(dropped)
         isa:InstructionSet = self.platform.instruction_set
@@ -1250,6 +1253,88 @@ class Project:
                     )
 
                 self.bodies[name] = function
+
+    def _read_main(
+        self,
+        trees:Mapping[str, lexparse.ast.AST],
+        statics:Mapping[str, str],
+    ) -> dict[str, str]:
+        """
+        Read what `Main` says each vector enters, if a module writes one.
+
+        Args:
+            trees: each module's text, once its classes are expanded
+            statics: each static function of a class and its made name
+
+        Returns:
+            each vector and the body it enters
+
+        Raises:
+            ValueError: when `Main` is not as the platform needs, or the
+                        platform has no entry class
+        """
+        ret:dict[str, str] = {}
+        entry:str|None = getattr(self.platform, "entry_class", None)
+
+        if (entry is None):
+            for tree in trees.values():
+                for struct in tree.structs:
+                    if (struct.name == main_class.MAIN):
+                        raise ValueError(
+                            f"{self.platform.name} has no {main_class.MAIN} " +
+                            "built: it has no vectors to name"
+                        )
+        else:
+            ret = main_class.read(
+                trees,
+                statics,
+                entry,
+                self.platform.vectors,
+                self.platform.required_vectors,
+            )
+
+        return ret
+
+    def _take_main(self) -> None:
+        """
+        Make a patch of each vector that `Main` names, in the order of the
+        platform's vectors, in the image the project makes.
+
+        Raises:
+            ValueError: when it is not told which of several images
+        """
+        if (len(self._entered_by_main) > 0):
+            banks:list[str|None] = list(self.platform.layouts)
+
+            if (len(banks) != 1):
+                raise ValueError(
+                    f"{main_class.MAIN} writes the vectors of one image, " +
+                    f"and the project has {len(banks)} with a layout"
+                )
+
+            for vector in self.platform.vectors:
+                if (vector in self._entered_by_main):
+                    self.patches.append(Patch(
+                        name=f"{main_class.MAIN}.{vector}",
+                        variable=None,
+                        function=None,
+                        value=None,
+                        body=None,
+                        when=dict(ALWAYS_WHEN),
+                        needs=free_space.CODE_NEEDS,
+                        accepts_possible=False,
+                        site=None,
+                        copied=None,
+                        moving=None,
+                        writing=None,
+                        overwrites=False,
+                        where=main_class.MAIN,
+                        vector=Vector(
+                            name=vector,
+                            bank=banks[0],
+                            body=self._entered_by_main[vector],
+                        ),
+                    ))
 
     def _replaced_by(self) -> dict[str, set[str]]:
         """

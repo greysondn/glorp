@@ -511,6 +511,20 @@ vectors needs the map for free space only, then, apart from the registers and
 RAM it names (the platform map, not built). Placed code is always called by
 `jsl`; calling by `jsr` where both are in one bank is not done.
 
+**`Main` says it, in source (the author, 2026-12-19; built the same day).** The
+`vector:` patch is the low form. A program says how it is entered by one class
+named `Main`, which inherits from the class its platform ships
+(`SnesEntry`, from `glorp:snes/map.yaml`): each of its static methods is named
+for a vector, takes nothing, gives nothing, and is the body that vector
+enters. A vector it does not name enters the platform's `idle`; the one the
+platform requires (`emulation_reset`) has to be named. `Main` has no fields and
+no methods of an instance, and a name that is no vector is an error, so a
+typo is not a helper no one enters. One `Main` to a build; its vectors are
+those of the only image with a layout (`glorp.main_class`). The class is named
+for the platform's entry, never the processor's: vectors are the cartridge's.
+Not built: `Main` for platforms but the SNES, a `Main` that names its image
+when there are several, and a real fault handler for `idle`.
+
 **Variables declared in source: built 2026-12-19.** `name:Type` or
 `name:Type = value` at a module's top level is a variable that glorp puts in
 free RAM. It is read and written like a variable of the map, from portable code

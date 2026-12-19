@@ -820,8 +820,10 @@ analysis may be given different bytes.
 
 ### Vectors
 
-A patch may point an interrupt vector at a body of source (built for the
-SNES):
+A program of its own says this with a `Main` class instead (see
+language-todo.md, "Variables, maps and platforms"); this is the patch it is
+made into, for a project that has no `Main`. A patch may point an interrupt
+vector at a body of source (built for the SNES):
 
 ```yaml
 patches:

@@ -83,6 +83,16 @@ HIROM_BANKS:int = 0xC0
 The bits of a HiROM bank's one spelling: the fast half, and full banks.
 """
 
+ENTRY_CLASS:str = "SnesEntry"
+"""
+The class that ships with glorp for a program's `Main` to inherit from.
+"""
+
+REQUIRED_VECTORS:tuple[str, ...] = ("emulation_reset",)
+"""
+The vectors a `Main` has to name: the processor always starts by this one.
+"""
+
 LAYOUT_WORDS:dict[str, header.MapLayout] = {
     "lorom": header.MapLayout.LOROM,
     "hirom": header.MapLayout.HIROM,
@@ -105,6 +115,9 @@ class Platform:
         self.pointer_bytes:int = POINTER_BYTES
         self.made_extension:str = MADE_EXTENSION
         self.layouts:dict[str|None, header.MapLayout] = {}
+        self.entry_class:str = ENTRY_CLASS
+        self.vectors:tuple[str, ...] = tuple(header.VECTOR_OFFSETS)
+        self.required_vectors:tuple[str, ...] = REQUIRED_VECTORS
         self.instruction_set:InstructionSet = InstructionSet(place=self.place)
 
     def address(

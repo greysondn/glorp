@@ -80,7 +80,7 @@ What is said where Python would have waited to run.
 def expand(
     trees:Mapping[str, AST],
     instances:Mapping[str, tuple[str, int, str]],
-) -> None:
+) -> dict[str, str]:
     """
     Make each call of a method a call of a function made for the actual
     type, and each static function of a class a function of its own.
@@ -96,11 +96,16 @@ def expand(
         ValueError: when a class cannot be ordered, two methods of one name
                     do not take the same, a call cannot be told which method
                     it runs, or a method is not one that can be laid out
+
+    Returns:
+        each static function of a class, as "module.Class.name", and the
+        name of the function made of it
     """
     hierarchy:_Hierarchy = _Hierarchy(trees)
+    ret:dict[str, str] = {}
 
     if (len(hierarchy.classes) == 0):
-        return
+        return ret
 
     hierarchy.check()
 
@@ -113,6 +118,10 @@ def expand(
 
     for module, function in expander.made:
         trees[module].body.append(function)
+
+    ret = dict(expander.static_names)
+
+    return ret
 
 
 class _Hierarchy:
@@ -551,6 +560,7 @@ class _Expander:
         self._current_parameters:list = []
         self._pointers:set[str] = set()
         self._statics:dict[str, str] = {}
+        self.static_names:dict[str, str] = self._statics
 
         for module, tree in trees.items():
             for function in tree.body:

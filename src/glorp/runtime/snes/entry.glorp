@@ -1,0 +1,22 @@
+# What a program written for the SNES inherits its `Main` from.
+#
+# `Main` is the one class that says how the program is entered: each static
+# method of it is named for a vector of the cartridge (native_cop, native_brk,
+# native_abort, native_nmi, native_irq, emulation_cop, emulation_abort,
+# emulation_nmi, emulation_reset and emulation_irq), takes nothing and gives
+# nothing, and ends in rti. A vector it does not name enters `idle`. The
+# processor always starts by emulation_reset, so `Main` has to name that one.
+#
+# A project includes it as glorp:snes/map.yaml and writes
+#
+#     from snes.entry import SnesEntry
+#
+#     class Main(SnesEntry):
+#         @static
+#         def emulation_reset():
+#             ...
+
+class SnesEntry:
+    @static
+    def idle():
+        return

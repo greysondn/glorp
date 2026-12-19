@@ -1,0 +1,4 @@
+# The SNES's own source: the class a program's Main inherits from. A project
+# includes it as glorp:snes/map.yaml (see entry.glorp).
+bodies:
+    -   file: entry.glorp
