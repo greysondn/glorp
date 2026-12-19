@@ -21,6 +21,7 @@ from typing import Any
 
 from glorp.isa.w65816 import (
     effects,
+    registers,
     state as states,
 )
 from glorp.isa.w65816.definitions import (
@@ -731,6 +732,138 @@ def _joined(lines:list[_Line]) -> list[ASTNode]:
 
     return ret
 
+def _again(line:_Line, known:registers.Known) -> bool:
+    """
+    Say whether an instruction sets again what is known to be so.
+
+    Args:
+        line: the instruction
+        known: what is known of the registers before it
+
+    Returns:
+        whether it changes nothing but the flags a load sets
+    """
+    ret:bool = False
+
+    if (line.mnemonic == "clc"):
+        ret = (known.carry == 0)
+    elif (line.mnemonic == "sec"):
+        ret = (known.carry == 1)
+    elif (
+        (line.mnemonic in ("lda", "ldx", "ldy")) and
+        (line.kind == IMMEDIATE) and
+        (line.number is not None)
+    ):
+        register:str = line.mnemonic[2]
+        wide:bool = ((line.m if (register == "a") else line.x) == 0)
+        mask:int = 0xFFFF if (wide) else 0xFF
+
+        ret = (
+            registers.value_of(known, register, wide) == (line.number & mask)
+        )
+
+    return ret
+
+
+def _zero_store(line:_Line, known:registers.Known) -> ASTNode|None:
+    """
+    Write a store of a register that holds 0 as a store of zero.
+
+    Args:
+        line: the instruction
+        known: what is known of the registers before it
+
+    Returns:
+        the instruction, or None where it is not a store of zero
+    """
+    ret:ASTNode|None = None
+    register:str|None = {"sta": "a", "stx": "x", "sty": "y"}.get(
+        line.mnemonic,
+    )
+
+    if (
+        (register is not None) and
+        (line.kind in registers.WRITES_ZERO) and
+        # stz is as wide as A is, and a store of X or Y is as wide as they.
+        ((register == "a") or (line.m == line.x)) and
+        (registers.value_of(known, register, line.m == 0) == 0)
+    ):
+        ret = ASTInstruction(line.node.isa, "stz", line.node.operands)
+        ret.annotations.update(line.node.annotations)
+
+    return ret
+
+
+def _moved(line:_Line, known:registers.Known) -> ASTNode|None:
+    """
+    Write a load of a number as a transfer, where a register holds it.
+
+    Args:
+        line: the instruction
+        known: what is known of the registers before it
+
+    Returns:
+        the transfer, or None where there is no such register
+    """
+    ret:ASTNode|None = None
+
+    if (
+        (line.mnemonic in ("lda", "ldx", "ldy")) and
+        (line.kind == IMMEDIATE) and
+        (line.number is not None)
+    ):
+        mnemonic:str|None = registers.transfer_for(known, line)
+
+        if (mnemonic is not None):
+            ret = ASTInstruction(line.node.isa, mnemonic, [])
+            ret.annotations.update(line.node.annotations)
+
+    return ret
+
+
+def _remembered(lines:list[_Line]) -> list[ASTNode]:
+    """
+    Use what a run of instructions has put in the registers: leave out a
+    load of a number or a carry that is so already, write a store of 0 as
+    stz, and a load of a number that another register holds as a transfer.
+
+    Args:
+        lines: the lines
+
+    Returns:
+        the nodes
+    """
+    after:list[set] = _alive(lines)
+    known:registers.Known = registers.NOTHING
+    ret:list[ASTNode] = []
+
+    for place, line in enumerate(lines):
+        node:ASTNode|None = line.node
+
+        if (line.label is not None):
+            known = registers.NOTHING
+        elif (line.mnemonic != states.ASSUME):
+            # A load also sets the zero and negative flags.
+            is_read:bool = bool(after[place] & {"p.n", "p.z"})
+            is_load:bool = (line.mnemonic[0] == "l")
+
+            if ((_again(line, known)) and (not (is_load and is_read))):
+                node = None
+            else:
+                node = _zero_store(line, known) or _moved(line, known) or node
+
+            known = registers.after(known, line, effects.effects_of(
+                line.mnemonic,
+                line.kind,
+                line.number,
+                states.State(m=line.m, x=line.x),
+            ))
+
+        if (node is not None):
+            ret.append(node)
+
+    return ret
+
 def _commented(before:list[ASTNode], after:list[ASTNode]) -> None:
     """
     Keep each statement's comment on the first of what is left of it.
@@ -788,6 +921,7 @@ def tidied(
         was:list[ASTNode] = ret
 
         ret = _forwarded(_lines(ret), set(private) | set(saved))
+        ret = _remembered(_lines(ret))
         ret = _used(_lines(ret), private)
         ret = _stepped(_lines(ret))
         ret = _joined(_lines(ret))
