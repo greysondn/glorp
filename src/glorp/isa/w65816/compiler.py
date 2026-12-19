@@ -181,16 +181,24 @@ class Compiler:
                 received:emitter.Emitter = emitter.Emitter(self._isa)
                 answered:emitter.Emitter = emitter.Emitter(self._isa)
 
-                self._open(opening)
                 self._receive(received)
                 self._answer(answered)
-                self._close(closing)
-                closing.op(ends_with)
-                nodes = opening.nodes + tidy.tidied(
+                body:list[ASTNode] = tidy.tidied(
                     received.nodes + self._out.nodes + answered.nodes,
                     self._private(),
                     self._kept(),
                 )
+                size:int = self._frame.size
+                bare:list[ASTNode]|None = tidy.unframed(body, size)
+
+                if (bare is not None):
+                    body = bare
+                    size = 0
+
+                self._open(opening, size)
+                self._close(closing, size)
+                closing.op(ends_with)
+                nodes = opening.nodes + body
         except ValueError as error:
             raise ValueError(f"{self._checked.name}: {error}") from error
 
@@ -512,12 +520,13 @@ class Compiler:
 
         return ret
 
-    def _open(self, out:emitter.Emitter) -> None:
+    def _open(self, out:emitter.Emitter, size:int) -> None:
         """
         Write what is before the body.
 
         Args:
             out: where to write
+            size: the frame's bytes, which may be none
         """
         out.begin(self._checked.function, "what is kept, and the arguments")
         out.op("php")
@@ -526,10 +535,10 @@ class Compiler:
         out.op("phx")
         out.op("pha")
 
-        if (self._frame.size > 0):
+        if (size > 0):
             out.op("tsc")
             out.op("sec")
-            out.immediate("sbc", self._frame.size)
+            out.immediate("sbc", size)
             out.op("tcs")
 
     def _receive(self, out:emitter.Emitter) -> None:
@@ -569,19 +578,20 @@ class Compiler:
         for place, word in enumerate(self._result):
             out.copy(saved[place], word)
 
-    def _close(self, out:emitter.Emitter) -> None:
+    def _close(self, out:emitter.Emitter, size:int) -> None:
         """
         Write what is after the body, short of the return itself.
 
         Args:
             out: where to write
+            size: the frame's bytes, which may be none
         """
         out.begin(self._checked.function, "back to the caller")
 
-        if (self._frame.size > 0):
+        if (size > 0):
             out.op("tsc")
             out.op("clc")
-            out.immediate("adc", self._frame.size)
+            out.immediate("adc", size)
             out.op("tcs")
 
         for mnemonic in ("pla", "plx", "ply", "plp"):

@@ -968,3 +968,16 @@ def test_a_statement_keeps_its_comment_when_its_first_goes() -> None:
 
     assert ("b:UInt16 = a + 1" in text)
     assert ("seen_u16 = b" in text)
+
+def test_a_frame_that_nothing_uses_is_not_made() -> None:
+    """
+    Checks that a body whose slots are all tidied away keeps nothing on the
+    stack of its own, and still finds its arguments.
+    """
+    source:str = "def tried(x:&UInt16):\n    x = 0x1234\n"
+    listed:list[str] = instructions(source)
+
+    assert ("tcs" not in listed), listed
+    trace, _ = ran(built(lowered(source)), [0x1000, 0x7E, 0], {}, 0, False, 1)
+
+    assert (trace.peek(0x7E1000, 2) == 0x1234)

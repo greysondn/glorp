@@ -626,3 +626,39 @@ def tidied(
     _commented(nodes, ret)
 
     return ret
+
+def unframed(nodes:list[ASTNode], size:int) -> list[ASTNode]|None:
+    """
+    Write a tidied body as it is with no frame, where nothing uses its own.
+
+    Args:
+        nodes: what tidied gave
+        size: the frame's bytes
+
+    Returns:
+        the nodes, with what is above the frame reached from that much
+        nearer, or None where the frame is used
+    """
+    lines:list[_Line] = _lines(nodes)
+    is_used:bool = any(
+        (
+            # The stack pointer is read to take an address in the frame.
+            (line.mnemonic == "tsc") or
+            ((line.slot is not None) and (1 <= line.slot <= size))
+        )
+        for line in lines
+    )
+    ret:list[ASTNode]|None = None
+
+    if (not is_used):
+        ret = []
+
+        for line in lines:
+            node:ASTNode = line.node
+
+            if ((line.slot is not None) and (line.slot > size)):
+                node = _with_operand(line, None, line.slot - size)
+
+            ret.append(node)
+
+    return ret
