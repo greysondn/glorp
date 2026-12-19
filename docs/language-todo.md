@@ -24,7 +24,7 @@ Each has no section of its own yet unless it says so. The author's ranking:
 | `label` | **Built 2026-12-18**: a keyword; `label wait`, no quotes, an identifier in its function, hiding another name is a warning (see intermediate-language.md); also allowed among portable statements, 2026-12-18, at the top of a body only | lowest hanging fruit |
 | `goto` | **Built 2026-12-18**: an unconditional jump to a label, and nothing else; lowered to each processor's short or long jump, lifted by the decoder (see "goto and conditionals" below and intermediate-language.md); also allowed among portable statements, 2026-12-18 | |
 | proper conditionals | **Built 2026-12-18**: a branch is `if <condition>: goto label`, and a compare and branch is `if reg.a >= imm8(5): goto label`; both lowered to and lifted from each processor's own instructions; a branch out of reach is made long (see "Conditionals: the first step" and "Conditionals: compare and long" below). `while` loops built too (see "Conditionals: while" below). Left: other loop shapes, and a compare that is not directly before its branch | |
-| literals | **Built 2026-12-18** (a charset class; see "Charsets" under "Arrays, declarations, literals"). Typed text (`NAME:Text[] = "CREDITS"`) **built 2026-12-19** (see "Typed text" under "Charsets"). Left: a charset call on a whole text outside data, and placing a text constant in the image by its declaration | highest value |
+| literals | **Built 2026-12-18** (a charset class; see "Charsets" under "Arrays, declarations, literals"). Typed text (`NAME:Text[] = "CREDITS"`) **built 2026-12-19** (see "Typed text" under "Charsets"). Constant arrays, text or not, are **put in the image since 2026-12-19** (see "Arrays in the image"). Left: a charset call on a whole text outside data | highest value |
 
 Every item above is built, each with its meaning written down in the section
 it points to, and with its limits stated there. What remains is in the
@@ -624,9 +624,32 @@ Rules made while building, for the author to review:
 - A charset used this way is a class with `CHARS` and no fields. Text for any
   other array is an error ("no charset").
 
-A text constant is like any array constant: its elements are numbers when
-building, and nothing places it in the image. `data("Text", n, "...")` is still
-how text gets into the ROM.
+A text constant is like any array constant, so it reaches the image the same
+way (below). `data("Text", n, "...")` still works.
+
+**Arrays in the image: built 2026-12-19.** A `@constant()` array is bytes in the
+built image, in the machine's byte order.
+
+- **In a function's body**, `@constant()` on a line of its own and then the
+  declaration put the bytes exactly where they are written, and the name is a
+  label there. Code that would fall into them must jump past.
+- **At a module's top level**, the array is put in free space, and only when
+  something built names it. A bare name in an operand or in `data` is its
+  address. An element at an index known when building is still just its number;
+  at an index known only when running, portable code reads it from the image.
+- An element is never assigned to or given by reference.
+
+Rules made while building, for the author to review:
+
+- An unmarked declaration in a body is a variable, so a table needs the
+  decorator, and an upper case name like any constant.
+- One list of a charset may mix text and numbers, which run together:
+  `["MAIN MENU", 0]` is how a terminator is written.
+- A module's array is placed in free space, never at a chosen address. One
+  that must be at an address is written in a body.
+
+**Left:** a bare array given whole to a function, and saying which bank a
+placed array goes in.
 
 ### Arrays: the meaning (the author, 2026-12-18; written down before building)
 

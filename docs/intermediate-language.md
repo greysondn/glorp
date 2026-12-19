@@ -284,6 +284,10 @@ leads to, branches included, knows its facts. (Built.)
   "SNESAI", 0)`. Each string is its characters' bytes and each number one
   byte. A terminator is written, never added. `ascii` is the only encoding
   so far.
+- **A declared array is data too.** `@constant()` and then `NAME:U16[2] =
+  [1, 2]` in a body are its bytes there, and `NAME` is a label. At a module's
+  top level it is placed in free space when built code names it. (Built
+  2026-12-19; see language-todo.md, "Arrays in the image".)
 - **A source range is in its function's own space and bank.** One that is
   not says where, after the numbers: `source(0x100, 0x110, "gb", "5")`.
   (Decided. The parser takes only the two numbers so far.)

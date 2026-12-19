@@ -19,7 +19,10 @@ from collections.abc import (
     Mapping,
     Sequence,
 )
-from typing import Any
+from typing import (
+    Any,
+    TypedDict,
+)
 
 from glorp.diagnostic import (
     Diagnostic,
@@ -52,6 +55,8 @@ from glorp.lexparse.ast import (
     ASTFunctionDef,
     ASTStruct,
     ASTInstruction,
+    ASTLabel,
+    blocks_of,
     ASTList,
     ASTMember,
     ASTNode,
@@ -138,10 +143,55 @@ number too big to hold.
 """
 
 
+class PlacedTable(TypedDict):
+    """
+    One of a module's arrays that code names as a place.
+
+    Keys:
+        module: the module it is in
+        name: its name there
+        data: its bytes, as data
+        length: how many they are
+        users: the full names of the functions that name it
+    """
+
+    module:str
+    name:str
+    data:ASTData
+    length:int
+    users:set[str]
+
+
+def _data_of(values:Sequence[int], element:str) -> ASTData:
+    """
+    Make the data of an array's numbers.
+
+    Args:
+        values: the numbers, the last dimension running fastest
+        element: the element's type
+
+    Returns:
+        the data
+    """
+    format_:str = "uint"
+
+    if (element.startswith("S")):
+        format_ = "int"
+
+    ret:ASTData = ASTData(
+        format_,
+        len(values) * field_bytes(element),
+        values=[ASTNumber(value) for value in values],
+    )
+
+    return ret
+
+
 def fold(
     trees:Mapping[str, AST],
     places:Mapping[str, Mapping[str, tuple[int, ...]]]|None=None,
     instances:Mapping[str, tuple[str, int, str]]|None=None,
+    placed:dict[str, "PlacedTable"]|None=None,
 ) -> list[Diagnostic]:
     """
     Work out every module's constants, and put them where they are used.
@@ -154,6 +204,9 @@ def fold(
         instances: each variable of the map that is an instance of a struct,
                    by its full name in source: the struct as the map wrote
                    it, the variable's length and where it was written
+        placed: filled with each array that code names as a place, by its
+                full name, which has to be put in the image; None to leave
+                them out
 
     Returns:
         a warning for each constant used as a place, which is a number and
@@ -199,11 +252,27 @@ def fold(
                         pointed[each.target.name] = inner
 
             known.take(taken, pointed)
+            known._user = _full_name(module, function.name)
+            known.lay_tables(function.body, module)
             known._spell_function(function, module)
             known.put_in(function.body)
             known.take({})
 
     ret:list[Diagnostic] = known.warnings
+
+    if (placed is not None):
+        for user, used in known.table_uses.items():
+            for name in used:
+                module, _, short = name.rpartition(".")
+                data, length = known.table_of(name)
+                table:PlacedTable = placed.setdefault(name, PlacedTable(
+                    module=module,
+                    name=short,
+                    data=data,
+                    length=length,
+                    users=set(),
+                ))
+                table["users"].add(user)
 
     for name in known.unused():
         ret.append(Diagnostic(
@@ -427,6 +496,10 @@ class _Known:
         self._charset_fields:dict[tuple[str, str], str] = {}
         self._charset_paths:dict[str, str] = {}
         self._charset_arrays:dict[str, str] = {}
+        # The module's arrays that each function names as places, so they
+        # have to be somewhere when it runs.
+        self.table_uses:dict[str, set[str]] = {}
+        self._user:str = ""
         self._places:Mapping[str, Mapping[str, tuple[int, ...]]] = places
         self.function:str = ""
         self.warnings:list[Diagnostic] = []
@@ -1061,6 +1134,162 @@ class _Known:
 
         return ret
 
+    def lay_tables(self, block:list[ASTNode], module:str) -> None:
+        """
+        Write each constant of a body as its label and its bytes.
+
+        Args:
+            block: the statements, changed where they stand
+            module: the module they are in
+
+        Raises:
+            ValueError: when one is no array
+        """
+        ret:list[ASTNode] = []
+
+        for statement in block:
+            for inner in blocks_of(statement):
+                self.lay_tables(inner, module)
+
+            if (isinstance(statement, ASTConstant)):
+                ret.append(ASTLabel(statement.name))
+                ret.append(self._table_data(statement, module))
+            else:
+                ret.append(statement)
+
+        block[:] = ret
+
+    def _table_data(self, constant:ASTConstant, module:str) -> ASTData:
+        """
+        Make the data of a constant of a body.
+
+        Args:
+            constant: the constant
+            module: its module
+
+        Returns:
+            the data
+
+        Raises:
+            ValueError: when it is no array
+        """
+        name:str = f"{self.function}.{constant.name}"
+
+        self._spell_constant(constant, module, name)
+        self._used.update(_names_in(constant.value))
+        self._defined[name] = constant
+
+        if (not self._is_table(name)):
+            raise ValueError(
+                f"{constant.name} in {self.function} is no array: only an " +
+                "array is data in a body, and a number belongs to the module"
+            )
+
+        shape, values, element = self._work_out_table(name)
+        del self._defined[name]
+
+        ret:ASTData = _data_of(values, element)
+
+        return ret
+
+    def table_of(self, name:str) -> tuple[ASTData, int]:
+        """
+        Make the data of one of the module's arrays, to be put in the image.
+
+        Args:
+            name: its full name
+
+        Returns:
+            the data, and how many bytes it is
+        """
+        shape, values, element = self._tables[name]
+        ret:ASTData = _data_of(values, element)
+
+        return (ret, ret.length)
+
+    def _use_table(self, name:str) -> None:
+        """
+        Note that the function being worked on names an array as a place.
+
+        Args:
+            name: the array's full name
+        """
+        self._used.add(name)
+        self.table_uses.setdefault(self._user, set()).add(name)
+
+    def _is_known(self, node:ASTNode) -> bool:
+        """
+        Say whether an index is worked out when building: numbers,
+        constants and arithmetic on them.
+
+        Args:
+            node: the index
+
+        Returns:
+            True when it is
+        """
+        ret:bool = isinstance(node, ASTNumber)
+
+        match node:
+            case ASTReference():
+                ret = self.is_constant(node.name)
+            case ASTUnaryOperation():
+                ret = self._is_known(node.operand)
+            case ASTBinaryOperation():
+                ret = (
+                    (self._is_known(node.left)) and
+                    (self._is_known(node.right))
+                )
+            case ASTSubscript():
+                ret = (
+                    (node.name in self._tables) and
+                    (self._is_known(node.index))
+                )
+            case _:
+                pass
+
+        return ret
+
+    def _indexes_known(self, node:ASTSubscript) -> bool:
+        """
+        Say whether every index of an element is worked out when building.
+
+        Args:
+            node: the element
+
+        Returns:
+            True when each is
+        """
+        ret:bool = True
+        base:ASTNode = node
+
+        while (isinstance(base, ASTSubscript)):
+            ret = ((ret) and (self._is_known(base.index)))
+            base = base.base
+
+        return ret
+
+    def _table_element(self, node:ASTSubscript) -> None:
+        """
+        Note where an element of a module's array is, at an index known only
+        when running: the array is read from the image, as one of the map's
+        is read.
+
+        Args:
+            node: the element, changed where it stands
+        """
+        name:str = node.name
+        shape, _, element = self._tables[name]
+
+        self._use_table(name)
+
+        # It is an array of the map's for as long as this takes.
+        self._map_arrays[name] = (field_bytes(element), shape)
+        self._map_types[name] = element
+        self._place_path(node)
+        del self._map_arrays[name]
+        del self._map_types[name]
+
     def put_in(self, block:list[ASTNode]) -> None:
         """
         Put constants in where a block of statements names them, and work
@@ -1336,10 +1565,23 @@ class _Known:
                 ])
                 self.function = before
             case ASTList():
-                ret = ASTList([
-                    self._spelled(element, charset, module)
+                # Text among numbers runs on with them, as in data, which is
+                # how a terminator is written. Texts alone are rows.
+                is_run:bool = any(
+                    isinstance(element, (ASTNumber, ASTReference))
                     for element in value.elements
-                ])
+                )
+                elements:list[ASTNode] = []
+
+                for element in value.elements:
+                    spelled:ASTNode = self._spelled(element, charset, module)
+
+                    if ((is_run) and (isinstance(element, ASTText))):
+                        elements.extend(spelled.elements)
+                    else:
+                        elements.append(spelled)
+
+                ret = ASTList(elements)
             case _:
                 pass
 
@@ -1741,8 +1983,22 @@ class _Known:
         ret:ASTNode = node
 
         match node:
-            case ASTSubscript() if (node.name in self._tables):
+            case ASTSubscript() if (
+                (node.name in self._tables) and
+                (self._indexes_known(node))
+            ):
                 ret = _as_number(self._subscripted(node))
+            case ASTSubscript() if (node.name in self._tables):
+                self._table_element(node)
+            case ASTFunctionCall() if (
+                (node.name in (REFERENCE_WORD, STAR_WORD)) and
+                (isinstance(node.arguments[0], ASTSubscript)) and
+                (node.arguments[0].name in self._tables)
+            ):
+                raise ValueError(
+                    f"{node.arguments[0].name} is a constant, in the image: " +
+                    "it cannot be given by reference"
+                )
             case ASTReference() if (
                 self._portable_array(node.name) is not None
             ):
@@ -2399,6 +2655,12 @@ class _Known:
                 node.name = instance
                 node.addend += offset
                 ret = node
+            case ASTReference() if (
+                (node.name in self._tables) and
+                (not self._working_out)
+            ):
+                # Its name alone is where it is.
+                self._use_table(node.name)
             case ASTReference() if (self.is_constant(node.name)):
                 ret = self._constant(node)
             case ASTOperand() if (

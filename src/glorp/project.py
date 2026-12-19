@@ -311,6 +311,8 @@ class Project:
         self.bodies:dict[str, ASTFunctionDef] = {}
         self.patches:list[Patch] = []
         self.new_functions:list[entries.Function] = []
+        # The modules' arrays that code names as places.
+        self.tables:dict[str, constants.PlacedTable] = {}
         self.symbols:dict[str, Address] = {}
         self.banks:dict[str, AddressRange] = {}
         self.segments:list[image.Segment] = []
@@ -352,7 +354,7 @@ class Project:
         self.lowered:lowering.Lowering = lowering.Lowering(
             platform.instruction_set,
             self.symbols,
-            self.variables,
+            [*self.variables, *self._table_variables()],
             [*self.functions, *self.new_functions],
             self.bodies,
             self._replacements(),
@@ -1169,6 +1171,7 @@ class Project:
             trees,
             {isa.name: isa.places},
             self._instances(),
+            self.tables,
         ))
 
         for module, tree in trees.items():
@@ -2041,6 +2044,8 @@ class Project:
                     wanted.add(each)
                     waiting.append(each)
 
+        # The arrays that what is built names go before all of it.
+        tables:list[str] = self._take_tables(bound | wanted)
         ordered:list[str] = []
 
         def visit(name:str) -> None:
@@ -2065,7 +2070,7 @@ class Project:
 
         made:list[Patch] = []
 
-        for index, name in enumerate(ordered):
+        for index, name in enumerate([*tables, *ordered]):
             here:Address = Address("new", None, index)
             function:entries.Function = entries.Function(
                 name=name,
@@ -2099,6 +2104,78 @@ class Project:
             ))
 
         self.patches[:0] = made
+
+    def _take_tables(self, built:set[str]) -> list[str]:
+        """
+        Give each array that something built names a body of its bytes, to
+        be placed in free space.
+
+        Args:
+            built: the full names, in source, of the bodies that are built
+
+        Returns:
+            the arrays' names as bodies have them
+
+        Raises:
+            ValueError: when a function has the name
+        """
+        ret:list[str] = []
+        users:set[str] = set()
+
+        # A body's name has two colons where a constant's user has a dot.
+        for name in built:
+            users.add(name.replace(names.NAMESPACE_MARK, names.SOURCE_MARK))
+
+        for full in sorted(self.tables):
+            table:constants.PlacedTable = self.tables[full]
+
+            if (table["users"].isdisjoint(users)):
+                continue
+
+            name:str = names.qualified(table["module"], table["name"])
+
+            if (name in self.bodies):
+                raise ValueError(f"{name} is a function and an array")
+
+            body:lexparse.ast.ASTFunctionDef = lexparse.ast.ASTFunctionDef(
+                table["name"],
+                namespace=table["module"],
+                isa=self.platform.instruction_set.name,
+            )
+            body.add_node(table["data"])
+            self.bodies[name] = body
+            ret.append(name)
+
+        return ret
+
+    def _table_variables(self) -> list[values.Variable]:
+        """
+        Say each placed array is a variable too, which is how portable code
+        reads it. It is at no address yet: its name is what is written, and
+        the name is bound once it is placed.
+
+        Returns:
+            one for each array that has a body
+        """
+        ret:list[values.Variable] = []
+
+        for table in self.tables.values():
+            name:str = names.qualified(table["module"], table["name"])
+
+            if (name in self.bodies):
+                here:Address = Address("new", None, 0)
+                ret.append(values.Variable(
+                    name=name,
+                    symbol=name,
+                    span=AddressRange(here, table["length"]),
+                    format="uint",
+                    byte_order=self.platform.instruction_set.byte_order,
+                    values={},
+                    guards=[],
+                    where=name,
+                ))
+
+        return ret
 
     def _bind_bodies(self) -> None:
         """

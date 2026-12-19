@@ -1261,11 +1261,36 @@ class Parser:
                 (self.source[index + 1].type == TokenType.IDENTIFIER)
             ):
                 ret.add(self.source[index + 1].value)
+            elif (self._is_table_at(index)):
+                # A table in a body is a label too: past "constant", the
+                # brackets and the line's end is its name.
+                ret.add(self.source[index + 5].value)
 
             if ((opened) and (depth <= 0)):
                 break
 
             index += 1
+
+        return ret
+
+    def _is_table_at(self, index:int) -> bool:
+        """
+        Say whether a table of a body starts at a token.
+
+        Args:
+            index: the token's place
+
+        Returns:
+            True when @constant() and a name are there
+        """
+        ret:bool = False
+
+        if (index + 5 < len(self.source)):
+            ret = (
+                (self.source[index].type == TokenType.AT) and
+                (self.source[index + 1].value == CONSTANT_WORD) and
+                (self.source[index + 5].type == TokenType.IDENTIFIER)
+            )
 
         return ret
 
@@ -1376,6 +1401,7 @@ class Parser:
             case (
                 TokenType.IDENTIFIER |
                 TokenType.STAR |
+                TokenType.AT |
                 TokenType.RETURN |
                 TokenType.PASS |
                 TokenType.LABEL |
@@ -1720,11 +1746,42 @@ class Parser:
                 ))
             case TokenType.STAR:
                 ret = self._read_starred_statement()
+            case TokenType.AT:
+                ret = self._read_table()
             case _:
                 ret = self._read_worded_statement(definition)
 
-        # A statement ends its line.
+        # A statement ends its line, which a table has done for itself.
+        if (first.type != TokenType.AT):
+            self._expect(TokenType.NEWLINE)
+
+        return ret
+
+    def _read_table(self) -> ASTConstant:
+        """
+        Read a constant in a function's body, which is data there: the
+        @constant() line, then NAME:type = value.
+
+        Returns:
+            the constant
+
+        Raises:
+            ValueError: when it is not that
+        """
+        self._expect(TokenType.AT)
+
+        if (self._take(TokenType.IDENTIFIER).value != CONSTANT_WORD):
+            raise ValueError(
+                f"Only @{CONSTANT_WORD}() marks a statement of a body"
+            )
+
+        self._expect(TokenType.LPAREN)
+        self._expect(TokenType.RPAREN)
         self._expect(TokenType.NEWLINE)
+
+        # It is read as a module's is, and then is the body's.
+        self._handle_constant(True)
+        ret:ASTConstant = self.ast.constants.pop()
 
         return ret
 

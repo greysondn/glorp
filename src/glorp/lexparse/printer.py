@@ -436,6 +436,9 @@ class Printer:
             ret.extend(self._comments(statement, indent))
 
             match statement:
+                case ASTConstant():
+                    for line in self._constant(statement).split("\n"):
+                        ret.append(f"{indent}{line}")
                 case ASTIf():
                     ret.extend(self._if(statement, indent, "if"))
                 case ASTCompareBranch():
