@@ -146,3 +146,55 @@ def test_multiplying_and_dividing_are_methods_of_an_integer() -> None:
 
         with pytest.raises(ValueError, match=f"Bool has no method {name}"):
             primitives.resolve_operator("Bool", operator)
+
+
+def test_the_floating_point_widths_are_children_of_float() -> None:
+    assert primitives.order("Float32") == ["Float32", "Float"]
+    assert primitives.byte_count("Float32") == 4
+    assert primitives.byte_count("Float64") == 8
+    assert primitives.method_of("Float64", "mult") == "Float"
+    assert primitives.method_of("Float32", "neg") == "Float"
+
+
+def test_a_float_has_no_bit_operations_and_is_no_integer() -> None:
+    assert primitives.method_of("Float32", "bit_and") is None
+    assert primitives.method_of("Float32", "mod") is None
+    assert not primitives.is_integer("Float32")
+
+    with pytest.raises(ValueError, match="no method bit_and"):
+        primitives.resolve_operator("Float32", Operator.BIT_AND)
+
+
+@pytest.mark.parametrize("name, root, size, fraction, signed", [
+    ("UFixed16F8", "UFixed", 2, 8, False),
+    ("Fixed16F8", "Fixed", 2, 8, True),
+    ("UFixed8F3", "UFixed", 1, 3, False),
+    ("Fixed32F16", "Fixed", 4, 16, True),
+])
+def test_a_fixed_point_class_is_made_as_it_is_asked_for(
+    name:str,
+    root:str,
+    size:int,
+    fraction:int,
+    signed:bool,
+) -> None:
+    found:primitives.Primitive|None = primitives.lookup(name)
+
+    assert found is not None
+    assert found.bases == (root,)
+    assert found.size == size
+    assert found.fraction == fraction
+    assert primitives.is_signed(name) == signed
+    assert not primitives.is_integer(name)
+
+
+def test_a_fixed_point_class_finds_the_methods_of_its_integer() -> None:
+    assert primitives.order("UFixed16F8") == ["UFixed16F8", "UFixed", "UInt"]
+    assert primitives.method_of("UFixed16F8", "add") == "UInt"
+    assert primitives.method_of("Fixed8F2", "less") == "Int"
+
+
+def test_a_fixed_point_name_that_is_no_type_is_no_class() -> None:
+    assert primitives.lookup("UFixed16F17") is None
+    assert primitives.lookup("UFixed12F3") is None
+    assert primitives.lookup("U16F8") is None

@@ -15,7 +15,7 @@ when building, by the class of the left operand.
 
 from dataclasses import dataclass
 
-from glorp.lexparse.ast import Operator
+from glorp.lexparse.ast import Operator, fixed_parts
 
 BYTE_BITS:int = 8
 """
@@ -30,6 +30,27 @@ The class every unsigned integer inherits from.
 SIGNED_ROOT:str = "Int"
 """
 The class every signed integer inherits from.
+"""
+
+UNSIGNED_FIXED_ROOT:str = "UFixed"
+"""
+The class every unsigned fixed point number inherits from: an unsigned
+integer with some of its bits a fraction.
+"""
+
+SIGNED_FIXED_ROOT:str = "Fixed"
+"""
+The class every signed fixed point number inherits from.
+"""
+
+FLOAT_ROOT:str = "Float"
+"""
+The class every floating point number inherits from.
+"""
+
+FLOAT_WIDTHS:tuple[int, ...] = (32, 64)
+"""
+The widths a floating point class is made in.
 """
 
 INTEGER_METHODS:tuple[str, ...] = (
@@ -51,6 +72,20 @@ INTEGER_METHODS:tuple[str, ...] = (
 """
 The methods the compiler supplies to an integer. `**` is not an operator
 yet, so `pow` is not here.
+"""
+
+FLOAT_METHODS:tuple[str, ...] = (
+    "add",
+    "sub",
+    "mult",
+    "div",
+    "neg",
+    "less",
+    "is_eq",
+)
+"""
+The methods the compiler supplies to a floating point number: the
+arithmetic and the comparisons, and none of the bit operations or `%`.
 """
 
 
@@ -79,6 +114,12 @@ class Primitive:
     methods:tuple[str, ...]
     """
     The methods the compiler supplies to it, besides what it inherits.
+    """
+
+    fraction:int|None=None
+    """
+    How many of its bits are fraction, for a fixed point class; None for
+    any other.
     """
 
 
@@ -178,15 +219,34 @@ def _build() -> dict[str, Primitive]:
     ret["Pointer"] = Primitive("Pointer", (), None, ())
     ret["Array"] = Primitive("Array", (), None, ())
     ret["Function"] = Primitive("Function", (), None, ())
-    ret["Float"] = Primitive("Float", (), None, ())
+    ret[FLOAT_ROOT] = Primitive(FLOAT_ROOT, (), None, FLOAT_METHODS)
+
+    for width in FLOAT_WIDTHS:
+        name = f"{FLOAT_ROOT}{width}"
+        ret[name] = Primitive(
+            name, (FLOAT_ROOT,), width // BYTE_BITS, ()
+        )
+
+    ret[UNSIGNED_FIXED_ROOT] = Primitive(
+        UNSIGNED_FIXED_ROOT, (UNSIGNED_ROOT,), None, ()
+    )
+    ret[SIGNED_FIXED_ROOT] = Primitive(
+        SIGNED_FIXED_ROOT, (SIGNED_ROOT,), None, ()
+    )
 
     return ret
 
 
 PRIMITIVES:dict[str, Primitive] = _build()
 """
-Every primitive class, by name. Fixed point classes are not here: whether
-they are built on these or are a form of `Float` is not settled.
+Every primitive class, by name, but for the fixed point classes of one width
+and fraction, of which there are too many to list: `lookup` makes them as
+they are asked for.
+"""
+
+MADE:dict[str, Primitive] = {}
+"""
+The fixed point classes made so far, by name.
 """
 
 
@@ -200,7 +260,28 @@ def lookup(name:str) -> Primitive|None:
     Returns:
         the class, or None when the name is not a primitive's
     """
-    ret:Primitive|None = PRIMITIVES.get(name)
+    ret:Primitive|None = PRIMITIVES.get(name) or MADE.get(name)
+    parts:tuple[str, int]|None = None
+
+    if (ret is None):
+        parts = fixed_parts(name)
+
+    if (parts is not None):
+        # A fixed point class is the integer of its width, with a fraction.
+        root:str = (
+            SIGNED_FIXED_ROOT
+            if (parts[0].startswith(SIGNED_ROOT))
+            else UNSIGNED_FIXED_ROOT
+        )
+
+        ret = Primitive(
+            name,
+            (root,),
+            byte_count(parts[0]),
+            (),
+            parts[1],
+        )
+        MADE[name] = ret
 
     return ret
 
@@ -359,7 +440,7 @@ def method_of(name:str, method:str) -> str|None:
     ret:str|None = None
 
     for candidate in order(name):
-        if ((ret is None) and (method in PRIMITIVES[candidate].methods)):
+        if ((ret is None) and (method in lookup(candidate).methods)):
             ret = candidate
 
     return ret

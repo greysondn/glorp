@@ -1261,9 +1261,21 @@ YAML is not built (so an overloaded function cannot be bound or replaced, only
 called). The result's type never picks. Static functions of a class are still
 one to a name.
 
-**Not in the registry (from the first paragraph of this section):**
-fixed point classes (open, below), and `pow`, as `**` is not an operator
-yet. **Proposed, and built that way:** the
+**Built (2026-12-19): the floating and fixed point classes.** `Float32` and
+`Float64` are children of `Float` (4 and 8 bytes), and `Float` holds the
+arithmetic and the comparisons (`add`, `sub`, `mult`, `div`, `neg`, `less`,
+`is_eq`) and no bit operation or `%`. Fixed point classes are made as they are
+asked for, one for each width and fraction (`UFixed16F8`, `Fixed8F3`), as the
+names are too many to list: `UFixed` and `Fixed` are the parents, children of
+`UInt` and `Int`, so a fixed point class finds the methods of the integer it
+is held in, and a class has its size and its `fraction` bits. This settles
+the open question below as "a class built on the integers", which the author
+should confirm. The registry knows them; the type check in the tree still
+refuses `Float32` and `Float64` as a type of a variable, as there is no float
+code to build.
+
+**Not in the registry (from the first paragraph of this section):** `pow`, as
+`**` is not an operator yet. **Proposed, and built that way:** the
 four comparisons with no method in the table (`!=`, `>`, `<=`, `>=`) are made
 of `is_eq` and `less`, by swapping the operands, negating the answer, or both,
 so a class writes two methods and not six.
@@ -1413,7 +1425,8 @@ is `UFixed16F8` and `Fixed16F8`: the parent's name, the width, `F` and the
 bits of fraction. The floating point widths are `Float32` and `Float64`.
 
 **The fixed point names are built**: `U16F8` and `S16F8` are refused with
-`UFixed16F8` and `Fixed16F8`. `Float32` and `Float64` are not built.
+`UFixed16F8` and `Fixed16F8`. `Float32` and `Float64` are in the registry
+and not yet types of a variable.
 
 **Open:**
 
