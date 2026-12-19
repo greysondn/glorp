@@ -1060,6 +1060,13 @@ C++:
 - A child class's method with the parent's parameter types overrides it;
   other types add an overload.
 
+### Generics
+
+**Decided.** Generics are internal: glorp's own types, `Array` among them, may
+take parameters, and a user's declarations may not. A kind of collection is
+added when one is met in real use. Run-time dynamic behaviour, as Python's
+lists and dicts have, costs too much for these machines.
+
 ### What has to change for it
 
 **Proposed**, in this order:
@@ -1084,5 +1091,4 @@ does.
   as section 4 has it now, which a method that writes it needs.
 - Whether `struct` goes, a class being allowed no methods.
 - Which types are primitives: the list above has not been agreed.
-- Templates: not discussed yet.
 
