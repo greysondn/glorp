@@ -13,6 +13,7 @@ import pytest
 
 from ... import context
 from .. import w65816_trace as trace
+from . import laying
 
 glorp = context.glorp
 Address = glorp.address.Address
@@ -31,28 +32,6 @@ Where bank 0x7E is on the bus.
 """
 
 
-def laid_out(function:Any) -> bytes:
-    """
-    Make the bytes of a routine.
-
-    Args:
-        function: the routine
-
-    Returns:
-        its bytes
-    """
-    target:Any = glorp.snes.platform.Platform().instruction_set
-    layout:Any = glorp.layout.Layout([target])
-    layout.add(
-        function,
-        Address("snes", None, START),
-        entry={"m": 1, "x": 1},
-    )
-    ret:bytes = layout.build()[0]["code"]
-
-    return ret
-
-
 def run(function:Any, held:dict[str, int], a:int=0, mode:int=0) -> Any:
     """
     Run a routine with the registers held as given.
@@ -66,7 +45,7 @@ def run(function:Any, held:dict[str, int], a:int=0, mode:int=0) -> Any:
     Returns:
         the trace after it returned
     """
-    code:bytes = laid_out(function)
+    code:bytes = laying.laid_out(function, START)
     ret:Any = trace.Trace(START, 0x1FFF, trace.hirom_spot)
     ret.poke(START, code)
     ret.poke(WORK + picture.STATE, bytes(len(picture.REGISTERS) + 3))

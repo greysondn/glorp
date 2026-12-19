@@ -11,6 +11,7 @@ import pytest
 
 from ... import context
 from .. import w65816_trace as trace
+from . import laying
 
 glorp = context.glorp
 Address = glorp.address.Address
@@ -25,28 +26,6 @@ WORK:int = 0x7E0000
 """
 Where bank 0x7E is on the bus.
 """
-
-
-def laid_out(function:Any) -> bytes:
-    """
-    Make the bytes of a routine.
-
-    Args:
-        function: the routine
-
-    Returns:
-        its bytes
-    """
-    target:Any = glorp.snes.platform.Platform().instruction_set
-    layout:Any = glorp.layout.Layout([target])
-    layout.add(
-        function,
-        Address("snes", None, START),
-        entry={"m": 1, "x": 1},
-    )
-    ret:bytes = layout.build()[0]["code"]
-
-    return ret
 
 
 def run(code:bytes, address:int, a:int, held:int=0) -> Any:
@@ -98,7 +77,7 @@ def test_a_write_stores_marks_its_page_and_keeps_a(
     are as they were.
     """
     running:Any = run(
-        laid_out(vram.write_function()),
+        laying.laid_out(vram.write_function(), START),
         address,
         value,
         value ^ 0xFF,
@@ -130,7 +109,7 @@ def test_a_read_gives_the_byte_and_marks_nothing(
     A read returns what is held, and changes nothing else.
     """
     running:Any = run(
-        laid_out(vram.read_function()),
+        laying.laid_out(vram.read_function(), START),
         address,
         0,
         value,

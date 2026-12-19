@@ -13,6 +13,7 @@ import pytest
 
 from ... import context
 from .. import w65816_trace as trace
+from . import laying
 
 glorp = context.glorp
 Address = glorp.address.Address
@@ -35,28 +36,6 @@ What the table holds before, so that what a routine leaves alone shows.
 """
 
 
-def laid_out(function:Any) -> bytes:
-    """
-    Make the bytes of a routine.
-
-    Args:
-        function: the routine
-
-    Returns:
-        its bytes
-    """
-    target:Any = glorp.snes.platform.Platform().instruction_set
-    layout:Any = glorp.layout.Layout([target])
-    layout.add(
-        function,
-        Address("snes", None, START),
-        entry={"m": 1, "x": 1},
-    )
-    ret:bytes = layout.build()[0]["code"]
-
-    return ret
-
-
 def run(function:Any, oam:bytes, lcdc:int) -> Any:
     """
     Run a routine with OAM and LCDC as given, and the table filled.
@@ -69,7 +48,7 @@ def run(function:Any, oam:bytes, lcdc:int) -> Any:
     Returns:
         the trace after it returned
     """
-    code:bytes = laid_out(function)
+    code:bytes = laying.laid_out(function, START)
     ret:Any = trace.Trace(START, 0x1FFF, trace.hirom_spot)
     ret.poke(START, code)
     ret.poke(WORK + sprites.OAM, oam)

@@ -12,6 +12,7 @@ import pytest
 
 from ... import context
 from .. import w65816_trace as trace
+from . import laying
 
 glorp = context.glorp
 Address = glorp.address.Address
@@ -31,28 +32,6 @@ HEIGHT:int = 0x1FFF
 """
 The stack.
 """
-
-
-def laid_out(function:Any) -> bytes:
-    """
-    Make the bytes of a routine.
-
-    Args:
-        function: the routine
-
-    Returns:
-        its bytes
-    """
-    target:Any = glorp.snes.platform.Platform().instruction_set
-    layout:Any = glorp.layout.Layout([target])
-    layout.add(
-        function,
-        Address("snes", None, START),
-        entry={"m": 1, "x": 1},
-    )
-    ret:bytes = layout.build()[0]["code"]
-
-    return ret
 
 
 def machine(code:bytes, a:int, chosen:int, low:int, high:int) -> Any:
@@ -188,7 +167,7 @@ def test_a_read_is_what_the_register_reads(
         if ((combination >> number) & 1)
     }
     low, high = snes_pad(buttons)
-    code:bytes = laid_out(pad.read_function())
+    code:bytes = laying.laid_out(pad.read_function(), START)
 
     assert (read(code, chosen & 0x30, low, high) == model(chosen, buttons))
 
@@ -197,7 +176,7 @@ def test_the_snes_buttons_the_game_boy_lacks_are_ignored() -> None:
     """
     X, Y, L, R and the low nibble of JOY1L change nothing.
     """
-    code:bytes = laid_out(pad.read_function())
+    code:bytes = laying.laid_out(pad.read_function(), START)
 
     assert (read(code, 0x00, 0x7F, 0x40) == 0xCF)
 
@@ -206,7 +185,7 @@ def test_a_write_keeps_the_halves_and_a() -> None:
     """
     A write keeps only bits 4 and 5, and gives back A and Y.
     """
-    code:bytes = laid_out(pad.write_function())
+    code:bytes = laying.laid_out(pad.write_function(), START)
     running:Any = machine(code, 0xEB, 0, 0, 0)
     running.run(START + len(code))
 
@@ -219,7 +198,7 @@ def test_a_read_waits_for_the_snes_to_finish() -> None:
     """
     While the SNES reads its pads the read does not return.
     """
-    code:bytes = laid_out(pad.read_function())
+    code:bytes = laying.laid_out(pad.read_function(), START)
     running:Any = machine(code, 0, 0x10, 0, 0)
     running.poke(pad.STATUS, bytes((1,)))
 
