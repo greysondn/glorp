@@ -130,6 +130,34 @@ def test_a_variable_is_kept_in_free_ram(
     assert ran(source).registers[2] == expected
 
 
+@pytest.mark.parametrize("declared, read, expected", [
+    ("c:Char = \"A\"", "U32(c)", 65),
+    ("c:Char[] = \"AB\"", "U32(c[1])", 66),
+    ("f:U16F8 = 1.5", "U32(f)", 0x180),
+    ("f:S16F8 = -1.5", "U32(U16(f))", 0xFE80),
+    ("f:U16F8[2] = [1.5, 2]", "U32(f[0]) + U32(f[1])", 0x380),
+    ("@constant()\nHALF:U16F8 = 2.5\nf:U16F8 = HALF", "U32(f)", 0x280),
+])
+def test_a_variable_of_a_fixed_point_or_char_type(
+    ran,
+    declared:str,
+    read:str,
+    expected:int,
+) -> None:
+    """
+    Checks that such a variable starts as the integers its value is held in,
+    which portable code reads.
+    """
+    trace:mips_trace.Trace = ran(
+        f"{declared}\n\n"
+        "def it() -> U32:\n"
+        "    start_variables()\n"
+        f"    return {read}\n"
+    )
+
+    assert trace.registers[2] == expected
+
+
 def test_an_instruction_names_a_variable(ran) -> None:
     """
     Checks that an operand may be a variable's address.

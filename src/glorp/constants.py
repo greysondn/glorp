@@ -70,6 +70,7 @@ from glorp.lexparse.ast import (
     ASTUnaryOperation,
     ASTWhile,
     BOOL_TYPE,
+    CHAR_TYPE,
     INTEGER_TYPES,
     TEXT_FORMATS,
     array_parts,
@@ -81,6 +82,12 @@ from glorp.lexparse.ast import (
     Part,
 )
 from glorp.portable import integers
+
+START_NAME:str = "_start_variables"
+"""
+The name of the function that holds what a module's variables start with,
+until it is written where it is wanted.
+"""
 
 NAMESPACE_MARK:str = "::"
 """
@@ -661,6 +668,85 @@ class _Known:
             for variable in tree.variables:
                 name:str = _full_name(module, variable.name)
                 ret[name] = self._declare_one(module, name, variable)
+                self._write_bits(tree, name, variable)
+
+        return ret
+
+    def _write_bits(
+        self,
+        tree:AST,
+        name:str,
+        variable:ASTVariable,
+    ) -> None:
+        """
+        Where a variable is of a fixed-point type or Char, write what it
+        starts with as the integers it is held in, in what sets it.
+
+        Args:
+            tree: its module
+            name: its full name
+            variable: its declaration
+
+        Raises:
+            ValueError: when a value does not fit the type
+        """
+        counted:tuple[str, tuple[int|None, ...]]|None = array_parts(
+            variable.type,
+        )
+        type_:str = variable.type
+
+        if (counted is not None):
+            type_ = counted[0]
+
+        if (
+            (variable.value is None) or
+            ((fixed_parts(type_) is None) and (type_ != CHAR_TYPE))
+        ):
+            return
+
+        value:ASTNode = self._bits_of(name, variable.value, type_)
+
+        for function in tree.body:
+            for statement in function.body:
+                if (
+                    (function.name == START_NAME) and
+                    (statement.target.name == name)
+                ):
+                    statement.value = value
+
+    def _bits_of(self, name:str, value:ASTNode, type_:str) -> ASTNode:
+        """
+        Work out a fixed-point or Char value, or a list of them, as the
+        integers it is held in.
+
+        Args:
+            name: the variable's full name
+            value: what is written
+            type_: the type of it, or of each element
+
+        Returns:
+            the number, the list of numbers
+
+        Raises:
+            ValueError: when it does not fit the type, or a Char is not
+                        ascii
+        """
+        ret:ASTNode|None = None
+
+        if (isinstance(value, ASTList)):
+            ret = ASTList([
+                self._bits_of(name, element, type_)
+                for element in value.elements
+            ])
+        elif ((type_ == CHAR_TYPE) and (isinstance(value, ASTText))):
+            if (len(value.text) == 1):
+                ret = _typed(value.text.encode("ascii")[0], "U8")
+            else:
+                ret = ASTList([
+                    _typed(byte, "U8") for byte in value.text.encode("ascii")
+                ])
+        else:
+            ret = self._scalar(name, value, type_)
 
         return ret
 
@@ -723,16 +809,14 @@ class _Known:
             length = held.value
             align = 4
             self._instances[name] = struct
-        elif (
-            (written in INTEGER_TYPES) or (written == BOOL_TYPE)
-        ):
+        elif ((written != PAD_TYPE) and (field_bytes(written) is not None)):
             length = field_bytes(written)
             align = length
             format_ = "int" if (written.startswith("S")) else "uint"
         else:
             raise ValueError(
                 f"{name}: {written!r} is no type of a variable. They are " +
-                "the integers, Bool, structs and arrays"
+                "the integers, fixed point, Bool, Char, structs and arrays"
             )
 
         ret:DeclaredVariable = DeclaredVariable(
@@ -835,6 +919,14 @@ class _Known:
                         length
         """
         element, dims = counted
+        fixed:tuple[str, int]|None = fixed_parts(element)
+
+        # A fixed-point number is the bits it is held in, and a Char a byte.
+        if (fixed is not None):
+            element = fixed[0]
+        elif (element == CHAR_TYPE):
+            element = BYTE_TYPE
+
         charset:str|None = self._element_charset(
             element.replace(NAMESPACE_MARK, "."), "",
         )

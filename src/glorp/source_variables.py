@@ -24,7 +24,7 @@ What is written, as a call, where every variable is to be given what it
 starts with.
 """
 
-START_NAME:str = "_start_variables"
+START_NAME:str = constants.START_NAME
 """
 The name of the function that holds what a module's variables start with,
 until it is written where it is wanted.
