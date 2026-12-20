@@ -1,20 +1,22 @@
-# What a program written for the SNES inherits its `Main` from.
-#
-# `Main` is the one class that says how the program is entered: each static
-# method of it is named for a vector of the cartridge (native_cop, native_brk,
-# native_abort, native_nmi, native_irq, emulation_cop, emulation_abort,
-# emulation_nmi, emulation_reset and emulation_irq), takes nothing and gives
-# nothing, and ends in rti. A vector it does not name enters `idle`. The
-# processor always starts by emulation_reset, so `Main` has to name that one.
-#
-# A project includes it as glorp:snes/map.yaml and writes
-#
-#     from snes.entry import SnesEntry
-#
-#     class Main(SnesEntry):
-#         @static
-#         def emulation_reset():
-#             ...
+"""
+What a program written for the SNES inherits its `Main` from.
+
+`Main` is the one class that says how the program is entered: each static
+method of it is named for a vector of the cartridge (native_cop, native_brk,
+native_abort, native_nmi, native_irq, emulation_cop, emulation_abort,
+emulation_nmi, emulation_reset and emulation_irq), takes nothing and gives
+nothing, and ends in rti. A vector it does not name enters `idle`. The
+processor always starts by emulation_reset, so `Main` has to name that one.
+
+A project includes it as glorp:snes/map.yaml and writes
+
+    from snes.entry import SnesEntry
+
+    class Main(SnesEntry):
+        @static
+        def emulation_reset():
+            ...
+"""
 
 class SnesEntry:
     @static
@@ -28,19 +30,21 @@ class SnesEntry:
 @constant()
 STACK_TOP = 0x1FFF
 
-# What the processor needs done before any code of ours runs, for a reset
-# written at the machine level: out of emulation mode, the stack at the top
-# of work RAM, the direct page at zero and the data bank at zero. It leaves A,
-# X and Y 16-bit, the width most SNES code runs at, so the code that follows
-# changes to 8-bit only for the bytes that need it. A reset written so calls it, then goes to the
-# program's own code:
-#
-#     @static
-#     def emulation_reset():
-#         start_native()
-#         asm.jsl(long(game))
 @inline
 def start_native():
+    """
+    What the processor needs done before any code of ours runs, for a reset
+    written at the machine level: out of emulation mode, the stack at the top
+    of work RAM, the direct page at zero and the data bank at zero. It leaves A,
+    X and Y 16-bit, the width most SNES code runs at, so the code that follows
+    changes to 8-bit only for the bytes that need it. A reset written so calls it, then goes to the
+    program's own code:
+
+        @static
+        def emulation_reset():
+            start_native()
+            asm.jsl(long(game))
+    """
     asm.sei()
     asm.clc()
     asm.xce()
@@ -56,17 +60,21 @@ def start_native():
     asm.rep(imm8(0x30))
     asm.assume(db(0))
 
-# What the reset vector enters when a program has a `Main`: the machine is
-# started, then `reset_game` runs, which is `Main.emulation_reset` copied over
-# it, so that a reset written in portable code finds the stack, the direct page
-# and the data bank as portable code expects. It does not return; if it does,
-# the processor stops.
 def start_up():
+    """
+    What the reset vector enters when a program has a `Main`: the machine is
+    started, then `reset_game` runs, which is `Main.emulation_reset` copied over
+    it, so that a reset written in portable code finds the stack, the direct page
+    and the data bank as portable code expects. It does not return; if it does,
+    the processor stops.
+    """
     start_native()
     asm.jsl(long(reset_game))
     asm.stp()
 
-# The place `Main.emulation_reset` is copied to. A project with no `Main` never
-# runs it.
 def reset_game():
+    """
+    The place `Main.emulation_reset` is copied to. A project with no `Main` never
+    runs it.
+    """
     return

@@ -1,12 +1,14 @@
-# The bits of the Game Boy's registers, by name, as constants. A project
-# includes glorp:gbc/map.yaml and imports what it uses:
-#
-#     from gbc.bits import LCDC_LCD_ENABLE
-#
-# A name is the register's, an underscore and the bit's. A mask of several bits
-# (STAT_MODE) is the bits together, not shifted. They are for reading code: the
-# Game Boy is a machine code is read from, and nothing is built for it. What
-# the bits do is from the Game Boy's documentation.
+"""
+The bits of the Game Boy's registers, by name, as constants. A project
+includes glorp:gbc/map.yaml and imports what it uses:
+
+    from gbc.bits import LCDC_LCD_ENABLE
+
+A name is the register's, an underscore and the bit's. A mask of several bits
+(STAT_MODE) is the bits together, not shifted. They are for reading code: the
+Game Boy is a machine code is read from, and nothing is built for it. What
+the bits do is from the Game Boy's documentation.
+"""
 
 # LCDC ($FF40)
 @constant()

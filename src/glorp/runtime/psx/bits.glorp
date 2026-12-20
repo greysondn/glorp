@@ -1,11 +1,13 @@
-# The bits of the PlayStation's registers, by name, as constants. A project
-# includes glorp:psx/map.yaml and imports what it uses:
-#
-#     from psx.bits import INTERRUPT_VBLANK
-#
-# A name is the register's, an underscore and the bit's. They are for i_stat
-# and i_mask (INTERRUPT_), a DMA channel's chcr (CHCR_), dpcr and dicr, and the
-# GPU's status (GPUSTAT_). What the bits do is from psx-spx.
+"""
+The bits of the PlayStation's registers, by name, as constants. A project
+includes glorp:psx/map.yaml and imports what it uses:
+
+    from psx.bits import INTERRUPT_VBLANK
+
+A name is the register's, an underscore and the bit's. They are for i_stat
+and i_mask (INTERRUPT_), a DMA channel's chcr (CHCR_), dpcr and dicr, and the
+GPU's status (GPUSTAT_). What the bits do is from psx-spx.
+"""
 
 # i_stat and i_mask: one bit for each source of interrupts.
 @constant()

@@ -83,7 +83,7 @@ The SNES's 8 bit tile: 64 bytes, four pairs of planes in order.
 
 Tile = list[list[int]]
 """
-A decoded tile: tile[y][x] is the pixel's palette index.
+A decoded tile: `tile[y][x]` is the pixel's palette index.
 """
 
 

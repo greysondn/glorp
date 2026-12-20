@@ -1,26 +1,28 @@
-# The processor's stack, for a body that pushes and pulls by hand.
-#
-# A project includes glorp:snes/map.yaml and writes
-#
-#     from snes.stack import Stack
-#
-#     Stack.push_u16(score)
-#     score = 0
-#     Stack.pop_u16(score)
-#
-# Each method is laid out where it is called, as the stack_push and
-# stack_pull of the language, which the compiler lowers as pha and pla (a long
-# one is two of each, the high word pushed first). There is a method for each
-# width, as a method cannot be chosen by what it is given.
-#
-# A block has to pull all that it pushes and only that: a push and the pull
-# of it are in one block, with no return or goto between them, as what is
-# left on the stack at a return would be taken for the caller's address. A
-# local or a variable is read as before between them. The first of what is
-# pushed last is pulled first.
-#
-# `pop_u16(x)` is `x = stack_pull(UInt16)`. `drop_u16()` takes the top off
-# and gives it to nothing.
+"""
+The processor's stack, for a body that pushes and pulls by hand.
+
+A project includes glorp:snes/map.yaml and writes
+
+    from snes.stack import Stack
+
+    Stack.push_u16(score)
+    score = 0
+    Stack.pop_u16(score)
+
+Each method is laid out where it is called, as the stack_push and
+stack_pull of the language, which the compiler lowers as pha and pla (a long
+one is two of each, the high word pushed first). There is a method for each
+width, as a method cannot be chosen by what it is given.
+
+A block has to pull all that it pushes and only that: a push and the pull
+of it are in one block, with no return or goto between them, as what is
+left on the stack at a return would be taken for the caller's address. A
+local or a variable is read as before between them. The first of what is
+pushed last is pulled first.
+
+`pop_u16(x)` is `x = stack_pull(UInt16)`. `drop_u16()` takes the top off
+and gives it to nothing.
+"""
 
 class Stack:
     @static

@@ -1,13 +1,15 @@
-# The bits of the SNES's registers, by name, as constants. A project includes
-# glorp:snes/map.yaml and imports what it uses:
-#
-#     from snes.bits import NMITIMEN_NMI, NMITIMEN_JOYPAD
-#
-#     nmitimen = NMITIMEN_NMI | NMITIMEN_JOYPAD
-#
-# A name is the register's, an underscore and the bit's. A mask of several bits
-# (INIDISP_BRIGHTNESS, DMAP_MODE) is the bits together, not shifted. What the
-# bits do is from the SNES's documentation; nothing here is from a game.
+"""
+The bits of the SNES's registers, by name, as constants. A project includes
+glorp:snes/map.yaml and imports what it uses:
+
+    from snes.bits import NMITIMEN_NMI, NMITIMEN_JOYPAD
+
+    nmitimen = NMITIMEN_NMI | NMITIMEN_JOYPAD
+
+A name is the register's, an underscore and the bit's. A mask of several bits
+(INIDISP_BRIGHTNESS, DMAP_MODE) is the bits together, not shifted. What the
+bits do is from the SNES's documentation; nothing here is from a game.
+"""
 
 # INIDISP: the screen: forced blank and the brightness.
 @constant()

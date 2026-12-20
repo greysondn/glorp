@@ -1,18 +1,20 @@
-# What starts a translated NES program on a SNES, and takes its interrupts.
-#
-# It is in bank 0xC0, which bank 0x00 shows from 0x8000, where the
-# processor starts and where emulation's vectors send it. The SNES is made
-# ready as the NES is at power on, the shims' state is cleared, and the
-# NES's three vectors are copied out of the program into work RAM, so that
-# the reset and both interrupts jump on through them. Nothing here names an
-# address of the program: its vectors say them.
-#
-# An interrupt in emulation mode pushes P and the program counter and sets
-# the program bank to 0; the jml sets it to the program's again, and the
-# program's rti pulls P and the counter, which is right as long as what was
-# interrupted ran in that bank, as all the program does.
-#
-# Written for glorp, after snesai's docs/excitebike-notes.md, section 7.
+"""
+What starts a translated NES program on a SNES, and takes its interrupts.
+
+It is in bank 0xC0, which bank 0x00 shows from 0x8000, where the
+processor starts and where emulation's vectors send it. The SNES is made
+ready as the NES is at power on, the shims' state is cleared, and the
+NES's three vectors are copied out of the program into work RAM, so that
+the reset and both interrupts jump on through them. Nothing here names an
+address of the program: its vectors say them.
+
+An interrupt in emulation mode pushes P and the program counter and sets
+the program bank to 0; the jml sets it to the program's again, and the
+program's rti pulls P and the counter, which is right as long as what was
+interrupted ran in that bank, as all the program does.
+
+Written for glorp, after snesai's docs/excitebike-notes.md, section 7.
+"""
 
 # The bank the program runs in.
 @constant()
@@ -132,9 +134,11 @@ SETINI_OVERSCAN = 0x04
 @constant()
 VMAIN_HIGH = 0x80
 
-# Copy one of the NES's vectors into a pointer in work RAM, with the bank.
 @inline
 def vector_to(vector, pointer):
+    """
+    Copy one of the NES's vectors into a pointer in work RAM, with the bank.
+    """
     asm.lda(long(nes_program_vectors + vector))
     asm.sta(absolute(pointer))
     asm.lda(long(nes_program_vectors + vector + 1))
@@ -188,12 +192,14 @@ def boot():
     asm.plb()
     asm.jml(indirect_long(nes_reset_pointer))
 
-# One tile's two planes: a byte of each in turn, a row, into a word; then
-# on to the next tile.
-# Send the table to the SNES's sprite memory by DMA on channel 0, from
-# address 0 of its own: 544 bytes, the 128 sprites and the high table.
 @inline
 def oam_send():
+    """
+    One tile's two planes: a byte of each in turn, a row, into a word; then
+    on to the next tile.
+    Send the table to the SNES's sprite memory by DMA on channel 0, from
+    address 0 of its own: 544 bytes, the 128 sprites and the high table.
+    """
     asm.stz(absolute(oamaddl))
     asm.stz(absolute(oamaddh))
     asm.lda(imm8(DMA_TO_ONE_REGISTER))
@@ -212,10 +218,12 @@ def oam_send():
     asm.lda(imm8(CHANNEL_0))
     asm.sta(absolute(mdmaen))
 
-# Send bytes to the VRAM by DMA on channel 0, in the two registers that
-# make a word, from the image's bank 0xC1, to a word address.
 @inline
 def tiles_send(source, word, size):
+    """
+    Send bytes to the VRAM by DMA on channel 0, in the two registers that
+    make a word, from the image's bank 0xC1, to a word address.
+    """
     asm.ldx(imm16(word))
     asm.stx(absolute(vmaddl))
     asm.ldx(imm16(source))
@@ -231,10 +239,12 @@ def tiles_send(source, word, size):
     asm.lda(imm8(CHANNEL_0))
     asm.sta(absolute(mdmaen))
 
-# The tilemap cleared, and the tiles for the backgrounds and the sprites
-# sent, with the picture blank. In native mode for the 16 bit counts, and
-# back.
 def upload():
+    """
+    The tilemap cleared, and the tiles for the backgrounds and the sprites
+    sent, with the picture blank. In native mode for the 16 bit counts, and
+    back.
+    """
     asm.assume(e(1), db(0), dp(0))
     asm.clc()
     asm.xce()
@@ -281,15 +291,17 @@ def upload():
     asm.xce()
     asm.rts()
 
-# The sound driver, to the sound chip over its boot ROM's protocol, if the
-# project put one in: nes_spc_blocks is rows of the source (3 bytes), where it
-# goes in the chip's RAM (2) and its size (2), ended by a size of 0, and
-# nes_spc_entry is where the driver starts. The chip says 0xAA and 0xBB on
-# ports 0 and 1 when it is ready. A block is begun with its address and a kick
-# on port 0, 0xCC for the first, and each byte then goes with a counter that
-# the chip answers. The kick of the next block must be two or more past the
-# last counter, and not 0. Entered in emulation mode with the data bank 0.
 def spc_upload():
+    """
+    The sound driver, to the sound chip over its boot ROM's protocol, if the
+    project put one in: nes_spc_blocks is rows of the source (3 bytes), where it
+    goes in the chip's RAM (2) and its size (2), ended by a size of 0, and
+    nes_spc_entry is where the driver starts. The chip says 0xAA and 0xBB on
+    ports 0 and 1 when it is ready. A block is begun with its address and a kick
+    on port 0, 0xCC for the first, and each byte then goes with a counter that
+    the chip answers. The kick of the next block must be two or more past the
+    last counter, and not 0. Entered in emulation mode with the data bank 0.
+    """
     asm.assume(e(1), db(0), dp(0))
     asm.lda(long(nes_spc_blocks + SIZE_AT))
     asm.sta(absolute(nes_work))
@@ -374,10 +386,12 @@ def spc_upload():
     asm.tax()
     asm.brl(relative(block))
 
-# The driver is started: its entry, a zero on port 1, and the kick. The first
-# command's counter is the entry's low byte plus one, as the driver takes the
-# counter it finds as the last it has seen.
 def spc_run():
+    """
+    The driver is started: its entry, a zero on port 1, and the kick. The first
+    command's counter is the entry's low byte plus one, as the driver takes the
+    counter it finds as the last it has seen.
+    """
     asm.assume(e(1), db(0), dp(0))
     asm.lda(long(nes_spc_entry))
     asm.sta(absolute(apuio2))
@@ -389,12 +403,14 @@ def spc_run():
     asm.sta(absolute(apuio0))
     asm.rts()
 
-# The vertical blank: the sprites converted at the end of the last one go
-# to the SNES, and the program's handler is run with a frame pushed that
-# returns to nes_nmi_tail, so that what it DMA'd is converted when it ends.
-# The registers are the program's, which is why they are kept. The tail is
-# at NMI_TAIL in the program's bank.
 def nmi():
+    """
+    The vertical blank: the sprites converted at the end of the last one go
+    to the SNES, and the program's handler is run with a frame pushed that
+    returns to nes_nmi_tail, so that what it DMA'd is converted when it ends.
+    The registers are the program's, which is why they are kept. The tail is
+    at NMI_TAIL in the program's bank.
+    """
     asm.assume(e(1), db(NES_BANK), dp(0))
     asm.pha()
     oam_send()
@@ -403,11 +419,13 @@ def nmi():
     asm.php()
     asm.jml(indirect_long(nes_nmi_pointer))
 
-# The SNES's own IRQ, which the shims turn on while sound writes wait: each
-# time it comes, if the sound chip has taken the last write, the next is sent,
-# and it never waits. When none is left it turns itself off. An IRQ that is
-# not this timer's, a program's brk, goes on to the program's IRQ.
 def irq():
+    """
+    The SNES's own IRQ, which the shims turn on while sound writes wait: each
+    time it comes, if the sound chip has taken the last write, the next is sent,
+    and it never waits. When none is left it turns itself off. An IRQ that is
+    not this timer's, a program's brk, goes on to the program's IRQ.
+    """
     asm.assume(e(1), dp(0))
     asm.pha()
     asm.lda(absolute(low(timeup)))
@@ -453,13 +471,17 @@ def irq():
     asm.pla()
     asm.jml(indirect_long(nes_irq_pointer))
 
-# What nothing should reach: the native vectors, cop and abort.
 def unused():
+    """
+    What nothing should reach: the native vectors, cop and abort.
+    """
     asm.rti()
 
-# The cartridge header, at the end of the first bank. The checksum is not
-# worked out yet.
 def header():
+    """
+    The cartridge header, at the end of the first bank. The checksum is not
+    worked out yet.
+    """
     # "GLORP NES" in ascii, then spaces to 21 bytes.
     @constant()
     TITLE:UInt8[21] = [

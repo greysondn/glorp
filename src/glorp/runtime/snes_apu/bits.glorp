@@ -1,13 +1,15 @@
-# The sound processor's registers' bits, and the DSP's registers' numbers, by
-# name, as constants. A project includes glorp:snes_apu/map.yaml and imports
-# what it uses:
-#
-#     from snes_apu.bits import CONTROL_TIMER0, DSP_KEY_ON
-#
-# `control` is at 0xF1. The DSP is reached by writing a register's number to
-# dsp_address and the value to dsp_data; DSP_ names are those numbers, and a
-# voice's registers are DSP_VOICE_ and that offset added to the voice's
-# number times 0x10. What they do is from the SNES's documentation.
+"""
+The sound processor's registers' bits, and the DSP's registers' numbers, by
+name, as constants. A project includes glorp:snes_apu/map.yaml and imports
+what it uses:
+
+    from snes_apu.bits import CONTROL_TIMER0, DSP_KEY_ON
+
+`control` is at 0xF1. The DSP is reached by writing a register's number to
+dsp_address and the value to dsp_data; DSP_ names are those numbers, and a
+voice's registers are DSP_VOICE_ and that offset added to the voice's
+number times 0x10. What they do is from the SNES's documentation.
+"""
 
 # control ($F1)
 @constant()

@@ -510,7 +510,7 @@ class Parser:
 
     def _read_subscripts(self, base:ASTNode, worked_out:bool) -> ASTNode:
         """
-        Read the indexes after a name, as [3] or [row][column].
+        Read the indexes after a name, as `[3]` or `[row][column]`.
 
         Args:
             base: the name

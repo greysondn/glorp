@@ -1,12 +1,14 @@
-# The bits of the NES's registers, by name, as constants. A project includes
-# glorp:nes/map.yaml and imports what it uses:
-#
-#     from nes.bits import PPUCTRL_NMI_ENABLE
-#
-# A name is the register's, an underscore and the bit's. A mask of several bits
-# (PPUCTRL_NAMETABLE_SELECT) is the bits together, not shifted. They are for
-# reading code: the NES is a machine code is read from, and nothing is built
-# for it. What the bits do is from the NES's documentation.
+"""
+The bits of the NES's registers, by name, as constants. A project includes
+glorp:nes/map.yaml and imports what it uses:
+
+    from nes.bits import PPUCTRL_NMI_ENABLE
+
+A name is the register's, an underscore and the bit's. A mask of several bits
+(PPUCTRL_NAMETABLE_SELECT) is the bits together, not shifted. They are for
+reading code: the NES is a machine code is read from, and nothing is built
+for it. What the bits do is from the NES's documentation.
+"""
 
 # PPUCTRL ($2000)
 @constant()

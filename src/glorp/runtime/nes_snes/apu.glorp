@@ -1,16 +1,20 @@
-# The shims for the NES's sound registers: each queues the write, the
-# register's number and the value, in a ring that the SNES's IRQ sends
-# on to the sound chip. Written by tools/make_nes_apu.py: change that, not
-# this.
+"""
+The shims for the NES's sound registers: each queues the write, the
+register's number and the value, in a ring that the SNES's IRQ sends
+on to the sound chip. Written by tools/make_nes_apu.py: change that, not
+this.
+"""
 
 @constant()
 NES_BANK = 0x01
 
-# Each keeps A, X, Y and the flags. The value is in A, or X or Y; it and the
-# register's number go in the ring at the write's index, which then moves on,
-# and the pump is woken.
 @inline
 def forward_sta(register):
+    """
+    Each keeps A, X, Y and the flags. The value is in A, or X or Y; it and the
+    register's number go in the ring at the write's index, which then moves on,
+    and the pump is woken.
+    """
     asm.assume(e(1), db(NES_BANK), dp(0))
     asm.php()
     asm.phx()
@@ -65,9 +69,11 @@ def forward_sty(register):
     asm.plp()
     asm.rts()
 
-# sta register,x: the register is the base and X.
 @inline
 def forward_sta_x(register):
+    """
+    sta register,x: the register is the base and X.
+    """
     asm.assume(e(1), db(NES_BANK), dp(0))
     asm.php()
     asm.phx()

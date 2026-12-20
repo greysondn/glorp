@@ -1,16 +1,18 @@
-# The shims that stand in for the NES's picture and pad registers, on a SNES.
-#
-# A translated NES program runs in the 65816's emulation mode, with the data
-# bank 0x01 and the direct page 0, so work RAM and the SNES's registers show
-# at their own addresses. Each three byte access to an NES register becomes
-# a jsr to one of these, chosen by the register, the instruction and the
-# register it moves (glorp.nes.shims names them). A shim leaves A, X, Y and
-# the flags as the instruction it stands for would: a store changes none, a
-# load sets N and Z from what it loads, and bit sets N, V and Z.
-#
-# Written for glorp, after the method of snesai's docs/excitebike-notes.md,
-# section 7. What the NES registers do is from the NES's documentation;
-# nothing here is from a game.
+"""
+The shims that stand in for the NES's picture and pad registers, on a SNES.
+
+A translated NES program runs in the 65816's emulation mode, with the data
+bank 0x01 and the direct page 0, so work RAM and the SNES's registers show
+at their own addresses. Each three byte access to an NES register becomes
+a jsr to one of these, chosen by the register, the instruction and the
+register it moves (glorp.nes.shims names them). A shim leaves A, X, Y and
+the flags as the instruction it stands for would: a store changes none, a
+load sets N and Z from what it loads, and bit sets N, V and Z.
+
+Written for glorp, after the method of snesai's docs/excitebike-notes.md,
+section 7. What the NES registers do is from the NES's documentation;
+nothing here is from a game.
+"""
 
 # The bank the program and these shims run in.
 @constant()
@@ -222,8 +224,10 @@ LINE_END_DOT = 0x01
 
 # ---- What the stores do, with the value in A. They keep X and Y. ----
 
-# PPUCTRL.
 def ppuctrl_set():
+    """
+    PPUCTRL.
+    """
     asm.assume(e(1), db(NES_BANK), dp(0))
     asm.sta(absolute(nes_scratch))
     asm.eor(absolute(nes_ppuctrl))
@@ -248,10 +252,12 @@ def ppuctrl_set():
     asm.sta(absolute(bg12nba))
     asm.jmp(absolute(nes_horizontal_apply))
 
-# The horizontal scroll, from the shadow and PPUCTRL's high bit. BG1HOFS is
-# written twice, the low byte first. In the picture it waits for the vertical
-# scroll's write, which applies it at the end of a line (apply_aligned).
 def horizontal_apply():
+    """
+    The horizontal scroll, from the shadow and PPUCTRL's high bit. BG1HOFS is
+    written twice, the low byte first. In the picture it waits for the vertical
+    scroll's write, which applies it at the end of a line (apply_aligned).
+    """
     asm.assume(e(1), db(NES_BANK), dp(0))
     asm.jsr(absolute(nes_in_picture))
     asm.beq(relative(now))
@@ -264,9 +270,11 @@ def horizontal_apply():
     asm.sta(absolute(bg1hofs))
     asm.rts()
 
-# PPUMASK: nothing shown is a forced blank, as the SNES's VRAM is written
-# only then or in the vertical blank.
 def ppumask_set():
+    """
+    PPUMASK: nothing shown is a forced blank, as the SNES's VRAM is written
+    only then or in the vertical blank.
+    """
     asm.assume(e(1), db(NES_BANK), dp(0))
     asm.sta(absolute(nes_ppumask))
     asm.and_(imm8(PPUMASK_SHOWN))
@@ -311,11 +319,13 @@ def ppumask_set():
     asm.sta(absolute(tmw))
     asm.rts()
 
-# PPUSCROLL: X, then Y, by the toggle PPUSTATUS clears. The SNES shows a
-# background's line 1 first, so Y is set one less. In the picture the NES
-# takes only X into account, at the end of the line, so Y is only kept and
-# the horizontal scroll is applied where the line ends.
 def ppuscroll_set():
+    """
+    PPUSCROLL: X, then Y, by the toggle PPUSTATUS clears. The SNES shows a
+    background's line 1 first, so Y is set one less. In the picture the NES
+    takes only X into account, at the end of the line, so Y is only kept and
+    the horizontal scroll is applied where the line ends.
+    """
     asm.assume(e(1), db(NES_BANK), dp(0))
     asm.sta(absolute(nes_scratch))
     asm.lda(absolute(nes_toggle))
@@ -338,9 +348,11 @@ def ppuscroll_set():
     asm.stz(absolute(bg1vofs))
     asm.rts()
 
-# PPUADDR: the high byte, then the low, by the same toggle. Kept for
-# PPUDATA.
 def ppuaddr_set():
+    """
+    PPUADDR: the high byte, then the low, by the same toggle. Kept for
+    PPUDATA.
+    """
     asm.assume(e(1), db(NES_BANK), dp(0))
     asm.sta(absolute(nes_scratch))
     asm.lda(absolute(nes_toggle))
@@ -356,9 +368,11 @@ def ppuaddr_set():
     asm.sta(absolute(nes_ppu_address))
     asm.rts()
 
-# The pad's strobe: a write of 1 starts it, and the 0 after it latches both
-# pads from the SNES's auto read, once that is done.
 def strobe_set():
+    """
+    The pad's strobe: a write of 1 starts it, and the 0 after it latches both
+    pads from the SNES's auto read, once that is done.
+    """
     asm.assume(e(1), db(NES_BANK), dp(0))
     asm.and_(imm8(0x01))
     asm.bne(relative(on))
@@ -371,9 +385,11 @@ def strobe_set():
     label done
     asm.rts()
 
-# One pad's NES byte from the SNES's two: A or X is A, B or Y is B.
 @inline
 def latch_pad(low, high, pad):
+    """
+    One pad's NES byte from the SNES's two: A or X is A, B or Y is B.
+    """
     asm.lda(absolute(high))
     asm.and_(imm8(PAD_SAME))
     asm.sta(absolute(pad))
@@ -492,9 +508,11 @@ def status():
     asm.ora(absolute(nes_scratch))
     asm.rts()
 
-# and sets N and Z, and keeps the other flags, as lda does: the status's own
-# work changes them, so they are put back before the last load.
 def ppustatus_lda():
+    """
+    and sets N and Z, and keeps the other flags, as lda does: the status's own
+    work changes them, so they are put back before the last load.
+    """
     asm.assume(e(1), db(NES_BANK), dp(0))
     asm.php()
     asm.jsr(absolute(nes_status))
@@ -503,8 +521,10 @@ def ppustatus_lda():
     asm.lda(absolute(nes_work))
     asm.rts()
 
-# inx then dex sets N and Z from X and keeps the carry, as ldx does.
 def ppustatus_ldx():
+    """
+    inx then dex sets N and Z from X and keeps the carry, as ldx does.
+    """
     asm.assume(e(1), db(NES_BANK), dp(0))
     asm.pha()
     asm.php()
@@ -565,8 +585,10 @@ def joy2_lda():
     asm.lda(absolute(nes_scratch))
     asm.rts()
 
-# lda $4016,x: X says the pad.
 def joy1_lda_x():
+    """
+    lda $4016,x: X says the pad.
+    """
     asm.assume(e(1), db(NES_BANK), dp(0))
     asm.php()
     asm.sec()
@@ -618,8 +640,10 @@ def joy2_ldy():
 # to a pattern table is ignored: the program's are ROM. The VRAM is written
 # where the NES's is, in the vertical blank or with the picture blank. ----
 
-# Step the PPU's address by one or 32, as PPUCTRL says, within 14 bits.
 def ppudata_advance():
+    """
+    Step the PPU's address by one or 32, as PPUCTRL says, within 14 bits.
+    """
     asm.assume(e(1), db(NES_BANK), dp(0))
     asm.lda(absolute(nes_ppuctrl))
     asm.and_(imm8(PPUCTRL_STEP_32))
@@ -641,8 +665,10 @@ def ppudata_advance():
     asm.sta(absolute(nes_ppu_address + 1))
     asm.rts()
 
-# The value is in A, and nes_scratch.
 def ppudata_set():
+    """
+    The value is in A, and nes_scratch.
+    """
     asm.assume(e(1), db(NES_BANK), dp(0))
     asm.sta(absolute(nes_scratch))
     asm.lda(absolute(nes_ppu_address + 1))
@@ -667,8 +693,10 @@ def ppudata_set():
     label advance
     asm.jmp(absolute(nes_ppudata_advance))
 
-# A tile's number, into the low byte of its word, which keeps the palette.
 def ppudata_tile():
+    """
+    A tile's number, into the low byte of its word, which keeps the palette.
+    """
     asm.assume(e(1), db(NES_BANK), dp(0))
     asm.lda(imm8(VMAIN_LOW))
     asm.sta(absolute(vmain))
@@ -682,21 +710,25 @@ def ppudata_tile():
     asm.sta(absolute(vmdatal))
     asm.rts()
 
-# Where in a nametable's words each square of an attribute byte starts, from
-# the top left of its four by four tiles: a tile across is 1 and a row is 32.
 def attribute_offsets():
+    """
+    Where in a nametable's words each square of an attribute byte starts, from
+    the top left of its four by four tiles: a tile across is 1 and a row is 32.
+    """
     @constant()
     OFFSETS:UInt8[4] = [0, 2, 64, 66]
 
-# An attribute byte (in nes_scratch), into the palette bits of the high byte
-# of the 16 words it covers: four squares of two by two tiles, so each of
-# four tile rows is a pair of words for the left square and a pair for the
-# right, and the rows two apart for the lower two squares. The byte's place
-# in the table is i = address - 0xC0: its words start at
-# (i & 7) * 4 + (i & 8) * 16 of the nametable's 1024, and (i >> 4) * 256
-# on, from 0x1800 or 0x1C00. VMAIN steps after the high byte, so only the
-# palette bits are written; the tile numbers stay.
 def ppudata_attribute():
+    """
+    An attribute byte (in nes_scratch), into the palette bits of the high byte
+    of the 16 words it covers: four squares of two by two tiles, so each of
+    four tile rows is a pair of words for the left square and a pair for the
+    right, and the rows two apart for the lower two squares. The byte's place
+    in the table is i = address - 0xC0: its words start at
+    (i & 7) * 4 + (i & 8) * 16 of the nametable's 1024, and (i >> 4) * 256
+    on, from 0x1800 or 0x1C00. VMAIN steps after the high byte, so only the
+    palette bits are written; the tile numbers stay.
+    """
     asm.assume(e(1), db(NES_BANK), dp(0))
     asm.phx()
     asm.phy()
@@ -769,16 +801,20 @@ def ppudata_attribute():
     asm.plx()
     asm.rts()
 
-# A row of an attribute byte's words: X's palette twice, then Y's twice.
 @inline
 def four(register):
+    """
+    A row of an attribute byte's words: X's palette twice, then Y's twice.
+    """
     asm.stx(absolute(register))
     asm.stx(absolute(register))
     asm.sty(absolute(register))
     asm.sty(absolute(register))
 
-# What each of the NES's 64 colours is on the SNES, in BGR555.
 def palette_table():
+    """
+    What each of the NES's 64 colours is on the SNES, in BGR555.
+    """
     @constant()
     COLOURS:UInt16[64] = [
         0x294A, 0x3860, 0x4841, 0x4406, 0x3008, 0x180B, 0x000A, 0x0067,
@@ -791,11 +827,13 @@ def palette_table():
         0x3F59, 0x3F76, 0x4B95, 0x5B93, 0x7354, 0x5294, 0x0000, 0x0000,
     ]
 
-# A colour, into the palette's entry. The backgrounds' are the SNES's first
-# 16 words, four to a palette as the NES's are; the sprites' are at 0x80,
-# 16 to a palette. The entry 0 of a palette but the first is the backdrop,
-# and is not written. The sprites' mirror the backgrounds' at entry 0.
 def ppudata_palette():
+    """
+    A colour, into the palette's entry. The backgrounds' are the SNES's first
+    16 words, four to a palette as the NES's are; the sprites' are at 0x80,
+    16 to a palette. The entry 0 of a palette but the first is the backdrop,
+    and is not written. The sprites' mirror the backgrounds' at entry 0.
+    """
     asm.assume(e(1), db(NES_BANK), dp(0))
     asm.phx()
     asm.lda(absolute(nes_ppu_address))
@@ -857,11 +895,13 @@ def ppudata_sty():
 # priority 1 or 2, the pattern table from PPUCTRL bit 3 to bit 0) and the
 # high table's 32 bytes zero. OAMADDR is taken and not used. ----
 
-# Note the page of work RAM, its number in A (the NES has 2 KB of it, so
-# eight pages), for the conversion at the end of the interrupt, and take
-# sprite 0's line from it. The page is read through the direct page, which is
-# made to be nes_oam_pointer for the time.
 def oamdma_set():
+    """
+    Note the page of work RAM, its number in A (the NES has 2 KB of it, so
+    eight pages), for the conversion at the end of the interrupt, and take
+    sprite 0's line from it. The page is read through the direct page, which is
+    made to be nes_oam_pointer for the time.
+    """
     asm.assume(e(1), db(NES_BANK), dp(0))
     asm.and_(imm8(0x07))
     asm.sta(absolute(nes_oam_pointer + 1))
@@ -876,10 +916,12 @@ def oamdma_set():
     asm.ply()
     asm.jmp(absolute(nes_sprite0_take))
 
-# Send the table to the SNES's sprite memory by DMA on channel 0, from
-# address 0 of its own: 544 bytes, the 128 sprites and the high table.
 @inline
 def oam_send():
+    """
+    Send the table to the SNES's sprite memory by DMA on channel 0, from
+    address 0 of its own: 544 bytes, the 128 sprites and the high table.
+    """
     asm.stz(absolute(oamaddl))
     asm.stz(absolute(oamaddh))
     asm.lda(imm8(DMA_TO_ONE_REGISTER))
@@ -964,12 +1006,14 @@ def oam_convert():
     asm.pld()
     asm.rts()
 
-# The end of the program's interrupt: the interrupt entry (boot.glorp, nmi)
-# made it return here, with the registers as the program left them. The
-# sprites it DMA'd are converted into nes_snes_oam, which the next interrupt
-# sends to the SNES in the vertical blank, as doing it all at the DMA takes
-# longer than the blank. Then it returns to what was interrupted.
 def nmi_tail():
+    """
+    The end of the program's interrupt: the interrupt entry (boot.glorp, nmi)
+    made it return here, with the registers as the program left them. The
+    sprites it DMA'd are converted into nes_snes_oam, which the next interrupt
+    sends to the SNES in the vertical blank, as doing it all at the DMA takes
+    longer than the blank. Then it returns to what was interrupted.
+    """
     asm.assume(e(1), db(NES_BANK), dp(0))
     asm.pha()
     asm.phx()
@@ -989,9 +1033,11 @@ def oamdma_stx():
 def oamdma_sty():
     store_from_y(nes_oamdma_set)
 
-# OAMADDR is for the sprite-by-sprite writes, which are not made: the DMA
-# fills all of it. A store to it changes nothing.
 def oamaddr_sta():
+    """
+    OAMADDR is for the sprite-by-sprite writes, which are not made: the DMA
+    fills all of it. A store to it changes nothing.
+    """
     asm.rts()
 
 def oamaddr_stx():
@@ -1004,9 +1050,11 @@ def oamaddr_sty():
 # them, sent from the SNES's IRQ, which a write turns on (see apu.glorp and
 # the IRQ in boot.glorp). ----
 
-# Turn the IRQ on, once for each line, keeping that PPUCTRL's NMI is
-# what it was. Takes A.
 def apu_wake():
+    """
+    Turn the IRQ on, once for each line, keeping that PPUCTRL's NMI is
+    what it was. Takes A.
+    """
     asm.assume(e(1), db(NES_BANK), dp(0))
     asm.lda(imm8(IRQ_EACH_LINE))
     asm.sta(absolute(nes_irq_bits))
@@ -1018,10 +1066,12 @@ def apu_wake():
 
 # ---- Where the beam is, for the sprite 0 hit and the mid-frame scroll. ----
 
-# Latch the beam's counters: V in nes_beam_v (0-261, 2 bytes) and H in
-# nes_beam_h (dots, 2 bytes). A read of STAT78 first puts the counters'
-# two-byte reads back at their low bytes. Uses A.
 def latch_beam():
+    """
+    Latch the beam's counters: V in nes_beam_v (0-261, 2 bytes) and H in
+    nes_beam_h (dots, 2 bytes). A read of STAT78 first puts the counters'
+    two-byte reads back at their low bytes. Uses A.
+    """
     asm.assume(e(1), db(NES_BANK), dp(0))
     asm.lda(absolute(stat78))
     asm.lda(absolute(slhv))
@@ -1037,9 +1087,11 @@ def latch_beam():
     asm.sta(absolute(nes_beam_h + 1))
     asm.rts()
 
-# Whether the beam is on a line of the picture: A is 1 and Z clear if so, 0
-# and Z set if not. Latches the beam.
 def in_picture():
+    """
+    Whether the beam is on a line of the picture: A is 1 and Z clear if so, 0
+    and Z set if not. Latches the beam.
+    """
     asm.assume(e(1), db(NES_BANK), dp(0))
     asm.jsr(absolute(nes_latch_beam))
     asm.lda(absolute(nes_beam_v + 1))
@@ -1055,18 +1107,20 @@ def in_picture():
     asm.lda(imm8(0))
     asm.rts()
 
-# The hit flag as the NES shows it: A is 0x40 when set and 0 when not. The
-# sprite and the background must both be shown. The flag is clear from the
-# SNES line that the NES's pre-render line is (one before the line the NES
-# calls 261, as its vertical blank begins a line later: SNES 260) through the
-# first line, set from LEAD lines before the hit's line, and stays set through
-# the vertical blank until then, as the NES's does. A program that waits for
-# the clear to write the scroll for the top of the picture then does it with
-# the beam where it was on the NES, in front of the first line. The line
-# of the hit is kept for the scroll that follows. nes_s0_pending says the DMA at
-# the start of the blank has found a sprite that belongs to the next picture:
-# it takes over when the first line is looked at.
 def sprite0():
+    """
+    The hit flag as the NES shows it: A is 0x40 when set and 0 when not. The
+    sprite and the background must both be shown. The flag is clear from the
+    SNES line that the NES's pre-render line is (one before the line the NES
+    calls 261, as its vertical blank begins a line later: SNES 260) through the
+    first line, set from LEAD lines before the hit's line, and stays set through
+    the vertical blank until then, as the NES's does. A program that waits for
+    the clear to write the scroll for the top of the picture then does it with
+    the beam where it was on the NES, in front of the first line. The line
+    of the hit is kept for the scroll that follows. nes_s0_pending says the DMA at
+    the start of the blank has found a sprite that belongs to the next picture:
+    it takes over when the first line is looked at.
+    """
     asm.assume(e(1), db(NES_BANK), dp(0))
     asm.lda(absolute(nes_ppumask))
     asm.and_(imm8(RENDERING))
@@ -1112,9 +1166,11 @@ def sprite0():
     asm.lda(imm8(0))
     asm.rts()
 
-# Sprite 0's line for the next picture, from its Y byte in A, which the DMA
-# brought. A sprite hidden below the picture never hits.
 def sprite0_take():
+    """
+    Sprite 0's line for the next picture, from its Y byte in A, which the DMA
+    brought. A sprite hidden below the picture never hits.
+    """
     asm.assume(e(1), db(NES_BANK), dp(0))
     asm.sta(absolute(nes_convert_work))
     asm.lda(absolute(nes_s0_pending))
@@ -1136,14 +1192,16 @@ def sprite0_take():
     asm.sta(absolute(nes_s0_pending))
     asm.rts()
 
-# The horizontal scroll, applied at the end of a line: the line of the hit
-# that the program was let go early for, if the beam is not past it, or the
-# line the beam is on. A coarse wait for the line (a full latch of the beam
-# each time), then a tight one on the H counter alone for its ninth bit, the
-# dots from 256, which is in the blank after the line's picture. The new value
-# is in X and Y, so that two writes are all that is left. A beam already past
-# the line applies at once. Keeps X and Y.
 def apply_aligned():
+    """
+    The horizontal scroll, applied at the end of a line: the line of the hit
+    that the program was let go early for, if the beam is not past it, or the
+    line the beam is on. A coarse wait for the line (a full latch of the beam
+    each time), then a tight one on the H counter alone for its ninth bit, the
+    dots from 256, which is in the blank after the line's picture. The new value
+    is in X and Y, so that two writes are all that is left. A beam already past
+    the line applies at once. Keeps X and Y.
+    """
     asm.assume(e(1), db(NES_BANK), dp(0))
     asm.phx()
     asm.phy()
