@@ -30,8 +30,9 @@ STACK_TOP = 0x1FFF
 
 # What the processor needs done before any code of ours runs, for a reset
 # written at the machine level: out of emulation mode, the stack at the top
-# of work RAM, the direct page at zero and the data bank at zero. It leaves A
-# 8-bit and X and Y 16-bit. A reset written so calls it, then goes to the
+# of work RAM, the direct page at zero and the data bank at zero. It leaves A,
+# X and Y 16-bit, the width most SNES code runs at, so the code that follows
+# changes to 8-bit only for the bytes that need it. A reset written so calls it, then goes to the
 # program's own code:
 #
 #     @static
@@ -52,6 +53,7 @@ def start_native():
     asm.lda(imm8(0x00))
     asm.pha()
     asm.plb()
+    asm.rep(imm8(0x30))
     asm.assume(db(0))
 
 # What the reset vector enters when a program has a `Main`: the machine is

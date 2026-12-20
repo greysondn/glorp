@@ -176,6 +176,23 @@ def test_a_portable_reset_is_entered_after_the_machine_starts(
     assert (image[reset:reset + 40].find(bytes((0xDB,))) > 0)
 
 
+def test_the_machine_starts_with_a_and_the_indexes_16_bit(
+    tmp_path:pathlib.Path,
+) -> None:
+    """
+    Checks that the platform's start ends with rep #$30 (A, X and Y 16-bit,
+    the width most SNES code runs at) just before the long call that enters
+    Main's reset.
+    """
+    image:bytes = built(tmp_path, HEAD + RESET)
+    reset:int = held(image, 0xFFFC)
+    start:bytes = image[reset:reset + 40]
+    call:int = start.find(bytes((0x22,)))
+
+    assert (call > 2)
+    assert (start[call - 2:call] == bytes((0xC2, 0x30)))
+
+
 def test_a_machine_level_reset_is_refused(tmp_path:pathlib.Path) -> None:
     """
     Checks that a reset that is not portable is refused, as the platform

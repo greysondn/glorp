@@ -594,7 +594,8 @@ say, as with all RAM; a variable is put in one window, so is at most 8 KB or
 the free RAM, so no variable is put in it. The platform starts the machine:
 the reset vector of a `Main` enters `snes.entry.start_up`, which goes to native
 mode with the stack at `STACK_TOP` and the direct page and the data bank at
-zero (`start_native()`, an inline for a hand written entry), then runs the
+zero, and A, X and Y 16-bit (`start_native()`, an inline for a hand written
+entry), then runs the
 `Main.emulation_reset` that is copied over `reset_game`; so that reset is
 portable code, and a machine level one is refused. If it returns, the processor
 stops. A vector may now enter a body written at the machine
