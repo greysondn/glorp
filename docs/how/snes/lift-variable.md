@@ -23,7 +23,6 @@ versions:
             "main": "529cae2cf86b7cd8ff93baf2d7cfe0cf8bed9494"
 # game.sfc loads at snes 0x808000 to 0x810000
 # game.sfc loads at snes 0x818000 to 0x820000
-# game.sfc loads at apu 0x0 to 0x10000
 ```
 
 ## 2. Find the address

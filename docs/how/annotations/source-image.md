@@ -74,6 +74,6 @@ europe.sfc: not in this project, 7118192b279d60c539ea555293b90652ead8aaa1
 
 Paste the result under `versions`, in quotes. Upper and lower case both work.
 
-[`glorp identify`](../../reference/command.md) prints the whole `versions` block, but only for files of 64 KB or less. A larger file stops it with `is more than sound RAM's 0x10000`.
+[`glorp identify`](../../reference/command.md) prints the whole `versions` block for the files you give it.
 
 The SHA-1 covers every byte of the file. A Super NES copy with a 512-byte copier header is therefore another file from the same copy without one. [Why is a file known by its SHA-1?](../../why/actions.md#why-is-a-file-known-by-its-sha-1)

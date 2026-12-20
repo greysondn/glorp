@@ -8,8 +8,8 @@ A limit that glorp refuses by name costs you an error message. A bug costs you a
 
 ## Bugs
 
-- `glorp identify` fails on a file over 64 KB, which is every Super NES ROM, and reports a smaller one as loading into sound RAM. It does not try the Game Boy or the NES.
-- A project that lists two releases is refused on the PlayStation and the Super NES, even with `--release`.
+- `glorp identify` does not say where a Game Boy or NES file loads, as it does not try them.
+- A project that lists two releases and includes `glorp:nes_snes/map.yaml` is refused, as that map's variables say no release.
 - `glorp list` refuses a project with a NES or Game Boy image.
 - Portable code that names a variable of a Game Boy image builds, and reads and writes the Super NES address with the same number. A Game Boy variable written without `bank` is taken as a Super NES address.
 - A portable replacement in a translated NES program is built for native mode unless an `entry_state` says otherwise, with no warning.

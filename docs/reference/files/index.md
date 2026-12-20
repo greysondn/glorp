@@ -81,7 +81,8 @@ not a file name. `glorp identify` prints the block to paste. See
 
 With more than one release, every entry that has an address says which
 releases it is for, under `versions`. What is written under the release's name
-is laid over the entry.
+is laid over the entry. The machine's registers are the same in every release
+and need no `versions`.
 
 ## Regions and free space
 

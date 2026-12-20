@@ -12,7 +12,7 @@ You need glorp [installed](../install.md) and your own copy of the game. The add
 
 ## 1. Describe the file
 
-`glorp identify game.nes` prints the checksum for `versions`. It may also say the file loads into sound RAM, which you can ignore. This is `game.yaml`:
+`glorp identify game.nes` prints the checksum for `versions`. This is `game.yaml`:
 
 ```yaml
 meta:

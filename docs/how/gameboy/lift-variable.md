@@ -10,7 +10,7 @@ You need your own copy of the cartridge and glorp [installed](../install.md). Ru
 
 ## 1. Describe the cartridge
 
-`glorp identify game.gb` prints the checksum for `versions`. Ignore its line about where the file loads, as it does not know Game Boy cartridges.
+`glorp identify game.gb` prints the checksum for `versions`.
 
 A Game Boy game is an image with `platform: gb` in a project whose own platform is `snes`. `game.yaml`:
 

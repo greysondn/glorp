@@ -295,8 +295,7 @@ Jobs that were asked for as how-to pages and that glorp does in part or not at a
 
 ### Annotate the same field in several images
 
-- **Every platform** (partly): One map per release with the same names works, as do distinct names across images in one project; one project with two releases is refused on every build platform. [Page](how/annotations/multi-image.md).
-    - Fix the bug: Project._take_hardware reads platform registers through entries.Reader.for_release, which refuses any entry without versions when there are two or more releases.
+- **Every platform** (partly): One project serves several releases, each entry saying its place in each. Two images used together in one project need a name each. [Page](how/annotations/multi-image.md).
     - A way for one name to have a place in each image of one project (versions keys are releases only, and a second entry of the same name is refused).
 
 ## Language: branches, loops and portable code

@@ -20,7 +20,6 @@ versions:
         files:
             "main": "adb52f8ad11dd619b7a6307aa9ccccd6ffda1ce9"
 # GAME.EXE loads at psx 0x80010000 to 0x80010800
-# GAME.EXE loads at apu 0x0 to 0x1000
 ```
 
 The `apu` line is the Super NES's sound processor, which would take any small file. Ignore it.

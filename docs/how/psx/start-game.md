@@ -67,7 +67,6 @@ versions:
         files:
             "main": "b4a990582cb7ea8be489fec5162c5009c63d4578"
 # blank.exe loads at psx 0x80010000 to 0x80014000
-# blank.exe loads at apu 0x0 to 0x4800
 ```
 
 ## 2. Write the program
