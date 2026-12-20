@@ -28,7 +28,15 @@ A word's top bit.
 
 INLINE_SHIFTS:int = 3
 """
-The most shifts that are written out one after another, with no loop.
+The most shifts of a value of more than a word that are written out one
+after another, with no loop.
+"""
+
+WORD_INLINE_SHIFTS:int = 7
+"""
+The most shifts of a one word value that are written out one after another:
+each is a byte once the value is held in A, where the loop that does not
+costs about nine.
 """
 
 BYTE_BITS:int = 8
@@ -248,9 +256,17 @@ class Operations(LabelMaker):
         """
         times:int = min(count, words_in(type_) * WORD_BITS)
 
-        if (self._swaps_bytes(operator, into, count, type_)):
+        inline:int = INLINE_SHIFTS
+
+        if (self._is_one_word_shift(operator, into, type_)):
+            inline = WORD_INLINE_SHIFTS
+
+        if (self._swaps_bytes(operator, into, times, type_)):
             self._shift_by_a_byte(operator, into)
-        elif (times <= INLINE_SHIFTS):
+
+            for _ in range(times - BYTE_BITS):
+                self._shift_once(operator, into, type_)
+        elif (times <= inline):
             for _ in range(times):
                 self._shift_once(operator, into, type_)
         else:
@@ -260,6 +276,34 @@ class Operations(LabelMaker):
 
         self._finish_shift(operator, into, type_)
 
+    def _is_one_word_shift(
+        self,
+        operator:Operator,
+        into:Value,
+        type_:str,
+    ) -> bool:
+        """
+        Say whether a shift is of one word, to the left or unsigned to the
+        right, which A shifts a bit with one byte.
+
+        Args:
+            operator: which way
+            into: the value
+            type_: its type
+
+        Returns:
+            whether it is
+        """
+        ret:bool = (
+            (len(into) == 1) and
+            (
+                (operator == Operator.SHIFT_LEFT) or
+                (not integers.is_signed(type_))
+            )
+        )
+
+        return ret
+
     def _swaps_bytes(
         self,
         operator:Operator,
@@ -268,20 +312,22 @@ class Operations(LabelMaker):
         type_:str,
     ) -> bool:
         """
-        Say whether a shift is a swap of the two bytes of a word, which is
-        two instructions and a mask, where a loop is six and more.
+        Say whether a shift begins with a swap of the two bytes of a word,
+        which is two instructions and a mask, where a loop is nine bytes and
+        more.
 
         Args:
             operator: which way
             into: the value
-            count: how far
+            count: how far, at most the word
             type_: its type
 
         Returns:
-            whether it is a word shifted by a byte, left or unsigned right
+            whether it is a 16 bit word shifted a byte or more, left or
+            unsigned right
         """
         ret:bool = (
-            (count == BYTE_BITS) and
+            (BYTE_BITS <= count < WORD_BITS) and
             (len(into) == 1) and
             (integers.bits(type_) == WORD_BITS) and
             (

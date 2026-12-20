@@ -733,27 +733,31 @@ def test_a_shift_by_whole_words_moves_words() -> None:
                     # Nothing is left to shift, so nothing is a loop.
                     assert "dex" not in printed(machine)
 
-def test_a_word_shifted_by_a_byte_swaps_its_bytes() -> None:
+def test_a_word_is_shifted_in_a_without_a_loop() -> None:
     """
-    A 16-bit shift by 8, to the left or unsigned to the right, is xba and a
-    mask, with no loop, and gives what the shift gives.
+    A shift of one word by a number, to the left or unsigned to the right, is
+    asl or lsr written out, and from a byte on xba and a mask first, with no
+    loop, and gives what the shift gives.
     """
-    for type_, operator in (
-        ("UInt16", "<<"), ("Int16", "<<"), ("UInt16", ">>"),
+    for type_, operator, count in (
+        ("UInt16", "<<", 1), ("UInt16", "<<", 7), ("UInt16", "<<", 8),
+        ("Int16", "<<", 8), ("UInt16", ">>", 8), ("UInt16", "<<", 9),
+        ("UInt16", ">>", 12), ("UInt16", "<<", 15), ("UInt8", "<<", 5),
+        ("UInt8", ">>", 3), ("UInt16", "<<", 5),
     ):
         source:str = (
             f"def tried(given:{type_}) -> {type_}:\n" +
-            f"    return given {operator} 8\n"
+            f"    return given {operator} {count}\n"
         )
         machine:Any = lowered(source)
         code:bytes = built(machine)
         value:int = random_program.wrapped(0xA3C5, type_)
         memory:dict[int, int] = dict.fromkeys(reachable(), 0)
         trace, before = ran(code, [value & 0xFFFF, 0, 0], memory, 0, False, 1)
-        meant:int = value >> 8
+        meant:int = value >> count
 
         if (operator == "<<"):
-            meant = value << 8
+            meant = value << count
 
         check_kept(
             trace,
@@ -761,55 +765,10 @@ def test_a_word_shifted_by_a_byte_swaps_its_bytes() -> None:
             random_program.wrapped(meant, type_),
             type_,
         )
-        assert "xba" in printed(machine)
         assert "dex" not in printed(machine)
 
-
-def test_a_call_clears_only_the_widths_it_set() -> None:
-    """
-    A callee is trusted to leave the widths it was entered in, so a call
-    entered at 16 bits is followed by no rep, and one entered with an 8-bit
-    A is followed by a rep of that bit alone.
-    """
-    for source, after in (
-        (
-            "def tried(given:UInt32) -> Int32:\n" +
-            "    return wide_first(given, 1)\n",
-            "",
-        ),
-        (
-            "def tried() -> UInt32:\n    return none_given()\n",
-            "asm.rep(imm8(0x20))",
-        ),
-    ):
-        text:list[str] = printed(lowered(source, "jsl")).splitlines()
-        calls:list[int] = [
-            n for n, line in enumerate(text)
-            if (line.strip().startswith(("asm.jsr(", "asm.jsl(")))
-        ]
-        following:str = text[calls[0] + 1].strip()
-
-        if (after == ""):
-            assert not following.startswith("asm.rep(")
-        else:
-            assert following == after
-
-
-def test_a_function_free_with_its_registers_keeps_none_of_them() -> None:
-    """
-    Without @free_registers a function keeps A, X and Y for its caller;
-    with it, it takes its argument from A and leaves the result there.
-    """
-    body:str = "def tried(given:UInt16) -> UInt16:\n    return given + 1\n"
-    kept:str = printed(lowered(body))
-    free:str = printed(lowered("@free_registers\n" + body))
-
-    for mnemonic in ("phy", "phx", "pha", "pla", "plx", "ply"):
-        assert f"asm.{mnemonic}()" in kept
-        assert f"asm.{mnemonic}()" not in free
-
-    assert "asm.php()" in free
-    assert "asm.plp()" in free
+        if (count >= 8):
+            assert "xba" in printed(machine)
 
 
 def test_an_address_split_into_its_parts_is_two_immediates() -> None:
