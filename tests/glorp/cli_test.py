@@ -478,6 +478,26 @@ def test_identify_and_list(
     assert (run("list", tmp_path / "game.yaml") == 0)
     assert ("game state = game_state" in capsys.readouterr().out)
 
+@pytest.mark.parametrize("length", [0x400, 0x20000])
+def test_identify_says_nothing_of_sound_ram(
+    tmp_path:pathlib.Path,
+    capsys:pytest.CaptureFixture[str],
+    length:int,
+) -> None:
+    """
+    A file of any size is identified, and none is claimed to load into the
+    sound chip, whose RAM a file cannot say it is.
+    """
+    game:pathlib.Path = tmp_path / "game.sfc"
+    game.write_bytes(bytes(length))
+
+    assert (run("identify", game) == 0)
+
+    said:str = capsys.readouterr().out
+
+    assert (glorp.image.checksum(game.read_bytes()) in said)
+    assert ("apu" not in said)
+
 def test_receipt_cannot_point_out_of_its_folder(
     tmp_path:pathlib.Path,
 ) -> None:

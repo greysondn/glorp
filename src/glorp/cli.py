@@ -176,6 +176,11 @@ def identify_command(options:argparse.Namespace) -> None:
         key:str = path.name
 
         for platform_class in PLATFORMS.values():
+            # Any file that fits could be a copy of sound RAM, so none says
+            # it is one, and a larger file is not one.
+            if (platform_class is snes.apu.Platform):
+                continue
+
             try:
                 for _, span in platform_class().loaded(data):
                     key = MAIN_FILE
