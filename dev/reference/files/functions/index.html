@@ -840,18 +840,20 @@ it. It never holds the function's body.
 <p>A key that is not here is an error.</p>
 <!--prov:5-->
 
-<p>Arguments carry no location, only how to read them. Where each one goes comes
-from the processor, the convention and its position in the list.
-<a href="../../../why/maps-and-bodies/#why-can-an-argument-say-where-it-goes">Why say which register?</a>
-An argument is a <code>name</code> and a <code>type</code>, such as <code>{name: amount, type: UInt8}</code>, or a <code>length</code> and <code>format</code> as a variable has. <code>in</code> names the register it is in: <code>{name: amount, type: UInt8, in: a}</code>. On the 65816 that is <code>a</code>, <code>x</code> or <code>y</code>, one word each, and either every argument says or none does. <code>returns</code> takes <code>in</code> too. On MIPS I only the usual registers, <code>a0</code> to <code>a3</code> in order, are accepted.</p>
+<p>Where an argument goes comes from the processor, the convention and its
+position in the list, unless it says <code>in</code>.
+<a href="../../../why/maps-and-bodies/#why-can-an-argument-say-where-it-goes">Why can it say?</a></p>
 <!--prov:6-->
+
+<p>An argument is a <code>name</code> and a <code>type</code>, such as <code>{name: amount, type: UInt8}</code>, or a <code>length</code> and <code>format</code> as a variable has. <code>in</code> names the register it is in: <code>{name: amount, type: UInt8, in: a}</code>. On the 65816 that is <code>a</code>, <code>x</code> or <code>y</code>, one word each, and either every argument says or none does. <code>returns</code> takes <code>in</code> too. On MIPS I only the usual registers, <code>a0</code> to <code>a3</code> in order, are accepted.</p>
+<!--prov:7-->
 
 <p><code>args</code>, <code>returns</code> and <code>convention</code> are read when a
 <a href="../../language/portable/">portable body</a> calls the function or replaces it.</p>
-<!--prov:7-->
+<!--prov:8-->
 
 <h2 id="actions">Actions</h2>
-<!--prov:8-->
+<!--prov:9-->
 
 <table>
 <thead>
@@ -879,40 +881,40 @@ An argument is a <code>name</code> and a <code>type</code>, such as <code>{name:
 </tr>
 </tbody>
 </table>
-<!--prov:9-->
+<!--prov:10-->
 
 <p>With <code>copy</code>, the name in source is the copy, and the original is left as it
 was. Without <code>to</code>, nothing is copied and the function has no name in source.</p>
-<!--prov:10-->
+<!--prov:11-->
 
 <p>A <code>replace</code> has the function's extent to fit in, plus any free space directly
 after it. A longer body is an error that says how many bytes short it is, and
 nothing is written. What is left of the extent is filled with something that
 stops if it is run. A known way into the middle of the extent is an error.
 <a href="../../../why/actions/#why-does-replace-stay-in-place">Why does replace not move things?</a></p>
-<!--prov:11-->
+<!--prov:12-->
 
 <p>To change a single instruction in a function you do not want to replace, use a
 <a href="../patches/#sites">site</a>.</p>
-<!--prov:12-->
+<!--prov:13-->
 
 <h2 id="variables-and-functions-are-different-kinds">Variables and functions are different kinds</h2>
-<!--prov:13-->
+<!--prov:14-->
 
 <p>A variable whose values are instruction bytes is a function. An entry that
 holds the four bytes of one instruction, with names for the other sequences it
 may be, is behaviour written as data.</p>
-<!--prov:14-->
+<!--prov:15-->
 
 <p>It works, and suits a small choice at one fixed place, such as a flag that is
 one instruction or a no-op. Glorp warns when a variable with values lies inside
 a function. Once it grows, make it a function.</p>
-<!--prov:15-->
+<!--prov:16-->
 
 <p>Such an entry never holds the game's own bytes. A value that is the game's
 original is written <code>original</code>, and is read from your copy at the entry's
 address and length when needed.</p>
-<!--prov:16-->
+<!--prov:17-->
 
 <div class="language-yaml highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">variables</span><span class="p">:</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w">   </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">some check</span>
@@ -923,10 +925,10 @@ address and length when needed.</p>
 <a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">            </span><span class="nt">default</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">original</span>
 <a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">            </span><span class="nt">disable</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">0x00</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0x00</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0x00</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0x00</span><span class="p p-Indicator">]</span>
 </code></pre></div>
-<!--prov:17-->
+<!--prov:18-->
 
 <p><a href="../../../why/maps-and-bodies/#why-is-the-games-own-value-written-original">Why <code>original</code>?</a></p>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 15}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 15}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
