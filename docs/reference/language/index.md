@@ -6,7 +6,7 @@ description: What Glorp source may say.
 
 Glorp is written as Python is, and means less: what would read differently from Python is refused. Layout is by indentation, with spaces. A tab outside a comment or a string is an error.
 
-The one tree it reads into has a **portable** level, tied to no processor, and a **machine** level, one instruction at a time. [The intermediate language](../intermediate-language.md) has the full rules and says which parts are built.
+The one tree it reads into has a **portable** level, tied to no processor, and a **machine** level, one instruction at a time. This page is the short form. [The tree and the passes](../../internals/tree-and-passes.md) says how the two levels meet, and the pages beside this one have the full rules of each part.
 
 ## A module
 
@@ -122,4 +122,4 @@ Three double quotes, in Google style. One goes first in a module, a class or a f
 
 ## The machine level
 
-An instruction is `asm.` and its mnemonic, with operands that say their addressing: `asm.lda(absolute(score))`, `asm.rtl()`. Registers are `reg.a` and flags are `flags.zero`, in conditions such as `if flags.zero: goto done`. `data(format, length, values...)` is bytes.
+An instruction is `asm.` and its mnemonic, with operands that say their addressing: `asm.lda(absolute(score))`, `asm.rtl()`. Registers are `reg.a` and flags are `flags.zero`, in conditions such as `if flags.zero:` with `goto done` indented under it. `data(format, length, values...)` is bytes.

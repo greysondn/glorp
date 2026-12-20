@@ -1,5 +1,5 @@
 """
-The transplant of transplant-needs.md, on made-up data, built from Python.
+The transplant that snesai needs, on made-up data, built from Python.
 
 A made-up three bank LoROM source (an engine, a bank of its own, and a
 sound program for another processor) goes into a made HiROM target: banks

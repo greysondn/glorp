@@ -2,7 +2,7 @@
 The glorp command.
 
 It is the edge of the program: the one place that knows every machine.
-See docs/design.md, "How it is run".
+See docs/why/actions.md, "How it is run".
 """
 
 import argparse

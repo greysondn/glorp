@@ -1,8 +1,8 @@
 """
-What each SPC700 instruction reads and writes: registers, flags, memory and
-the stack. It is data, as docs/design.md asks, and is worked out from the
-opcode table: each operand as the manual writes it says what it touches,
-and each mnemonic says which operands it reads and which it writes.
+What each SPC700 instruction reads and writes: registers, flags, memory and the
+stack. It is data, as docs/internals/processor-contract.md asks, and is worked
+out from the opcode table: each operand as the manual writes it says what it
+touches, and each mnemonic says which operands it reads and which it writes.
 
 Registers are a, x, y and sp (the stack pointer). Flags are p.n, p.v, p.p
 (which page is the direct page), p.b, p.h, p.i, p.z and p.c. Memory is

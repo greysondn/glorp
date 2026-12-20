@@ -5,7 +5,7 @@ A struct is its fields, each after the one before. A child struct starts
 with its parent's whole size and adds its own fields after it, unless a
 field says it is packed into a pad of its parent, which puts it inside the
 bytes the pad held. Packing never changes the size. See
-docs/language-todo.md, "Structs".
+docs/reference/language/classes.md.
 """
 
 from collections.abc import (

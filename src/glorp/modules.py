@@ -2,10 +2,10 @@
 Modules: what each file imports, and every name in it written in full.
 
 A file is a module named by its path under a source root. A name of another
-module is reached only through an import, and once every module is read,
-each reference is written as its full name, so that nothing after this
-needs to know about imports. See docs/intermediate-language.md, "Modules
-and imports".
+module is reached only through an import, and once every module is read, each
+reference is written as its full name, so that nothing after this needs to know
+about imports. See docs/reference/language/constants-modules.md, "Modules and
+imports".
 """
 
 from collections.abc import (

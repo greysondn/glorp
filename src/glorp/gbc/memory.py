@@ -247,5 +247,5 @@ transfer takes in a loop, because the CPU can only read high RAM until it is
 done. 0xC0 is the page; games with their buffer elsewhere change that byte.
 
 It is machine code kept in the package as a decided exception to "The legal
-line" in docs/design.md, which covers this constant and nothing else.
+line" in docs/why/legal-line.md, which covers this constant and nothing else.
 """

@@ -8,7 +8,7 @@ says how many of them it takes and what target nodes they become. Rules are
 tried in order at each place, and a place no rule takes is an error. Each
 node a rule makes records where what it was made from was, so that layout
 gives back a source-to-target address map. See
-docs/intermediate-language.md, "Translating between processors".
+docs/internals/translation.md.
 """
 
 import copy

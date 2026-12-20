@@ -1,7 +1,7 @@
 """
-What each 65816 instruction reads and writes: registers, flags, memory and
-the stack. It is data, as docs/design.md asks, so liveness and lowering are
-written once for every processor.
+What each 65816 instruction reads and writes: registers, flags, memory and the
+stack. It is data, as docs/internals/processor-contract.md asks, so liveness
+and lowering are written once for every processor.
 
 Registers are a, x, y, s (the stack pointer), d (the direct page), db (the
 data bank) and pb (the program bank). Flags are p.n, p.v, p.m, p.x, p.d,

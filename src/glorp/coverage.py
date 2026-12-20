@@ -10,7 +10,7 @@ so is an account where there is no access. What is reached through a
 pointer cannot be judged from bytes. It is reported, and only a running
 game, which this project does not have, can clear it.
 
-Built for the 65816. See docs/design.md, "The coverage gate".
+Built for the 65816. See docs/internals/layout.md, "The coverage gate".
 """
 
 from collections.abc import (

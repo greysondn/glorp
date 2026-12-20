@@ -3,7 +3,7 @@ The patcher: one fold of patches over a game's files, in memory.
 
 Nothing here writes a file. A list of patches comes out the same given at
 once or one at a time, as each is checked against what is there when its
-turn comes. See docs/design.md, "How it is run".
+turn comes. See docs/why/actions.md, "How it is run".
 """
 
 import bisect

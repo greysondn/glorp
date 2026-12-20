@@ -6,7 +6,7 @@ A platform gives a class that holds what it is entered by (the SNES's is
 `Main` that inherits from it. Each static method of `Main` is named for a
 vector of the platform and takes nothing and gives nothing. A vector it does
 not name is the platform's idle handler, and one the platform requires has
-to be named. See docs/language-todo.md, "Variables, maps and platforms".
+to be named. See docs/reference/language/variables-platforms.md.
 """
 
 import copy

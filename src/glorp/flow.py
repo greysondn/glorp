@@ -2,7 +2,7 @@
 Facts carried along every way through some code, until none changes.
 
 It knows neither processors nor what a fact is: whoever asks gives both.
-See docs/design.md, on decoding as flow analysis.
+See docs/internals/layout.md, on decoding as flow analysis.
 """
 
 from collections.abc import (

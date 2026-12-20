@@ -1,9 +1,10 @@
 """
 Writing to a running PlayStation while it is held in a known place.
 
-See docs/design.md, "Writing to a running PlayStation". The machine facts
-are psx-spx's: "i-Cache", "FlushCache" and "SYS-Functions". This has only
-been run on the tests' trace of a MIPS, and never on a console or emulator.
+See docs/internals/live-writes.md, "Writing to a running PlayStation". The
+machine facts are psx-spx's: "i-Cache", "FlushCache" and "SYS-Functions". This
+has only been run on the tests' trace of a MIPS, and never on a console or
+emulator.
 """
 
 import time

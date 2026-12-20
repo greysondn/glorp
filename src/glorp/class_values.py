@@ -9,7 +9,7 @@ last. Copying is field by field.
 
 This runs after methods and inline functions are made plain calls, and
 before constants are put in, which is when each class's size is known. See
-docs/intermediate-language.md, "Classes by value".
+docs/reference/language/portable.md.
 """
 
 import dataclasses

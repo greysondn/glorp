@@ -7,8 +7,7 @@ on the build's settings, and a function whose condition does not hold is
 dropped. Then each call to an @inline function is replaced by a copy of its
 body, with its parameters given the call's arguments and its labels made
 its own. Constants are worked out after this, so an argument may be a
-constant. See docs/intermediate-language.md, "Constants, types and choices
-made when building".
+constant. See docs/reference/language/constants-modules.md.
 """
 
 import copy

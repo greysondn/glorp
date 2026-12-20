@@ -1,7 +1,7 @@
 """
 The hazards of MIPS I: what it does not wait for.
 
-The rules are the table in docs/design.md, "Hazards", with its sources.
+The rules are the table in docs/internals/mips.md, "Hazards", with its sources.
 They are found in words, so that the same check reads the game's code and
 ours. Nothing here changes code. Whether a finding is an error (the game's
 own code is right as found) is for glorp.layout to say.
@@ -112,7 +112,7 @@ Instructions in the order they run. None is one that is out of sight.
 
 class Rule(Enum):
     """
-    The rules, by the names design.md gives them.
+    The rules, by the names docs/internals/mips.md gives them.
     """
 
     LOAD_DELAY = "load delay"

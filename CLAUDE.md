@@ -47,11 +47,17 @@ stay here.
 
 ## Documentation
 
-`docs/` and `mkdocs.yaml` are the documentation site. When you change what
+`docs/` and `mkdocs.yaml` are the documentation site, and the one place this
+project is documented. When you change what
 glorp does, change its page in the same commit. Its prose follows the tone
 guide in the standards repo:
 
 @../claude_standards/documentation/tone.md
+
+Where things go: `how/` for jobs, `reference/` for the command, language and
+files, `internals/` for how glorp works, `why/` for decisions and their
+reasons, and `project/` for status, known bugs, the roadmap and open
+questions. Do not start a loose document beside them.
 
 `mkdocs build --strict` has to pass. A new module goes in the `api` plugin's
 list, which `tests/docs_test.py` checks.

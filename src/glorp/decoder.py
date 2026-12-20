@@ -1,10 +1,10 @@
 """
 The decoder: turns a function in the user's copy into a tree.
 
-This is step 2 of "Back to the Pythonic form" in docs/design.md: every
-instruction as itself, with labels where the function jumps within itself
-and names where something is known. Nothing is guessed. What it makes
-records the user's game, so it stays on the user's machine.
+This is step 2 of "Back to the Pythonic form" in docs/internals/raising.md:
+every instruction as itself, with labels where the function jumps within itself
+and names where something is known. Nothing is guessed. What it makes records
+the user's game, so it stays on the user's machine.
 """
 
 import functools

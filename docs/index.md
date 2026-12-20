@@ -20,7 +20,7 @@ Glorp never carries a game's code. A project says where things are, and the byte
 
 ## What it can do today
 
-- Patch files taken off a disc, or a LoROM cartridge's image, or build a new image.
+- Patch files taken off a disc, or a LoROM or HiROM cartridge's image, or build a new image.
 - Decode a function of a game into text you can edit.
 - Lower portable code to MIPS I (PlayStation) and the 65816 (Super NES).
 - Read the NES, Super NES and Game Boy's headers, memory maps, registers and tiles.
@@ -33,3 +33,4 @@ It does not talk to a running game, and it does not put files back on a disc. It
 - [How](how/index.md): steps for particular jobs.
 - [Reference](reference/index.md): the command, the language and the files.
 - [Why](why/index.md): what it is for and why it works as it does.
+- [Project](project/index.md): what is built, what is broken and what is next.

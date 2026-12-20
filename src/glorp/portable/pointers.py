@@ -1,7 +1,6 @@
 """
 Pointers in a portable body: a type of their own, `Pointer[UInt8]`, that holds
-an address and what it points at. See docs/language-todo.md, "Four things,
-not one".
+an address and what it points at. See docs/reference/language/arrays.md.
 
 A pointer costs what its address does. Checking works it out first: a
 pointer's type is written as the address's, and what it points at is kept

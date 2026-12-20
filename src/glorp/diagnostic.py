@@ -3,7 +3,7 @@ Warnings, and the levels that say which are given and which stop a build.
 
 The levels are after GCC's -W: none gives the warnings glorp always gives;
 "all" adds those that catch bad practice; "extra" adds every other; "error"
-makes every warning given an error. See docs/design.md, "Warnings".
+makes every warning given an error. See docs/reference/command.md, "Warnings".
 """
 
 from collections.abc import Iterable

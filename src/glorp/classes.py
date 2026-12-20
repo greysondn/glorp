@@ -12,7 +12,7 @@ as any function no patch binds is. A class is the
 class it is declared as; a method is found in the order Python's C3
 linearization makes of its bases, and `Super.foo(self)` is the next class
 after the one it is written in, in the order of the actual type's. See
-docs/language-todo.md, section 4.
+docs/reference/language/classes.md.
 """
 
 import copy

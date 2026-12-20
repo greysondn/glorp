@@ -1,10 +1,10 @@
-# The machines glorp knows
+---
+description: What glorp knows about each machine.
+---
 
-glorp reads and writes data for three machines so far: the NES, the Super NES
-and the Game Boy (with the Game Boy Color). This page says what is where, what
-the three have in common, and what is not covered. The PlayStation's MIPS I,
-which is the first back end, can be decoded, laid out and encoded
-(`isa.mips_i`). The PlayStation has no machine package yet.
+# Machines
+
+Glorp knows the PlayStation, the NES, the Super NES and the Game Boy (with the Game Boy Color). This page says what is where on the three cartridge machines, what they have in common and what is not covered. The PlayStation is `glorp.psx`, with [MIPS I](../../internals/mips.md) as its processor.
 
 Everything here is about the *machines*. Facts about particular games live in
 the `claude_game_notes` repo, laid out `CONSOLE/GAME/`; the hardware notes are
@@ -76,16 +76,12 @@ game touches) it is in the game notes, not here.
 - NES: the undocumented 6502 opcodes some games use; the Famicom Disk System;
   the mapper chips' own registers beyond the one-line summary in
   `nes.mappers`; palette colours.
-- SNES: extra chips in the cartridge (SA-1, Super FX, DSP-1 and the like), the
-  SPC700 sound CPU's instruction set, and ExHiROM address translation (the
-  header is read, the addresses are not).
+- SNES: extra chips in the cartridge (SA-1, Super FX, DSP-1 and the like), and ExHiROM address translation (the header is read, the addresses are not).
 - Game Boy: the MBC6, MBC7, MMM01 and the other rare boards' registers
   (their cartridge types are named, nothing more); the SM83's cycle counts
   at double speed.
-- The 65816 is assembled and disassembled through the one middle, and so
-  far only for LoROM (`snes.platform`). HiROM and ExHiROM are refused, and a
-  patched cartridge's checksum is not put right. The 6502 and the SM83 have
-  tables and no back end.
+- The 65816 is built for on LoROM and HiROM (`snes.platform`). ExHiROM is refused, and a patched cartridge's checksum is not put right.
+- The 6502 and the SM83 are read and translated from, never built for. The SPC700 is built for, as the sound chip of the Super NES.
 
 ## Notes on the data
 

@@ -6,8 +6,7 @@ A constant is a number with a name at the top of a module. Once every name
 is written in full, each constant is worked out from the others, checked
 against its type, and put in as a number wherever it is named. Arithmetic in
 an operand or in data is worked out too, into a number, or into a name and
-how far past it. See docs/intermediate-language.md, "Constants, types and
-choices made when building".
+how far past it. See docs/reference/language/constants-modules.md.
 """
 
 import copy

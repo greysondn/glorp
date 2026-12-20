@@ -274,7 +274,7 @@ class Parser:
     All of the machine level is understood, and the portable level's first
     version. Anything else is an error, and is never passed over. The text
     is described in
-    docs/intermediate-language.md.
+    docs/internals/tree-and-passes.md.
     """
 
     def __init__(self) -> None:

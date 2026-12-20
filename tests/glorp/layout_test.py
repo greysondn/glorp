@@ -416,8 +416,8 @@ def test_memory_is_what_is_written_over_the_copy() -> None:
 
 def test_the_known_bytes_of_the_design_example() -> None:
     """
-    Checks count_up, as intermediate-language.md writes it, against words
-    worked out by hand.
+    Checks count_up, as docs/internals/tree-and-passes.md writes it, against
+    words worked out by hand.
     """
     source:str = (
         "def count_up():" + "\n" +

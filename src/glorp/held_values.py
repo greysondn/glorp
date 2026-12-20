@@ -7,7 +7,7 @@ where it meets one of these is a value of its type, and is made that type's
 bits.
 
 This runs before constants are put in, as a constant is bits already. See
-docs/intermediate-language.md, "The portable level, first version".
+docs/reference/language/portable.md.
 """
 
 import dataclasses

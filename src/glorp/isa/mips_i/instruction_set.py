@@ -926,7 +926,7 @@ class InstructionSet:
         read:Read,
     ) -> list[Problem]:
         """
-        Find the hazards in some code. See docs/design.md, "Hazards".
+        Find the hazards in some code. See docs/internals/mips.md, "Hazards".
 
         Args:
             code: the runs of instructions to check

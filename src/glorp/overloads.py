@@ -7,7 +7,7 @@ arguments, and never at run time: nothing converts by itself, so one fits or
 it is an error. A written number is the narrowest portable type that holds it
 (3 is `UInt8`, 300 is `UInt16`, -3 is `Int8`). An overload that takes that type
 wins, and failing that, one integer type the number fits is taken only if it
-is the only one. See docs/language-todo.md, section 7.
+is the only one. See docs/reference/language/everything-is-a-class.md.
 
 Plain functions are made apart here, each overload under a name of its own,
 and each call of them is written with the name of the one it runs. Methods

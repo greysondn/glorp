@@ -1,7 +1,7 @@
 """
 The syntax tree glorp's parser builds: its one intermediate language.
 
-Both levels are here, and are described in docs/intermediate-language.md.
+Both levels are here, and are described in docs/internals/tree-and-passes.md.
 A node is plain data. What an instruction is (its encoding and effects) is
 its processor's business and is never in the tree.
 
@@ -956,7 +956,7 @@ class ASTFunctionCall(ASTNode):
     A call: a statement, or a value where what is called gives one.
 
     A conversion and a load or store at a computed address are calls by
-    name too (see docs/intermediate-language.md).
+    name too (see docs/internals/tree-and-passes.md).
     """
 
     MEANING:tuple[str, ...] = ("reference", "arguments", "type")
@@ -1651,7 +1651,7 @@ class ASTData(ASTNode):
         Make some data.
 
         Args:
-            format_: how to read it, in the words of docs/data-formats.md
+            format_: how to read it, in the words of docs/reference/files
             length: how many bytes the whole run is
             values: what the user wrote: numbers and references
             source: where it is in the user's copy, as a start and an

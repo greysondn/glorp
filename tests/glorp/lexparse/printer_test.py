@@ -73,8 +73,8 @@ def function_of(
 
 def test_mips_text_prints_as_it_was_written() -> None:
     """
-    Checks that the MIPS I example of intermediate-language.md comes back
-    exactly.
+    Checks that the MIPS I example of docs/internals/tree-and-passes.md comes
+    back exactly.
     """
     source:str = (
         "def count_up():" + "\n" +
@@ -90,8 +90,8 @@ def test_mips_text_prints_as_it_was_written() -> None:
 
 def test_65816_text_prints_as_it_was_written() -> None:
     """
-    Checks that the 65816 example of intermediate-language.md comes back
-    exactly, bases and leading zeros included.
+    Checks that the 65816 example of docs/internals/tree-and-passes.md comes
+    back exactly, bases and leading zeros included.
     """
     source:str = (
         "def wait_for_pad():" + "\n" +

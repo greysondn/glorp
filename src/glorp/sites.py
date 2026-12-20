@@ -5,7 +5,7 @@ does not own.
 A site names a place, the instructions expected there (decoded under the
 state it says, never compared as bytes), and one change. The change is
 never longer than what it covers, and what it leaves is padded with nop.
-See docs/design.md, "Actions". Built for the 65816.
+See docs/why/actions.md, "Actions". Built for the 65816.
 """
 
 from collections.abc import Mapping

@@ -1,7 +1,8 @@
 """
 Free space, and how sure it is that it is free.
 
-Free is only what is claimed. See docs/design.md, "How sure free space is".
+Free is only what is claimed. See docs/why/actions.md, "How sure free space
+is".
 """
 
 from enum import IntEnum

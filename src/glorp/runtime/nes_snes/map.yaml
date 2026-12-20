@@ -5,7 +5,7 @@
 # It expects the project to make a HiROM image named rom of 128 KB, and to
 # lay the program out where bank 0x01 shows it, in the upper half of bank
 # 0xC1: so a 16 KB program, at 0xC1C000. Bank 0xC0 is the boot's, and the
-# lower half of bank 0xC1 is the shims'. See docs/data-formats.md.
+# lower half of bank 0xC1 is the shims'. See the NES runtime page.
 variables:
     # The shims' state, in work RAM where the NES's mirrors of it would be.
     # Boot clears 0x0800-0x084F, from nes_ppuctrl.

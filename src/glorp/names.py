@@ -1,7 +1,7 @@
 """
 Names: what a map calls a thing, as source can write it.
 
-A map's names are a person's words. See docs/design.md, "Names", for the
+A map's names are a person's words. See docs/why/actions.md, "Names", for the
 one rule that makes them names.
 """
 

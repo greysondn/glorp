@@ -3,7 +3,7 @@ Output: patched copies in a folder of their own, and their receipt.
 
 The receipt says what was done and where. It never holds a byte of the
 game. The copies do, so both stay on the user's machine. An original is
-never written to. See docs/design.md, "What comes out".
+never written to. See docs/why/actions.md, "What comes out".
 """
 
 import io

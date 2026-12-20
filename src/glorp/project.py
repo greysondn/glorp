@@ -2,7 +2,7 @@
 A project, read for one release of a game: what exists and what to do.
 
 Everything that can be known wrong before a byte is written is found here.
-See docs/design.md, "Putting code into a game".
+See docs/why/actions.md, "Putting code into a game".
 """
 
 import pathlib
@@ -166,9 +166,9 @@ What one end of a copy says.
 
 LEAST_CHECKSUMMED:int = 0x1000
 """
-The shortest range a copy may give a checksum of. A checksum of something
-short is a copy of it (design.md); where the line is, is open, and this is
-on the long side until the author says.
+The shortest range a copy may give a checksum of. A checksum of something short
+is a copy of it (docs/why/legal-line.md); where the line is, is open, and this
+is on the long side until the author says.
 """
 
 OLD_PATCH:str = (

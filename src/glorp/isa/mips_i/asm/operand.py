@@ -1,7 +1,6 @@
 """
 Operands for assembly instructions of the MIPS I instruction set, and the
-fields they fill. See docs/design.md, "How a MIPS I instruction is put
-together".
+fields they fill. See docs/internals/mips.md.
 """
 
 import enum

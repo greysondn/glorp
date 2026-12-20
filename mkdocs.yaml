@@ -21,7 +21,7 @@ plugins:
             - Why: why/index.md
             - Colophon: colophon.md
             - Extras:
-                - Project notes: handoff.md
+                - Project: project/index.md
                 - Source: https://github.com/greysondn/glorp
     - provenance
     - api:
@@ -376,28 +376,65 @@ nav:
     - How:
         - how/index.md
         - Install glorp: how/install.md
-        - Use the command: command.md
+        - Use the command: how/apply.md
         - Turn a game's function into text: how/edit-a-function.md
         - Change glorp: how/change.md
         - Build and publish these docs: how/docs.md
     - Reference:
         - reference/index.md
         - The command: reference/command.md
-        - The language: reference/language.md
-        - Data formats: data-formats.md
-        - The intermediate language: intermediate-language.md
-        - Machines: machines.md
+        - Building from Python: reference/python.md
+        - The language:
+            - Overview: reference/language/index.md
+            - Types: reference/language/types.md
+            - Branches and loops: reference/language/statements.md
+            - Classes: reference/language/classes.md
+            - Everything is a class: reference/language/everything-is-a-class.md
+            - Arrays, pointers and text: reference/language/arrays.md
+            - Constants, modules and structs: reference/language/constants-modules.md
+            - Variables and platforms: reference/language/variables-platforms.md
+            - Portable code: reference/language/portable.md
+            - The written form: reference/language/machine-level.md
+            - Doc comments: reference/language/doc-comments.md
+        - Data files:
+            - Overview: reference/files/index.md
+            - Projects and images: reference/files/projects.md
+            - Variables and guards: reference/files/variables.md
+            - Functions and actions: reference/files/functions.md
+            - Annotations: reference/files/annotations.md
+            - Patches: reference/files/patches.md
+        - Machines:
+            - Overview: reference/machines/index.md
+            - The NES runtime: reference/machines/nes-on-snes.md
+        - Inside glorp:
+            - The tree and the passes: internals/tree-and-passes.md
+            - What a processor says: internals/processor-contract.md
+            - Decoding and layout: internals/layout.md
+            - Lowering: internals/lowering.md
+            - Raising: internals/raising.md
+            - Translating between processors: internals/translation.md
+            - MIPS I: internals/mips.md
+            - Writing to a running game: internals/live-writes.md
     - API: []
     - Why:
         - why/index.md
-        - No game in the box: why/no-game-data.md
-        - Design intent: design.md
-    - Project notes:
-        - Handoff: handoff.md
-        - Language work: language-todo.md
-        - Plan review: plan-review.md
-        - Optimization ideas: optimization-ideas.md
-        - What transplanting needs: transplant-needs.md
+        - What glorp is for: why/purpose.md
+        - The legal line: why/legal-line.md
+        - One language for every machine: why/one-tree.md
+        - Maps and bodies: why/maps-and-bodies.md
+        - Actions and patches: why/actions.md
+        - Back ends: why/back-ends.md
+        - Addresses: why/addresses.md
+        - What is known about memory: why/memory.md
+        - Behaviour and timing: why/behaviour.md
+        - The larger project: why/snesai.md
+    - Project:
+        - project/index.md
+        - Status: project/status.md
+        - Known bugs and limits: project/known-bugs.md
+        - Roadmap: project/roadmap.md
+        - Optimization: project/optimization.md
+        - Open questions: project/open-questions.md
 
 markdown_extensions:
     - admonition

@@ -1,5 +1,5 @@
 """
-The one address type, and ranges of it. See docs/design.md, "The one
+The one address type, and ranges of it. See docs/why/addresses.md, "The one
 address type".
 
 Nothing here knows a machine. Whether two addresses reach the same place,

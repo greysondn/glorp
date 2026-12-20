@@ -269,8 +269,8 @@ def spellings_by_glorp(source:str) -> list[str]:
 
 def test_mips_step_2_text_lexes_as_python_lexes_it() -> None:
     """
-    Checks that machine level MIPS text, as intermediate-language.md writes
-    it, gives the tokens Python gives.
+    Checks that machine level MIPS text, as docs/internals/tree-and-passes.md
+    writes it, gives the tokens Python gives.
     """
     source:str = (
         "def count_up():" + "\n" +
@@ -289,7 +289,7 @@ def test_mips_step_2_text_lexes_as_python_lexes_it() -> None:
 
 def test_65816_step_2_text_lexes_as_python_lexes_it() -> None:
     """
-    Checks that machine level 65816 text, as intermediate-language.md
+    Checks that machine level 65816 text, as docs/internals/tree-and-passes.md
     writes it, gives the tokens Python gives.
     """
     source:str = (

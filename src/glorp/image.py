@@ -1,7 +1,7 @@
 """
 A game's files as memory: which file is which, and where each lands.
 
-A file is known by its SHA-1 and never by its name. See docs/design.md,
+A file is known by its SHA-1 and never by its name. See docs/why/actions.md,
 "Which game this is".
 """
 

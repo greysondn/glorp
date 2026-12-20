@@ -3,7 +3,7 @@ The loader: gathers a project's files, before any release is chosen.
 
 It knows the shape of a file and nothing of what is in one. glorp.project
 reads the entries, as what they mean depends on the release. See
-docs/data-formats.md.
+docs/reference/files/index.md.
 """
 
 import pathlib

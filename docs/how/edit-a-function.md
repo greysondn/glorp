@@ -4,7 +4,7 @@ description: Decode a function of your own copy of a game, edit it and build it 
 
 # Turn a game's function into text
 
-You need your own copy of the game's files and a project whose map names the function. See [Data formats](../data-formats.md) for the map, and `glorp identify` for the checksums it wants.
+You need your own copy of the game's files and a project whose map names the function. See [Data formats](../reference/files/index.md) for the map, and `glorp identify` for the checksums it wants.
 
 1. Decode the function into a file. Use `-o` and not `>`, as Windows PowerShell 5's `>` does not write UTF-8.
 
@@ -20,4 +20,4 @@ You need your own copy of the game's files and a project whose map names the fun
     glorp apply game.yaml -g GAME.EXE -o out
     ```
 
-If glorp refuses, [When it says no](../command.md#when-it-says-no) lists the usual reasons. The decoded text is made of the game's code, so it stays on your machine. The project is what you share.
+If glorp refuses, [When it says no](apply.md#when-it-says-no) lists the usual reasons. The decoded text is made of the game's code, so it stays on your machine. The project is what you share.

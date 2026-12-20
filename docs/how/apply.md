@@ -1,14 +1,17 @@
-# The glorp command
+---
+description: Patch files, one patch at a time or a whole project.
+---
+
+# Use the command
 
 How to use it. Why it works this way is in
-[design.md](design.md#putting-code-into-a-game), and what goes in the files
-is in [data-formats.md](data-formats.md).
+[Actions and patches](../why/actions.md#putting-code-into-a-game), and what goes in the files
+is in [Data files](../reference/files/index.md).
 
 It needs `ruamel.yaml` (`pipenv install`). From a checkout it is
 `python -m glorp` with `src` on the path. Installed, it is `glorp`.
 
-It builds patched **copies of the files taken off a disc, or of a LoROM
-cartridge's image**. It does not put them back on a disc, it does not put a
+It builds patched **copies of the files taken off a disc, or of a LoROM or HiROM cartridge's image**. It does not put them back on a disc, it does not put a
 cartridge's checksum right, and it does not talk to a running game.
 
 | Command | Does |
@@ -95,7 +98,7 @@ def add_gems(amount:UInt8) -> UInt32:
 Names are the map's. Types may be left to the function's `args` and
 `returns`. To call a function of the game and give it something, or use
 what it gives back, its entry needs those. The rules are in
-[intermediate-language.md](intermediate-language.md), "The portable level,
+[The tree and the passes](../internals/tree-and-passes.md), "The portable level,
 first version". Lowered code is plainer than a person's, so it may need
 more room than the assembly would.
 

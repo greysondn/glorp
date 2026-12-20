@@ -3,7 +3,7 @@ The check of a portable body: types, names, and the ways through it.
 
 It knows no processor. What it finds is kept beside the tree, which it
 leaves as it was, so that each back end lowers without asking again. See
-docs/intermediate-language.md, "The portable level, first version".
+docs/reference/language/portable.md.
 """
 
 import copy
@@ -2053,7 +2053,7 @@ class Checker(PointerMixin):
             raise NotImplementedError(
                 f"{self._function.name} uses an array ({found}): arrays are " +
                 "read and printed, but not lowered by either compiler yet " +
-                "(docs/language-todo.md, \"Arrays: the meaning\")"
+                "(docs/reference/language/arrays.md, \"Arrays: the meaning\")"
             )
 
     def _declare_locals(self) -> None:

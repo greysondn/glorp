@@ -1,10 +1,10 @@
 """
 Tests of the one graph of known code, by the safety bugs it was built for.
 
-Each test is the recipe of one of S1 to S5 in docs/handoff.md, on the
-made-up game of project_test. Main at 0x808000 is replaced with quiet,
-which leaves stp at 0x808004, so a jump there would land in the fill. Every
-address, name and byte is invented.
+Each test is the recipe of one of the safety bugs S1 to S5, fixed in milestone
+M5a, on the made-up game of project_test. Main at 0x808000 is replaced with
+quiet, which leaves stp at 0x808004, so a jump there would land in the fill.
+Every address, name and byte is invented.
 """
 
 import pathlib

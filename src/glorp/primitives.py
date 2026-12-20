@@ -1,8 +1,8 @@
 """
 The language's own classes: what a primitive type is, as a class.
 
-Everything is a class (docs/language-todo.md, section 7), the integers
-included. A primitive is a class whose size and methods the compiler
+Everything is a class (docs/reference/language/everything-is-a-class.md), the
+integers included. A primitive is a class whose size and methods the compiler
 supplies, with parents as any class has: `UInt8` is a child of `UInt`, which
 holds what every unsigned integer shares. This module is the one place that
 says which primitives there are, how wide each is, and which methods an

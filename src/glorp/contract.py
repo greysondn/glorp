@@ -2,8 +2,8 @@
 What a processor's package gives the middle of the program, and is given.
 
 The middle knows a processor only by this. A package satisfies it without
-inheriting from anything here. See docs/design.md, "What processors share,
-and what they do not".
+inheriting from anything here. See docs/why/back-ends.md, "What processors
+share, and what they do not".
 """
 
 import dataclasses

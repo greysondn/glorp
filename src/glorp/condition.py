@@ -2,7 +2,8 @@
 Conditions: the shapes guards and a patch's "when" are written in.
 
 A guard is a fact about memory and a condition is part of one action. The
-shapes are one grammar. See docs/data-formats.md, "Guards and conditions".
+shapes are one grammar. See docs/reference/files/variables.md, "Guards and
+conditions".
 """
 
 from collections.abc import Callable

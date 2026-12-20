@@ -2,7 +2,7 @@
 The portable level's integers: what a type is, and which type data means.
 
 They are the same on every processor, and they wrap. See
-docs/intermediate-language.md, "The portable level, first version".
+docs/reference/language/portable.md.
 """
 
 from glorp import (
@@ -124,7 +124,7 @@ def type_of(format_:str, length:int, where:str) -> str:
     Find the type that a format and length in data mean.
 
     Args:
-        format_: the format, in the words of docs/data-formats.md
+        format_: the format, in the words of docs/reference/files/index.md
         length: how many bytes
         where: where it was written
 

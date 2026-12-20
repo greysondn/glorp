@@ -1,8 +1,8 @@
 """
 Layout: where each statement lands, and then the bytes.
 
-It is one fold that carries a processor's state, and it knows processors
-only by glorp.contract. See docs/design.md, "Segments, layout and the
+It is one fold that carries a processor's state, and it knows processors only
+by glorp.contract. See docs/internals/layout.md, "Segments, layout and the
 assembler".
 """
 
@@ -1462,8 +1462,8 @@ def _check_movable(placement:Placement) -> None:
     """
     Refuse to move a function that jumps where the tree does not say.
 
-    Where it was, every such target is right. Moved, it would jump back
-    into the old body. See docs/design.md, "Jumps whose target is not in
+    Where it was, every such target is right. Moved, it would jump back into
+    the old body. See docs/internals/layout.md, "Jumps whose target is not in
     the instruction".
 
     Args:
