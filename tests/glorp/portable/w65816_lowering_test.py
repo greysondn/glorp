@@ -526,17 +526,22 @@ def check_kept(
     before:list[int],
     result:int|None,
     type_:str|None,
+    free:bool=False,
 ) -> None:
     """
-    Check the result, and that all else is as it was found.
+    Check the result, and that all else is as it was found. Of a function
+    that is free with its registers, A, X and Y are its to use, so only the
+    words of the result are looked at.
 
     Args:
         trace: the run
         before: what it started with
         result: what it should give back
         type_: that value's type
+        free: whether A, X and Y are not kept
     """
     wanted:list[int] = list(before)
+    registers:list[int] = [trace.a, trace.x, trace.y]
 
     if (result is not None):
         for place, word in enumerate(words_of(result, type_)):
@@ -544,6 +549,14 @@ def check_kept(
 
         if ((before[3] & w65816_trace.X) != 0):
             wanted[1] &= 0xFF
+
+    if (free):
+        places:int = 0
+
+        if (result is not None):
+            places = len(words_of(result, type_))
+
+        wanted[places:3] = registers[places:3]
 
     assert wanted == [trace.a, trace.x, trace.y, trace.p, trace.db, trace.d]
 
@@ -556,7 +569,12 @@ def check_program(seed:int) -> None:
     """
     made:random_program.Generator = random_program.Generator(seed, WORLD)
     source:str = random_program.source_of(made)
+    is_free:bool = ((seed % 2) == 1)
     is_far:bool = ((seed % 3) == 0)
+
+    if (is_free):
+        source = "@free_registers\n" + source
+
     convention:str = "jsr"
 
     if (is_far):
@@ -604,7 +622,7 @@ def check_program(seed:int) -> None:
         for address, held in meant.memory.items():
             assert trace.peek(address, 1) == held, source
 
-        check_kept(trace, before, meant.result, made.result)
+        check_kept(trace, before, meant.result, made.result, is_free)
 
 @pytest.mark.parametrize("seed", range(SEEDS))
 def test_lowered_does_what_portable_means(seed:int) -> None:
@@ -777,6 +795,23 @@ def test_a_call_clears_only_the_widths_it_set() -> None:
             assert following == after
 
 
+def test_a_function_free_with_its_registers_keeps_none_of_them() -> None:
+    """
+    Without @free_registers a function keeps A, X and Y for its caller;
+    with it, it takes its argument from A and leaves the result there.
+    """
+    body:str = "def tried(given:UInt16) -> UInt16:\n    return given + 1\n"
+    kept:str = printed(lowered(body))
+    free:str = printed(lowered("@free_registers\n" + body))
+
+    for mnemonic in ("phy", "phx", "pha", "pla", "plx", "ply"):
+        assert f"asm.{mnemonic}()" in kept
+        assert f"asm.{mnemonic}()" not in free
+
+    assert "asm.php()" in free
+    assert "asm.plp()" in free
+
+
 def test_an_address_split_into_its_parts_is_two_immediates() -> None:
     """
     The low word and the bank of an address are written as they are, with
@@ -819,7 +854,7 @@ def test_a_condition_that_jumps_is_one_branch_where_it_reaches() -> None:
     function still does what it says.
     """
     source:str = (
-        "def tried(given:UInt16) -> Int16:\n" +
+        "def tried(given:UInt16) -> UInt16:\n" +
         "    while (given != 5):\n" +
         "        given = given + 1\n" +
         "    return given\n"
@@ -871,7 +906,7 @@ def test_adding_or_taking_one_is_an_increment_or_a_decrement() -> None:
     """
     for operator, step, meant in (("+", "inc", 0x1235), ("-", "dec", 0x1233)):
         source:str = (
-            "def tried(given:UInt16) -> Int16:\n" +
+            "def tried(given:UInt16) -> UInt16:\n" +
             f"    given = given {operator} 1\n" +
             "    return given\n"
         )

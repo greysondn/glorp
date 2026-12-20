@@ -199,11 +199,20 @@ class Compiler:
 
                 self._receive(received)
                 self._answer(answered)
+
+                # What is left in X and Y at the end is read, so that
+                # tidying keeps what puts it there.
+                reads:list[ASTNode] = self._last_reads()
                 body:list[ASTNode] = tidy.tidied(
-                    received.nodes + self._out.nodes + answered.nodes,
+                    received.nodes + self._out.nodes + answered.nodes +
+                    reads,
                     self._private(),
                     self._kept(),
                 )
+
+                if (len(reads) > 0):
+                    body = body[:len(body) - len(reads)]
+
                 size:int = self._frame.size
                 bare:list[ASTNode]|None = tidy.unframed(body, size)
 
@@ -549,15 +558,78 @@ class Compiler:
 
         return ret
 
+    def _is_lean(self) -> bool:
+        """
+        Say whether the body keeps nothing of A, X and Y for the caller.
+
+        A body that clobbers A, X and Y takes its arguments straight to
+        their homes and gives its result in A and X. A frame that is made
+        with the stack pointer moved through A, for a body that is given
+        arguments, has to keep them first, so it saves A, X and Y as it
+        pushes them.
+
+        Returns:
+            whether the registers are not kept
+        """
+        ret:bool = (
+            self._checked.function.free_registers and
+            not (
+                (self._frame.size > PUSHED_FRAME) and
+                (len(self._checked.parameters) > 0)
+            )
+        )
+
+        return ret
+
+    def _is_big(self) -> bool:
+        """
+        Say whether the frame is made and dropped with the stack pointer
+        moved through A.
+
+        Returns:
+            whether it is
+        """
+        ret:bool = (self._frame.size > PUSHED_FRAME)
+
+        return ret
+
+    def _last_reads(self) -> list[ASTNode]:
+        """
+        Make what reads, at the end of a lean body, what it leaves in the
+        registers, so that tidying does not take away what puts it there.
+
+        Returns:
+            instructions to take off again once it is tidied
+        """
+        ret:list[ASTNode] = []
+        mnemonics:list[str] = []
+
+        if (self._is_lean() and (len(self._result) > 0)):
+            mnemonics.append("pha")
+
+            if (len(self._result) > 1):
+                mnemonics.append("phx")
+
+            if (self._is_big()):
+                mnemonics.append("phy")
+
+        for mnemonic in mnemonics:
+            ret.append(ASTInstruction(self._isa, mnemonic, []))
+
+        return ret
+
     def _kept(self) -> set[int]:
         """
         Say which bytes above the frame hold the saved A, X and Y.
 
         Returns:
-            them, counted as the frame's are
+            them, counted as the frame's are, none where they are not saved
         """
         first:int = self._frame.size + 1
-        ret:set[int] = set(range(first, first + (3 * frame.WORD_BYTES)))
+        ret:set[int] = set()
+
+        if (not self._is_lean()):
+            ret = set(range(first, first + (3 * frame.WORD_BYTES)))
 
         return ret
 
@@ -572,9 +644,11 @@ class Compiler:
         out.begin(self._checked.function, "what is kept, and the arguments")
         out.op("php")
         out.clear_flags(emitter.AT_HOME)
-        out.op("phy")
-        out.op("phx")
-        out.op("pha")
+
+        if (not self._is_lean()):
+            out.op("phy")
+            out.op("phx")
+            out.op("pha")
 
         if (0 < size <= PUSHED_FRAME):
             # A push is a byte for each word, where the stack pointer takes
@@ -597,10 +671,16 @@ class Compiler:
         saved:frame.Value = self._saved()
         given:int = 0
         operations_out:Operations = Operations(out)
+        is_lean:bool = self._is_lean()
 
         for name, type_ in self._checked.parameters:
             for slot in self._frame.homes[name]:
-                out.on_word("lda", saved[given])
+                if (not is_lean):
+                    out.on_word("lda", saved[given])
+                elif (given == 1):
+                    out.op("txa")
+                elif (given == 2):
+                    out.op("tya")
 
                 # A caller is not trusted to have extended it.
                 operations_out.extend(type_)
@@ -620,9 +700,22 @@ class Compiler:
         out.begin(self._checked.function, "the result, to where it is given")
         saved:frame.Value = self._saved()
 
-        # A result goes where A, and then X, is pulled from.
-        for place, word in enumerate(self._result):
-            out.copy(saved[place], word)
+        if (not self._is_lean()):
+            # A result goes where A, and then X, is pulled from.
+            for place, word in enumerate(self._result):
+                out.copy(saved[place], word)
+        else:
+            # A result is left in A, and its high word in X. Where the
+            # frame is dropped through A, it waits in Y.
+            if (len(self._result) > 1):
+                out.on_word("lda", self._result[1])
+                out.op("tax")
+
+            if (len(self._result) > 0):
+                out.on_word("lda", self._result[0])
+
+                if (self._is_big()):
+                    out.op("tay")
 
     def _close(self, out:emitter.Emitter, size:int) -> None:
         """
@@ -633,16 +726,28 @@ class Compiler:
             size: the frame's bytes, which may be none
         """
         out.begin(self._checked.function, "back to the caller")
+        is_lean:bool = self._is_lean()
 
         if (0 < size <= PUSHED_FRAME):
-            # What is pulled is written over by the three pulls after.
+            # What is pulled is written over by the pulls after, or by Y.
+            mnemonic:str = "pla"
+
+            if (is_lean):
+                mnemonic = "ply"
+
             for _ in range(size // frame.WORD_BYTES):
-                out.op("pla")
+                out.op(mnemonic)
         elif (size > 0):
             out.op("tsc")
             out.op("clc")
             out.immediate("adc", size)
             out.op("tcs")
 
-        for mnemonic in ("pla", "plx", "ply", "plp"):
-            out.op(mnemonic)
+        if (is_lean and self._is_big() and (len(self._result) > 0)):
+            out.op("tya")
+
+        if (not is_lean):
+            for mnemonic in ("pla", "plx", "ply"):
+                out.op(mnemonic)
+
+        out.op("plp")

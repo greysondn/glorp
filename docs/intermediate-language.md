@@ -611,6 +611,15 @@ def add_gems(amount:UInt8) -> UInt32:
   a caller nor a callee is trusted to have done it.
 - **Everything else is as it was found:** A, X, Y, the flags, the data bank,
   the direct page and the stack pointer, whichever widths it is entered in.
+- **A function may be free with its registers (2026-12-20, `@free_registers`,
+  the author's choice of an opt-in per function).** It does not keep A, X and
+  Y for its caller: it takes its arguments straight from them, and leaves its
+  result in A and, for a 32 bit one, X. It still keeps the flags, the data
+  bank and the direct page. A function that replaces one in a game is not
+  free, as the game's callers may count on the registers; a body that is new
+  may be, which saves about six bytes of pushes and pulls and some of the
+  moves of the arguments. A frame over ten bytes that is made through A still
+  keeps them, for a function that is given arguments.
 - **A callee's widths have to be said,** by an `entry_state` at its address
   with `m` and `x`, unless it is lowered as well. Where that says `db` or
   `dp`, lowering sets them for the call. A word is never passed through X or

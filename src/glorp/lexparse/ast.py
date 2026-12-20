@@ -182,6 +182,12 @@ INLINE_WORD:str = "inline"
 The decorator of a function laid out where it is called.
 """
 
+FREE_REGISTERS_WORD:str = "free_registers"
+"""
+The decorator of a function that does not keep A, X and Y for its caller: it
+takes its arguments straight from them and leaves its result in them.
+"""
+
 ENV_IF_WORD:str = "env_if"
 """
 The decorator of a function kept only when a condition on the environment
@@ -1891,6 +1897,7 @@ class ASTFunctionDef(ASTNodeWithBody):
         "result",
         "isa",
         "inline",
+        "free_registers",
         "env_if",
         "annotated",
         "result_annotated",
@@ -1910,6 +1917,7 @@ class ASTFunctionDef(ASTNodeWithBody):
         result:Optional[str]=None,
         inline:bool=False,
         env_if:Optional[ASTNode]=None,
+        free_registers:bool=False,
     ) -> None:
         """
         Make a definition with an empty body.
@@ -1923,6 +1931,7 @@ class ASTFunctionDef(ASTNodeWithBody):
             inline: whether it is laid out where it is called
             env_if: the condition on the environment it is kept on, or None
                     to keep it always
+            free_registers: whether it leaves A, X and Y as it likes
 
         Raises:
             TypeError: when the condition is no expression
@@ -1963,6 +1972,7 @@ class ASTFunctionDef(ASTNodeWithBody):
         self.parameters:list[ASTParameter] = given
         self.result:str|None = result
         self.inline:bool = inline
+        self.free_registers:bool = free_registers
         self.env_if:ASTNode|None = env_if
         self.annotated:tuple[str, ...] = ()
         self.result_annotated:tuple[str, ...] = ()

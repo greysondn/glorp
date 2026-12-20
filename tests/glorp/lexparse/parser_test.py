@@ -627,6 +627,20 @@ def test_decorators_are_read_and_printed() -> None:
     assert (isinstance(tree.body[0].env_if, ast.ASTBinaryOperation))
     assert (lexparse.Printer().print_tree(tree) == source)
 
+def test_free_registers_is_read_and_printed() -> None:
+    """
+    Checks that @free_registers is read onto its definition and prints back
+    as it was written, and is of a function alone.
+    """
+    source:str = "@inline\n@free_registers\ndef f():\n    pass\n"
+    tree:ast.AST = parse(source)
+
+    assert (tree.body[0].free_registers)
+    assert (lexparse.Printer().print_tree(tree) == source)
+
+    with pytest.raises(ValueError, match="twice"):
+        parse("@free_registers\n@free_registers\ndef f():\n    pass\n")
+
 @pytest.mark.parametrize("text, message", [
     ("@foo\ndef f():\n    pass\n", "no decorator"),
     ("@inline\n@inline\ndef f():\n    pass\n", "twice"),

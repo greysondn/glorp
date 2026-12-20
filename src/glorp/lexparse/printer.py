@@ -59,6 +59,7 @@ from .ast import (
     REGISTER_ROOT,
     SOURCE_WORD,
     ENV_IF_WORD,
+    FREE_REGISTERS_WORD,
     INLINE_WORD,
     PACK_INTO_WORD,
     RESERVED_WORD,
@@ -436,6 +437,9 @@ class Printer:
 
         if (function.inline):
             lines.append(f"@{INLINE_WORD}")
+
+        if (function.free_registers):
+            lines.append(f"@{FREE_REGISTERS_WORD}")
 
         if (function.env_if is not None):
             lines.append(

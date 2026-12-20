@@ -47,6 +47,7 @@ from .ast import (
     ANNOTATED_WORD,
     ANNOTATE_WORD,
     ENV_IF_WORD,
+    FREE_REGISTERS_WORD,
     INLINE_WORD,
     PACK_INTO_WORD,
     PAD_TYPE,
@@ -911,6 +912,7 @@ class Parser:
                         or nothing follows
         """
         inline:bool = False
+        free_registers:bool = False
         env_if:ASTNode|None = None
         size:ASTNode|None = None
         marked:bool = False
@@ -923,6 +925,8 @@ class Parser:
 
             if ((word == INLINE_WORD) and (not inline)):
                 inline = True
+            elif ((word == FREE_REGISTERS_WORD) and (not free_registers)):
+                free_registers = True
             elif ((word == ENV_IF_WORD) and (env_if is None)):
                 self._expect(TokenType.LPAREN)
                 env_if = self._read_expression()
@@ -941,6 +945,7 @@ class Parser:
                 raise ValueError(
                     f"@{word} at line {line} is no decorator, or is there " +
                     f"twice: they are @{INLINE_WORD}, " +
+                    f"@{FREE_REGISTERS_WORD}, " +
                     f"@{ENV_IF_WORD}(condition), @{SIZE_WORD}(bytes), " +
                     f"@{ANNOTATE_WORD}(word) and @{CONSTANT_WORD}()"
                 )
@@ -951,6 +956,7 @@ class Parser:
         if (marked):
             if (
                 (inline) or
+                (free_registers) or
                 (env_if is not None) or
                 (size is not None) or
                 (len(annotated) > 0)
@@ -967,9 +973,10 @@ class Parser:
 
             self._handle_constant(True)
         elif (self.current_token.type in (TokenType.STRUCT, TokenType.CLASS)):
-            if ((inline) or (env_if is not None)):
+            if ((inline) or (free_registers) or (env_if is not None)):
                 raise ValueError(
-                    f"@{INLINE_WORD} and @{ENV_IF_WORD} are of a function, " +
+                    f"@{INLINE_WORD}, @{FREE_REGISTERS_WORD} and " +
+                    f"@{ENV_IF_WORD} are of a function, " +
                     f"not the struct at line {self.current_token.line}"
                 )
 
@@ -985,7 +992,9 @@ class Parser:
                     f"line {self.current_token.line}"
                 )
 
-            self._handle_def(inline, env_if).annotated = annotated
+            self._handle_def(
+                inline, env_if, free_registers=free_registers,
+            ).annotated = annotated
         else:
             raise ValueError(
                 "A decorator is of a definition, found " +
@@ -1341,6 +1350,7 @@ class Parser:
         inline:bool=False,
         env_if:ASTNode|None=None,
         attach:bool=True,
+        free_registers:bool=False,
     ) -> ASTFunctionDef:
         """
         Read a function definition and add it to the tree.
@@ -1350,6 +1360,8 @@ class Parser:
             env_if: the condition its decorators say it is kept on, or None
             attach: whether to add it to the tree; a method is read and
                     given to its class instead
+            free_registers: whether its decorators say it leaves A, X and Y
+                    as it likes
 
         Returns:
             the definition
@@ -1384,6 +1396,7 @@ class Parser:
                 result=result,
                 inline=inline,
                 env_if=env_if,
+                free_registers=free_registers,
             )
         except (TypeError, ValueError) as error:
             raise ValueError(
