@@ -1516,7 +1516,11 @@ class Expressions:
             kind = "long"
 
         self._out.op(mnemonic, ASTOperand(kind, [ASTReference(node.name)]))
-        self._out.clear_flags(emitter.AT_HOME)
+
+        # A call keeps what it was entered in, so only what was set for it
+        # is cleared again.
+        if (flags != 0):
+            self._out.clear_flags(flags)
 
         for place, slot in enumerate(into):
             if (place > 0):

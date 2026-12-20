@@ -403,13 +403,18 @@ class Callee:
 
             if (width == 32):
                 # Its high word needs all of X.
-                status &= ~w65816_trace.X
                 trace.x = (result >> 16) & 0xFFFF
 
             kept:int = result & ((1 << min(width, 16)) - 1)
             trace.a = (kept | (trace.a << width)) & 0xFFFF
 
-        trace.set_status(status)
+        # A callee keeps the widths and decimal mode it was entered in, as
+        # the convention says; the rest of the flags it spoils.
+        kept_bits:int = (
+            w65816_trace.M | w65816_trace.X | w65816_trace.DECIMAL
+        )
+
+        trace.set_status((status & ~kept_bits) | (trace.p & kept_bits))
 
 
 def reachable() -> list[int]:
@@ -742,6 +747,36 @@ def test_a_word_shifted_by_a_byte_swaps_its_bytes() -> None:
         assert "dex" not in printed(machine)
 
 
+def test_a_call_clears_only_the_widths_it_set() -> None:
+    """
+    A callee is trusted to leave the widths it was entered in, so a call
+    entered at 16 bits is followed by no rep, and one entered with an 8-bit
+    A is followed by a rep of that bit alone.
+    """
+    for source, after in (
+        (
+            "def tried(given:UInt32) -> Int32:\n" +
+            "    return wide_first(given, 1)\n",
+            "",
+        ),
+        (
+            "def tried() -> UInt32:\n    return none_given()\n",
+            "asm.rep(imm8(0x20))",
+        ),
+    ):
+        text:list[str] = printed(lowered(source, "jsl")).splitlines()
+        calls:list[int] = [
+            n for n, line in enumerate(text)
+            if (line.strip().startswith(("asm.jsr(", "asm.jsl(")))
+        ]
+        following:str = text[calls[0] + 1].strip()
+
+        if (after == ""):
+            assert not following.startswith("asm.rep(")
+        else:
+            assert following == after
+
+
 def test_an_address_split_into_its_parts_is_two_immediates() -> None:
     """
     The low word and the bank of an address are written as they are, with
@@ -784,7 +819,7 @@ def test_a_condition_that_jumps_is_one_branch_where_it_reaches() -> None:
     function still does what it says.
     """
     source:str = (
-        "def tried(given:UInt16) -> UInt16:\n" +
+        "def tried(given:UInt16) -> Int16:\n" +
         "    while (given != 5):\n" +
         "        given = given + 1\n" +
         "    return given\n"
@@ -836,7 +871,7 @@ def test_adding_or_taking_one_is_an_increment_or_a_decrement() -> None:
     """
     for operator, step, meant in (("+", "inc", 0x1235), ("-", "dec", 0x1233)):
         source:str = (
-            "def tried(given:UInt16) -> UInt16:\n" +
+            "def tried(given:UInt16) -> Int16:\n" +
             f"    given = given {operator} 1\n" +
             "    return given\n"
         )
