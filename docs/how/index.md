@@ -68,8 +68,8 @@ These are the same on every platform.
 
 | Job | Works |
 | --- | --- |
-| Generate docs for what is only annotated | No |
-| Document an annotation fully | No |
+| Generate docs for what is only annotated | [Yes](annotations/docs.md) |
+| Document an annotation fully | [Partly](annotations/docs.md) |
 | Identify the image annotations were written for | [Yes](annotations/source-image.md) |
 | Annotate the same field in several images | [Partly](annotations/multi-image.md) |
 

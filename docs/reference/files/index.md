@@ -26,6 +26,7 @@ be the [project](projects.md) that the command is given.
 | `sources`, `bodies` | where modules are, and which to build | [Projects and images](projects.md) |
 | `imports` | plain files of names | [Projects and images](projects.md#names-from-another-tool) |
 | `variables` | named memory | [Variables and guards](variables.md) |
+| `classes` | the game's structures and their methods | [Classes](classes.md) |
 | `functions` | code the game has | [Functions and actions](functions.md) |
 | `annotations` | other facts about the bytes | [Annotations](annotations.md) |
 | `patches` | what to do | [Patches](patches.md) |

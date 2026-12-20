@@ -10,6 +10,7 @@ import pathlib
 from collections.abc import Mapping
 from typing import (
     Any,
+    NotRequired,
     Optional,
     TypedDict,
 )
@@ -20,6 +21,7 @@ from ruamel.yaml import (
 )
 
 from glorp import (
+    annotated,
     fields,
     image,
 )
@@ -27,6 +29,7 @@ from glorp import (
 FILE_KEYS:tuple[str, ...] = (
     "annotations",
     "bodies",
+    "classes",
     "functions",
     "imports",
     "include",
@@ -46,6 +49,7 @@ What a file of bodies' name ends in.
 """
 
 ENTRY_LISTS:tuple[str, ...] = (
+    "classes",
     "annotations",
     "functions",
     "patches",
@@ -56,6 +60,7 @@ The lists that projects are made of.
 """
 
 META_KEYS:tuple[str, ...] = (
+    "namespace",
     "banks",
     "defaults",
     "game",
@@ -95,11 +100,21 @@ class Entry(TypedDict):
 
     Keys:
         value: what was written
+        is_library: whether a file that ships with glorp wrote it
+        is_method: whether it was made of a class's method
         where: where, for a message
     """
 
     value:Any
     where:str
+    is_library:NotRequired[bool]
+    is_method:NotRequired[bool]
+
+
+NAMED_LISTS:tuple[str, ...] = ("classes", "functions", "variables")
+"""
+The lists whose entries take their file's namespace.
+"""
 
 
 class BodyFile(TypedDict):
@@ -122,6 +137,7 @@ class Loader:
         self,
         path:pathlib.Path,
         texts:Optional[Mapping[pathlib.Path, str]]=None,
+        is_whole:bool=True,
     ) -> None:
         """
         Gather a project, from files or from text held in memory.
@@ -131,6 +147,8 @@ class Loader:
             texts: files' text by their paths, read in place of what is on
                    disk, or None to read only the disk. A path is as the
                    project would find it, and is compared once resolved
+            is_whole: False for files that only annotate, which need
+                      say neither a platform nor releases
 
         Raises:
             OSError: when a file cannot be read
@@ -164,14 +182,15 @@ class Loader:
             self.entries[name] = []
 
         self._take_file(path)
+        self._take_classes()
 
-        if (self.platform == ""):
+        if (is_whole and (self.platform == "")):
             raise ValueError(
                 f"{path}: no file here says the platform, in meta. Does " +
                 "it need to include the game's map?"
             )
 
-        if (len(self.releases) == 0):
+        if (is_whole and (len(self.releases) == 0)):
             raise ValueError(
                 f"{path}: no file here lists the game's releases, in " +
                 "meta's versions. glorp identify prints what to paste"
@@ -217,9 +236,82 @@ class Loader:
                 )
 
             for name in ENTRY_LISTS:
-                self.entries[name].extend(
-                    _entries(block.get(name), f"{where}, {name}")
+                entries:list[Entry] = _entries(
+                    block.get(name), f"{where}, {name}"
                 )
+
+                if (name in NAMED_LISTS):
+                    _give_namespace(entries, block.get("meta"))
+
+                # Documentation tells what people wrote, not the machine.
+                if (real.is_relative_to(LIBRARY.resolve())):
+                    for entry in entries:
+                        entry["is_library"] = True
+
+                self.entries[name].extend(entries)
+
+    def _take_classes(self) -> None:
+        """
+        Read the classes, make a function of each method, and write the types
+        that name a class as the rest of the project reads them.
+
+        Raises:
+            ValueError: when a class or what names one is misshapen
+        """
+        self.classes:dict[str, annotated.AnnotatedClass] = (
+            annotated.classes_in(self.entries["classes"])
+        )
+
+        for entry in self.entries["functions"]:
+            block:Any = entry["value"]
+
+            if (isinstance(block, dict)):
+                entry["value"] = dict(block)
+                annotated.arguments_in_source(
+                    entry["value"],
+                    str(block.get("namespace") or ""),
+                    self.classes,
+                    entry["where"],
+                )
+
+        self.entries["functions"].extend(
+            Entry(value=made["value"], where=made["where"], is_method=True)
+            for made in annotated.method_entries(self.classes)
+        )
+
+        for entry in self.entries["variables"]:
+            block = entry["value"]
+
+            if ((not isinstance(block, dict)) or ("type" not in block)):
+                continue
+
+            namespace:str = str(block.get("namespace") or "")
+            type_:str = fields.text(block["type"], entry["where"])
+            named:str = annotated.in_source(type_, namespace, self.classes)
+            element:str = named.split("[", 1)[0]
+            block = dict(block)
+
+            if (element in self.classes):
+                module, short = element.rsplit(".", 1)
+                block["type"] = (
+                    f"{module}::{short}{named[len(element):]}"
+                )
+
+            if ("length" not in block):
+                block["length"] = annotated.size_of(
+                    type_.replace("::", "."),
+                    namespace,
+                    self.classes,
+                    entry["where"],
+                )
+
+            # A variable's type is how a struct or an array is said. One
+            # number is said by its length and format.
+            if (annotated.number_format(named) is not None):
+                del block["type"]
+                block.setdefault("format", annotated.number_format(type_))
+
+            entry["value"] = block
 
     def text_of(self, path:pathlib.Path) -> str:
         """
@@ -602,6 +694,22 @@ def _read_yaml(path:pathlib.Path, text:str) -> Any:
         raise ValueError(f"{path}: {error}") from error
 
     return ret
+
+def _give_namespace(entries:list, meta:Any) -> None:
+    """
+    Put a file's own namespace on each of its entries that says none.
+
+    Args:
+        entries: the entries, which are changed
+        meta: the file's meta, or None
+    """
+    if (isinstance(meta, dict) and (meta.get("namespace") is not None)):
+        for entry in entries:
+            block:Any = entry["value"]
+
+            if (isinstance(block, dict) and ("namespace" not in block)):
+                entry["value"] = {**block, "namespace": meta["namespace"]}
+
 
 def _entries(value:Any, where:str) -> list[Entry]:
     """

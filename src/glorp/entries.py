@@ -48,6 +48,7 @@ VARIABLE_KEYS:tuple[str, ...] = (
     "byte_order",
     "default",
     "description",
+    "doc",
     "format",
     "guards",
     "length",
@@ -68,6 +69,7 @@ FUNCTION_KEYS:tuple[str, ...] = (
     "args",
     "convention",
     "description",
+    "doc",
     "docstring",
     "equivalent_to",
     "fingerprint",
@@ -475,6 +477,8 @@ class Reader:
                 returns=block.get("returns"),
                 convention=convention,
                 where=where,
+                registers=_registers(listed, where),
+                answer=_answer(block.get("returns"), where),
             )
 
         return ret
@@ -917,6 +921,49 @@ def _symbol(block:dict[Any, Any], name:str, where:str) -> str:
         namespace = fields.text(block["namespace"], where)
 
     ret:str = names.qualified(namespace, short)
+
+    return ret
+
+def _registers(listed:list[Any]|None, where:str) -> list[str|None]|None:
+    """
+    Take the register each argument is said to be in.
+
+    Args:
+        listed: the arguments, or None
+        where: where they were written
+
+    Returns:
+        a register or None for each, or None when none says
+    """
+    ret:list[str|None]|None = None
+
+    if (listed is not None):
+        found:list[str|None] = [
+            (fields.text(each["in"], where).lower()
+             if (isinstance(each, dict) and ("in" in each)) else None)
+            for each in listed
+        ]
+
+        if (any(each is not None for each in found)):
+            ret = found
+
+    return ret
+
+def _answer(returns:Any, where:str) -> str|None:
+    """
+    Take the register a result is said to be in.
+
+    Args:
+        returns: what is said of the result
+        where: where it was written
+
+    Returns:
+        the register, or None
+    """
+    ret:str|None = None
+
+    if (isinstance(returns, dict) and ("in" in returns)):
+        ret = fields.text(returns["in"], where).lower()
 
     return ret
 

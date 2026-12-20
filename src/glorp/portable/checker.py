@@ -9,7 +9,7 @@ docs/reference/language/portable.md.
 import copy
 import math
 from enum import Enum
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 from glorp import (
     condition,
@@ -154,6 +154,9 @@ class Callee(TypedDict):
         type: the type given back, converted to, loaded or stored
         parameters: the types of what it is given
         convention: the callee's convention, or None for the usual one
+        registers: the register each argument goes in, or None
+        answer: the register the result comes back in, or None
+        references: which arguments are passed as addresses
         address: where the callee is, or None where it is no call
     """
 
@@ -162,6 +165,9 @@ class Callee(TypedDict):
     parameters:list[str]
     convention:str|None
     address:Address|None
+    registers:NotRequired[list[str|None]|None]
+    answer:NotRequired[str|None]
+    references:NotRequired[list[bool]]
 
 
 class Checked:
@@ -198,6 +204,9 @@ class Checked:
         node: the class that supplies it, which may be the operand's parent.
         """
         self.falls_through:bool = True
+        # Where its entry says what it is given and gives are.
+        self.registers:list[str|None]|None = None
+        self.answer:str|None = None
 
         for place, parameter in enumerate(function.parameters):
             type_:str = signature["parameters"][place]
@@ -361,6 +370,10 @@ class Checker(PointerMixin):
             convention,
         )
         self._checked.arrays.update(self._arrays)
+
+        if (declared is not None):
+            self._checked.registers = declared.get("registers")
+            self._checked.answer = declared.get("answer")
 
         # What is passed in as an address is the body's to reach through.
         for place, (name, _) in enumerate(self._checked.parameters):
@@ -2663,11 +2676,34 @@ class Checker(PointerMixin):
                 f"A value is taken, so {REFERENCE_MARK} is not written: " +
                 "give it without"
             )
-        elif (not _same_passed(wanted[1], given[1])):
+        elif (not (
+            _same_passed(wanted[1], given[1]) or
+            self._is_ancestor(wanted[1], given[1])
+        )):
             raise ValueError(
                 f"{_described(given[1])} is passed where " +
                 f"{_described(wanted[1])} is taken"
             )
+
+    def _is_ancestor(self, wanted:tuple, given:tuple) -> bool:
+        """
+        Say whether a class given is a child of the class taken, with the
+        parent's fields at its start.
+
+        Args:
+            wanted: what is taken
+            given: what is passed
+
+        Returns:
+            whether it is
+        """
+        ret:bool = (
+            (wanted[0] == "struct") and
+            (given[0] == "struct") and
+            (wanted[1] in self._scope.ancestors.get(given[1], ()))
+        )
+
+        return ret
 
     def _operator_called(self, node:ASTNode, type_:str) -> None:
         """
@@ -3036,8 +3072,13 @@ class Checker(PointerMixin):
                 f"{len(node.arguments)}"
             )
 
+        registers:list[str|None]|None = None
+        answer:str|None = None
+
         if (declared is not None):
             convention = declared["convention"]
+            registers = declared.get("registers")
+            answer = declared.get("answer")
 
         shapes:list[Passing|None] = [
             _passing_of(type_, node.name) for type_ in parameters
@@ -3054,6 +3095,9 @@ class Checker(PointerMixin):
             parameters=parameters,
             convention=convention,
             address=self._scope.symbols[found],
+            registers=registers,
+            answer=answer,
+            references=[shape is not None for shape in shapes],
         )
 
         return ret

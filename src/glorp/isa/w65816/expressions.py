@@ -22,7 +22,9 @@ from glorp.isa.w65816.definitions import IMMEDIATE
 from glorp.isa.w65816.frame import (
     FAR,
     Frame,
+    LOADING,
     REACH,
+    registers_of,
     Value,
     WORD_BITS,
     WORD_BYTES,
@@ -1483,26 +1485,54 @@ class Expressions:
         held:list[Value] = []
         passed:list[Word] = []
 
-        for argument in node.arguments:
+        said:list[str|None] = (
+            self._checked.calls[node].get("registers") or []
+        )
+        references:list[bool] = (
+            self._checked.calls[node].get("references") or []
+        )
+        sizes:list[int] = []
+
+        for number, argument in enumerate(node.arguments):
             value:Value = self.evaluate(argument)
+            sent:Value = value
+
+            # An address said to be in one register is the 16 bits of it
+            # within its bank, as a game passes one.
+            if (
+                (number < len(said)) and
+                (said[number] is not None) and
+                (references[number])
+            ):
+                sent = value[:1]
 
             held.append(value)
-            passed.extend(value)
+            passed.extend(sent)
+            sizes.append(len(sent))
 
         entered:states.State = self._entered[node]
 
         self._enter(entered)
 
+        targets:list[str] = registers_of(
+            self._checked.calls[node].get("registers"),
+            sizes,
+            node.name,
+        )
+
         # A is last, as the other two are loaded through it.
-        for place in reversed(range(len(passed))):
+        for place in sorted(
+            range(len(passed)),
+            key=lambda each: LOADING.index(targets[each]),
+        ):
             self._out.on_word("lda", passed[place])
 
-            if (place == 2):
+            if (targets[place] == "y"):
                 self._out.op("tay")
-            elif (place == 1):
+            elif (targets[place] == "x"):
                 self._out.op("tax")
             else:
-                # The first word is passed in A itself.
+                # It is passed in A itself.
                 pass
 
         flags:int = (entered.m * states.M_BIT) | (entered.x * states.X_BIT)
@@ -1522,9 +1552,23 @@ class Expressions:
         if (flags != 0):
             self._out.clear_flags(flags)
 
+        answer:str = self._checked.calls[node].get("answer") or "a"
+
+        if ((len(into) > 0) and (answer != "a")):
+            if ((len(into) > 1) or (answer not in LOADING)):
+                raise ValueError(
+                    f"{node.name} gives back in {answer}, and a result is " +
+                    "read from a, or one word of it from x or y"
+                )
+
         for place, slot in enumerate(into):
             if (place > 0):
                 self._out.op("txa")
+            elif (answer != "a"):
+                self._out.op(f"t{answer}a")
+            else:
+                # It is in A already.
+                pass
 
             # A callee is not trusted to have extended it.
             self.operations.extend(self._checked.calls[node]["type"])

@@ -26,10 +26,13 @@ from glorp.portable import integers
 VALUE_KEYS:tuple[str, ...] = (
     "byte_order",
     "description",
+    "doc",
     "docstring",
     "format",
+    "in",
     "length",
     "name",
+    "type",
 )
 """
 The keys of an argument or a result in data.
@@ -47,6 +50,8 @@ class Declared(TypedDict):
         defaults: meta's defaults
         body: the one body that is to be there, or None
         where: where it was written
+        registers: the register each argument is in, or None
+        answer: the register the result is in, or None
     """
 
     args:list[Any]|None
@@ -55,6 +60,8 @@ class Declared(TypedDict):
     defaults:Mapping[str, Any]
     body:ASTFunctionDef|None
     where:str
+    registers:list[str|None]|None
+    answer:str|None
 
 
 class Signature(TypedDict):
@@ -99,6 +106,9 @@ class Scope:
         self.functions:Mapping[str, Declared] = functions
         self.byte_order:str = byte_order
         self.pointer_type:str|None = pointer_type
+        # For each annotated class, those whose fields are at its start, so
+        # that it can be passed where one of them is taken.
+        self.ancestors:Mapping[str, tuple[str, ...]] = {}
 
     def resolve(self, namespace:str, name:str) -> str|None:
         """
@@ -313,6 +323,10 @@ class Scope:
         """
         block:dict[Any, Any] = fields.mapping(written, where)
         fields.known_keys(block, VALUE_KEYS, where)
+
+        # A type says it all.
+        if ("type" in block):
+            return fields.text(block["type"], where)
 
         format_:str = fields.text(
             block.get("format", defaults.get("format", "uint")),

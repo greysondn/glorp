@@ -169,6 +169,7 @@ def resolve(
     reserved:Collection[str]=(),
     instances:Collection[str]=(),
     map_names:Collection[str]=(),
+    annotated:Collection[str]=(),
 ) -> list[Diagnostic]:
     """
     Write every reference in every module as its full name.
@@ -181,6 +182,8 @@ def resolve(
                    have no namespace, as `pulse1` in `pulse1.duty`
         map_names: the names the map gives with no namespace, which a
                    label may hide
+        annotated: the modules made of the map's classes, each of which is
+                   its namespace's and may share the name
 
     Returns:
         from "all", a warning of each import nothing uses
@@ -191,7 +194,7 @@ def resolve(
                     used without one
     """
     for module in trees:
-        if (module in namespaces):
+        if ((module in namespaces) and (module not in annotated)):
             raise ValueError(
                 f"{module} is a module and a namespace of the map: rename " +
                 "the file or the namespace"
@@ -215,6 +218,7 @@ def resolve(
             frozenset(instances),
             frozenset(map_names),
             frozenset(stored),
+            frozenset(annotated),
         )
 
         for constant in tree.constants:
@@ -254,6 +258,7 @@ class _Bindings:
         instances:frozenset[str]=frozenset(),
         map_names:frozenset[str]=frozenset(),
         stored:frozenset[str]=frozenset(),
+        annotated:frozenset[str]=frozenset(),
     ) -> None:
         """
         Work out a module's names, from its constants, functions and imports.
@@ -276,6 +281,7 @@ class _Bindings:
         self._instances:frozenset[str] = instances
         self._map_names:frozenset[str] = map_names
         self._stored:frozenset[str] = stored
+        self._annotated:frozenset[str] = annotated
         self._names:dict[str, str] = {}
         self._modules:set[str] = set()
         self._imported:list[str] = []
@@ -603,6 +609,7 @@ class _Bindings:
 
                 if (
                     (full not in places) and
+                    (named not in self._annotated) and
                     (not _has_name(trees, named, name, places))
                 ):
                     raise ValueError(

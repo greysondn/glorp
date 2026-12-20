@@ -181,3 +181,59 @@ def words_in(type_:str) -> int:
         ret = 2
 
     return ret
+
+LOADING:tuple[str, ...] = ("y", "x", "a")
+"""
+The registers a call passes in, in the order they are loaded: A is last, as
+the others are loaded through it.
+"""
+
+USUAL_ORDER:tuple[str, ...] = ("a", "x", "y")
+"""
+Where a call's words go when nothing says.
+"""
+
+
+def registers_of(
+    said:list[str|None]|None,
+    words:list[int],
+    name:str,
+) -> list[str]:
+    """
+    Say which register each word of a call's arguments goes in.
+
+    Args:
+        said: the register each argument is said to be in, or None
+        words: how many words each argument is
+        name: the function, for an error
+
+    Returns:
+        a register for each word
+
+    Raises:
+        ValueError: when what is said cannot be done
+    """
+    count:int = sum(words)
+    ret:list[str] = list(USUAL_ORDER[:count])
+
+    if (said is not None):
+        ret = []
+
+        for register, size in zip(said, words):
+            if (register is None):
+                raise ValueError(
+                    f"{name}: say the register of every argument, or of none"
+                )
+
+            if ((size != 1) or (register not in USUAL_ORDER)):
+                raise ValueError(
+                    f"{name}: an argument in {register} is one word, in a, " +
+                    "x or y"
+                )
+
+            ret.append(register)
+
+        if (len(set(ret)) != len(ret)):
+            raise ValueError(f"{name}: two arguments are in one register")
+
+    return ret

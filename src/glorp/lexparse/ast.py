@@ -247,7 +247,7 @@ that it is no constant's name, and no underscore.
 """
 
 QUALIFIED_STRUCT_NAME:re.Pattern[str] = re.compile(
-    r"([a-z_][a-z0-9_]*\.)*" + STRUCT_NAME.pattern
+    r"([a-z_][A-Za-z0-9_]*\.)*" + STRUCT_NAME.pattern
 )
 """
 How a struct is named where it may be of another module, as Python names it:

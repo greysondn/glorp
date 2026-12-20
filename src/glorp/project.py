@@ -19,6 +19,7 @@ from typing import (
 )
 
 from glorp import (
+    annotated,
     class_values,
     classes,
     condition,
@@ -473,6 +474,7 @@ class Project:
             self._replacements(),
             loader.defaults,
             self.entry_states,
+            annotated.ancestors(loader.classes),
         )
 
         self.original:image.Image = image.Image(
@@ -1436,6 +1438,29 @@ class Project:
                 except (NotImplementedError, SyntaxError, ValueError) as error:
                     raise ValueError(f"{path.name}: {error}") from error
 
+        made:set[str] = set()
+
+        # The annotated classes are modules too, each named as its namespace.
+        for module, text in annotated.modules(loader.classes).items():
+            if (module in trees):
+                raise ValueError(
+                    f"{module} is a file of bodies and a namespace with " +
+                    "classes: rename one"
+                )
+
+            try:
+                trees[module] = lexparse.Parser().parse(
+                    lexparse.Lexer().tokenize(text),
+                    namespace=module,
+                    main_isa=self.platform.instruction_set.name,
+                )
+            except (NotImplementedError, SyntaxError, ValueError) as error:
+                raise ValueError(
+                    f"the classes of {module}: {error}"
+                ) from error
+
+            made.add(module)
+
         self._patch_entries = source_variables.patched(
             trees, loader.entries["patches"],
         )
@@ -1450,6 +1475,7 @@ class Project:
             (*checker.OWN_WORDS, ENV_ROOT),
             set(self._instances()),
             self._map_names(),
+            made,
         ))
         self._field_slots = _field_slots(trees)
         typed:dict[str, tuple[str, int, str]] = dict(self._instances())

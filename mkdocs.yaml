@@ -39,6 +39,8 @@ plugins:
               name: glorp.address
             - file: src/glorp/analysis.py
               name: glorp.analysis
+            - file: src/glorp/annotated.py
+              name: glorp.annotated
             - file: src/glorp/branches.py
               name: glorp.branches
             - file: src/glorp/class_values.py
@@ -59,6 +61,8 @@ plugins:
               name: glorp.decoder
             - file: src/glorp/diagnostic.py
               name: glorp.diagnostic
+            - file: src/glorp/documented.py
+              name: glorp.documented
             - file: src/glorp/entries.py
               name: glorp.entries
             - file: src/glorp/fields.py
@@ -410,6 +414,7 @@ nav:
         - Annotations:
             - Identify the source image: how/annotations/source-image.md
             - Annotate the same things in more than one image: how/annotations/multi-image.md
+            - Document what you annotated: how/annotations/docs.md
         - Work on glorp:
             - Change glorp: how/change.md
             - Add a lowering rule: how/lowering-rules.md
@@ -451,6 +456,7 @@ nav:
             - Projects and images: reference/files/projects.md
             - Variables and guards: reference/files/variables.md
             - Functions and actions: reference/files/functions.md
+            - Classes: reference/files/classes.md
             - Annotations: reference/files/annotations.md
             - Patches: reference/files/patches.md
         - Machines:

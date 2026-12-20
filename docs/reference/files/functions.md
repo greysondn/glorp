@@ -39,6 +39,7 @@ functions:
 | `description`, `docstring` | what it is for and what it does |
 | `args` | its arguments, in order |
 | `returns` | what it gives back, shaped like one argument |
+| `doc` | what it does, written like a [doc comment](../language/doc-comments.md) |
 | `convention` | its calling convention, if not the processor's usual one. The 65816 has no usual one: `jsr` (ends in `rts`) or `jsl` (ends in `rtl`) |
 | `isa` | its processor. Only the processor of its machine or image is accepted |
 | `action` | what to do with it |
@@ -50,6 +51,8 @@ A key that is not here is an error.
 Arguments carry no location, only how to read them. Where each one goes comes
 from the processor, the convention and its position in the list.
 [Why not say which register?](../../why/maps-and-bodies.md#why-do-arguments-not-say-where-they-go)
+An argument is a `name` and a `type`, such as `{name: amount, type: UInt8}`, or a `length` and `format` as a variable has. `in` names the register it is in: `{name: amount, type: UInt8, in: a}`. On the 65816 that is `a`, `x` or `y`, one word each, and either every argument says or none does. `returns` takes `in` too. On MIPS I only the usual registers, `a0` to `a3` in order, are accepted.
+
 `args`, `returns` and `convention` are read when a
 [portable body](../language/portable.md) calls the function or replaces it.
 

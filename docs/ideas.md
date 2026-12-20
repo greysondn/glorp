@@ -312,14 +312,9 @@ Jobs that were asked for as how-to pages and that glorp does in part or not at a
 - **Game Boy** (no): There is no lowered SM83 code, and translated code gets no peephole pass.
     - An SM83 compiler, then a tidy pass for it (or a tidy pass over translated 65816 code).
 
-### Generate docs for what is only annotated
-
-- **Every platform** (no): No command writes documentation from a project's map entries.
-    - A command, or the api plugin, that writes a page of every map entry, with no game file and no body needed.
-
 ### Document an annotation fully
 
-- **Every platform** (no): Entries accept extra keys, but nothing writes them out.
+- **Every platform** (partly): Docs, types, addresses and registers are written out; other keys of an entry are not. [Page](how/annotations/docs.md).
     - Documentation that carries every key of an entry.
     - Text on the annotation layer's facts, which cannot carry any.
 
@@ -368,6 +363,10 @@ Jobs that were asked for as how-to pages and that glorp does in part or not at a
 
 ## Language: classes and overloading
 
+- Lifting a game's access to a field through a pointer in a register, so that a decoded method reads as `self.hp` and not as instructions. The class annotations declare what it would need.
+- Replacing a method of an annotated class with portable code: a pointer in one register is passed in a call and not yet received.
+- Passing a child where a later parent is taken.
+- A data-oriented way to describe objects kept as one table per field.
 - A choice of method made while running, as a separate and visible feature with its cost.
 - Allocation while running (`new`), on the stack or elsewhere.
 - Classes of your own that can be called, through `__call__`.

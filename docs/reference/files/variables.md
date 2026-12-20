@@ -22,14 +22,14 @@ variables:
 |---|---|
 | `name` | what the variable is called. Required |
 | `address` | where it is. Required |
-| `length` | how many bytes. Required |
+| `length` | how many bytes. Required unless `type` says it |
 | `format` | how to read it: `uint` (the default), `int`, `hex`, `bytes`, a color format and so on |
 | `byte_order` | `little` or `big`. Left out, the machine's |
-| `description` | what it is for |
+| `doc` | what it is, for [documentation](../../how/annotations/docs.md). `description` is read the same way |
 | `values` | names for particular values, written name first |
 | `guards` | when it may be read or written |
 | `readonly` | `true` is the guard `never` |
-| `type` | the struct or array it is, see below |
+| `type` | its type: a number such as `UInt8`, an array, or a [class](classes.md) |
 | `namespace`, `symbol` | where it belongs, and its name in source |
 | `space`, `bank`, `versions` | [where the address is](projects.md#addresses-in-a-file), and in which releases |
 

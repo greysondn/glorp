@@ -669,23 +669,39 @@ class Compiler:
             out: where to write
         """
         saved:frame.Value = self._saved()
-        given:int = 0
         operations_out:Operations = Operations(out)
         is_lean:bool = self._is_lean()
 
-        for name, type_ in self._checked.parameters:
-            for slot in self._frame.homes[name]:
-                if (not is_lean):
-                    out.on_word("lda", saved[given])
-                elif (given == 1):
-                    out.op("txa")
-                elif (given == 2):
-                    out.op("tya")
+        arrived:list[tuple[str, frame.Value]] = [
+            (type_, slot)
+            for name, type_ in self._checked.parameters
+            for slot in self._frame.homes[name]
+        ]
+        sources:list[str] = frame.registers_of(
+            self._checked.registers,
+            [
+                len(self._frame.homes[name])
+                for name, _ in self._checked.parameters
+            ],
+            self._checked.name,
+        )
 
-                # A caller is not trusted to have extended it.
-                operations_out.extend(type_)
-                out.on_word("sta", slot)
-                given += 1
+        # What is in A is stored before A is used for another.
+        for given in sorted(
+            range(len(arrived)),
+            key=lambda each: frame.USUAL_ORDER.index(sources[each]),
+        ):
+            type_, slot = arrived[given]
+            register:str = sources[given]
+
+            if (not is_lean):
+                out.on_word("lda", saved[frame.USUAL_ORDER.index(register)])
+            elif (register != "a"):
+                out.op(f"t{register}a")
+
+            # A caller is not trusted to have extended it.
+            operations_out.extend(type_)
+            out.on_word("sta", slot)
 
     def _answer(self, out:emitter.Emitter) -> None:
         """
@@ -700,10 +716,19 @@ class Compiler:
         out.begin(self._checked.function, "the result, to where it is given")
         saved:frame.Value = self._saved()
 
+        answer:str = self._checked.answer or "a"
+
         if (not self._is_lean()):
-            # A result goes where A, and then X, is pulled from.
+            # A result goes where A, and then X, is pulled from, or where
+            # the register its entry names is.
             for place, word in enumerate(self._result):
+                if (answer != "a"):
+                    place = frame.USUAL_ORDER.index(answer)
+
                 out.copy(saved[place], word)
+        elif ((answer != "a") and (len(self._result) == 1)):
+            out.on_word("lda", self._result[0])
+            out.op(f"ta{answer}")
         else:
             # A result is left in A, and its high word in X. Where the
             # frame is dropped through A, it waits in Y.

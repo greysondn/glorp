@@ -59,6 +59,7 @@ class Lowering:
         replacements:Sequence[Replacement],
         defaults:Mapping[str, Any],
         entry_states:Mapping[Address, Mapping[str, Any]],
+        ancestors:Mapping[str, tuple[str, ...]]|None=None,
     ) -> None:
         """
         Check and lower every replacement that needs it.
@@ -107,6 +108,7 @@ class Lowering:
             instruction_set.byte_order,
             instruction_set.pointer_type,
         )
+        self._scope.ancestors = ancestors or {}
 
         for replacement in replacements:
             if (bodies[replacement["body"]].needs_lowering):
@@ -174,6 +176,8 @@ class Lowering:
                 defaults=self._defaults,
                 body=body,
                 where=function["where"],
+                registers=function.get("registers"),
+                answer=function.get("answer"),
             )
 
         return ret

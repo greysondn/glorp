@@ -881,6 +881,16 @@ class Expressions(LabelMaker):
         """
         arguments:list[ASTNode] = node.arguments
         last_call:int = -1
+        said:list[str|None] = (
+            self._checked.calls[node].get("registers") or []
+        )
+
+        for number, register in enumerate(said):
+            if (register not in (None, f"a{number}")):
+                raise ValueError(
+                    f"{node.name}: its argument {number + 1} is said to be " +
+                    f"in {register}, and MIPS I passes it in a{number} only"
+                )
         waiting:list[tuple[int, Home|None]] = []
 
         for number, argument in enumerate(arguments):
