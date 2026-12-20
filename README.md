@@ -3,6 +3,8 @@ Glorp
 A repointing transpiler for classic game data. Its back ends are MIPS I
 (PlayStation) and the 65816 (SNES, LoROM so far).
 
+Documentation: <https://greysondn.github.io/glorp/>
+
 So far it knows the NES, the Super NES and the Game Boy (with the Game Boy Color):
 their processors' opcode tables, cartridge headers, memory maps, hardware
 registers and bank-switching boards. See [docs/machines.md](docs/machines.md).

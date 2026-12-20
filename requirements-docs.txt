@@ -1,0 +1,5 @@
+# What the documentation site is built with. The workflow and a local build
+# both install from here.
+mkdocs-lab-lattice[glorp] @ git+https://github.com/greysondn/mkdocs-lab-lattice.git
+mike
+pymdown-extensions

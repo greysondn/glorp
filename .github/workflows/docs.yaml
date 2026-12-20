@@ -1,0 +1,43 @@
+# Builds the documentation site and publishes it to the gh-pages branch with mike,
+# so every version keeps its own folder and the version selector works.
+name: docs
+
+on:
+    push:
+        branches: [main]
+    workflow_dispatch:
+
+# Only one publish at a time: mike commits to a shared branch.
+concurrency:
+    group: docs
+    cancel-in-progress: false
+
+permissions:
+    contents: write
+
+jobs:
+    publish:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  # The whole history: provenance reads `git blame`, which a
+                  # shallow clone would flatten.
+                  fetch-depth: 0
+
+            - uses: actions/setup-python@v5
+              with:
+                  python-version: "3.12"
+
+            - name: Install
+              run: pip install -r requirements-docs.txt
+
+            - name: Check the build
+              run: mkdocs build --strict -d "$RUNNER_TEMP/site"
+
+            - name: Publish
+              run: |
+                  git config user.name "github-actions[bot]"
+                  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+                  mike deploy --push --update-aliases dev latest
+                  mike set-default --push latest

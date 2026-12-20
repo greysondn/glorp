@@ -1,0 +1,411 @@
+site_name: Glorp
+site_url: https://greysondn.github.io/glorp/
+copyright: A repointing transpiler for classic game data.
+
+theme:
+    name: lab-lattice
+    tabs: true
+
+plugins:
+    - search
+    - selfhost
+    - woff2
+    - selfhost-check
+    - social-cards
+    - header-menu:
+        items:
+            - Overview: index.md
+            - Tutorial: tutorial/index.md
+            - How: how/index.md
+            - Reference: reference/index.md
+            - Why: why/index.md
+            - Colophon: colophon.md
+            - Extras:
+                - Project notes: handoff.md
+                - Source: https://github.com/greysondn/glorp
+    - provenance
+    - api:
+        source_root: .
+        page_per: module
+        # Every module under src/glorp. tests/docs_test.py keeps it complete.
+        modules:
+            - file: src/glorp/__init__.py
+              name: glorp
+            - file: src/glorp/__main__.py
+              name: glorp.__main__
+            - file: src/glorp/address.py
+              name: glorp.address
+            - file: src/glorp/analysis.py
+              name: glorp.analysis
+            - file: src/glorp/branches.py
+              name: glorp.branches
+            - file: src/glorp/class_values.py
+              name: glorp.class_values
+            - file: src/glorp/classes.py
+              name: glorp.classes
+            - file: src/glorp/cli.py
+              name: glorp.cli
+            - file: src/glorp/condition.py
+              name: glorp.condition
+            - file: src/glorp/constants.py
+              name: glorp.constants
+            - file: src/glorp/contract.py
+              name: glorp.contract
+            - file: src/glorp/coverage.py
+              name: glorp.coverage
+            - file: src/glorp/decoder.py
+              name: glorp.decoder
+            - file: src/glorp/diagnostic.py
+              name: glorp.diagnostic
+            - file: src/glorp/entries.py
+              name: glorp.entries
+            - file: src/glorp/fields.py
+              name: glorp.fields
+            - file: src/glorp/flow.py
+              name: glorp.flow
+            - file: src/glorp/free_space.py
+              name: glorp.free_space
+            - file: src/glorp/gbc/__init__.py
+              name: glorp.gbc
+            - file: src/glorp/gbc/access.py
+              name: glorp.gbc.access
+            - file: src/glorp/gbc/boot.py
+              name: glorp.gbc.boot
+            - file: src/glorp/gbc/border.py
+              name: glorp.gbc.border
+            - file: src/glorp/gbc/build.py
+              name: glorp.gbc.build
+            - file: src/glorp/gbc/cartridge.py
+              name: glorp.gbc.cartridge
+            - file: src/glorp/gbc/dispatch.py
+              name: glorp.gbc.dispatch
+            - file: src/glorp/gbc/emit.py
+              name: glorp.gbc.emit
+            - file: src/glorp/gbc/flush.py
+              name: glorp.gbc.flush
+            - file: src/glorp/gbc/header.py
+              name: glorp.gbc.header
+            - file: src/glorp/gbc/ioports.py
+              name: glorp.gbc.ioports
+            - file: src/glorp/gbc/mappers.py
+              name: glorp.gbc.mappers
+            - file: src/glorp/gbc/memory.py
+              name: glorp.gbc.memory
+            - file: src/glorp/gbc/pad.py
+              name: glorp.gbc.pad
+            - file: src/glorp/gbc/picture.py
+              name: glorp.gbc.picture
+            - file: src/glorp/gbc/platform.py
+              name: glorp.gbc.platform
+            - file: src/glorp/gbc/pointer.py
+              name: glorp.gbc.pointer
+            - file: src/glorp/gbc/runtime.py
+              name: glorp.gbc.runtime
+            - file: src/glorp/gbc/sound.py
+              name: glorp.gbc.sound
+            - file: src/glorp/gbc/sprites.py
+              name: glorp.gbc.sprites
+            - file: src/glorp/gbc/to_snes.py
+              name: glorp.gbc.to_snes
+            - file: src/glorp/gbc/upload.py
+              name: glorp.gbc.upload
+            - file: src/glorp/gbc/vram.py
+              name: glorp.gbc.vram
+            - file: src/glorp/held_values.py
+              name: glorp.held_values
+            - file: src/glorp/image.py
+              name: glorp.image
+            - file: src/glorp/inline.py
+              name: glorp.inline
+            - file: src/glorp/isa/__init__.py
+              name: glorp.isa
+            - file: src/glorp/isa/base.py
+              name: glorp.isa.base
+            - file: src/glorp/isa/m65xx.py
+              name: glorp.isa.m65xx
+            - file: src/glorp/isa/mips_i/__init__.py
+              name: glorp.isa.mips_i
+            - file: src/glorp/isa/mips_i/asm/__init__.py
+              name: glorp.isa.mips_i.asm
+            - file: src/glorp/isa/mips_i/asm/definition.py
+              name: glorp.isa.mips_i.asm.definition
+            - file: src/glorp/isa/mips_i/asm/instruction.py
+              name: glorp.isa.mips_i.asm.instruction
+            - file: src/glorp/isa/mips_i/asm/operand.py
+              name: glorp.isa.mips_i.asm.operand
+            - file: src/glorp/isa/mips_i/compiler.py
+              name: glorp.isa.mips_i.compiler
+            - file: src/glorp/isa/mips_i/context/__init__.py
+              name: glorp.isa.mips_i.context
+            - file: src/glorp/isa/mips_i/context/context.py
+              name: glorp.isa.mips_i.context.context
+            - file: src/glorp/isa/mips_i/context/register.py
+              name: glorp.isa.mips_i.context.register
+            - file: src/glorp/isa/mips_i/definitions.py
+              name: glorp.isa.mips_i.definitions
+            - file: src/glorp/isa/mips_i/emitter.py
+              name: glorp.isa.mips_i.emitter
+            - file: src/glorp/isa/mips_i/expressions.py
+              name: glorp.isa.mips_i.expressions
+            - file: src/glorp/isa/mips_i/frame.py
+              name: glorp.isa.mips_i.frame
+            - file: src/glorp/isa/mips_i/hazards.py
+              name: glorp.isa.mips_i.hazards
+            - file: src/glorp/isa/mips_i/instruction_set.py
+              name: glorp.isa.mips_i.instruction_set
+            - file: src/glorp/isa/mips_i/raising.py
+              name: glorp.isa.mips_i.raising
+            - file: src/glorp/isa/mips_i/registry.py
+              name: glorp.isa.mips_i.registry
+            - file: src/glorp/isa/mos6502/__init__.py
+              name: glorp.isa.mos6502
+            - file: src/glorp/isa/mos6502/raising.py
+              name: glorp.isa.mos6502.raising
+            - file: src/glorp/isa/mos6502/reader.py
+              name: glorp.isa.mos6502.reader
+            - file: src/glorp/isa/mos6502/table.py
+              name: glorp.isa.mos6502.table
+            - file: src/glorp/isa/sm83/__init__.py
+              name: glorp.isa.sm83
+            - file: src/glorp/isa/sm83/effects.py
+              name: glorp.isa.sm83.effects
+            - file: src/glorp/isa/sm83/raising.py
+              name: glorp.isa.sm83.raising
+            - file: src/glorp/isa/sm83/reader.py
+              name: glorp.isa.sm83.reader
+            - file: src/glorp/isa/sm83/table.py
+              name: glorp.isa.sm83.table
+            - file: src/glorp/isa/sm83/tracking.py
+              name: glorp.isa.sm83.tracking
+            - file: src/glorp/isa/spc700/__init__.py
+              name: glorp.isa.spc700
+            - file: src/glorp/isa/spc700/cycles.py
+              name: glorp.isa.spc700.cycles
+            - file: src/glorp/isa/spc700/effects.py
+              name: glorp.isa.spc700.effects
+            - file: src/glorp/isa/spc700/instruction_set.py
+              name: glorp.isa.spc700.instruction_set
+            - file: src/glorp/isa/spc700/raising.py
+              name: glorp.isa.spc700.raising
+            - file: src/glorp/isa/spc700/table.py
+              name: glorp.isa.spc700.table
+            - file: src/glorp/isa/w65816/__init__.py
+              name: glorp.isa.w65816
+            - file: src/glorp/isa/w65816/accesses.py
+              name: glorp.isa.w65816.accesses
+            - file: src/glorp/isa/w65816/compiler.py
+              name: glorp.isa.w65816.compiler
+            - file: src/glorp/isa/w65816/cycles.py
+              name: glorp.isa.w65816.cycles
+            - file: src/glorp/isa/w65816/definitions.py
+              name: glorp.isa.w65816.definitions
+            - file: src/glorp/isa/w65816/effects.py
+              name: glorp.isa.w65816.effects
+            - file: src/glorp/isa/w65816/emitter.py
+              name: glorp.isa.w65816.emitter
+            - file: src/glorp/isa/w65816/expressions.py
+              name: glorp.isa.w65816.expressions
+            - file: src/glorp/isa/w65816/forms.py
+              name: glorp.isa.w65816.forms
+            - file: src/glorp/isa/w65816/frame.py
+              name: glorp.isa.w65816.frame
+            - file: src/glorp/isa/w65816/instruction_set.py
+              name: glorp.isa.w65816.instruction_set
+            - file: src/glorp/isa/w65816/loops.py
+              name: glorp.isa.w65816.loops
+            - file: src/glorp/isa/w65816/operand.py
+              name: glorp.isa.w65816.operand
+            - file: src/glorp/isa/w65816/operations.py
+              name: glorp.isa.w65816.operations
+            - file: src/glorp/isa/w65816/raising.py
+              name: glorp.isa.w65816.raising
+            - file: src/glorp/isa/w65816/registers.py
+              name: glorp.isa.w65816.registers
+            - file: src/glorp/isa/w65816/relocate.py
+              name: glorp.isa.w65816.relocate
+            - file: src/glorp/isa/w65816/state.py
+              name: glorp.isa.w65816.state
+            - file: src/glorp/isa/w65816/table.py
+              name: glorp.isa.w65816.table
+            - file: src/glorp/isa/w65816/tidy.py
+              name: glorp.isa.w65816.tidy
+            - file: src/glorp/jumps.py
+              name: glorp.jumps
+            - file: src/glorp/layout.py
+              name: glorp.layout
+            - file: src/glorp/lexparse/__init__.py
+              name: glorp.lexparse
+            - file: src/glorp/lexparse/ast.py
+              name: glorp.lexparse.ast
+            - file: src/glorp/lexparse/lexer.py
+              name: glorp.lexparse.lexer
+            - file: src/glorp/lexparse/parser.py
+              name: glorp.lexparse.parser
+            - file: src/glorp/lexparse/position.py
+              name: glorp.lexparse.position
+            - file: src/glorp/lexparse/printer.py
+              name: glorp.lexparse.printer
+            - file: src/glorp/lexparse/token.py
+              name: glorp.lexparse.token
+            - file: src/glorp/loader.py
+              name: glorp.loader
+            - file: src/glorp/lowering.py
+              name: glorp.lowering
+            - file: src/glorp/machine/__init__.py
+              name: glorp.machine
+            - file: src/glorp/machine/color.py
+              name: glorp.machine.color
+            - file: src/glorp/machine/memory.py
+              name: glorp.machine.memory
+            - file: src/glorp/machine/tiles.py
+              name: glorp.machine.tiles
+            - file: src/glorp/main_class.py
+              name: glorp.main_class
+            - file: src/glorp/modules.py
+              name: glorp.modules
+            - file: src/glorp/names.py
+              name: glorp.names
+            - file: src/glorp/nes/__init__.py
+              name: glorp.nes
+            - file: src/glorp/nes/header.py
+              name: glorp.nes.header
+            - file: src/glorp/nes/mappers.py
+              name: glorp.nes.mappers
+            - file: src/glorp/nes/memory.py
+              name: glorp.nes.memory
+            - file: src/glorp/nes/platform.py
+              name: glorp.nes.platform
+            - file: src/glorp/nes/shims.py
+              name: glorp.nes.shims
+            - file: src/glorp/nes/tiles.py
+              name: glorp.nes.tiles
+            - file: src/glorp/output.py
+              name: glorp.output
+            - file: src/glorp/overloads.py
+              name: glorp.overloads
+            - file: src/glorp/patcher.py
+              name: glorp.patcher
+            - file: src/glorp/portable/__init__.py
+              name: glorp.portable
+            - file: src/glorp/portable/checker.py
+              name: glorp.portable.checker
+            - file: src/glorp/portable/folding.py
+              name: glorp.portable.folding
+            - file: src/glorp/portable/integers.py
+              name: glorp.portable.integers
+            - file: src/glorp/portable/labels.py
+              name: glorp.portable.labels
+            - file: src/glorp/portable/lowering.py
+              name: glorp.portable.lowering
+            - file: src/glorp/portable/pointers.py
+              name: glorp.portable.pointers
+            - file: src/glorp/portable/scope.py
+              name: glorp.portable.scope
+            - file: src/glorp/primitives.py
+              name: glorp.primitives
+            - file: src/glorp/project.py
+              name: glorp.project
+            - file: src/glorp/psx/__init__.py
+              name: glorp.psx
+            - file: src/glorp/psx/live.py
+              name: glorp.psx.live
+            - file: src/glorp/psx/platform.py
+              name: glorp.psx.platform
+            - file: src/glorp/psx/registers.py
+              name: glorp.psx.registers
+            - file: src/glorp/raising.py
+              name: glorp.raising
+            - file: src/glorp/runtime/gbc/bits.glorp
+              name: glorp.runtime.gbc.bits
+            - file: src/glorp/runtime/nes/bits.glorp
+              name: glorp.runtime.nes.bits
+            - file: src/glorp/runtime/nes_snes/apu.glorp
+              name: glorp.runtime.nes_snes.apu
+            - file: src/glorp/runtime/nes_snes/boot.glorp
+              name: glorp.runtime.nes_snes.boot
+            - file: src/glorp/runtime/nes_snes/shims.glorp
+              name: glorp.runtime.nes_snes.shims
+            - file: src/glorp/runtime/psx/bits.glorp
+              name: glorp.runtime.psx.bits
+            - file: src/glorp/runtime/snes/bits.glorp
+              name: glorp.runtime.snes.bits
+            - file: src/glorp/runtime/snes/entry.glorp
+              name: glorp.runtime.snes.entry
+            - file: src/glorp/runtime/snes/stack.glorp
+              name: glorp.runtime.snes.stack
+            - file: src/glorp/runtime/snes_apu/bits.glorp
+              name: glorp.runtime.snes_apu.bits
+            - file: src/glorp/sites.py
+              name: glorp.sites
+            - file: src/glorp/snes/__init__.py
+              name: glorp.snes
+            - file: src/glorp/snes/apu.py
+              name: glorp.snes.apu
+            - file: src/glorp/snes/header.py
+              name: glorp.snes.header
+            - file: src/glorp/snes/memory.py
+              name: glorp.snes.memory
+            - file: src/glorp/snes/platform.py
+              name: glorp.snes.platform
+            - file: src/glorp/snes/ram.py
+              name: glorp.snes.ram
+            - file: src/glorp/snes/registers.py
+              name: glorp.snes.registers
+            - file: src/glorp/snes/rom.py
+              name: glorp.snes.rom
+            - file: src/glorp/source_variables.py
+              name: glorp.source_variables
+            - file: src/glorp/structs.py
+              name: glorp.structs
+            - file: src/glorp/translate.py
+              name: glorp.translate
+            - file: src/glorp/values.py
+              name: glorp.values
+    - slashpages:
+        pages:
+            - colophon
+
+extra:
+    version:
+        provider: mike
+
+nav:
+    - Overview: index.md
+    - Tutorial:
+        - Your first patch: tutorial/index.md
+    - How:
+        - how/index.md
+        - Install glorp: how/install.md
+        - Use the command: command.md
+        - Turn a game's function into text: how/edit-a-function.md
+        - Change glorp: how/change.md
+        - Build and publish these docs: how/docs.md
+    - Reference:
+        - reference/index.md
+        - The command: reference/command.md
+        - The language: reference/language.md
+        - Data formats: data-formats.md
+        - The intermediate language: intermediate-language.md
+        - Machines: machines.md
+    - API: []
+    - Why:
+        - why/index.md
+        - No game in the box: why/no-game-data.md
+        - Design intent: design.md
+    - Project notes:
+        - Handoff: handoff.md
+        - Language work: language-todo.md
+        - Plan review: plan-review.md
+        - Optimization ideas: optimization-ideas.md
+        - What transplanting needs: transplant-needs.md
+
+markdown_extensions:
+    - admonition
+    - attr_list
+    - tables
+    - pymdownx.details
+    - pymdownx.highlight:
+        anchor_linenums: true
+        pygments_lang_class: true
+    - pymdownx.inlinehilite
+    - pymdownx.superfences

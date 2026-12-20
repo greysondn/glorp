@@ -217,3 +217,5 @@ __marimo__/
 
 # utilities needed an output
 code.txt
+# The built documentation site
+site/

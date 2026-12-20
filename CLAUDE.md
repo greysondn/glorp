@@ -44,3 +44,14 @@ Facts about the games and consoles themselves live in the `claude_game_notes`
 repo, laid out `CONSOLE/GAME/`, with hardware notes in `CONSOLE/0 - Console/`.
 Read it before tracing hardware again. Facts about this project's own design
 stay here.
+
+## Documentation
+
+`docs/` and `mkdocs.yaml` are the documentation site. When you change what
+glorp does, change its page in the same commit. Its prose follows the tone
+guide in the standards repo:
+
+@../claude_standards/documentation/tone.md
+
+`mkdocs build --strict` has to pass. A new module goes in the `api` plugin's
+list, which `tests/docs_test.py` checks.
