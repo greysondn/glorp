@@ -6,7 +6,9 @@ description: Decode a function of your own copy of a game, edit it and build it 
 
 You need your own copy of the game's files and a project whose map names the
 function. See [Data files](../reference/files/index.md) for the map, and
-`glorp identify` for the checksums it wants.
+`glorp identify` for the checksums it wants. For a Super NES function as
+portable code, tied to no processor, follow
+[Lift a function](lift-function.md) instead.
 
 1. Decode the function into a new file. Use `-o` and not `>`, as Windows
    PowerShell 5's `>` does not write UTF-8. `-o` does not overwrite a file.

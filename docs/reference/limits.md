@@ -20,6 +20,9 @@ A limit that glorp refuses by name costs you an error message. A bug costs you a
 - `glorp identify` does not try the Game Boy or the NES, and reports their files as loading into the sound chip's memory.
 - The decoder reads straight on past returns, so data there decodes as code. It rebuilds the same, but is not safe to edit.
 
+- `glorp identify` also reports a 64 KB Super NES ROM as loading into the sound chip's memory.
+- Adding a called function to the map without an `entry_state` loses the register widths its callers gave, and `glorp decode` then fails.
+
 ## Accepted and not used
 
 - `action: copy` without `to` does nothing.
@@ -34,6 +37,9 @@ A limit that glorp refuses by name costs you an error message. A bug costs you a
 
 ## Refused
 
+- `decode --portable` on a function that relies on its caller's register widths.
+- `address_of` of a constant array.
+- A cartridge header for a made Super NES image: the vectors are written, the header is not.
 - ExHiROM, and LoROM past 4 MB.
 - Jump tables of 2 byte entries, as `jmp (table,x)` uses.
 - Lowering for code entered in emulation mode.

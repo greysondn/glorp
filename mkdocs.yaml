@@ -379,11 +379,24 @@ nav:
         - Your first patch: tutorial/index.md
     - How:
         - how/index.md
-        - Install glorp: how/install.md
-        - Use the command: how/apply.md
-        - Turn a game's function into text: how/edit-a-function.md
-        - Change glorp: how/change.md
-        - Build and publish these docs: how/docs.md
+        - Get started:
+            - Install glorp: how/install.md
+            - Use the command: how/apply.md
+        - Get things out of a game:
+            - Find the functions in a binary: how/find-functions.md
+            - Turn a game's function into text: how/edit-a-function.md
+            - Lift a variable: how/lift-variable.md
+            - Lift a function: how/lift-function.md
+            - Lift an array: how/lift-array.md
+            - Lift a class with methods: how/lift-class.md
+        - Write portable code:
+            - Use the platform's data: how/platform-data.md
+            - Add a picture: how/picture.md
+        - Work on glorp:
+            - Change glorp: how/change.md
+            - Add a lowering rule: how/lowering-rules.md
+            - Add a peephole optimization: how/peephole.md
+            - Build and publish these docs: how/docs.md
     - Why:
         - why/index.md
         - What glorp is for: why/purpose.md

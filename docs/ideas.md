@@ -6,6 +6,88 @@ description: Todos, ideas and open questions.
 
 What is not built, in no promised order. Things that are wrong today are under [Limits](reference/limits.md).
 
+## Was a requested how do I
+
+Jobs that were asked for as how-to pages and that glorp does only in part, with what each still needs.
+
+### How do I lift a variable from an SNES ROM to the portable format?
+
+Works today: partly. A variable you name in the map is written by name in decoded portable code; finding it is by hand, and it stays in the map. [The page](how/lift-variable.md) has the part that works.
+
+- A way to find a variable from the ROM (no command; an emulator or disassembler is needed).
+- A source declaration that keeps the game's address, so the variable can live in portable source instead of the map (`name:UInt8` always gets glorp's own address).
+- Decode an absolute operand without a hand written `entry_state` `db` annotation (work out the data bank by following code).
+
+### How do I lift a function from an SNES ROM to the portable format?
+
+Works today: partly. `decode --portable` raises copies and arithmetic on named variables, if/loops, and the hand multiply/divide loops; anything else leaves the whole function as `asm`. [The page](how/lift-function.md) has the part that works.
+
+- A command that lists functions and their lengths, and works out `convention` from `rts`/`rtl`.
+- Raising of calls (`jsr`/`jsl`), with arguments and results.
+- Raising of indexed reads and writes, and of X and Y in general.
+- Raising of a function whose register widths come from its caller: `entry_state` `m` is used to decode it, but `raising.Vocabulary` learns the width only from `sep`/`rep` in the function (checked: such a function is left as `asm`).
+- A way for a longer portable body to go into free space with a jump left behind (`replace` needs room in place; the small `add_life` went from 14 to 24 bytes).
+- A way to check a portable build behaves as the original (only an emulator by hand today).
+- A build that updates the header checksum (`glorp apply` leaves the old one; the old checksum is also listed under [Limits](reference/limits.md)).
+
+### How do I lift an array from an SNES ROM to the portable format?
+
+Works today: partly. An array named in the map is raised where code reads a fixed element; hand written portable code can index it by a variable. [The page](how/lift-array.md) has the part that works.
+
+- Raising of indexed access (`lda table,x`), including loops over an array.
+- Writing a ROM table as a source array: `decode` handles functions only. It would need to read the bytes into a `@constant()` declaration (the file holds the game's data, so it stays on the user's machine).
+- Moving a ROM table into source and repointing its readers.
+
+### How do I lift a class with methods from an SNES ROM to the portable format?
+
+Works today: partly. A hand written class typing a map variable makes `decode --portable` write `player.hp`; methods are hand written and reached through a replacing function. [The page](how/lift-class.md) has the part that works.
+
+- Generating a class from the fields that code touches.
+- Raising of `long_x`/direct page indexed access to an array of instances (the usual layout for actors).
+- A patch `to:` a method (`types::Player.heal` is "no file of bodies has"), or a map function that is a method, with `self` as its argument.
+- `decode` writing a function of an instance as a method.
+
+### How do I make use of the platform provided data (registers, bits, RAM ranges, vectors, Main) in portable glorp code?
+
+Works today: registers, bits, RAM kinds and `Main` on the Super NES; registers, bits and RAM kinds on the PlayStation ([the page](how/platform-data.md)).
+
+- Lowering portable code to the SPC700. Today: "The portable level is not lowered to the SPC700: write its instructions", so the `snes_apu` registers and `snes_apu.bits` are not for portable code.
+- NES and Game Boy as build targets (`cli.PLATFORMS` has `psx`, `snes`, `snes_apu` only).
+- A three byte integer type, or byte access to wide registers: `wmadd` is named but portable code refuses it ("the portable level has no integer of 3 bytes").
+- Interrupt handlers as named things on the PlayStation: it has no `Main` and no vectors.
+- A cartridge header for a made Super NES image (title, map mode, sizes, checksum). Vectors are written, the header is not.
+
+### How do I add a picture to my portable code?
+
+Works today: a still picture in a Super NES program of its own, with a user script over `glorp.machine.tiles` and `glorp.machine.color` and loops over constant tables ([the page](how/picture.md)). Checked on the tests' processor trace with a model of the video ports, not on an emulator or hardware.
+
+- An image converter in glorp (read an image file, cut tiles, remove repeats, build the map and palette, say what does not fit). There is no image file reading anywhere in `src/glorp/`.
+- A way to bring an image file into a project from the map or source, so no generator script is needed.
+- DMA from portable code: `address_of` of a constant array is refused (`address_of(TILES)`: "is an array, so it is no number"; `address_of(TILES[0])`: "takes a name and nothing else"), so a transfer cannot be pointed at a table.
+- A header for a made image (see above). The page gives a script using `glorp.snes.header.write_checksum`; glorp then refuses that output folder, as the file has changed.
+- A library for the screen setup (forced blank, video RAM and palette loads, register defaults), and something for drawing over a running game.
+- PlayStation: an image encoder and display setup over `gp0`/`gp1`. Game Boy and NES: build targets at all.
+
+### How do I automate identification of functions in a binary file?
+
+Works today: a user script over `glorp.jumps.KnownCode` (65816: direct `jsr`/`jsl` from vectors, map functions and jump tables) or `direct_targets` (MIPS I: every `jal`) ([the page](how/find-functions.md)).
+
+- A command, such as `glorp find`, that writes map entries. `KnownCode` and `direct_targets` are not documented as public for this.
+- Function extents. Following says which instructions are known, not which function each is in; the script's lengths are guesses (next function found).
+- Keeping widths: a function added to the map is followed from unknown widths, which joined with its callers' loses `m`/`x`, so each needs an `entry_state` (the script writes them). Without it, `decode` fails.
+- Jump tables of two byte entries (refused; three bytes only), and finding tables without being told.
+- Calls through registers or pointers (`jsr (abs,x)`, `jalr`), tail jumps, and code reached only by `jmp`/`jml`.
+- A way to tell data that reads as `jal` from code on MIPS I.
+- NES, Game Boy and SPC700: not tried. The first two are only reachable as a source image of another machine (`Project.source_code`), and the SPC700 has no header to start from.
+
+### How do I add new compiler peephole optimizations?
+
+Today: works for the 65816, by editing `src/glorp/isa/w65816/tidy.py`; nothing for MIPS I, translated code or `asm`. [The page](how/peephole.md) has the part that works.
+
+- A MIPS I peephole pass (none exists; needs its own register and flag liveness, and must respect delay and load slots).
+- MIPS I `effects`, which currently raises `NotImplementedError`, for that liveness.
+- Only if passes should be added without editing glorp: a list or registry of passes that `tidied` runs.
+
 ## Language: branches, loops and portable code
 
 - Lift a loop that ends a function.

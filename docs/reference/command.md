@@ -38,7 +38,7 @@ A command that fails says why and exits with status 1.
 | --- | --- |
 | `--release NAME` | which release of the game |
 | `-W` | [warnings](#warnings) |
-| `--portable` | `decode` only: writes portable statements, when the whole function is sums and copies of variables. The bytes it builds to are then the compiler's and may differ |
+| `--portable` | `decode` only: writes portable statements, when the whole function is copies and arithmetic on named variables, branches, loops and multiply or divide loops. The bytes it builds to are then the compiler's and may differ |
 | `-o`, `--output FILE` | `decode` only: the file to create. It does not overwrite one. Left out, the text is printed |
 
 `list` includes the hardware registers, which are names too, so it is long.
