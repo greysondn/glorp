@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Decoding and layout - Glorp</title>
+    
+    <link rel="stylesheet" href="../../lab-lattice/tokens.css">
+    <link rel="stylesheet" href="../../lab-lattice/components/bundle.css">
+    <link rel="stylesheet" href="../../theme.css">
+    <link rel="stylesheet" href="../../features/palette/palette.css">
+<script>
+(function () {
+    "use strict";
+
+    const OFFERED = ["dark"];
+    const KEY = "lab-lattice.palette";
+
+    /*
+     * Pick the palette: the visitor's saved choice if it is offered, else
+     * their system setting when both are offered, else the first offered.
+     */
+    function choose() {
+        let ret = OFFERED[0];
+        let saved = null;
+
+        try {
+            saved = window.localStorage.getItem(KEY);
+        } catch (error) {
+            saved = null;
+        }
+
+        if (OFFERED.includes(saved)) {
+            ret = saved;
+        } else if ((OFFERED.length > 1) && (window.matchMedia("(prefers-color-scheme: light)").matches)) {
+            ret = "light";
+        }
+
+        return ret;
+    }
+
+    document.documentElement.dataset.theme = choose();
+})();
+</script>
+    
+    <link rel="stylesheet" href="../../features/search/search.css">
+
+    <link rel="stylesheet" href="../../features/breadcrumbs/breadcrumbs.css">
+    
+    <link rel="stylesheet" href="../../features/toc/toc.css">
+
+    <link rel="stylesheet" href="../../features/code/code.css">
+    
+    <link rel="stylesheet" href="../../features/versions/versions.css">
+
+    <link rel="stylesheet" href="../../features/mermaid/mermaid.css">
+    <link rel="stylesheet" href="../../features/chat/chat.css">
+    
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../features/admonitions/admonitions.css">
+<style id="admonition-types">
+.admonition.note, details.note,.admonition.abstract, details.abstract,.admonition.summary, details.summary,.admonition.tldr, details.tldr,.admonition.info, details.info,.admonition.todo, details.todo {
+    --a-fill: var(--info-fill);
+    --a-outline: var(--info-outline);
+    --a-accent: var(--info-accent);
+}
+
+.admonition.tip, details.tip,.admonition.hint, details.hint,.admonition.important, details.important,.admonition.success, details.success,.admonition.check, details.check,.admonition.done, details.done {
+    --a-fill: var(--success-fill);
+    --a-outline: var(--success-outline);
+    --a-accent: var(--success-accent);
+}
+
+.admonition.question, details.question,.admonition.help, details.help,.admonition.faq, details.faq,.admonition.warning, details.warning,.admonition.caution, details.caution,.admonition.attention, details.attention {
+    --a-fill: var(--warning-fill);
+    --a-outline: var(--warning-outline);
+    --a-accent: var(--warning-accent);
+}
+
+.admonition.failure, details.failure,.admonition.fail, details.fail,.admonition.missing, details.missing,.admonition.danger, details.danger,.admonition.error, details.error,.admonition.bug, details.bug {
+    --a-fill: var(--danger-fill);
+    --a-outline: var(--danger-outline);
+    --a-accent: var(--danger-accent);
+}
+
+.admonition.example, details.example,.admonition.quote, details.quote,.admonition.cite, details.cite {
+    --a-fill: var(--surface-1);
+    --a-outline: var(--outline-3);
+    --a-accent: var(--ink-muted);
+}
+
+
+
+    
+    
+    
+
+
+
+.admonition.greysondn, details.greysondn {
+    --a-fill: var(--greysondn-fill);
+    --a-outline: var(--greysondn-outline);
+    --a-accent: var(--greysondn-accent);
+    font-family: var(--font-greysondn);
+}
+
+.prov-icon[data-person="greysondn"] {
+    --prov-color: var(--greysondn-accent);
+    --prov-outline: var(--greysondn-outline);
+}
+
+.prov-icon[data-person="greysondn"] .prov-glyph {
+    display: none;
+}
+
+.prov-icon[data-person="greysondn"]::before {
+    content: "";
+    display: block;
+    width: 16px;
+    height: 16px;
+    margin: 3px;
+    background-color: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%2022A10%2010%200%200%201%202%2012%2010%2010%200%200%201%2012%202a10%2010%200%200%201%2010%2010%2010%2010%200%200%201-10%2010m0-2a8%208%200%200%200%208-8%208%208%200%200%200-8-8%208%208%200%200%200-8%208%208%208%200%200%200%208%208m0-9a1%201%200%200%201%201%201%201%201%200%200%201-1%201%201%201%200%200%201-1-1%201%201%200%200%201%201-1m0-3c2.63%200%205%201.57%206%204a6.505%206.505%200%200%201-8.5%203.5A6.52%206.52%200%200%201%206%2012c1-2.43%203.37-4%206-4m0%201.5A2.5%202.5%200%200%200%209.5%2012a2.5%202.5%200%200%200%202.5%202.5%202.5%202.5%200%200%200%202.5-2.5A2.5%202.5%200%200%200%2012%209.5%22/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%2022A10%2010%200%200%201%202%2012%2010%2010%200%200%201%2012%202a10%2010%200%200%201%2010%2010%2010%2010%200%200%201-10%2010m0-2a8%208%200%200%200%208-8%208%208%200%200%200-8-8%208%208%200%200%200-8%208%208%208%200%200%200%208%208m0-9a1%201%200%200%201%201%201%201%201%200%200%201-1%201%201%201%200%200%201-1-1%201%201%200%200%201%201-1m0-3c2.63%200%205%201.57%206%204a6.505%206.505%200%200%201-8.5%203.5A6.52%206.52%200%200%201%206%2012c1-2.43%203.37-4%206-4m0%201.5A2.5%202.5%200%200%200%209.5%2012a2.5%202.5%200%200%200%202.5%202.5%202.5%202.5%200%200%200%202.5-2.5A2.5%202.5%200%200%200%2012%209.5%22/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+
+.admonition.greysondn > .admonition-title::before,
+details.greysondn > summary::before {
+    content: "";
+    flex: none;
+    width: 20px;
+    height: 20px;
+    background-color: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%2022A10%2010%200%200%201%202%2012%2010%2010%200%200%201%2012%202a10%2010%200%200%201%2010%2010%2010%2010%200%200%201-10%2010m0-2a8%208%200%200%200%208-8%208%208%200%200%200-8-8%208%208%200%200%200-8%208%208%208%200%200%200%208%208m0-9a1%201%200%200%201%201%201%201%201%200%200%201-1%201%201%201%200%200%201-1-1%201%201%200%200%201%201-1m0-3c2.63%200%205%201.57%206%204a6.505%206.505%200%200%201-8.5%203.5A6.52%206.52%200%200%201%206%2012c1-2.43%203.37-4%206-4m0%201.5A2.5%202.5%200%200%200%209.5%2012a2.5%202.5%200%200%200%202.5%202.5%202.5%202.5%200%200%200%202.5-2.5A2.5%202.5%200%200%200%2012%209.5%22/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%2022A10%2010%200%200%201%202%2012%2010%2010%200%200%201%2012%202a10%2010%200%200%201%2010%2010%2010%2010%200%200%201-10%2010m0-2a8%208%200%200%200%208-8%208%208%200%200%200-8-8%208%208%200%200%200-8%208%208%208%200%200%200%208%208m0-9a1%201%200%200%201%201%201%201%201%200%200%201-1%201%201%201%200%200%201-1-1%201%201%200%200%201%201-1m0-3c2.63%200%205%201.57%206%204a6.505%206.505%200%200%201-8.5%203.5A6.52%206.52%200%200%201%206%2012c1-2.43%203.37-4%206-4m0%201.5A2.5%202.5%200%200%200%209.5%2012a2.5%202.5%200%200%200%202.5%202.5%202.5%202.5%200%200%200%202.5-2.5A2.5%202.5%200%200%200%2012%209.5%22/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* The same person in a chat from mkdocs-robust-chat. */
+.rc-msg[data-user="greysondn" i] .rc-bubble {
+    background: var(--greysondn-fill);
+    border-color: var(--greysondn-outline);
+}
+.rc-msg[data-user="greysondn" i] .rc-name,
+.rc-msg[data-user="greysondn" i] .rc-avatar {
+    color: var(--greysondn-accent);
+}
+.rc-msg[data-user="greysondn" i] .rc-avatar {
+    border-color: var(--greysondn-outline);
+}
+
+
+
+    
+    
+    
+
+
+
+.admonition.claude, details.claude {
+    --a-fill: color-mix(in srgb, #d97757 16%, var(--surface-1));
+    --a-outline: color-mix(in srgb, #d97757 50%, var(--surface-1));
+    --a-accent: color-mix(in srgb, #d97757 75%, var(--ink));
+    
+}
+
+.prov-icon[data-person="claude"] {
+    --prov-color: color-mix(in srgb, #d97757 75%, var(--ink));
+    --prov-outline: color-mix(in srgb, #d97757 50%, var(--surface-1));
+}
+
+
+/* The same person in a chat from mkdocs-robust-chat. */
+.rc-msg[data-user="claude" i] .rc-bubble {
+    background: color-mix(in srgb, #d97757 16%, var(--surface-1));
+    border-color: color-mix(in srgb, #d97757 50%, var(--surface-1));
+}
+.rc-msg[data-user="claude" i] .rc-name,
+.rc-msg[data-user="claude" i] .rc-avatar {
+    color: color-mix(in srgb, #d97757 75%, var(--ink));
+}
+.rc-msg[data-user="claude" i] .rc-avatar {
+    border-color: color-mix(in srgb, #d97757 50%, var(--surface-1));
+}
+details:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) {
+    box-sizing: border-box;
+    margin: var(--space-1) 0;
+    border: 1px solid var(--a-outline, var(--info-outline));
+    border-radius: var(--radius-1);
+    background: var(--a-fill, var(--info-fill));
+    color: var(--ink);
+    overflow: hidden;
+}
+details:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-0\.5);
+    padding: var(--space-0\.5) var(--space-1);
+    color: var(--a-accent, var(--info-accent));
+    font-weight: 700;
+    list-style: none;
+    cursor: pointer;
+}
+details:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary::-webkit-details-marker {
+    display: none;
+}
+details:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary::after {
+    content: "\25B8";
+    margin-left: auto;
+    transition: transform 0.12s;
+}
+details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary::after {
+    transform: rotate(90deg);
+}
+details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary {
+    border-bottom: 1px solid var(--a-outline, var(--info-outline));
+}
+</style>
+    <link rel="stylesheet" href="../../features/nav/nav.css">
+    <link rel="stylesheet" href="../../features/headernav/headernav.css">
+    <link rel="stylesheet" href="../../features/tags/tags.css">
+    <link rel="stylesheet" href="../../features/slashpages/slashpages.css">
+    <link rel="stylesheet" href="../../features/coverage/coverage.css">
+    <link rel="stylesheet" href="../../features/provenance/provenance.css">
+    <link rel="stylesheet" href="../../features/api/api.css">
+    <link rel="stylesheet" href="../../features/anchors/anchors.css">
+    
+<meta property="og:image" content="https://greysondn.github.io/glorp/dev/assets/social/internals/layout.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://greysondn.github.io/glorp/dev/assets/social/internals/layout.png">
+</head>
+<body class="kind-doc">
+    
+        <header class="site-header">
+            <div class="site-header-main">
+                
+                <a class="site-name" href="../..">Glorp</a>
+                
+    <nav class="site-tabs site-menu" aria-label="Sections" data-instant-swap="tabs">
+        <ul>
+            
+                
+                    <li>
+                        <a href="../../" 
+                           >Overview</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../tutorial/" 
+                           >Tutorial</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../how/" 
+                           >How</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../reference/" 
+                           >Reference</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../why/" 
+                           >Why</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../colophon/" 
+                           >Colophon</a>
+                    </li>
+                
+            
+                
+                    <li class="has-menu">
+                        <button class="menu-button" type="button" aria-expanded="false" aria-haspopup="true"
+                                >
+                            Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
+                        </button>
+                        <ul class="menu">
+                            
+                                <li>
+                                    <a href="../../project/" 
+                                       >Project</a>
+                                </li>
+                            
+                                <li>
+                                    <a href="https://github.com/greysondn/glorp" 
+                                       rel="noopener">Source</a>
+                                </li>
+                            
+                        </ul>
+                    </li>
+                
+            
+        </ul>
+    </nav>
+
+                
+
+            </div>
+            <div class="site-tools">
+                <button class="button nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false" hidden>Menu</button>
+                
+    <label class="visually-hidden" for="version-select">Version</label>
+    <select id="version-select" class="input version-select" hidden></select>
+
+                
+    <form class="search-form" action="../../search.html" method="get" role="search">
+        <label class="visually-hidden" for="search-field">Search the docs</label>
+        <input id="search-field" class="input search-field" type="search" name="q"
+               placeholder="Search (press /)" autocomplete="off">
+    </form>
+
+                
+            </div>
+        </header>
+    
+
+    <div class="site-body" data-base="../..">
+        
+            
+                
+                
+                    
+                
+            
+            
+                <nav class="site-nav" id="site-nav" aria-label="Navigation">
+                    
+                    
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../../reference/"
+                                           >
+                                            Reference
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../reference/command/"
+                                           >
+                                            The command
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../reference/python/"
+                                           >
+                                            Building from Python
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">The language</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../../reference/language/"
+                                           >
+                                            Overview
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../reference/language/types/"
+                                           >
+                                            Types
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../reference/language/statements/"
+                                           >
+                                            Branches and loops
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../reference/language/classes/"
+                                           >
+                                            Classes
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../reference/language/everything-is-a-class/"
+                                           >
+                                            Everything is a class
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../reference/language/arrays/"
+                                           >
+                                            Arrays, pointers and text
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../reference/language/constants-modules/"
+                                           >
+                                            Constants, modules and structs
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../reference/language/variables-platforms/"
+                                           >
+                                            Variables and platforms
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../reference/language/portable/"
+                                           >
+                                            Portable code
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../reference/language/machine-level/"
+                                           >
+                                            The written form
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../reference/language/doc-comments/"
+                                           >
+                                            Doc comments
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">Data files</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../../reference/files/"
+                                           >
+                                            Overview
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../reference/files/projects/"
+                                           >
+                                            Projects and images
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../reference/files/variables/"
+                                           >
+                                            Variables and guards
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../reference/files/functions/"
+                                           >
+                                            Functions and actions
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../reference/files/annotations/"
+                                           >
+                                            Annotations
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../reference/files/patches/"
+                                           >
+                                            Patches
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">Machines</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../../reference/machines/"
+                                           >
+                                            Overview
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../reference/machines/nes-on-snes/"
+                                           >
+                                            The NES runtime
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details open>
+                                            <summary class="nav-section-title">Inside glorp</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../tree-and-passes/"
+                                           >
+                                            The tree and the passes
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../processor-contract/"
+                                           >
+                                            What a processor says
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="./"
+                                           aria-current="page">
+                                            Decoding and layout
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../lowering/"
+                                           >
+                                            Lowering
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../raising/"
+                                           >
+                                            Raising
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../translation/"
+                                           >
+                                            Translating between processors
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../mips/"
+                                           >
+                                            MIPS I
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../live-writes/"
+                                           >
+                                            Writing to a running game
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                </nav>
+            
+        
+
+        <main class="site-content">
+            
+    
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <ol>
+            <li><a href="../..">Home</a></li>
+            
+                
+                <li>
+                    
+                        <a href="../../reference/">Reference</a>
+                    
+                </li>
+            
+                
+                <li>
+                    
+                        <span>Inside glorp</span>
+                    
+                </li>
+            
+            <li><span aria-current="page">Decoding and layout</span></li>
+        </ol>
+    </nav>
+
+    <h1 id="decoding-and-layout">Decoding and layout</h1>
+<!--prov:1-->
+
+<h2 id="reading-code-operations-and-decoding-state">Reading code: operations and decoding state</h2>
+<!--prov:2-->
+
+<p><strong>Decided.</strong> The first-class thing is a single <strong>operation</strong>, and code is
+moved in and out of the tree by decoding and encoding operations. An
+operation is a small pluggable unit (one definition per opcode) and not
+a method of one huge class per processor. This is the same population as the
+instruction classes above: the aim is that adding or fixing one instruction
+never means editing a file that holds all of them.</p>
+<!--prov:3-->
+
+<p>Each operation is a pair of inverses:</p>
+<!--prov:4-->
+
+<ul>
+<li><em>decode</em> turns bytes into an operation, and <em>encode</em> turns it back into the
+  same bytes;</li>
+<li><em>lift</em> turns an operation into a tree node (<code>asm.lda(...)</code>, step 2 of the
+  ladder below), and <em>lower</em> turns the node back into an operation.</li>
+</ul>
+<!--prov:5-->
+
+<p>Repointing depends on the symmetry: decode, change an address held in the
+tree, then lower and encode, with no separate encoder to keep in step.
+Fixing the length of an operation needs the context, because on the 65816
+whether an immediate is one byte or two depends on the flags. So <em>length is
+asked of the operation, given the context</em>, and is never read from a table.</p>
+<!--prov:6-->
+
+<p><strong>Built</strong> (<code>glorp.flow</code>). Decoding is the same problem as flow analysis,
+and does not need an emulator. What changes how bytes decode is a small,
+fixed set of facts (on the 65816: the <code>m</code>, <code>x</code> and emulation flags, the
+program and data bank, the direct page). Instead of running the processor,
+carry each fact forward through the control-flow graph as <em>known value</em> or
+<em>unknown</em>:</p>
+<!--prov:7-->
+
+<ul>
+<li>an instruction that sets a fact (<code>sep</code>, <code>rep</code>, a long jump) updates it;</li>
+<li>a branch passes it to both ends;</li>
+<li>where two paths join, the facts are merged, and a fact on which the paths
+  disagree becomes unknown.</li>
+</ul>
+<!--prov:8-->
+
+<p>An unknown fact that decoding needs is an <strong>ambiguity</strong>, and it is reported,
+not guessed. The fix is an annotation giving the fact at that address (see
+below). This holds for every path at once, which a single emulated run cannot
+claim, and that is the reason to prefer it. The flow engine is written once,
+in the middle, and is driven by each processor's operations; the NES needs
+almost none of it.</p>
+<!--prov:9-->
+
+<p><strong>Open:</strong> when a join is ambiguous, whether to <em>specialise</em> (emit one copy of
+the code per incoming state) or to <em>demand one stated truth</em> and report any
+caller that disagrees. Specialising is automatic but grows the output and
+complicates repointing. A single truth is simpler and costs annotations. No
+preference yet.</p>
+<!--prov:10-->
+
+<p><strong>Decided</strong>, with the two levels: an operation's <em>occurrence</em> is a machine
+level node, which is plain data in the tree. Its <em>definition</em> (how it
+encodes, what it does) stays in the processor's registry. So there is still
+no second language, and the middle still imports no machine.</p>
+<!--prov:11-->
+
+<h2 id="segments-layout-and-the-assembler">Segments, layout and the assembler</h2>
+<!--prov:12-->
+
+<p><strong>Decided as direction, partly built.</strong> Code is assembled as segments that
+resolve against each other. <code>glorp.layout</code> places functions, encodes the
+whole pool or none of it, and has the checks run. Declared segments are only
+a table of names and addresses so far, and packing is the caller placing
+one function at the end of the last.</p>
+<!--prov:13-->
+
+<ul>
+<li>A <strong>segment</strong> answers how long it is, lays itself out, and emits itself. An
+  instruction is a leaf. A function is a segment made of segments, and so is a
+  region of free space that several functions are packed into. Length and
+  emission both distribute over what a segment is made of, so the same fold
+  works at every scale.</li>
+<li>A segment's inside is laid out relative to its own start. Its absolute base
+  is assigned when it is placed, and emission takes that base and the context.
+  So a segment can be placed anywhere without being rebuilt.</li>
+<li>A segment is <strong>defined</strong> (it has a body and contributes bytes) or
+  <strong>declared</strong> (a function the game owns: an address and a signature, no
+  body). They answer the same questions and a caller cannot tell them apart.
+  A declared segment is the <strong>use</strong> action, in code.</li>
+<li>The <strong>pipeline</strong> is: expand pseudo-instructions, lay out, encode. Nothing
+  encodes while laying out. The context given down to an operation holds only
+  facts: its own address, and a lookup from a name to an address. An operation
+  never reaches into the assembler.</li>
+<li><strong>No patching afterwards.</strong> Every address is known before encoding starts.
+  Addresses the game owns are constants loaded into the symbol table up front.
+  Functions glorp places are given theirs during layout. So a forward
+  reference is resolved by the second walk, not by a placeholder filled in
+  later. A relocation record would only be needed for a symbol that does not
+  exist when assembling, and none is planned.</li>
+<li><strong>Where the addresses come from is both.</strong> The game's are fixed in advance.
+  Our own functions are placed at modification time, and in the worst case
+  packed into free regions, where the length of one decides where the next
+  starts. So layout runs over the whole pool of segments, and a unit is not
+  encoded alone.</li>
+</ul>
+<!--prov:14-->
+
+<h3 id="layout-is-a-fold-that-carries-state">Layout is a fold that carries state</h3>
+<!--prov:15-->
+
+<p><strong>Decided.</strong> Layout walks the operations in order carrying the state that
+changes their length (on the 65816, the <code>m</code> and <code>x</code> flags), asks each for its
+length <em>given that state</em>, lets it change the state, and adds the lengths
+up. A function's start is the fold up to it, and the next function starts
+after it. Variable length costs nothing extra: it is what the fold does
+anyway. On MIPS the length is always four and the state is empty.</p>
+<!--prov:16-->
+
+<p><strong>Built,</strong> with one change that the 65816 needs: the state follows the
+branches and not only the order (<code>glorp.flow</code>). Where two ways in disagree
+the fact is unknown until an <code>entry_state</code> says, and a call is taken to
+come back with <code>m</code>, <code>x</code>, <code>db</code> and <code>dp</code> as they were.</p>
+<!--prov:17-->
+
+<p>On the 65816 a written width is meaning, so nothing relaxes by itself: a
+branch out of reach is an error that names <code>brl</code>.</p>
+<!--prov:18-->
+
+<p>There are two reasons a length can vary, and they are different:</p>
+<!--prov:19-->
+
+<ul>
+<li><strong>Intrinsic.</strong> The length follows from the opcode, the addressing mode or
+  the processor state. It depends on what the code <em>is</em>, never on where it
+  sits, so the first walk settles it.</li>
+<li><strong>Relaxation.</strong> The length depends on a distance, so on addresses, so on
+  the lengths of everything between. Only this needs repeating.</li>
+</ul>
+<!--prov:20-->
+
+<p><strong>Proposed.</strong> Relaxation starts every operation short and promotes the ones
+that do not reach to the longer form. A promoted operation stays promoted:
+it is never put back, even when a later pass would let it. Growth only ever
+goes one way, so the loop must end, and without that rule two branches
+that straddle each other's limits could trade places for ever. The walk
+repeats until a pass promotes nothing.</p>
+<!--prov:21-->
+
+<p>MIPS does not need this now. A branch reaches 128 KiB each way, so a branch
+inside a function cannot miss. A jump reaches anywhere that shares the top
+four bits of the address, which is all of main RAM. "Branch offsets" and "Jump
+targets" above stay errors when out of range, and nothing here changes that.
+The walk is shaped so that processors that do relax can, and the 65816 is the
+first that would.</p>
+<!--prov:22-->
+
+<p><strong>Built, for finding jumps into what is replaced.</strong> Where instructions
+vary in length, each byte of the game could start one. The scan tries every
+byte, and what it finds is one of three:</p>
+<!--prov:23-->
+
+<ul>
+<li><strong>A jump:</strong> an instruction starts there, in a body glorp wrote or reached
+  by following known code (below). A value written over a reached
+  instruction counts too. Always refused.</li>
+<li><strong>Inside an instruction:</strong> in a body glorp wrote, or reached before any
+  call in a function that could all be followed. Left out.</li>
+<li><strong>Possible:</strong> all else, including what merely follows a return, what
+  follows a call, and all of a function that runs off its end or cannot be
+  read, other than the jumps reached in it. Refused, unless that one patch
+  says <code>accept_possible_jumps: true</code> (the author's decision, 2026-12-15).
+  Its step says how many it accepted. A later map that makes one known is
+  refused, as the word never covered that.</li>
+</ul>
+<!--prov:24-->
+
+<p><strong>Built (M5a, 2026-12-16; the design delegated): one graph of known
+code</strong> (<code>glorp.jumps.KnownCode</code>). It follows every root at once: every
+entry the map gives (functions, <code>inner_entry</code>, <code>no_return</code>), every target
+of a jump table, and the header's entries, wherever they are. A known jump
+or call out of a function is followed into wherever it lands, so what one
+function enters in another is known. It works on the bytes as they now
+are, and is built again after any write, and every replaced function is
+checked again after each write, so a value that shifts code into a jump is
+caught. Each reference it meets (source and target) is kept, and so is the
+state each instruction was decoded in, for the coverage gate. Running off
+the end of a mapped function, an indirect jump with no table it owns, and
+what cannot be decoded each make that function unsure, and code in no
+function makes all such code unsure: nothing in what is unsure is ever
+"inside". It replaces <code>jumps.Walk</code>; <code>glorp.decoder</code> still has its own walk,
+for turning a function into source.</p>
+<!--prov:25-->
+
+<p>A linear decode proves nothing here: a byte of data after an <code>rtl</code> puts it
+out of step and hides a real jump. After a call neither does flow, as a
+jump engine takes what follows for its table. So following assumes only
+that the map's extents and widths are right, that both ways of a branch can
+be taken and that no instruction overlaps another that is reached.</p>
+<!--prov:26-->
+
+<p>In a real 2.5 MB LoROM with no functions mapped, 41% of 16 byte spans had
+something possible, 70% of 64 and 83% of 256, and so did 530 of the 589
+places that two or more <code>jsl</code>s go to, at 128 bytes.</p>
+<!--prov:27-->
+
+<p><strong>Decided (2026-12-16, by the author): a header's entries are known
+entries,</strong> by definition. The cartridge's interrupt and reset vectors and
+a PS-X EXE's initial program counter are given by the <code>Platform</code>, and are
+treated as an <code>entry</code> of the map would be: a replacement they land in the
+middle of is refused, and no opt-in covers them. <strong>Built</strong> (M5a):
+<code>Platform.entries</code>, every SNES vector by name and a PS-X EXE's initial PC,
+roots of the graph and entries for every check, a later map's included.</p>
+<!--prov:28-->
+
+<p><strong>Built (M5a): an edited body keeps what is jumped through to.</strong> A body
+with an indirect jump is refused unless each target, inside the function,
+of a jump table the function owns holds the same instruction at the same
+place. With no table, the body's code has to be unchanged. Moving those
+targets is M6's. <strong>And a caller's slot is checked:</strong> on MIPS the hazard
+check of a replaced function takes in each jump or call of the game's own
+code into it, with its delay slot, and excuses only what the user's copy
+already did there.</p>
+<!--prov:29-->
+
+<h3 id="the-coverage-gate">The coverage gate</h3>
+<!--prov:30-->
+
+<p><strong>Built (M5a, 2026-12-16; the design delegated, for <code>snesai</code>).</strong> A map
+can say that every access to a range of memory has to be accounted for:</p>
+<!--prov:31-->
+
+<ul>
+<li><code>watched</code> names a range (<code>label</code>, <code>address</code>, <code>length</code>);</li>
+<li><code>accounted</code> names the place of one instruction whose access is handled;</li>
+<li>what is data is said with <code>inline_data</code>, as for the graph.</li>
+</ul>
+<!--prov:32-->
+
+<p>The gate looks at the user's copy before any patch. In known code it
+decodes each instruction in the state the graph reached it in; in all else
+it sweeps straight through, in bytes unless told, which is a search and
+not a proof, and finds data that only looks like code. An instruction
+whose address is in a watched range (data bank, program bank, bank zero or
+long, as its mode says; mirrors are one place) is a <strong>direct</strong> access, and
+a block move naming a watched bank is a <strong>move</strong>. Either, with no account,
+refuses the build, and so does an account with no access at its place.
+<strong>Indirect</strong> accesses, and <strong>unbanked</strong> ones (an absolute address where the
+data bank is not known, a direct page one where the page is not), cannot be
+judged from bytes: they are counted in the refusal and do not cause it.
+Only a running game can clear them, which this project does not have.
+Built for the 65816 only. M5b's sites will be accounts of their own.</p>
+<!--prov:33-->
+
+<p><strong>Open:</strong> what any other pointer enters is not seen unless the map says so
+(the <code>pointer</code> annotation of M6).</p>
+<!--prov:34-->
+
+<p><strong>Proposed.</strong> A call is a segment that picks its form once its target is
+resolved: <code>jal</code> for a target in range, loading the address into a register
+and jumping through it otherwise, <code>JSR</code> or <code>JSL</code> on the 65816. On MIPS in
+main RAM it is always the first, and the choice is there for the other
+processors.</p>
+<!--prov:35-->
+
+<p>A join where two paths reach a label with different <code>m</code>/<code>x</code> states makes the
+length after it unknown. That is not inferred, and it is not a layout
+problem: it is the <em>entry state</em> annotation below, given by the author.</p>
+<!--prov:36-->
+
+<h2 id="where-the-code-goes">Where the code goes</h2>
+<!--prov:37-->
+
+<p><strong>Decided, partly built.</strong> The middle of the program does not know any
+machine. Machines sit at the edge, and the dependency runs one way:</p>
+<!--prov:38-->
+
+<ul>
+<li>the tree and the code that builds it depend on nothing about a machine;</li>
+<li>the resolver, registry and descriptors depend on the tree, not on a
+  machine;</li>
+<li>a machine's package depends on the middle, never the other way round.</li>
+</ul>
+<!--prov:39-->
+
+<p>If the middle ever imports a machine, that machine's assumptions start to
+leak into everything. <strong>Built:</strong> the SNES and the PlayStation are both
+under the one middle, through <code>glorp.contract</code>. The SNES assembler that was
+the top of the tree is gone.</p>
+<!--prov:40-->
+
+<p>Most of the layout that exists already follows the rule: <code>glorp.isa</code> holds
+processors apart from the machines that use them, and <code>glorp.machine</code> holds
+what machines share.</p>
+<!--prov:41-->
+
+<h2 id="jumps-whose-target-is-not-in-the-instruction">Jumps whose target is not in the instruction</h2>
+<!--prov:42-->
+
+<p><strong>Proposed.</strong> Direct jumps are the easy case (above). An indirect jump or call
+takes its target from memory or a register, and in general that cannot be
+known without running the code. The rule is to <em>prove what can be proved, and
+say so when it cannot</em>, in this order:</p>
+<!--prov:43-->
+
+<ol>
+<li><strong>Flow facts</strong> settle direct jumps and the state that decoding needs.</li>
+<li><strong>Idiom matching.</strong> Work backwards from the jump through whatever
+   computed the target. The common 6502-family shape is two indexed loads from
+   adjacent tables feeding a pointer that is then jumped through. Recognise the
+   shape, then find the table's length from the bounds check that guards the
+   index, and read the table straight out of the cartridge.</li>
+<li><strong>Annotation.</strong> Where the shape is not recognised, or the bound is
+   checked somewhere far away (say, once at level load), a person states the
+   table and its length.</li>
+<li><strong>Symbolic execution</strong> is a possible later step for a shrinking set of
+   hard cases. It can fail to finish, so it is never the main tool. Not
+   planned now.</li>
+</ol>
+<!--prov:44-->
+
+<p><strong>Decided: whether unknown is an error depends on what is being done.</strong>
+Analysis never guesses. It answers <em>unknown</em>, and the operation asking
+decides what that costs:</p>
+<!--prov:45-->
+
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>An unresolved indirect jump is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>reading, printing, tracing</td>
+<td>unknown, and reported</td>
+</tr>
+<tr>
+<td>rebuilding at the same address</td>
+<td>fine: every target is where it was</td>
+</tr>
+<tr>
+<td>proving space is never reached</td>
+<td>no proof for whatever it might reach</td>
+</tr>
+<tr>
+<td>repointing</td>
+<td>an error, unless an annotation gives its targets</td>
+</tr>
+<tr>
+<td>translating</td>
+<td>an error, unless annotated or sent through a run-time dispatch table that fails loudly on a miss</td>
+</tr>
+</tbody>
+</table>
+<!--prov:46-->
+
+<p>A return by the processor's convention (<code>jr $ra</code>, <code>rts</code>) is not an indirect
+jump in this sense.</p>
+<!--prov:47-->
+
+<p><strong>Built, for moving:</strong> layout refuses to put a function somewhere else if it
+has a jump through a register, until there is an annotation to give the
+targets. A <em>call</em> through a register is let through, as it comes back to
+wherever it was made from. Its target is not followed.</p>
+<!--prov:48-->
+
+<p>A body that replaces code in place and jumps through a register has to keep
+its targets where they were, or say them with a <code>jump_table</code> it owns. A
+function wholly in a made image is let through: made bytes are no one's
+code, so nothing of the game's could land in them, and the body's own
+tables point where its own labels are.</p>
+<!--prov:49-->
+
+<p><strong>Report loudly.</strong> Either way the report names the address and shows the
+partial trace it managed, so the annotation can often be written from the
+report alone. A silent gap in the graph is worse than a failure.</p>
+<!--prov:50-->
+
+<p>Things that defeat this kind of analysis on 8 and 16 bit machines, and so
+need annotations rather than cleverness: self-modifying code; data placed
+inside code (a call followed by argument bytes that the callee reads off the
+return address); computed jumps that are not table lookups; and hand-written
+code that ignores any usual calling convention. None of these is a reason to
+doubt the approach. They are where the annotations earn their keep.</p>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 15}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+
+    
+
+        </main>
+
+        
+            
+
+    <aside class="page-toc" aria-label="On this page"
+           data-content=".site-content">
+        <div class="page-toc-inner">
+            <div class="toc-marker" hidden></div>
+            
+    <ul>
+        
+            <li>
+                <a href="#decoding-and-layout">Decoding and layout</a>
+                
+                    
+    <ul>
+        
+            <li>
+                <a href="#reading-code-operations-and-decoding-state">Reading code: operations and decoding state</a>
+                
+            </li>
+        
+            <li>
+                <a href="#segments-layout-and-the-assembler">Segments, layout and the assembler</a>
+                
+                    
+    <ul>
+        
+            <li>
+                <a href="#layout-is-a-fold-that-carries-state">Layout is a fold that carries state</a>
+                
+            </li>
+        
+            <li>
+                <a href="#the-coverage-gate">The coverage gate</a>
+                
+            </li>
+        
+    </ul>
+
+                
+            </li>
+        
+            <li>
+                <a href="#where-the-code-goes">Where the code goes</a>
+                
+            </li>
+        
+            <li>
+                <a href="#jumps-whose-target-is-not-in-the-instruction">Jumps whose target is not in the instruction</a>
+                
+            </li>
+        
+    </ul>
+
+                
+            </li>
+        
+    </ul>
+
+        </div>
+    </aside>
+
+        
+    </div>
+
+    
+        
+            <footer class="site-footer">
+                
+    <nav class="slash-links" aria-label="About this site">
+        <ul>
+            
+                <li><a href="../../colophon/" title="How this site is made.">/colophon</a></li>
+            
+        </ul>
+    </nav>
+
+                A repointing transpiler for classic game data.
+            </footer>
+        
+    
+    <script src="../../features/instant/instant.js" defer></script>
+    
+    
+    <script src="../../features/search/search.js" defer></script>
+
+    
+    <script src="../../features/toc/toc.js" defer></script>
+
+    <script src="../../features/code/code.js" defer></script>
+    
+    <script src="../../features/versions/versions.js" defer></script>
+
+    <script src="../../features/mermaid/mermaid.js" data-library="../../features/mermaid/vendor/mermaid.min.js" defer></script>
+    <script src="../../features/chat/chat.js" defer></script>
+    <script src="../../features/nav/nav.js" defer></script>
+    <script src="../../features/headernav/headernav.js" defer></script>
+    <script src="../../features/provenance/provenance.js" defer></script>
+    <script src="../../features/anchors/anchors.js" defer></script>
+        
+    
+</body>
+</html>

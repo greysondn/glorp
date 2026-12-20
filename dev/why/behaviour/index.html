@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Behaviour and timing - Glorp</title>
+    
+    <link rel="stylesheet" href="../../lab-lattice/tokens.css">
+    <link rel="stylesheet" href="../../lab-lattice/components/bundle.css">
+    <link rel="stylesheet" href="../../theme.css">
+    <link rel="stylesheet" href="../../features/palette/palette.css">
+<script>
+(function () {
+    "use strict";
+
+    const OFFERED = ["dark"];
+    const KEY = "lab-lattice.palette";
+
+    /*
+     * Pick the palette: the visitor's saved choice if it is offered, else
+     * their system setting when both are offered, else the first offered.
+     */
+    function choose() {
+        let ret = OFFERED[0];
+        let saved = null;
+
+        try {
+            saved = window.localStorage.getItem(KEY);
+        } catch (error) {
+            saved = null;
+        }
+
+        if (OFFERED.includes(saved)) {
+            ret = saved;
+        } else if ((OFFERED.length > 1) && (window.matchMedia("(prefers-color-scheme: light)").matches)) {
+            ret = "light";
+        }
+
+        return ret;
+    }
+
+    document.documentElement.dataset.theme = choose();
+})();
+</script>
+    
+    <link rel="stylesheet" href="../../features/search/search.css">
+
+    <link rel="stylesheet" href="../../features/breadcrumbs/breadcrumbs.css">
+    
+    <link rel="stylesheet" href="../../features/toc/toc.css">
+
+    <link rel="stylesheet" href="../../features/code/code.css">
+    
+    <link rel="stylesheet" href="../../features/versions/versions.css">
+
+    <link rel="stylesheet" href="../../features/mermaid/mermaid.css">
+    <link rel="stylesheet" href="../../features/chat/chat.css">
+    
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../features/admonitions/admonitions.css">
+<style id="admonition-types">
+.admonition.note, details.note,.admonition.abstract, details.abstract,.admonition.summary, details.summary,.admonition.tldr, details.tldr,.admonition.info, details.info,.admonition.todo, details.todo {
+    --a-fill: var(--info-fill);
+    --a-outline: var(--info-outline);
+    --a-accent: var(--info-accent);
+}
+
+.admonition.tip, details.tip,.admonition.hint, details.hint,.admonition.important, details.important,.admonition.success, details.success,.admonition.check, details.check,.admonition.done, details.done {
+    --a-fill: var(--success-fill);
+    --a-outline: var(--success-outline);
+    --a-accent: var(--success-accent);
+}
+
+.admonition.question, details.question,.admonition.help, details.help,.admonition.faq, details.faq,.admonition.warning, details.warning,.admonition.caution, details.caution,.admonition.attention, details.attention {
+    --a-fill: var(--warning-fill);
+    --a-outline: var(--warning-outline);
+    --a-accent: var(--warning-accent);
+}
+
+.admonition.failure, details.failure,.admonition.fail, details.fail,.admonition.missing, details.missing,.admonition.danger, details.danger,.admonition.error, details.error,.admonition.bug, details.bug {
+    --a-fill: var(--danger-fill);
+    --a-outline: var(--danger-outline);
+    --a-accent: var(--danger-accent);
+}
+
+.admonition.example, details.example,.admonition.quote, details.quote,.admonition.cite, details.cite {
+    --a-fill: var(--surface-1);
+    --a-outline: var(--outline-3);
+    --a-accent: var(--ink-muted);
+}
+
+
+
+    
+    
+    
+
+
+
+.admonition.greysondn, details.greysondn {
+    --a-fill: var(--greysondn-fill);
+    --a-outline: var(--greysondn-outline);
+    --a-accent: var(--greysondn-accent);
+    font-family: var(--font-greysondn);
+}
+
+.prov-icon[data-person="greysondn"] {
+    --prov-color: var(--greysondn-accent);
+    --prov-outline: var(--greysondn-outline);
+}
+
+.prov-icon[data-person="greysondn"] .prov-glyph {
+    display: none;
+}
+
+.prov-icon[data-person="greysondn"]::before {
+    content: "";
+    display: block;
+    width: 16px;
+    height: 16px;
+    margin: 3px;
+    background-color: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%2022A10%2010%200%200%201%202%2012%2010%2010%200%200%201%2012%202a10%2010%200%200%201%2010%2010%2010%2010%200%200%201-10%2010m0-2a8%208%200%200%200%208-8%208%208%200%200%200-8-8%208%208%200%200%200-8%208%208%208%200%200%200%208%208m0-9a1%201%200%200%201%201%201%201%201%200%200%201-1%201%201%201%200%200%201-1-1%201%201%200%200%201%201-1m0-3c2.63%200%205%201.57%206%204a6.505%206.505%200%200%201-8.5%203.5A6.52%206.52%200%200%201%206%2012c1-2.43%203.37-4%206-4m0%201.5A2.5%202.5%200%200%200%209.5%2012a2.5%202.5%200%200%200%202.5%202.5%202.5%202.5%200%200%200%202.5-2.5A2.5%202.5%200%200%200%2012%209.5%22/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%2022A10%2010%200%200%201%202%2012%2010%2010%200%200%201%2012%202a10%2010%200%200%201%2010%2010%2010%2010%200%200%201-10%2010m0-2a8%208%200%200%200%208-8%208%208%200%200%200-8-8%208%208%200%200%200-8%208%208%208%200%200%200%208%208m0-9a1%201%200%200%201%201%201%201%201%200%200%201-1%201%201%201%200%200%201-1-1%201%201%200%200%201%201-1m0-3c2.63%200%205%201.57%206%204a6.505%206.505%200%200%201-8.5%203.5A6.52%206.52%200%200%201%206%2012c1-2.43%203.37-4%206-4m0%201.5A2.5%202.5%200%200%200%209.5%2012a2.5%202.5%200%200%200%202.5%202.5%202.5%202.5%200%200%200%202.5-2.5A2.5%202.5%200%200%200%2012%209.5%22/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+
+.admonition.greysondn > .admonition-title::before,
+details.greysondn > summary::before {
+    content: "";
+    flex: none;
+    width: 20px;
+    height: 20px;
+    background-color: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%2022A10%2010%200%200%201%202%2012%2010%2010%200%200%201%2012%202a10%2010%200%200%201%2010%2010%2010%2010%200%200%201-10%2010m0-2a8%208%200%200%200%208-8%208%208%200%200%200-8-8%208%208%200%200%200-8%208%208%208%200%200%200%208%208m0-9a1%201%200%200%201%201%201%201%201%200%200%201-1%201%201%201%200%200%201-1-1%201%201%200%200%201%201-1m0-3c2.63%200%205%201.57%206%204a6.505%206.505%200%200%201-8.5%203.5A6.52%206.52%200%200%201%206%2012c1-2.43%203.37-4%206-4m0%201.5A2.5%202.5%200%200%200%209.5%2012a2.5%202.5%200%200%200%202.5%202.5%202.5%202.5%200%200%200%202.5-2.5A2.5%202.5%200%200%200%2012%209.5%22/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%2022A10%2010%200%200%201%202%2012%2010%2010%200%200%201%2012%202a10%2010%200%200%201%2010%2010%2010%2010%200%200%201-10%2010m0-2a8%208%200%200%200%208-8%208%208%200%200%200-8-8%208%208%200%200%200-8%208%208%208%200%200%200%208%208m0-9a1%201%200%200%201%201%201%201%201%200%200%201-1%201%201%201%200%200%201-1-1%201%201%200%200%201%201-1m0-3c2.63%200%205%201.57%206%204a6.505%206.505%200%200%201-8.5%203.5A6.52%206.52%200%200%201%206%2012c1-2.43%203.37-4%206-4m0%201.5A2.5%202.5%200%200%200%209.5%2012a2.5%202.5%200%200%200%202.5%202.5%202.5%202.5%200%200%200%202.5-2.5A2.5%202.5%200%200%200%2012%209.5%22/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* The same person in a chat from mkdocs-robust-chat. */
+.rc-msg[data-user="greysondn" i] .rc-bubble {
+    background: var(--greysondn-fill);
+    border-color: var(--greysondn-outline);
+}
+.rc-msg[data-user="greysondn" i] .rc-name,
+.rc-msg[data-user="greysondn" i] .rc-avatar {
+    color: var(--greysondn-accent);
+}
+.rc-msg[data-user="greysondn" i] .rc-avatar {
+    border-color: var(--greysondn-outline);
+}
+
+
+
+    
+    
+    
+
+
+
+.admonition.claude, details.claude {
+    --a-fill: color-mix(in srgb, #d97757 16%, var(--surface-1));
+    --a-outline: color-mix(in srgb, #d97757 50%, var(--surface-1));
+    --a-accent: color-mix(in srgb, #d97757 75%, var(--ink));
+    
+}
+
+.prov-icon[data-person="claude"] {
+    --prov-color: color-mix(in srgb, #d97757 75%, var(--ink));
+    --prov-outline: color-mix(in srgb, #d97757 50%, var(--surface-1));
+}
+
+
+/* The same person in a chat from mkdocs-robust-chat. */
+.rc-msg[data-user="claude" i] .rc-bubble {
+    background: color-mix(in srgb, #d97757 16%, var(--surface-1));
+    border-color: color-mix(in srgb, #d97757 50%, var(--surface-1));
+}
+.rc-msg[data-user="claude" i] .rc-name,
+.rc-msg[data-user="claude" i] .rc-avatar {
+    color: color-mix(in srgb, #d97757 75%, var(--ink));
+}
+.rc-msg[data-user="claude" i] .rc-avatar {
+    border-color: color-mix(in srgb, #d97757 50%, var(--surface-1));
+}
+details:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) {
+    box-sizing: border-box;
+    margin: var(--space-1) 0;
+    border: 1px solid var(--a-outline, var(--info-outline));
+    border-radius: var(--radius-1);
+    background: var(--a-fill, var(--info-fill));
+    color: var(--ink);
+    overflow: hidden;
+}
+details:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-0\.5);
+    padding: var(--space-0\.5) var(--space-1);
+    color: var(--a-accent, var(--info-accent));
+    font-weight: 700;
+    list-style: none;
+    cursor: pointer;
+}
+details:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary::-webkit-details-marker {
+    display: none;
+}
+details:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary::after {
+    content: "\25B8";
+    margin-left: auto;
+    transition: transform 0.12s;
+}
+details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary::after {
+    transform: rotate(90deg);
+}
+details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary {
+    border-bottom: 1px solid var(--a-outline, var(--info-outline));
+}
+</style>
+    <link rel="stylesheet" href="../../features/nav/nav.css">
+    <link rel="stylesheet" href="../../features/headernav/headernav.css">
+    <link rel="stylesheet" href="../../features/tags/tags.css">
+    <link rel="stylesheet" href="../../features/slashpages/slashpages.css">
+    <link rel="stylesheet" href="../../features/coverage/coverage.css">
+    <link rel="stylesheet" href="../../features/provenance/provenance.css">
+    <link rel="stylesheet" href="../../features/api/api.css">
+    <link rel="stylesheet" href="../../features/anchors/anchors.css">
+    
+<meta property="og:image" content="https://greysondn.github.io/glorp/dev/assets/social/why/behaviour.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://greysondn.github.io/glorp/dev/assets/social/why/behaviour.png">
+</head>
+<body class="kind-doc">
+    
+        <header class="site-header">
+            <div class="site-header-main">
+                
+                <a class="site-name" href="../..">Glorp</a>
+                
+    <nav class="site-tabs site-menu" aria-label="Sections" data-instant-swap="tabs">
+        <ul>
+            
+                
+                    <li>
+                        <a href="../../" 
+                           >Overview</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../tutorial/" 
+                           >Tutorial</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../how/" 
+                           >How</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../reference/" 
+                           >Reference</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../" aria-current="true"
+                           >Why</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../colophon/" 
+                           >Colophon</a>
+                    </li>
+                
+            
+                
+                    <li class="has-menu">
+                        <button class="menu-button" type="button" aria-expanded="false" aria-haspopup="true"
+                                >
+                            Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
+                        </button>
+                        <ul class="menu">
+                            
+                                <li>
+                                    <a href="../../project/" 
+                                       >Project</a>
+                                </li>
+                            
+                                <li>
+                                    <a href="https://github.com/greysondn/glorp" 
+                                       rel="noopener">Source</a>
+                                </li>
+                            
+                        </ul>
+                    </li>
+                
+            
+        </ul>
+    </nav>
+
+                
+
+            </div>
+            <div class="site-tools">
+                <button class="button nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false" hidden>Menu</button>
+                
+    <label class="visually-hidden" for="version-select">Version</label>
+    <select id="version-select" class="input version-select" hidden></select>
+
+                
+    <form class="search-form" action="../../search.html" method="get" role="search">
+        <label class="visually-hidden" for="search-field">Search the docs</label>
+        <input id="search-field" class="input search-field" type="search" name="q"
+               placeholder="Search (press /)" autocomplete="off">
+    </form>
+
+                
+            </div>
+        </header>
+    
+
+    <div class="site-body" data-base="../..">
+        
+            
+                
+                
+                    
+                
+            
+            
+                <nav class="site-nav" id="site-nav" aria-label="Navigation">
+                    
+                    
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../"
+                                           >
+                                            Why
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../purpose/"
+                                           >
+                                            What glorp is for
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../legal-line/"
+                                           >
+                                            The legal line
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../one-tree/"
+                                           >
+                                            One language for every machine
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../maps-and-bodies/"
+                                           >
+                                            Maps and bodies
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../actions/"
+                                           >
+                                            Actions and patches
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../back-ends/"
+                                           >
+                                            Back ends
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../addresses/"
+                                           >
+                                            Addresses
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../memory/"
+                                           >
+                                            What is known about memory
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="./"
+                                           aria-current="page">
+                                            Behaviour and timing
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../snesai/"
+                                           >
+                                            The larger project
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                </nav>
+            
+        
+
+        <main class="site-content">
+            
+    
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <ol>
+            <li><a href="../..">Home</a></li>
+            
+                
+                <li>
+                    
+                        <a href="../">Why</a>
+                    
+                </li>
+            
+            <li><span aria-current="page">Behaviour and timing</span></li>
+        </ol>
+    </nav>
+
+    <h1 id="behaviour-and-timing">Behaviour and timing</h1>
+<!--prov:1-->
+
+<h2 id="behaviour-must-stay-the-same">Behaviour must stay the same</h2>
+<!--prov:2-->
+
+<p><strong>Decided, as the governing rule.</strong> The <em>consistency principle</em>: the same
+game must behave the same way, quirks included. Players expect and use the
+glitches, priorities, lockouts and frame tricks of a game they know, and on a
+SNES-to-SNES hack they will notice a change. A reimplemented function may be
+cleaner, but it may not change what a player can do.</p>
+<!--prov:3-->
+
+<p>The test that follows from it: a recorded run of inputs (a tool-assisted
+recording) played against the original and the patched ROM should keep the
+game's observable state in step, frame by frame. The comparison is of memory
+the project already knows the meaning of, not pixels. It is a <em>diagnostic</em>,
+not a promise for every function: demanding exact parity on everything is
+more than the project needs, and the expensive cases are where players
+genuinely depend on timing. Until an emulator may run, the comparison is
+made between traces of the original and the changed code, on made-up games
+(see "Testing without an emulator").</p>
+<!--prov:4-->
+
+<p>Two things break that parity even for a perfectly faithful translation, and
+both come from being <em>faster</em>:</p>
+<!--prov:5-->
+
+<ul>
+<li><strong>Random numbers driven by timing.</strong> Many games advance their generator
+  once per idle-loop pass, or read a frame counter at input time. A routine
+  with the same result but a different number of passes changes every later
+  random draw.</li>
+<li><strong>Lag frames.</strong> When the original does more than fits in one frame, the
+  game visibly stalls a frame. Players and recordings rely on exactly where
+  that happens. Faster code removes the lag and desynchronises everything
+  after it.</li>
+</ul>
+<!--prov:6-->
+
+<p><strong>Decided: timing is an aim and not a guarantee.</strong> No promise of timing
+parity can be kept in practice, so none is made. The reasoning is:</p>
+<!--prov:7-->
+
+<ul>
+<li>translation loses cycles, and replacing hot functions with optimized ones
+  wins more back than it loses, which has held in practice;</li>
+<li>where that leaves time over, <em>eat cycles</em> to stay with the original. That
+  is preferred to not optimising, and to re-creating each glitch by hand.</li>
+</ul>
+<!--prov:8-->
+
+<p>A function's <strong>timing contract</strong> is the cycle count that the rest of the
+machine can observe: a target to aim at, taken from the original's budget.
+Missing it is reported and is not an error. It can be missed with everything
+done right, as a slower routine has nothing to eat and a routine's cycles
+depend on its path.</p>
+<!--prov:9-->
+
+<p><strong>Open:</strong> over what span the surplus is eaten. If every function waits out
+its own difference, the gains of the fast ones can never pay for the slow
+ones, which is the bet above. The leaning is to pad over a span between two
+points that synchronise (a frame, up to the wait for vertical blank), and by
+the function only where it is annotated. Padding also changes lengths, and
+so which branch forms are chosen, so it must be settled with layout.</p>
+<!--prov:10-->
+
+<p>The simple contract is one total. A function that touches the picture or sound
+hardware at a particular point <em>inside</em> its body (a split of the screen on one
+scanline, a write timed to the horizontal blank) has also to hit those same
+points, so its contract carries a list of <strong>checkpoints</strong>: cycle offsets at
+which an externally visible write must land. That is a real limit on how freely
+such a function can be restructured, and which functions have it is mechanical
+to find: a write to a picture or sound register anywhere but the end.</p>
+<!--prov:11-->
+
+<p><strong>Open:</strong> exactly how the padding is emitted (a wait loop, no-ops, a timer
+read), and how a checkpoint list is verified. The recorded-run comparison is
+the natural check that a list is complete: a divergence that survives an honoured
+contract means a checkpoint was missed.</p>
+<!--prov:12-->
+
+<h2 id="hardware-the-translated-code-talks-to">Hardware the translated code talks to</h2>
+<!--prov:13-->
+
+<p><strong>Decided in principle, not built.</strong> Do not model a device's <em>behaviour</em> by
+hand. Game quirks (a game that ignores left and right together, one that
+prefers a direction, one that has a bug) are in the game's own code, which
+reads some bits and branches. Carry that code across through the normal
+pipeline and the quirk comes along unchanged. What has to be right is only
+that the code reads <em>the same bits it read on the original</em>. So the work is
+at the register boundary, and the register annotation kind above exists for it.</p>
+<!--prov:14-->
+
+<ul>
+<li>NES to SNES joypad access is nearly literal: the SNES port descends from
+  the NES one, and uses the same latch-then-clock protocol.</li>
+<li>Game Boy to SNES needs a small shim. The Game Boy selects a group (pad or
+  buttons) by a write and reads four bits back, where the SNES shifts bits out
+  serially. The shim presents the Game Boy's register to the translated code,
+  backed by the SNES pad. The game's own logic above it is not touched.</li>
+<li>Code that drives the pins by hand, with its own timing, is not covered by a
+  shim. Mark it with the timing annotation and deal with it one game at a time.</li>
+</ul>
+<!--prov:15-->
+
+<p><strong>Wanted: an object-oriented face on the new code.</strong> Object orientation is
+the preferred way to <em>write</em> glorp's own code, and it fits. The line is where
+it sits. A clean <code>Joypad</code> that the new code (a stage loader, say) calls is
+fine, so long as it holds no game-specific logic and <em>wraps</em> the translated
+routines. It must not <em>replace</em> them by re-deriving a quirk in a class. The
+translated routine underneath stays opaque and is never tidied, because
+tidying it silently decides that an original quirk was a mistake.</p>
+<!--prov:16-->
+
+<p><strong>Open:</strong> whether register shims are kept as a registry keyed by
+(source, target) pair, like the operations, or are one-off code. And
+whether one shim exists per game, or a small set of parameterised quirks. The
+first is faithful by construction. The second is neater but needs each game
+proved to fit. No decision; this is still being explored.</p>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+
+    
+
+        </main>
+
+        
+            
+
+    <aside class="page-toc" aria-label="On this page"
+           data-content=".site-content">
+        <div class="page-toc-inner">
+            <div class="toc-marker" hidden></div>
+            
+    <ul>
+        
+            <li>
+                <a href="#behaviour-and-timing">Behaviour and timing</a>
+                
+                    
+    <ul>
+        
+            <li>
+                <a href="#behaviour-must-stay-the-same">Behaviour must stay the same</a>
+                
+            </li>
+        
+            <li>
+                <a href="#hardware-the-translated-code-talks-to">Hardware the translated code talks to</a>
+                
+            </li>
+        
+    </ul>
+
+                
+            </li>
+        
+    </ul>
+
+        </div>
+    </aside>
+
+        
+    </div>
+
+    
+        
+            <footer class="site-footer">
+                
+    <nav class="slash-links" aria-label="About this site">
+        <ul>
+            
+                <li><a href="../../colophon/" title="How this site is made.">/colophon</a></li>
+            
+        </ul>
+    </nav>
+
+                A repointing transpiler for classic game data.
+            </footer>
+        
+    
+    <script src="../../features/instant/instant.js" defer></script>
+    
+    
+    <script src="../../features/search/search.js" defer></script>
+
+    
+    <script src="../../features/toc/toc.js" defer></script>
+
+    <script src="../../features/code/code.js" defer></script>
+    
+    <script src="../../features/versions/versions.js" defer></script>
+
+    <script src="../../features/mermaid/mermaid.js" data-library="../../features/mermaid/vendor/mermaid.min.js" defer></script>
+    <script src="../../features/chat/chat.js" defer></script>
+    <script src="../../features/nav/nav.js" defer></script>
+    <script src="../../features/headernav/headernav.js" defer></script>
+    <script src="../../features/provenance/provenance.js" defer></script>
+    <script src="../../features/anchors/anchors.js" defer></script>
+        
+    
+</body>
+</html>

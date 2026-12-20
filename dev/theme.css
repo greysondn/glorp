@@ -1,0 +1,209 @@
+/*
+    The theme's own layout. Everything it uses (colors, spacing, radius,
+    fonts) comes from Lab Lattice tokens. Never add a color here.
+*/
+html {
+    background: var(--surface-0);
+}
+
+body {
+    margin: 0;
+    background: var(--surface-0);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 22px;
+}
+
+h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+    font-weight: 400;
+}
+
+h1 { font-size: 36px; line-height: 38px; }
+h2 { font-size: 32px; line-height: 36px; }
+h3 { font-size: 28px; line-height: 32px; }
+h4 { font-size: 23px; line-height: 28px; }
+h5 { font-size: 19px; line-height: 24px; }
+h6 { font-size: 15px; line-height: 22px; }
+
+h1, h2, h3, h4, h5, h6 {
+    margin: var(--space-1) 0 var(--space-0\.5);
+}
+
+a {
+    color: var(--info-accent);
+}
+
+code, pre {
+    font-family: var(--font-mono);
+    font-size: 14px;
+    line-height: 22px;
+}
+
+pre {
+    padding: var(--space-1);
+    overflow-x: auto;
+    background: var(--surface-1);
+    border: 1px solid var(--outline-1);
+    border-radius: var(--radius-1);
+}
+
+.site-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-0\.5) var(--space-1);
+    background: var(--surface-1);
+    border-bottom: 1px solid var(--outline-1);
+}
+
+.site-tools {
+    display: flex;
+    gap: var(--space-0\.5);
+    align-items: center;
+}
+
+.site-name {
+    font-family: var(--font-display);
+    font-size: 23px;
+    color: var(--ink);
+    text-decoration: none;
+}
+
+.site-body {
+    display: flex;
+    gap: var(--space-1);
+    padding: var(--space-1);
+}
+
+.site-nav {
+    position: sticky;
+    top: var(--space-1);
+    flex: none;
+    align-self: flex-start;
+    box-sizing: border-box;
+    width: 240px;
+    max-height: calc(100vh - (2 * var(--space-1)));
+    overflow-y: auto;
+    padding: var(--space-0\.5);
+    background: var(--surface-1);
+    border: 1px solid var(--outline-1);
+    border-radius: var(--radius-1);
+}
+
+.site-nav ul {
+    margin: 0;
+    padding-left: var(--space-1);
+    list-style: none;
+}
+
+.site-nav > ul {
+    padding-left: 0;
+}
+
+.nav-section-title {
+    font-weight: 700;
+    cursor: pointer;
+    list-style: none;
+}
+
+.nav-section-title::-webkit-details-marker {
+    display: none;
+}
+
+/* A marker that shows whether the section is folded. */
+.nav-section-title::before {
+    content: "\25B8";
+    display: inline-block;
+    width: var(--space-1);
+    color: var(--ink-muted);
+    transition: transform 0.12s;
+}
+
+.nav-section details[open] > .nav-section-title::before {
+    transform: rotate(90deg);
+}
+
+.nav-section-title:focus-visible,
+.site-nav a:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+}
+
+.site-nav ul ul {
+    padding-left: var(--space-1);
+}
+
+.site-nav a {
+    color: var(--ink);
+}
+
+.site-nav a[aria-current="page"] {
+    color: var(--info-accent);
+    font-weight: 700;
+}
+
+/*
+ * The page's own column. Its left padding is a gutter for marks that sit
+ * beside the text, such as the provenance icon, so they are inside the
+ * column (never over the navigation or off the page) and the pointer can
+ * reach them without leaving it. The text stays 800px wide.
+ */
+.site-content {
+    position: relative;
+    box-sizing: border-box;
+    flex: 1;
+    min-width: 0;
+    max-width: calc(800px + var(--space-2));
+    margin-right: auto;
+    padding-left: var(--space-2);
+}
+
+.kind-slash .site-content {
+    margin: 0 auto;
+    padding-left: 0;
+    max-width: 800px;
+}
+
+.site-footer {
+    padding: var(--space-1);
+    background: var(--surface-1);
+    border-top: 1px solid var(--outline-1);
+    color: var(--ink-muted);
+    font-size: 10px;
+    line-height: 15px;
+}
+
+/* Narrower screens: drop the contents column first, then stack the rest. */
+@media (max-width: 1180px) {
+    .page-toc {
+        display: none;
+    }
+}
+
+@media (max-width: 760px) {
+    .site-header {
+        flex-wrap: wrap;
+        gap: var(--space-0\.5);
+    }
+
+    .site-body {
+        flex-direction: column;
+        padding: var(--space-0\.5);
+    }
+
+    .site-content {
+        padding-left: 0;
+    }
+
+    .site-nav {
+        position: static;
+        width: auto;
+        max-height: none;
+    }
+
+    .search-field {
+        width: 120px;
+    }
+}

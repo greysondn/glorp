@@ -1,0 +1,19 @@
+/* The slash page links in the footer. */
+.slash-links ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-0\.5) var(--space-1);
+    margin: 0 0 var(--space-0\.5);
+    padding: 0;
+    list-style: none;
+}
+
+.slash-links a {
+    color: var(--ink-muted);
+    font-family: var(--font-mono);
+    font-size: 14px;
+}
+
+.slash-links a:hover {
+    color: var(--ink);
+}

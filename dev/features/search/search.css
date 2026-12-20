@@ -1,0 +1,52 @@
+/*
+    Search: the header field, the search page and the match highlight. Colors
+    come from Lab Lattice tokens only.
+*/
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.search-field {
+    width: 200px;
+    padding: var(--space-0\.25) var(--space-0\.5);
+}
+
+.search-page-form {
+    display: flex;
+    gap: var(--space-0\.5);
+}
+
+.search-page-form .input {
+    flex: 1;
+}
+
+#search-status {
+    color: var(--ink-muted);
+}
+
+.search-result {
+    margin: var(--space-1) 0;
+}
+
+.search-result h2 {
+    margin: 0;
+    font-size: 23px;
+    line-height: 28px;
+}
+
+.search-result p {
+    margin: var(--space-0\.25) 0 0;
+}
+
+mark.search-hit {
+    padding: 0 2px;
+    border-radius: 2px;
+    background: var(--selected-fill);
+    color: var(--ink);
+}

@@ -1,0 +1,4142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>reader - Glorp</title>
+    
+    <link rel="stylesheet" href="../../lab-lattice/tokens.css">
+    <link rel="stylesheet" href="../../lab-lattice/components/bundle.css">
+    <link rel="stylesheet" href="../../theme.css">
+    <link rel="stylesheet" href="../../features/palette/palette.css">
+<script>
+(function () {
+    "use strict";
+
+    const OFFERED = ["dark"];
+    const KEY = "lab-lattice.palette";
+
+    /*
+     * Pick the palette: the visitor's saved choice if it is offered, else
+     * their system setting when both are offered, else the first offered.
+     */
+    function choose() {
+        let ret = OFFERED[0];
+        let saved = null;
+
+        try {
+            saved = window.localStorage.getItem(KEY);
+        } catch (error) {
+            saved = null;
+        }
+
+        if (OFFERED.includes(saved)) {
+            ret = saved;
+        } else if ((OFFERED.length > 1) && (window.matchMedia("(prefers-color-scheme: light)").matches)) {
+            ret = "light";
+        }
+
+        return ret;
+    }
+
+    document.documentElement.dataset.theme = choose();
+})();
+</script>
+    
+    <link rel="stylesheet" href="../../features/search/search.css">
+
+    <link rel="stylesheet" href="../../features/breadcrumbs/breadcrumbs.css">
+    
+    <link rel="stylesheet" href="../../features/toc/toc.css">
+
+    <link rel="stylesheet" href="../../features/code/code.css">
+    
+    <link rel="stylesheet" href="../../features/versions/versions.css">
+
+    <link rel="stylesheet" href="../../features/mermaid/mermaid.css">
+    <link rel="stylesheet" href="../../features/chat/chat.css">
+    
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../features/admonitions/admonitions.css">
+<style id="admonition-types">
+.admonition.note, details.note,.admonition.abstract, details.abstract,.admonition.summary, details.summary,.admonition.tldr, details.tldr,.admonition.info, details.info,.admonition.todo, details.todo {
+    --a-fill: var(--info-fill);
+    --a-outline: var(--info-outline);
+    --a-accent: var(--info-accent);
+}
+
+.admonition.tip, details.tip,.admonition.hint, details.hint,.admonition.important, details.important,.admonition.success, details.success,.admonition.check, details.check,.admonition.done, details.done {
+    --a-fill: var(--success-fill);
+    --a-outline: var(--success-outline);
+    --a-accent: var(--success-accent);
+}
+
+.admonition.question, details.question,.admonition.help, details.help,.admonition.faq, details.faq,.admonition.warning, details.warning,.admonition.caution, details.caution,.admonition.attention, details.attention {
+    --a-fill: var(--warning-fill);
+    --a-outline: var(--warning-outline);
+    --a-accent: var(--warning-accent);
+}
+
+.admonition.failure, details.failure,.admonition.fail, details.fail,.admonition.missing, details.missing,.admonition.danger, details.danger,.admonition.error, details.error,.admonition.bug, details.bug {
+    --a-fill: var(--danger-fill);
+    --a-outline: var(--danger-outline);
+    --a-accent: var(--danger-accent);
+}
+
+.admonition.example, details.example,.admonition.quote, details.quote,.admonition.cite, details.cite {
+    --a-fill: var(--surface-1);
+    --a-outline: var(--outline-3);
+    --a-accent: var(--ink-muted);
+}
+
+
+
+    
+    
+    
+
+
+
+.admonition.greysondn, details.greysondn {
+    --a-fill: var(--greysondn-fill);
+    --a-outline: var(--greysondn-outline);
+    --a-accent: var(--greysondn-accent);
+    font-family: var(--font-greysondn);
+}
+
+.prov-icon[data-person="greysondn"] {
+    --prov-color: var(--greysondn-accent);
+    --prov-outline: var(--greysondn-outline);
+}
+
+.prov-icon[data-person="greysondn"] .prov-glyph {
+    display: none;
+}
+
+.prov-icon[data-person="greysondn"]::before {
+    content: "";
+    display: block;
+    width: 16px;
+    height: 16px;
+    margin: 3px;
+    background-color: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%2022A10%2010%200%200%201%202%2012%2010%2010%200%200%201%2012%202a10%2010%200%200%201%2010%2010%2010%2010%200%200%201-10%2010m0-2a8%208%200%200%200%208-8%208%208%200%200%200-8-8%208%208%200%200%200-8%208%208%208%200%200%200%208%208m0-9a1%201%200%200%201%201%201%201%201%200%200%201-1%201%201%201%200%200%201-1-1%201%201%200%200%201%201-1m0-3c2.63%200%205%201.57%206%204a6.505%206.505%200%200%201-8.5%203.5A6.52%206.52%200%200%201%206%2012c1-2.43%203.37-4%206-4m0%201.5A2.5%202.5%200%200%200%209.5%2012a2.5%202.5%200%200%200%202.5%202.5%202.5%202.5%200%200%200%202.5-2.5A2.5%202.5%200%200%200%2012%209.5%22/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%2022A10%2010%200%200%201%202%2012%2010%2010%200%200%201%2012%202a10%2010%200%200%201%2010%2010%2010%2010%200%200%201-10%2010m0-2a8%208%200%200%200%208-8%208%208%200%200%200-8-8%208%208%200%200%200-8%208%208%208%200%200%200%208%208m0-9a1%201%200%200%201%201%201%201%201%200%200%201-1%201%201%201%200%200%201-1-1%201%201%200%200%201%201-1m0-3c2.63%200%205%201.57%206%204a6.505%206.505%200%200%201-8.5%203.5A6.52%206.52%200%200%201%206%2012c1-2.43%203.37-4%206-4m0%201.5A2.5%202.5%200%200%200%209.5%2012a2.5%202.5%200%200%200%202.5%202.5%202.5%202.5%200%200%200%202.5-2.5A2.5%202.5%200%200%200%2012%209.5%22/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+
+.admonition.greysondn > .admonition-title::before,
+details.greysondn > summary::before {
+    content: "";
+    flex: none;
+    width: 20px;
+    height: 20px;
+    background-color: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%2022A10%2010%200%200%201%202%2012%2010%2010%200%200%201%2012%202a10%2010%200%200%201%2010%2010%2010%2010%200%200%201-10%2010m0-2a8%208%200%200%200%208-8%208%208%200%200%200-8-8%208%208%200%200%200-8%208%208%208%200%200%200%208%208m0-9a1%201%200%200%201%201%201%201%201%200%200%201-1%201%201%201%200%200%201-1-1%201%201%200%200%201%201-1m0-3c2.63%200%205%201.57%206%204a6.505%206.505%200%200%201-8.5%203.5A6.52%206.52%200%200%201%206%2012c1-2.43%203.37-4%206-4m0%201.5A2.5%202.5%200%200%200%209.5%2012a2.5%202.5%200%200%200%202.5%202.5%202.5%202.5%200%200%200%202.5-2.5A2.5%202.5%200%200%200%2012%209.5%22/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%2022A10%2010%200%200%201%202%2012%2010%2010%200%200%201%2012%202a10%2010%200%200%201%2010%2010%2010%2010%200%200%201-10%2010m0-2a8%208%200%200%200%208-8%208%208%200%200%200-8-8%208%208%200%200%200-8%208%208%208%200%200%200%208%208m0-9a1%201%200%200%201%201%201%201%201%200%200%201-1%201%201%201%200%200%201-1-1%201%201%200%200%201%201-1m0-3c2.63%200%205%201.57%206%204a6.505%206.505%200%200%201-8.5%203.5A6.52%206.52%200%200%201%206%2012c1-2.43%203.37-4%206-4m0%201.5A2.5%202.5%200%200%200%209.5%2012a2.5%202.5%200%200%200%202.5%202.5%202.5%202.5%200%200%200%202.5-2.5A2.5%202.5%200%200%200%2012%209.5%22/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* The same person in a chat from mkdocs-robust-chat. */
+.rc-msg[data-user="greysondn" i] .rc-bubble {
+    background: var(--greysondn-fill);
+    border-color: var(--greysondn-outline);
+}
+.rc-msg[data-user="greysondn" i] .rc-name,
+.rc-msg[data-user="greysondn" i] .rc-avatar {
+    color: var(--greysondn-accent);
+}
+.rc-msg[data-user="greysondn" i] .rc-avatar {
+    border-color: var(--greysondn-outline);
+}
+
+
+
+    
+    
+    
+
+
+
+.admonition.claude, details.claude {
+    --a-fill: color-mix(in srgb, #d97757 16%, var(--surface-1));
+    --a-outline: color-mix(in srgb, #d97757 50%, var(--surface-1));
+    --a-accent: color-mix(in srgb, #d97757 75%, var(--ink));
+    
+}
+
+.prov-icon[data-person="claude"] {
+    --prov-color: color-mix(in srgb, #d97757 75%, var(--ink));
+    --prov-outline: color-mix(in srgb, #d97757 50%, var(--surface-1));
+}
+
+
+/* The same person in a chat from mkdocs-robust-chat. */
+.rc-msg[data-user="claude" i] .rc-bubble {
+    background: color-mix(in srgb, #d97757 16%, var(--surface-1));
+    border-color: color-mix(in srgb, #d97757 50%, var(--surface-1));
+}
+.rc-msg[data-user="claude" i] .rc-name,
+.rc-msg[data-user="claude" i] .rc-avatar {
+    color: color-mix(in srgb, #d97757 75%, var(--ink));
+}
+.rc-msg[data-user="claude" i] .rc-avatar {
+    border-color: color-mix(in srgb, #d97757 50%, var(--surface-1));
+}
+details:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) {
+    box-sizing: border-box;
+    margin: var(--space-1) 0;
+    border: 1px solid var(--a-outline, var(--info-outline));
+    border-radius: var(--radius-1);
+    background: var(--a-fill, var(--info-fill));
+    color: var(--ink);
+    overflow: hidden;
+}
+details:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-0\.5);
+    padding: var(--space-0\.5) var(--space-1);
+    color: var(--a-accent, var(--info-accent));
+    font-weight: 700;
+    list-style: none;
+    cursor: pointer;
+}
+details:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary::-webkit-details-marker {
+    display: none;
+}
+details:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary::after {
+    content: "\25B8";
+    margin-left: auto;
+    transition: transform 0.12s;
+}
+details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary::after {
+    transform: rotate(90deg);
+}
+details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary {
+    border-bottom: 1px solid var(--a-outline, var(--info-outline));
+}
+</style>
+    <link rel="stylesheet" href="../../features/nav/nav.css">
+    <link rel="stylesheet" href="../../features/headernav/headernav.css">
+    <link rel="stylesheet" href="../../features/tags/tags.css">
+    <link rel="stylesheet" href="../../features/slashpages/slashpages.css">
+    <link rel="stylesheet" href="../../features/coverage/coverage.css">
+    <link rel="stylesheet" href="../../features/provenance/provenance.css">
+    <link rel="stylesheet" href="../../features/api/api.css">
+    <link rel="stylesheet" href="../../features/anchors/anchors.css">
+    
+<meta property="og:image" content="https://greysondn.github.io/glorp/dev/assets/social/api/glorp.isa.sm83.reader.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://greysondn.github.io/glorp/dev/assets/social/api/glorp.isa.sm83.reader.png">
+</head>
+<body class="kind-doc">
+    
+        <header class="site-header">
+            <div class="site-header-main">
+                
+                <a class="site-name" href="../..">Glorp</a>
+                
+    <nav class="site-tabs site-menu" aria-label="Sections" data-instant-swap="tabs">
+        <ul>
+            
+                
+                    <li>
+                        <a href="../../" 
+                           >Overview</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../tutorial/" 
+                           >Tutorial</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../how/" 
+                           >How</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../reference/" 
+                           >Reference</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../why/" 
+                           >Why</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../colophon/" 
+                           >Colophon</a>
+                    </li>
+                
+            
+                
+                    <li class="has-menu">
+                        <button class="menu-button" type="button" aria-expanded="false" aria-haspopup="true"
+                                >
+                            Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
+                        </button>
+                        <ul class="menu">
+                            
+                                <li>
+                                    <a href="../../project/" 
+                                       >Project</a>
+                                </li>
+                            
+                                <li>
+                                    <a href="https://github.com/greysondn/glorp" 
+                                       rel="noopener">Source</a>
+                                </li>
+                            
+                        </ul>
+                    </li>
+                
+            
+        </ul>
+    </nav>
+
+                
+
+            </div>
+            <div class="site-tools">
+                <button class="button nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false" hidden>Menu</button>
+                
+    <label class="visually-hidden" for="version-select">Version</label>
+    <select id="version-select" class="input version-select" hidden></select>
+
+                
+    <form class="search-form" action="../../search.html" method="get" role="search">
+        <label class="visually-hidden" for="search-field">Search the docs</label>
+        <input id="search-field" class="input search-field" type="search" name="q"
+               placeholder="Search (press /)" autocomplete="off">
+    </form>
+
+                
+            </div>
+        </header>
+    
+
+    <div class="site-body" data-base="../..">
+        
+            
+                
+                
+                    
+                
+            
+            
+                <nav class="site-nav" id="site-nav" aria-label="Navigation">
+                    
+                    
+                        <ul>
+                            
+                                
+                                    <li class="nav-section">
+                                        <details open>
+                                            <summary class="nav-section-title">glorp</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../glorp/"
+                                           >
+                                            Overview
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.__main__/"
+                                           >
+                                            __main__
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.address/"
+                                           >
+                                            address
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.analysis/"
+                                           >
+                                            analysis
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.branches/"
+                                           >
+                                            branches
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.class_values/"
+                                           >
+                                            class_values
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.classes/"
+                                           >
+                                            classes
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.cli/"
+                                           >
+                                            cli
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.condition/"
+                                           >
+                                            condition
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.constants/"
+                                           >
+                                            constants
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.contract/"
+                                           >
+                                            contract
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.coverage/"
+                                           >
+                                            coverage
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.decoder/"
+                                           >
+                                            decoder
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.diagnostic/"
+                                           >
+                                            diagnostic
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.entries/"
+                                           >
+                                            entries
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.fields/"
+                                           >
+                                            fields
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.flow/"
+                                           >
+                                            flow
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.free_space/"
+                                           >
+                                            free_space
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">gbc</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.gbc/"
+                                           >
+                                            Overview
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.gbc.access/"
+                                           >
+                                            access
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.gbc.boot/"
+                                           >
+                                            boot
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.gbc.border/"
+                                           >
+                                            border
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.gbc.build/"
+                                           >
+                                            build
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.gbc.cartridge/"
+                                           >
+                                            cartridge
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.gbc.dispatch/"
+                                           >
+                                            dispatch
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.gbc.emit/"
+                                           >
+                                            emit
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.gbc.flush/"
+                                           >
+                                            flush
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.gbc.header/"
+                                           >
+                                            header
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.gbc.ioports/"
+                                           >
+                                            ioports
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.gbc.mappers/"
+                                           >
+                                            mappers
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.gbc.memory/"
+                                           >
+                                            memory
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.gbc.pad/"
+                                           >
+                                            pad
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.gbc.picture/"
+                                           >
+                                            picture
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.gbc.platform/"
+                                           >
+                                            platform
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.gbc.pointer/"
+                                           >
+                                            pointer
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.gbc.runtime/"
+                                           >
+                                            runtime
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.gbc.sound/"
+                                           >
+                                            sound
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.gbc.sprites/"
+                                           >
+                                            sprites
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.gbc.to_snes/"
+                                           >
+                                            to_snes
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.gbc.upload/"
+                                           >
+                                            upload
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.gbc.vram/"
+                                           >
+                                            vram
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.held_values/"
+                                           >
+                                            held_values
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.image/"
+                                           >
+                                            image
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.inline/"
+                                           >
+                                            inline
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details open>
+                                            <summary class="nav-section-title">isa</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa/"
+                                           >
+                                            Overview
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.base/"
+                                           >
+                                            base
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.m65xx/"
+                                           >
+                                            m65xx
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">mips_i</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.mips_i/"
+                                           >
+                                            Overview
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">asm</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.mips_i.asm/"
+                                           >
+                                            Overview
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.mips_i.asm.definition/"
+                                           >
+                                            definition
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.mips_i.asm.instruction/"
+                                           >
+                                            instruction
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.mips_i.asm.operand/"
+                                           >
+                                            operand
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.mips_i.compiler/"
+                                           >
+                                            compiler
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">context</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.mips_i.context/"
+                                           >
+                                            Overview
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.mips_i.context.context/"
+                                           >
+                                            context
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.mips_i.context.register/"
+                                           >
+                                            register
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.mips_i.definitions/"
+                                           >
+                                            definitions
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.mips_i.emitter/"
+                                           >
+                                            emitter
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.mips_i.expressions/"
+                                           >
+                                            expressions
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.mips_i.frame/"
+                                           >
+                                            frame
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.mips_i.hazards/"
+                                           >
+                                            hazards
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.mips_i.instruction_set/"
+                                           >
+                                            instruction_set
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.mips_i.raising/"
+                                           >
+                                            raising
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.mips_i.registry/"
+                                           >
+                                            registry
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">mos6502</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.mos6502/"
+                                           >
+                                            Overview
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.mos6502.raising/"
+                                           >
+                                            raising
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.mos6502.reader/"
+                                           >
+                                            reader
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.mos6502.table/"
+                                           >
+                                            table
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details open>
+                                            <summary class="nav-section-title">sm83</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.sm83/"
+                                           >
+                                            Overview
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.sm83.effects/"
+                                           >
+                                            effects
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.sm83.raising/"
+                                           >
+                                            raising
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="./"
+                                           aria-current="page">
+                                            reader
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.sm83.table/"
+                                           >
+                                            table
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.sm83.tracking/"
+                                           >
+                                            tracking
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">spc700</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.spc700/"
+                                           >
+                                            Overview
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.spc700.cycles/"
+                                           >
+                                            cycles
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.spc700.effects/"
+                                           >
+                                            effects
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.spc700.instruction_set/"
+                                           >
+                                            instruction_set
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.spc700.raising/"
+                                           >
+                                            raising
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.spc700.table/"
+                                           >
+                                            table
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">w65816</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.w65816/"
+                                           >
+                                            Overview
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.w65816.accesses/"
+                                           >
+                                            accesses
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.w65816.compiler/"
+                                           >
+                                            compiler
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.w65816.cycles/"
+                                           >
+                                            cycles
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.w65816.definitions/"
+                                           >
+                                            definitions
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.w65816.effects/"
+                                           >
+                                            effects
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.w65816.emitter/"
+                                           >
+                                            emitter
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.w65816.expressions/"
+                                           >
+                                            expressions
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.w65816.forms/"
+                                           >
+                                            forms
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.w65816.frame/"
+                                           >
+                                            frame
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.w65816.instruction_set/"
+                                           >
+                                            instruction_set
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.w65816.loops/"
+                                           >
+                                            loops
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.w65816.operand/"
+                                           >
+                                            operand
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.w65816.operations/"
+                                           >
+                                            operations
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.w65816.raising/"
+                                           >
+                                            raising
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.w65816.registers/"
+                                           >
+                                            registers
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.w65816.relocate/"
+                                           >
+                                            relocate
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.w65816.state/"
+                                           >
+                                            state
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.w65816.table/"
+                                           >
+                                            table
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.isa.w65816.tidy/"
+                                           >
+                                            tidy
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.jumps/"
+                                           >
+                                            jumps
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.layout/"
+                                           >
+                                            layout
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">lexparse</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.lexparse/"
+                                           >
+                                            Overview
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.lexparse.ast/"
+                                           >
+                                            ast
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.lexparse.lexer/"
+                                           >
+                                            lexer
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.lexparse.parser/"
+                                           >
+                                            parser
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.lexparse.position/"
+                                           >
+                                            position
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.lexparse.printer/"
+                                           >
+                                            printer
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.lexparse.token/"
+                                           >
+                                            token
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.loader/"
+                                           >
+                                            loader
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.lowering/"
+                                           >
+                                            lowering
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">machine</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.machine/"
+                                           >
+                                            Overview
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.machine.color/"
+                                           >
+                                            color
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.machine.memory/"
+                                           >
+                                            memory
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.machine.tiles/"
+                                           >
+                                            tiles
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.main_class/"
+                                           >
+                                            main_class
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.modules/"
+                                           >
+                                            modules
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.names/"
+                                           >
+                                            names
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">nes</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.nes/"
+                                           >
+                                            Overview
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.nes.header/"
+                                           >
+                                            header
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.nes.mappers/"
+                                           >
+                                            mappers
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.nes.memory/"
+                                           >
+                                            memory
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.nes.platform/"
+                                           >
+                                            platform
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.nes.shims/"
+                                           >
+                                            shims
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.nes.tiles/"
+                                           >
+                                            tiles
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.output/"
+                                           >
+                                            output
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.overloads/"
+                                           >
+                                            overloads
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.patcher/"
+                                           >
+                                            patcher
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">portable</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.portable/"
+                                           >
+                                            Overview
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.portable.checker/"
+                                           >
+                                            checker
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.portable.folding/"
+                                           >
+                                            folding
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.portable.integers/"
+                                           >
+                                            integers
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.portable.labels/"
+                                           >
+                                            labels
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.portable.lowering/"
+                                           >
+                                            lowering
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.portable.pointers/"
+                                           >
+                                            pointers
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.portable.scope/"
+                                           >
+                                            scope
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.primitives/"
+                                           >
+                                            primitives
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.project/"
+                                           >
+                                            project
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">psx</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.psx/"
+                                           >
+                                            Overview
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.psx.live/"
+                                           >
+                                            live
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.psx.platform/"
+                                           >
+                                            platform
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.psx.registers/"
+                                           >
+                                            registers
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.raising/"
+                                           >
+                                            raising
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">runtime</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.runtime/"
+                                           >
+                                            Overview
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">gbc</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.runtime.gbc/"
+                                           >
+                                            Overview
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.runtime.gbc.bits/"
+                                           >
+                                            bits
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">nes</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.runtime.nes/"
+                                           >
+                                            Overview
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.runtime.nes.bits/"
+                                           >
+                                            bits
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">nes_snes</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.runtime.nes_snes/"
+                                           >
+                                            Overview
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.runtime.nes_snes.apu/"
+                                           >
+                                            apu
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.runtime.nes_snes.boot/"
+                                           >
+                                            boot
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.runtime.nes_snes.shims/"
+                                           >
+                                            shims
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">psx</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.runtime.psx/"
+                                           >
+                                            Overview
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.runtime.psx.bits/"
+                                           >
+                                            bits
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">snes</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.runtime.snes/"
+                                           >
+                                            Overview
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.runtime.snes.bits/"
+                                           >
+                                            bits
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.runtime.snes.entry/"
+                                           >
+                                            entry
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.runtime.snes.stack/"
+                                           >
+                                            stack
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">snes_apu</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.runtime.snes_apu/"
+                                           >
+                                            Overview
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.runtime.snes_apu.bits/"
+                                           >
+                                            bits
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.sites/"
+                                           >
+                                            sites
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">snes</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.snes/"
+                                           >
+                                            Overview
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.snes.apu/"
+                                           >
+                                            apu
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.snes.header/"
+                                           >
+                                            header
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.snes.memory/"
+                                           >
+                                            memory
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.snes.platform/"
+                                           >
+                                            platform
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.snes.ram/"
+                                           >
+                                            ram
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.snes.registers/"
+                                           >
+                                            registers
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.snes.rom/"
+                                           >
+                                            rom
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.source_variables/"
+                                           >
+                                            source_variables
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.structs/"
+                                           >
+                                            structs
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.translate/"
+                                           >
+                                            translate
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.values/"
+                                           >
+                                            values
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                </nav>
+            
+        
+
+        <main class="site-content">
+            
+    
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <ol>
+            <li><a href="../..">Home</a></li>
+            
+                
+                <li>
+                    
+                        <span>API</span>
+                    
+                </li>
+            
+                
+                <li>
+                    
+                        <span>glorp</span>
+                    
+                </li>
+            
+                
+                <li>
+                    
+                        <span>isa</span>
+                    
+                </li>
+            
+                
+                <li>
+                    
+                        <span>sm83</span>
+                    
+                </li>
+            
+            <li><span aria-current="page">reader</span></li>
+        </ol>
+    </nav>
+
+    <h1 id="glorp.isa.sm83.reader">glorp.isa.sm83.reader</h1>
+<p class="api-kind">module &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:1</span></p>
+
+<p>The SM83 as code is read: decoded, followed, and its effects and cycles told, for translation from it (M7c). It is not written to, so it is a Reader and not an InstructionSet.</p>
+<p class="api-label">How each operand is written</p>
+
+<table>
+<thead>
+<tr>
+<th>Manual</th>
+<th>Written</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a, b, c, d, e, h, l, bc, de, hl, sp, af</td>
+<td>reg.a and so on</td>
+</tr>
+<tr>
+<td>d8, d16</td>
+<td>imm8(n), imm16(n)</td>
+</tr>
+<tr>
+<td>(hl), (bc), (de), (c)</td>
+<td>at_hl(), at_bc(), at_de(), at_c()</td>
+</tr>
+<tr>
+<td>(hl+), (hl-)</td>
+<td>at_hl_increment(), at_hl_decrement()</td>
+</tr>
+<tr>
+<td>a16, as the target of jp or call</td>
+<td>absolute(a)</td>
+</tr>
+<tr>
+<td>(a16)</td>
+<td>absolute(a), which a load makes memory</td>
+</tr>
+<tr>
+<td>(a8)</td>
+<td>high_page(a), with a the whole address, 0xFF00 and up</td>
+</tr>
+<tr>
+<td>r8</td>
+<td>relative(a), with a the address it goes to</td>
+</tr>
+<tr>
+<td>e8, in add sp</td>
+<td>signed8(n), with n from -128 to 127</td>
+</tr>
+<tr>
+<td>sp+e8, in ld hl</td>
+<td>sp_offset8(n)</td>
+</tr>
+<tr>
+<td>nz, z, nc, c, in jr, jp, call and ret</td>
+<td>if_nz(), if_z(), if_nc(), if_c()</td>
+</tr>
+<tr>
+<td>rst's target</td>
+<td>vector(n), with n from 0 to 7: the target is 8 times n</td>
+</tr>
+<tr>
+<td>a bit's number, in bit, res and set</td>
+<td>the number</td>
+</tr>
+</tbody>
+</table>
+<p>The condition is a word of its own because c is also a register.</p>
+<p>The SM83's state holds which ROM bank is switched in at 0x4000 while code
+runs in the fixed bank, as <code>rom_bank</code> (an entry_state says it, <code>assume</code>
+writes it, and once the platform has said the cartridge's board, a store to
+the board's bank register changes it: see <code>tracking</code>), and the registers
+whose byte is known, which only serve to read that store. It changes what an address means, not how
+bytes decode. With <code>banked</code> set, as the Game Boy's platform does, an address
+in a ROM bank has the bank named "image:number" (see <code>bank_name</code>), the fixed
+0x0000 to 0x3FFF is always bank 0, 0x4000 to 0x7FFF is the bank the code is
+in or, from the fixed bank, the one the state says, and everything from
+0x8000 up has no bank. A target that the state does not settle has none
+either, and no bytes are found there.</p>
+<p><strong>Classes</strong></p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#glorp.isa.sm83.reader.Reader"><code>Reader</code></a></td>
+<td>Reads SM83 code.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Functions</strong></p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#glorp.isa.sm83.reader._decoded"><code>_decoded(operation, place, manual, code, address, refer, bank_for, state)</code></a></td>
+<td>Turn one operand's bytes into the operand as written.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader._has_condition"><code>_has_condition(node)</code></a></td>
+<td>Say whether an instruction's first operand is a condition.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader._is_condition"><code>_is_condition(operation, place, manual)</code></a></td>
+<td>Say whether an operand is a condition, as against the C register.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader._kind_text"><code>_kind_text(mnemonic, written)</code></a></td>
+<td>Say how an operand that states its kind is looked up.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader._named"><code>_named(number, address, refer, bank_for, state)</code></a></td>
+<td>Write an address as a name where one is known for it.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader._number_in"><code>_number_in(written)</code></a></td>
+<td>Read the number an operand holds.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader._operation_at"><code>_operation_at(code, address)</code></a></td>
+<td>Find the operation whose opcode starts some bytes.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader._shape_of"><code>_shape_of(operation)</code></a></td>
+<td>Say how an operation is looked up: its mnemonic and its operands, each told apart so that a condition is not a register.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader._split"><code>_split(operation)</code></a></td>
+<td>Take an operation's operands as the manual writes them, one by one.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader._target_of"><code>_target_of(opcode, here, after)</code></a></td>
+<td>Find where a jump, call, branch or rst says it goes.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader._text_of"><code>_text_of(mnemonic, place, written)</code></a></td>
+<td>Say how an operand as written is looked up: the shape of its manual text.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader.bank_name"><code>bank_name(image, number)</code></a></td>
+<td>Name a ROM bank of an image, as an address's bank.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader.split_bank"><code>split_bank(bank)</code></a></td>
+<td>Take a bank's name apart.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Variables</strong></p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#glorp.isa.sm83.reader.ASSUME"><code>ASSUME</code></a></td>
+<td>The mnemonic of a person's word for the state, which the SM83 has none of.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader.Banking"><code>Banking</code></a></td>
+<td>Says which bank an address is in, from the bank of the instruction that names it, the address and the state.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader.BUS_END"><code>BUS_END</code></a></td>
+<td>One past the last address: the SM83 sees 64 KB.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader.BY_SHAPE"><code>BY_SHAPE</code></a></td>
+<td>Each operation by its mnemonic and operands, as they are written here.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader.BYTE_BITS"><code>BYTE_BITS</code></a></td>
+<td>Bits in a byte.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader.CALLS"><code>CALLS</code></a></td>
+<td>The opcodes of call to an address, conditional or not.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader.CONDITIONAL"><code>CONDITIONAL</code></a></td>
+<td>The mnemonics whose first operand may be a condition.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader.CONDITIONS"><code>CONDITIONS</code></a></td>
+<td>The four conditions.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader.FIXED_END"><code>FIXED_END</code></a></td>
+<td>Where the fixed bank 0 ends and the switched bank starts.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader.HIGH_PAGE"><code>HIGH_PAGE</code></a></td>
+<td>Where the high page starts, which ldh and the C register reach.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader.JUMPS"><code>JUMPS</code></a></td>
+<td>The opcodes of jr and jp to an address, conditional or not.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader.KIND_TEXTS"><code>KIND_TEXTS</code></a></td>
+<td>The manual's text for each of those kinds.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader.LONGEST"><code>LONGEST</code></a></td>
+<td>The longest instruction, in bytes: a CB opcode is two.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader.MEMORY_KINDS"><code>MEMORY_KINDS</code></a></td>
+<td>Each operand that is memory at a register's address, by the kind written.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader.NAME"><code>NAME</code></a></td>
+<td>The isa of the SM83's instructions.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader.OPERATIONS"><code>OPERATIONS</code></a></td>
+<td>The SM83's opcodes, each by its number.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader.OPERATORS"><code>OPERATORS</code></a></td>
+<td>The instruction that does each operation of the accumulator.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader.REGISTERS"><code>REGISTERS</code></a></td>
+<td>What the manual writes as a register.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader.RELATIVE_OPCODES"><code>RELATIVE_OPCODES</code></a></td>
+<td>The opcodes of jr.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader.ROM_BANK"><code>ROM_BANK</code></a></td>
+<td>What an entry_state and an assume call the bank at 0x4000.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader.RST_FIRST"><code>RST_FIRST</code></a></td>
+<td>The opcode of rst 00h; the others are 8 apart.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader.SHIFTS"><code>SHIFTS</code></a></td>
+<td>The instruction that shifts the accumulator by one.</td>
+</tr>
+<tr>
+<td><a href="#glorp.isa.sm83.reader.SWITCHED_END"><code>SWITCHED_END</code></a></td>
+<td>Where the switched bank ends, and the rest of the bus (video RAM, work RAM, the registers) starts.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="classes">Classes</h2>
+<h3 id="glorp.isa.sm83.reader.Reader">Reader</h3>
+<p class="api-kind">class &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:341</span></p>
+
+<pre class="api-sig"><code>class Reader</code></pre>
+
+<p>Reads SM83 code.</p>
+<h4 id="glorp.isa.sm83.reader.Reader.__init__">__init__</h4>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:346</span></p>
+
+<pre class="api-sig"><code>def __init__(self, banked: bool = False) -&gt; None</code></pre>
+
+<p>Make one, with every opcode.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>banked:bool</code></p>
+<p>whether addresses in ROM name their bank, as the Game
+Boy's platform has them</p>
+</div>
+<h4 id="glorp.isa.sm83.reader.Reader.set_board">set_board</h4>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:361</span></p>
+
+<pre class="api-sig"><code>def set_board(self, board: Board) -&gt; None</code></pre>
+
+<p>Say which board the cartridge read has, so that a store to its ROM bank register is told from any other store.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>board:Board</code></p>
+<p>its mapper and how many ROM banks it has</p>
+</div>
+<h4 id="glorp.isa.sm83.reader.Reader.bank_for">bank_for</h4>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:371</span></p>
+
+<pre class="api-sig"><code>def bank_for(self, here: str|None, number: int, state: Any) -&gt; str|None</code></pre>
+
+<p>Say which bank an address that code names is in.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>here:str|None</code></p>
+<p>the bank of the instruction that names it</p>
+</div>
+<div class="api-arg">
+<p><code>number:int</code></p>
+<p>the address</p>
+</div>
+<div class="api-arg">
+<p><code>state:Any</code></p>
+<p>what reaches the instruction</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>str|None</code></p>
+<p>the bank: the instruction's own when the reader is not banked,
+None where the address has none or the state does not settle it</p>
+</div>
+<h4 id="glorp.isa.sm83.reader.Reader.initial_state">initial_state</h4>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:403</span></p>
+
+<pre class="api-sig"><code>def initial_state(
+    self,
+    facts: Optional[Mapping[str, Any]] = None
+) -&gt; Any</code></pre>
+
+<p>Give the state a function is entered in.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>facts:Optional[Mapping[str, Any]]</code></p>
+<p>what an entry_state says, which is rom_bank or nothing</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>Any</code></p>
+<p>the state</p>
+</div>
+<p class="api-label">Raises</p>
+
+<div class="api-arg">
+<p><code>ValueError</code></p>
+<p>when something else is said</p>
+</div>
+<h4 id="glorp.isa.sm83.reader.Reader.joined_state">joined_state</h4>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:433</span></p>
+
+<pre class="api-sig"><code>def joined_state(self, first: Any, second: Any) -&gt; Any</code></pre>
+
+<p>Keep what two ways in agree on.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>first:Any</code></p>
+<p>one way's state</p>
+</div>
+<div class="api-arg">
+<p><code>second:Any</code></p>
+<p>the other's</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>Any</code></p>
+<p>the bank and the registers on which both agree</p>
+</div>
+<h4 id="glorp.isa.sm83.reader.Reader.assumed">assumed</h4>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:448</span></p>
+
+<pre class="api-sig"><code>def assumed(self, facts: Mapping[str, Any]) -&gt; ASTInstruction</code></pre>
+
+<p>Write down a person's word for the state, as text.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>facts:Mapping[str, Any]</code></p>
+<p>what an entry_state says</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>ASTInstruction</code></p>
+<p>an assume of those facts and no length</p>
+</div>
+<p class="api-label">Raises</p>
+
+<div class="api-arg">
+<p><code>ValueError</code></p>
+<p>when something else is said</p>
+</div>
+<h4 id="glorp.isa.sm83.reader.Reader.length">length</h4>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:471</span></p>
+
+<pre class="api-sig"><code>def length(self, node: ASTInstruction, state: Any) -&gt; int</code></pre>
+
+<p>Say how long an instruction is.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>node:ASTInstruction</code></p>
+<p>the instruction</p>
+</div>
+<div class="api-arg">
+<p><code>state:Any</code></p>
+<p>the state, which does not matter</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>int</code></p>
+<p>its length in bytes</p>
+</div>
+<h4 id="glorp.isa.sm83.reader.Reader.next_state">next_state</h4>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:489</span></p>
+
+<pre class="api-sig"><code>def next_state(self, node: ASTInstruction, state: Any) -&gt; Any</code></pre>
+
+<p>Say what state an instruction leaves.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>node:ASTInstruction</code></p>
+<p>the instruction</p>
+</div>
+<div class="api-arg">
+<p><code>state:Any</code></p>
+<p>the state it is in</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>Any</code></p>
+<p>the state after it: an assume says the bank, and with a board
+that switches, a store to its register changes it and the
+registers known follow the code</p>
+</div>
+<h4 id="glorp.isa.sm83.reader.Reader.COMPARE_BORROWS">COMPARE_BORROWS</h4>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:526</span></p>
+
+<pre class="api-sig"><code>COMPARE_BORROWS: bool = True</code></pre>
+
+<p>Whether the carry after a compare says the register was the smaller (as on the Game Boy), and not the larger or equal.</p>
+<h4 id="glorp.isa.sm83.reader.Reader.LONG_BRANCHES">LONG_BRANCHES</h4>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:532</span></p>
+
+<pre class="api-sig"><code>LONG_BRANCHES: bool = True</code></pre>
+
+<p>Whether a branch out of reach is made of the opposite branch over a long jump. Where it is not, it has no such reach to run out of.</p>
+<h4 id="glorp.isa.sm83.reader.Reader.goto">goto</h4>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:538</span></p>
+
+<pre class="api-sig"><code>def goto(self, label: str, distance: int|None) -&gt; ASTInstruction</code></pre>
+
+<p>Give the instruction a goto is: the short relative jump where it reaches, and else jp, which reaches anywhere.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>label:str</code></p>
+<p>the label</p>
+</div>
+<div class="api-arg">
+<p><code>distance:int|None</code></p>
+<p>bytes from the end of the short jump to the label, or
+None where that is not known</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>ASTInstruction</code></p>
+<p>the instruction</p>
+</div>
+<h4 id="glorp.isa.sm83.reader.Reader.branch">branch</h4>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:562</span></p>
+
+<pre class="api-sig"><code>def branch(self, condition: str, label: str) -&gt; ASTInstruction</code></pre>
+
+<p>Give the instruction a branch is: jr on the condition's flag, whose only form is the short one.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>condition:str</code></p>
+<p>what it tests, as <code>flags.zero</code> or <code>not flags.carry</code></p>
+</div>
+<div class="api-arg">
+<p><code>label:str</code></p>
+<p>where it goes</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>ASTInstruction</code></p>
+<p>the instruction</p>
+</div>
+<p class="api-label">Raises</p>
+
+<div class="api-arg">
+<p><code>ValueError</code></p>
+<p>when no jump reads that</p>
+</div>
+<h4 id="glorp.isa.sm83.reader.Reader.branch_of">branch_of</h4>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:599</span></p>
+
+<pre class="api-sig"><code>def branch_of(self, node: ASTInstruction) -&gt; tuple[str, str]|None</code></pre>
+
+<p>Read an instruction as a branch.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>node:ASTInstruction</code></p>
+<p>the instruction</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>tuple[str, str]|None</code></p>
+<p>its condition and label, or None when it is no jr on a flag to
+a label</p>
+</div>
+<h4 id="glorp.isa.sm83.reader.Reader.compare">compare</h4>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:630</span></p>
+
+<pre class="api-sig"><code>def compare(self, register: str, operand: ASTOperand) -&gt; ASTInstruction</code></pre>
+
+<p>Give the instruction that compares a register with an operand: cp, which has only the accumulator.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>register:str</code></p>
+<p>a</p>
+</div>
+<div class="api-arg">
+<p><code>operand:ASTOperand</code></p>
+<p>what it is compared with</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>ASTInstruction</code></p>
+<p>the instruction</p>
+</div>
+<p class="api-label">Raises</p>
+
+<div class="api-arg">
+<p><code>ValueError</code></p>
+<p>when the register is not a</p>
+</div>
+<h4 id="glorp.isa.sm83.reader.Reader.compared">compared</h4>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:656</span></p>
+
+<pre class="api-sig"><code>def compared(self, node: ASTInstruction) -&gt; tuple[str, ASTOperand]|None</code></pre>
+
+<p>Read an instruction as a compare of a with an operand.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>node:ASTInstruction</code></p>
+<p>the instruction</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>tuple[str, ASTOperand]|None</code></p>
+<p>the register and what it is compared with, or None</p>
+</div>
+<h4 id="glorp.isa.sm83.reader.Reader.operate">operate</h4>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:682</span></p>
+
+<pre class="api-sig"><code>def operate(
+    self,
+    register: str,
+    operator: str,
+    operand: ASTNode,
+    source: str|None = None
+) -&gt; list[ASTInstruction]</code></pre>
+
+<p>Give the instruction that works the accumulator with an operand.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>register:str</code></p>
+<p>a</p>
+</div>
+<div class="api-arg">
+<p><code>operator:str</code></p>
+<p>+, -, &amp;, |, ^, &lt;&lt; or &gt;&gt; (by one)</p>
+</div>
+<div class="api-arg">
+<p><code>operand:ASTNode</code></p>
+<p>a number, a register or an operand</p>
+</div>
+<div class="api-arg">
+<p><code>source:str|None</code></p>
+<p>a, or None</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>list[ASTInstruction]</code></p>
+<p>the instruction</p>
+</div>
+<p class="api-label">Raises</p>
+
+<div class="api-arg">
+<p><code>ValueError</code></p>
+<p>when it is not a, or the operation is none of its</p>
+</div>
+<h4 id="glorp.isa.sm83.reader.Reader.operated">operated</h4>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:730</span></p>
+
+<pre class="api-sig"><code>def operated(self, nodes: Sequence[ASTNode]) -&gt; Operated|None</code></pre>
+
+<p>Read an instruction as an operation of the accumulator.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>nodes:Sequence[ASTNode]</code></p>
+<p>the statements, from where to read</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>Operated|None</code></p>
+<p>the operation, or None</p>
+</div>
+<h4 id="glorp.isa.sm83.reader.Reader.raise_body">raise_body</h4>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:776</span></p>
+
+<pre class="api-sig"><code>def raise_body(
+    self,
+    body: Sequence[ASTNode],
+    widths: Mapping[str, int],
+    places: Mapping[int, str]|None = None,
+    arrays: Mapping[str, tuple[int, int]]|None = None,
+    unsigned: frozenset[str]|None = None
+) -&gt; list[ASTNode]|None</code></pre>
+
+<p>Raise a whole decoded function to portable statements.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>body:Sequence[ASTNode]</code></p>
+<p>its statements</p>
+</div>
+<div class="api-arg">
+<p><code>widths:Mapping[str, int]</code></p>
+<p>the bits of each variable, by its name in source</p>
+</div>
+<div class="api-arg">
+<p><code>places:Mapping[int, str]|None</code></p>
+<p>not read: these processors' operands name a variable</p>
+</div>
+<div class="api-arg">
+<p><code>arrays:Mapping[str, tuple[int, int]]|None</code></p>
+<p>for each array, the bits of an element and how many
+there are, by its name</p>
+</div>
+<div class="api-arg">
+<p><code>unsigned:frozenset[str]|None</code></p>
+<p>the variables that are known to have no sign, which a
+division of them needs</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>list[ASTNode]|None</code></p>
+<p>the statements, or None where some of it is not a fragment that
+is defined, in which case none of it is raised</p>
+</div>
+<h4 id="glorp.isa.sm83.reader.Reader.following">following</h4>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:808</span></p>
+
+<pre class="api-sig"><code>def following(self, node: ASTInstruction) -&gt; tuple[bool, list[str]]</code></pre>
+
+<p>Say where in its function the state goes on to from an instruction.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>node:ASTInstruction</code></p>
+<p>the instruction</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>tuple[bool, list[str]]</code></p>
+<p>whether to the one after it, and which labels besides</p>
+</div>
+<h4 id="glorp.isa.sm83.reader.Reader.decode">decode</h4>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:837</span></p>
+
+<pre class="api-sig"><code>def decode(
+    self,
+    code: bytes,
+    address: Address,
+    state: Any,
+    refer: Refer
+) -&gt; tuple[ASTInstruction, int]</code></pre>
+
+<p>Turn the bytes at an address into an instruction.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>code:bytes</code></p>
+<p>bytes that begin with it</p>
+</div>
+<div class="api-arg">
+<p><code>address:Address</code></p>
+<p>where they are</p>
+</div>
+<div class="api-arg">
+<p><code>state:Any</code></p>
+<p>the state, which does not matter</p>
+</div>
+<div class="api-arg">
+<p><code>refer:Refer</code></p>
+<p>answers what to write for an address it names</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>tuple[ASTInstruction, int]</code></p>
+<p>the instruction and its length in bytes</p>
+</div>
+<p class="api-label">Raises</p>
+
+<div class="api-arg">
+<p><code>LookupError</code></p>
+<p>when the byte is one the SM83 leaves undefined</p>
+</div>
+<div class="api-arg">
+<p><code>ValueError</code></p>
+<p>when it runs past what there is</p>
+</div>
+<h4 id="glorp.isa.sm83.reader.Reader.is_indirect_jump">is_indirect_jump</h4>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:894</span></p>
+
+<pre class="api-sig"><code>def is_indirect_jump(self, node: ASTInstruction) -&gt; bool</code></pre>
+
+<p>Say whether an instruction jumps to what a register holds.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>node:ASTInstruction</code></p>
+<p>the instruction</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>bool</code></p>
+<p>True for jp hl</p>
+</div>
+<h4 id="glorp.isa.sm83.reader.Reader.is_call">is_call</h4>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:915</span></p>
+
+<pre class="api-sig"><code>def is_call(self, node: ASTInstruction) -&gt; bool</code></pre>
+
+<p>Say whether an instruction hands over and is expected back.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>node:ASTInstruction</code></p>
+<p>the instruction</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>bool</code></p>
+<p>True for call and rst, conditional or not</p>
+</div>
+<h4 id="glorp.isa.sm83.reader.Reader.direct_targets">direct_targets</h4>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:929</span></p>
+
+<pre class="api-sig"><code>def direct_targets(
+    self,
+    code: list[AddressRange],
+    read: Read
+) -&gt; list[tuple[Address, Address]]</code></pre>
+
+<p>Find what could be a jump, call, branch or rst that says its target.</p>
+<p>Every byte is tried, as where instructions start is not known, and
+no state reaches them: a target in the switched bank from the fixed
+bank has no bank here.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>code:list[AddressRange]</code></p>
+<p>the runs to look through</p>
+</div>
+<div class="api-arg">
+<p><code>read:Read</code></p>
+<p>gives their bytes</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>list[tuple[Address, Address]]</code></p>
+<p>each one's address, and where it goes</p>
+</div>
+<h4 id="glorp.isa.sm83.reader.Reader.leaves">leaves</h4>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:971</span></p>
+
+<pre class="api-sig"><code>def leaves(self, node: ASTInstruction) -&gt; bool</code></pre>
+
+<p>Say whether an instruction may leave its function other than by going on or to a label of it: a return or a jump or call on a condition that goes to a place that is not one.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>node:ASTInstruction</code></p>
+<p>the instruction</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>bool</code></p>
+<p>True when it may</p>
+</div>
+<h4 id="glorp.isa.sm83.reader.Reader.settled">settled</h4>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:1000</span></p>
+
+<pre class="api-sig"><code>def settled(
+    self,
+    source: Address,
+    target: Address,
+    state: Any
+) -&gt; Address</code></pre>
+
+<p>Say where a target that code names is, once what reaches the instruction is known: a target in the switched area that direct_targets found from the fixed bank has no bank, and the state's ROM bank settles it where that is known.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>source:Address</code></p>
+<p>the instruction that names it</p>
+</div>
+<div class="api-arg">
+<p><code>target:Address</code></p>
+<p>what direct_targets found</p>
+</div>
+<div class="api-arg">
+<p><code>state:Any</code></p>
+<p>what reaches that instruction</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>Address</code></p>
+<p>the target, in a bank if the state gives it one</p>
+</div>
+<h4 id="glorp.isa.sm83.reader.Reader.check">check</h4>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:1035</span></p>
+
+<pre class="api-sig"><code>def check(
+    self,
+    code: list[AddressRange],
+    entered: Collection[Address],
+    read: Read
+) -&gt; list[Problem]</code></pre>
+
+<p>Find broken rules that only bytes show, of which there are none.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>code:list[AddressRange]</code></p>
+<p>the runs of instructions</p>
+</div>
+<div class="api-arg">
+<p><code>entered:Collection[Address]</code></p>
+<p>places in them known to be jumped to</p>
+</div>
+<div class="api-arg">
+<p><code>read:Read</code></p>
+<p>gives their bytes</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>list[Problem]</code></p>
+<p>nothing</p>
+</div>
+<h4 id="glorp.isa.sm83.reader.Reader.effects">effects</h4>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:1056</span></p>
+
+<pre class="api-sig"><code>def effects(self, node: ASTInstruction, state: Any) -&gt; Effects</code></pre>
+
+<p>Say what an instruction reads and writes.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>node:ASTInstruction</code></p>
+<p>the instruction</p>
+</div>
+<div class="api-arg">
+<p><code>state:Any</code></p>
+<p>what reaches it, which changes nothing on the SM83</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>Effects</code></p>
+<p>its effects; an assume has none</p>
+</div>
+<h4 id="glorp.isa.sm83.reader.Reader.cycles">cycles</h4>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:1078</span></p>
+
+<pre class="api-sig"><code>def cycles(
+    self,
+    node: ASTInstruction,
+    state: Any
+) -&gt; tuple[int, int|None]</code></pre>
+
+<p>Say how many cycles an instruction takes, in the clock ticks the Game Boy's manuals count at single speed: the fewest where a conditional instruction does not act and the most where it does.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>node:ASTInstruction</code></p>
+<p>the instruction</p>
+</div>
+<div class="api-arg">
+<p><code>state:Any</code></p>
+<p>what reaches it, which changes nothing on the SM83</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>tuple[int, int|None]</code></p>
+<p>the fewest and the most; an assume takes none</p>
+</div>
+<h4 id="glorp.isa.sm83.reader.Reader._defined">_defined</h4>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:1105</span></p>
+
+<pre class="api-sig"><code>def _defined(self, node: ASTInstruction) -&gt; Operation</code></pre>
+
+<p>Find what an instruction as written is.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>node:ASTInstruction</code></p>
+<p>the instruction</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>Operation</code></p>
+<p>its operation</p>
+</div>
+<p class="api-label">Raises</p>
+
+<div class="api-arg">
+<p><code>ValueError</code></p>
+<p>when no opcode is written so</p>
+</div>
+<h2 id="functions">Functions</h2>
+<h3 id="glorp.isa.sm83.reader._split">_split</h3>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:205</span></p>
+
+<pre class="api-sig"><code>def _split(operation: Operation) -&gt; list[str]</code></pre>
+
+<p>Take an operation's operands as the manual writes them, one by one.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>operation:Operation</code></p>
+<p>the operation</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>list[str]</code></p>
+<p>the operands, none for an operation without</p>
+</div>
+<h3 id="glorp.isa.sm83.reader._is_condition">_is_condition</h3>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:224</span></p>
+
+<pre class="api-sig"><code>def _is_condition(operation: Operation, place: int, manual: str) -&gt; bool</code></pre>
+
+<p>Say whether an operand is a condition, as against the C register.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>operation:Operation</code></p>
+<p>the operation</p>
+</div>
+<div class="api-arg">
+<p><code>place:int</code></p>
+<p>which operand it is</p>
+</div>
+<div class="api-arg">
+<p><code>manual:str</code></p>
+<p>how the manual writes it</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>bool</code></p>
+<p>True when it is a condition</p>
+</div>
+<h3 id="glorp.isa.sm83.reader._shape_of">_shape_of</h3>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:245</span></p>
+
+<pre class="api-sig"><code>def _shape_of(operation: Operation) -&gt; tuple[str, tuple[str, ...]]</code></pre>
+
+<p>Say how an operation is looked up: its mnemonic and its operands, each told apart so that a condition is not a register.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>operation:Operation</code></p>
+<p>the operation</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>tuple[str, tuple[str, ...]]</code></p>
+<p>the shape</p>
+</div>
+<h3 id="glorp.isa.sm83.reader.bank_name">bank_name</h3>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:277</span></p>
+
+<pre class="api-sig"><code>def bank_name(image: str, number: int) -&gt; str</code></pre>
+
+<p>Name a ROM bank of an image, as an address's bank.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>image:str</code></p>
+<p>the image's name</p>
+</div>
+<div class="api-arg">
+<p><code>number:int</code></p>
+<p>the ROM bank's number</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>str</code></p>
+<p>the name</p>
+</div>
+<h3 id="glorp.isa.sm83.reader.split_bank">split_bank</h3>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:293</span></p>
+
+<pre class="api-sig"><code>def split_bank(bank: str|None) -&gt; tuple[str|None, int|None]</code></pre>
+
+<p>Take a bank's name apart.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>bank:str|None</code></p>
+<p>an image's name, a ROM bank's name, or None</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>tuple[str|None, int|None]</code></p>
+<p>the image's name, and the ROM bank's number if it names one</p>
+</div>
+<h3 id="glorp.isa.sm83.reader._operation_at">_operation_at</h3>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:1136</span></p>
+
+<pre class="api-sig"><code>def _operation_at(code: bytes, address: Address) -&gt; Operation</code></pre>
+
+<p>Find the operation whose opcode starts some bytes.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>code:bytes</code></p>
+<p>the bytes</p>
+</div>
+<div class="api-arg">
+<p><code>address:Address</code></p>
+<p>where they are, for a message</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>Operation</code></p>
+<p>the operation</p>
+</div>
+<p class="api-label">Raises</p>
+
+<div class="api-arg">
+<p><code>LookupError</code></p>
+<p>for an opcode the SM83 leaves undefined</p>
+</div>
+<div class="api-arg">
+<p><code>ValueError</code></p>
+<p>for a prefix with nothing after it</p>
+</div>
+<h3 id="glorp.isa.sm83.reader._has_condition">_has_condition</h3>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:1167</span></p>
+
+<pre class="api-sig"><code>def _has_condition(node: ASTInstruction) -&gt; bool</code></pre>
+
+<p>Say whether an instruction's first operand is a condition.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>node:ASTInstruction</code></p>
+<p>the instruction</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>bool</code></p>
+<p>True when it is</p>
+</div>
+<h3 id="glorp.isa.sm83.reader._text_of">_text_of</h3>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:1189</span></p>
+
+<pre class="api-sig"><code>def _text_of(mnemonic: str, place: int, written: ASTNode) -&gt; str</code></pre>
+
+<p>Say how an operand as written is looked up: the shape of its manual text.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>mnemonic:str</code></p>
+<p>the instruction's name</p>
+</div>
+<div class="api-arg">
+<p><code>place:int</code></p>
+<p>which operand it is</p>
+</div>
+<div class="api-arg">
+<p><code>written:ASTNode</code></p>
+<p>the operand</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>str</code></p>
+<p>the text</p>
+</div>
+<p class="api-label">Raises</p>
+
+<div class="api-arg">
+<p><code>ValueError</code></p>
+<p>when an operand does not say its kind</p>
+</div>
+<h3 id="glorp.isa.sm83.reader._kind_text">_kind_text</h3>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:1223</span></p>
+
+<pre class="api-sig"><code>def _kind_text(mnemonic: str, written: ASTOperand) -&gt; str</code></pre>
+
+<p>Say how an operand that states its kind is looked up.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>mnemonic:str</code></p>
+<p>the instruction's name</p>
+</div>
+<div class="api-arg">
+<p><code>written:ASTOperand</code></p>
+<p>the operand</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>str</code></p>
+<p>the text</p>
+</div>
+<p class="api-label">Raises</p>
+
+<div class="api-arg">
+<p><code>ValueError</code></p>
+<p>when the kind is none the SM83 has</p>
+</div>
+<h3 id="glorp.isa.sm83.reader._number_in">_number_in</h3>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:1271</span></p>
+
+<pre class="api-sig"><code>def _number_in(written: ASTOperand) -&gt; int</code></pre>
+
+<p>Read the number an operand holds.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>written:ASTOperand</code></p>
+<p>vector(n)</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>int</code></p>
+<p>n</p>
+</div>
+<p class="api-label">Raises</p>
+
+<div class="api-arg">
+<p><code>ValueError</code></p>
+<p>when it is not a number from 0 to 7</p>
+</div>
+<h3 id="glorp.isa.sm83.reader._decoded">_decoded</h3>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:1301</span></p>
+
+<pre class="api-sig"><code>def _decoded(
+    operation: Operation,
+    place: int,
+    manual: str,
+    code: bytes,
+    address: Address,
+    refer: Refer,
+    bank_for: Banking,
+    state: Any
+) -&gt; ASTNode</code></pre>
+
+<p>Turn one operand's bytes into the operand as written.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>operation:Operation</code></p>
+<p>the operation</p>
+</div>
+<div class="api-arg">
+<p><code>place:int</code></p>
+<p>which operand it is</p>
+</div>
+<div class="api-arg">
+<p><code>manual:str</code></p>
+<p>how the manual writes it</p>
+</div>
+<div class="api-arg">
+<p><code>code:bytes</code></p>
+<p>the instruction's bytes</p>
+</div>
+<div class="api-arg">
+<p><code>address:Address</code></p>
+<p>where it is</p>
+</div>
+<div class="api-arg">
+<p><code>refer:Refer</code></p>
+<p>answers what to write for an address</p>
+</div>
+<div class="api-arg">
+<p><code>bank_for:Banking</code></p>
+<p>says which bank an address is in</p>
+</div>
+<div class="api-arg">
+<p><code>state:Any</code></p>
+<p>what reaches the instruction</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>ASTNode</code></p>
+<p>the operand</p>
+</div>
+<h3 id="glorp.isa.sm83.reader._named">_named</h3>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:1384</span></p>
+
+<pre class="api-sig"><code>def _named(
+    number: int,
+    address: Address,
+    refer: Refer,
+    bank_for: Banking,
+    state: Any
+) -&gt; ASTNode</code></pre>
+
+<p>Write an address as a name where one is known for it.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>number:int</code></p>
+<p>the address</p>
+</div>
+<div class="api-arg">
+<p><code>address:Address</code></p>
+<p>where the instruction is, whose space it is in</p>
+</div>
+<div class="api-arg">
+<p><code>refer:Refer</code></p>
+<p>answers what to write for an address</p>
+</div>
+<div class="api-arg">
+<p><code>bank_for:Banking</code></p>
+<p>says which bank the address is in</p>
+</div>
+<div class="api-arg">
+<p><code>state:Any</code></p>
+<p>what reaches the instruction</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>ASTNode</code></p>
+<p>the name, or the number</p>
+</div>
+<h3 id="glorp.isa.sm83.reader._target_of">_target_of</h3>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:1414</span></p>
+
+<pre class="api-sig"><code>def _target_of(opcode: int, here: int, after: bytes) -&gt; int|None</code></pre>
+
+<p>Find where a jump, call, branch or rst says it goes.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>opcode:int</code></p>
+<p>the first byte</p>
+</div>
+<div class="api-arg">
+<p><code>here:int</code></p>
+<p>where it is</p>
+</div>
+<div class="api-arg">
+<p><code>after:bytes</code></p>
+<p>the bytes after it, as many as there are up to two</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>int|None</code></p>
+<p>the target, or None for one that does not say</p>
+</div>
+<h2 id="variables">Variables</h2>
+<h3 id="glorp.isa.sm83.reader.NAME">NAME</h3>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:91</span></p>
+
+<pre class="api-sig"><code>NAME: str = "sm83"</code></pre>
+
+<p>The isa of the SM83's instructions.</p>
+<h3 id="glorp.isa.sm83.reader.LONGEST">LONGEST</h3>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:96</span></p>
+
+<pre class="api-sig"><code>LONGEST: int = 3</code></pre>
+
+<p>The longest instruction, in bytes: a CB opcode is two.</p>
+<h3 id="glorp.isa.sm83.reader.ASSUME">ASSUME</h3>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:101</span></p>
+
+<pre class="api-sig"><code>ASSUME: str = "assume"</code></pre>
+
+<p>The mnemonic of a person's word for the state, which the SM83 has none of.</p>
+<h3 id="glorp.isa.sm83.reader.BUS_END">BUS_END</h3>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:106</span></p>
+
+<pre class="api-sig"><code>BUS_END: int = 0x10000</code></pre>
+
+<p>One past the last address: the SM83 sees 64 KB.</p>
+<h3 id="glorp.isa.sm83.reader.FIXED_END">FIXED_END</h3>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:111</span></p>
+
+<pre class="api-sig"><code>FIXED_END: int = 0x4000</code></pre>
+
+<p>Where the fixed bank 0 ends and the switched bank starts.</p>
+<h3 id="glorp.isa.sm83.reader.SWITCHED_END">SWITCHED_END</h3>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:116</span></p>
+
+<pre class="api-sig"><code>SWITCHED_END: int = 0x8000</code></pre>
+
+<p>Where the switched bank ends, and the rest of the bus (video RAM, work RAM, the registers) starts.</p>
+<h3 id="glorp.isa.sm83.reader.ROM_BANK">ROM_BANK</h3>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:122</span></p>
+
+<pre class="api-sig"><code>ROM_BANK: str = "rom_bank"</code></pre>
+
+<p>What an entry_state and an assume call the bank at 0x4000.</p>
+<h3 id="glorp.isa.sm83.reader.HIGH_PAGE">HIGH_PAGE</h3>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:127</span></p>
+
+<pre class="api-sig"><code>HIGH_PAGE: int = 0xFF00</code></pre>
+
+<p>Where the high page starts, which ldh and the C register reach.</p>
+<h3 id="glorp.isa.sm83.reader.REGISTERS">REGISTERS</h3>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:132</span></p>
+
+<pre class="api-sig"><code>REGISTERS: frozenset[str] = frozenset(( ...</code></pre>
+
+<p>What the manual writes as a register.</p>
+<h3 id="glorp.isa.sm83.reader.CONDITIONS">CONDITIONS</h3>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:139</span></p>
+
+<pre class="api-sig"><code>CONDITIONS: frozenset[str] = frozenset(table.CONDITIONS)</code></pre>
+
+<p>The four conditions.</p>
+<h3 id="glorp.isa.sm83.reader.CONDITIONAL">CONDITIONAL</h3>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:144</span></p>
+
+<pre class="api-sig"><code>CONDITIONAL: frozenset[str] = frozenset(("jr", "jp", "call", "ret"))</code></pre>
+
+<p>The mnemonics whose first operand may be a condition.</p>
+<h3 id="glorp.isa.sm83.reader.MEMORY_KINDS">MEMORY_KINDS</h3>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:149</span></p>
+
+<pre class="api-sig"><code>MEMORY_KINDS: dict[str, str] = { ...</code></pre>
+
+<p>Each operand that is memory at a register's address, by the kind written.</p>
+<h3 id="glorp.isa.sm83.reader.KIND_TEXTS">KIND_TEXTS</h3>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:161</span></p>
+
+<pre class="api-sig"><code>KIND_TEXTS: dict[str, str] = {}</code></pre>
+
+<p>The manual's text for each of those kinds.</p>
+<h3 id="glorp.isa.sm83.reader.JUMPS">JUMPS</h3>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:169</span></p>
+
+<pre class="api-sig"><code>JUMPS: frozenset[int] = frozenset( ...</code></pre>
+
+<p>The opcodes of jr and jp to an address, conditional or not.</p>
+<h3 id="glorp.isa.sm83.reader.CALLS">CALLS</h3>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:176</span></p>
+
+<pre class="api-sig"><code>CALLS: frozenset[int] = frozenset((0xCD, 0xC4, 0xCC, 0xD4, 0xDC))</code></pre>
+
+<p>The opcodes of call to an address, conditional or not.</p>
+<h3 id="glorp.isa.sm83.reader.RELATIVE_OPCODES">RELATIVE_OPCODES</h3>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:181</span></p>
+
+<pre class="api-sig"><code>RELATIVE_OPCODES: frozenset[int] = frozenset((0x18, 0x20, 0x28, 0x30, 0x38))</code></pre>
+
+<p>The opcodes of jr.</p>
+<h3 id="glorp.isa.sm83.reader.RST_FIRST">RST_FIRST</h3>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:186</span></p>
+
+<pre class="api-sig"><code>RST_FIRST: int = 0xC7</code></pre>
+
+<p>The opcode of rst 00h; the others are 8 apart.</p>
+<h3 id="glorp.isa.sm83.reader.Banking">Banking</h3>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:191</span></p>
+
+<pre class="api-sig"><code>Banking = Callable[[str|None, int, Any], str|None]</code></pre>
+
+<p>Says which bank an address is in, from the bank of the instruction that names it, the address and the state.</p>
+<h3 id="glorp.isa.sm83.reader.OPERATIONS">OPERATIONS</h3>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:197</span></p>
+
+<pre class="api-sig"><code>OPERATIONS: dict[int, Operation] = { ...</code></pre>
+
+<p>The SM83's opcodes, each by its number.</p>
+<h3 id="glorp.isa.sm83.reader.BY_SHAPE">BY_SHAPE</h3>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:269</span></p>
+
+<pre class="api-sig"><code>BY_SHAPE: dict[tuple[str, tuple[str, ...]], Operation] = { ...</code></pre>
+
+<p>Each operation by its mnemonic and operands, as they are written here.</p>
+<h3 id="glorp.isa.sm83.reader.OPERATORS">OPERATORS</h3>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:319</span></p>
+
+<pre class="api-sig"><code>OPERATORS: dict[str, str] = { ...</code></pre>
+
+<p>The instruction that does each operation of the accumulator.</p>
+<h3 id="glorp.isa.sm83.reader.SHIFTS">SHIFTS</h3>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:330</span></p>
+
+<pre class="api-sig"><code>SHIFTS: dict[str, str] = {"&lt;&lt;": "sla", "&gt;&gt;": "srl"}</code></pre>
+
+<p>The instruction that shifts the accumulator by one.</p>
+<h3 id="glorp.isa.sm83.reader.BYTE_BITS">BYTE_BITS</h3>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/sm83/reader.py:335</span></p>
+
+<pre class="api-sig"><code>BYTE_BITS: int = 8</code></pre>
+
+<p>Bits in a byte.</p>
+<script type="application/json" class="api-provenance">{"entries": {"glorp.isa.sm83.reader": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1436}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.NAME": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.LONGEST": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.ASSUME": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.BUS_END": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.FIXED_END": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.SWITCHED_END": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.ROM_BANK": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.HIGH_PAGE": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.REGISTERS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.CONDITIONS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.CONDITIONAL": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.MEMORY_KINDS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.KIND_TEXTS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.JUMPS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.CALLS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.RELATIVE_OPCODES": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.RST_FIRST": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.Banking": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.OPERATIONS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader._split": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader._is_condition": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader._shape_of": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.BY_SHAPE": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.bank_name": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.split_bank": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.OPERATORS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.SHIFTS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.BYTE_BITS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.Reader": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 793}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.Reader.__init__": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.Reader.set_board": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.Reader.bank_for": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 31}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.Reader.initial_state": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 29}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.Reader.joined_state": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.Reader.assumed": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.Reader.length": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.Reader.next_state": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 36}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.Reader.COMPARE_BORROWS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.Reader.LONG_BRANCHES": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.Reader.goto": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 23}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.Reader.branch": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 36}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.Reader.branch_of": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 30}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.Reader.compare": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 25}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.Reader.compared": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 25}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.Reader.operate": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 47}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.Reader.operated": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 45}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.Reader.raise_body": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 31}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.Reader.following": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 28}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.Reader.decode": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 56}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.Reader.is_indirect_jump": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.Reader.is_call": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.Reader.direct_targets": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 41}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.Reader.leaves": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 28}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.Reader.settled": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 34}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.Reader.check": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.Reader.effects": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.Reader.cycles": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 26}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader.Reader._defined": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 29}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader._operation_at": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 29}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader._has_condition": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader._text_of": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 32}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader._kind_text": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 46}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader._number_in": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 28}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader._decoded": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 81}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader._named": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 28}], "kind": "model", "person": "claude"}, "glorp.isa.sm83.reader._target_of": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 23}], "kind": "model", "person": "claude"}}, "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+    
+
+        </main>
+
+        
+            
+
+    <aside class="page-toc" aria-label="On this page"
+           data-content=".site-content">
+        <div class="page-toc-inner">
+            <div class="toc-marker" hidden></div>
+            
+    <ul>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader">glorp.isa.sm83.reader</a>
+                
+                    
+    <ul>
+        
+            <li>
+                <a href="#classes">Classes</a>
+                
+                    
+    <ul>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.Reader">Reader</a>
+                
+                    
+    <ul>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.Reader.__init__">__init__</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.Reader.set_board">set_board</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.Reader.bank_for">bank_for</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.Reader.initial_state">initial_state</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.Reader.joined_state">joined_state</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.Reader.assumed">assumed</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.Reader.length">length</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.Reader.next_state">next_state</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.Reader.COMPARE_BORROWS">COMPARE_BORROWS</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.Reader.LONG_BRANCHES">LONG_BRANCHES</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.Reader.goto">goto</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.Reader.branch">branch</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.Reader.branch_of">branch_of</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.Reader.compare">compare</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.Reader.compared">compared</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.Reader.operate">operate</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.Reader.operated">operated</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.Reader.raise_body">raise_body</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.Reader.following">following</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.Reader.decode">decode</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.Reader.is_indirect_jump">is_indirect_jump</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.Reader.is_call">is_call</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.Reader.direct_targets">direct_targets</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.Reader.leaves">leaves</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.Reader.settled">settled</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.Reader.check">check</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.Reader.effects">effects</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.Reader.cycles">cycles</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.Reader._defined">_defined</a>
+                
+            </li>
+        
+    </ul>
+
+                
+            </li>
+        
+    </ul>
+
+                
+            </li>
+        
+            <li>
+                <a href="#functions">Functions</a>
+                
+                    
+    <ul>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader._split">_split</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader._is_condition">_is_condition</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader._shape_of">_shape_of</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.bank_name">bank_name</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.split_bank">split_bank</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader._operation_at">_operation_at</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader._has_condition">_has_condition</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader._text_of">_text_of</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader._kind_text">_kind_text</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader._number_in">_number_in</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader._decoded">_decoded</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader._named">_named</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader._target_of">_target_of</a>
+                
+            </li>
+        
+    </ul>
+
+                
+            </li>
+        
+            <li>
+                <a href="#variables">Variables</a>
+                
+                    
+    <ul>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.NAME">NAME</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.LONGEST">LONGEST</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.ASSUME">ASSUME</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.BUS_END">BUS_END</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.FIXED_END">FIXED_END</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.SWITCHED_END">SWITCHED_END</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.ROM_BANK">ROM_BANK</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.HIGH_PAGE">HIGH_PAGE</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.REGISTERS">REGISTERS</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.CONDITIONS">CONDITIONS</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.CONDITIONAL">CONDITIONAL</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.MEMORY_KINDS">MEMORY_KINDS</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.KIND_TEXTS">KIND_TEXTS</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.JUMPS">JUMPS</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.CALLS">CALLS</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.RELATIVE_OPCODES">RELATIVE_OPCODES</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.RST_FIRST">RST_FIRST</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.Banking">Banking</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.OPERATIONS">OPERATIONS</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.BY_SHAPE">BY_SHAPE</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.OPERATORS">OPERATORS</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.SHIFTS">SHIFTS</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.isa.sm83.reader.BYTE_BITS">BYTE_BITS</a>
+                
+            </li>
+        
+    </ul>
+
+                
+            </li>
+        
+    </ul>
+
+                
+            </li>
+        
+    </ul>
+
+        </div>
+    </aside>
+
+        
+    </div>
+
+    
+        
+            <footer class="site-footer">
+                
+    <nav class="slash-links" aria-label="About this site">
+        <ul>
+            
+                <li><a href="../../colophon/" title="How this site is made.">/colophon</a></li>
+            
+        </ul>
+    </nav>
+
+                A repointing transpiler for classic game data.
+            </footer>
+        
+    
+    <script src="../../features/instant/instant.js" defer></script>
+    
+    
+    <script src="../../features/search/search.js" defer></script>
+
+    
+    <script src="../../features/toc/toc.js" defer></script>
+
+    <script src="../../features/code/code.js" defer></script>
+    
+    <script src="../../features/versions/versions.js" defer></script>
+
+    <script src="../../features/mermaid/mermaid.js" data-library="../../features/mermaid/vendor/mermaid.min.js" defer></script>
+    <script src="../../features/chat/chat.js" defer></script>
+    <script src="../../features/nav/nav.js" defer></script>
+    <script src="../../features/headernav/headernav.js" defer></script>
+    <script src="../../features/provenance/provenance.js" defer></script>
+    <script src="../../features/anchors/anchors.js" defer></script>
+        
+    
+</body>
+</html>

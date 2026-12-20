@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Optimization - Glorp</title>
+    
+    <link rel="stylesheet" href="../../lab-lattice/tokens.css">
+    <link rel="stylesheet" href="../../lab-lattice/components/bundle.css">
+    <link rel="stylesheet" href="../../theme.css">
+    <link rel="stylesheet" href="../../features/palette/palette.css">
+<script>
+(function () {
+    "use strict";
+
+    const OFFERED = ["dark"];
+    const KEY = "lab-lattice.palette";
+
+    /*
+     * Pick the palette: the visitor's saved choice if it is offered, else
+     * their system setting when both are offered, else the first offered.
+     */
+    function choose() {
+        let ret = OFFERED[0];
+        let saved = null;
+
+        try {
+            saved = window.localStorage.getItem(KEY);
+        } catch (error) {
+            saved = null;
+        }
+
+        if (OFFERED.includes(saved)) {
+            ret = saved;
+        } else if ((OFFERED.length > 1) && (window.matchMedia("(prefers-color-scheme: light)").matches)) {
+            ret = "light";
+        }
+
+        return ret;
+    }
+
+    document.documentElement.dataset.theme = choose();
+})();
+</script>
+    
+    <link rel="stylesheet" href="../../features/search/search.css">
+
+    <link rel="stylesheet" href="../../features/breadcrumbs/breadcrumbs.css">
+    
+    <link rel="stylesheet" href="../../features/toc/toc.css">
+
+    <link rel="stylesheet" href="../../features/code/code.css">
+    
+    <link rel="stylesheet" href="../../features/versions/versions.css">
+
+    <link rel="stylesheet" href="../../features/mermaid/mermaid.css">
+    <link rel="stylesheet" href="../../features/chat/chat.css">
+    
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../features/admonitions/admonitions.css">
+<style id="admonition-types">
+.admonition.note, details.note,.admonition.abstract, details.abstract,.admonition.summary, details.summary,.admonition.tldr, details.tldr,.admonition.info, details.info,.admonition.todo, details.todo {
+    --a-fill: var(--info-fill);
+    --a-outline: var(--info-outline);
+    --a-accent: var(--info-accent);
+}
+
+.admonition.tip, details.tip,.admonition.hint, details.hint,.admonition.important, details.important,.admonition.success, details.success,.admonition.check, details.check,.admonition.done, details.done {
+    --a-fill: var(--success-fill);
+    --a-outline: var(--success-outline);
+    --a-accent: var(--success-accent);
+}
+
+.admonition.question, details.question,.admonition.help, details.help,.admonition.faq, details.faq,.admonition.warning, details.warning,.admonition.caution, details.caution,.admonition.attention, details.attention {
+    --a-fill: var(--warning-fill);
+    --a-outline: var(--warning-outline);
+    --a-accent: var(--warning-accent);
+}
+
+.admonition.failure, details.failure,.admonition.fail, details.fail,.admonition.missing, details.missing,.admonition.danger, details.danger,.admonition.error, details.error,.admonition.bug, details.bug {
+    --a-fill: var(--danger-fill);
+    --a-outline: var(--danger-outline);
+    --a-accent: var(--danger-accent);
+}
+
+.admonition.example, details.example,.admonition.quote, details.quote,.admonition.cite, details.cite {
+    --a-fill: var(--surface-1);
+    --a-outline: var(--outline-3);
+    --a-accent: var(--ink-muted);
+}
+
+
+
+    
+    
+    
+
+
+
+.admonition.greysondn, details.greysondn {
+    --a-fill: var(--greysondn-fill);
+    --a-outline: var(--greysondn-outline);
+    --a-accent: var(--greysondn-accent);
+    font-family: var(--font-greysondn);
+}
+
+.prov-icon[data-person="greysondn"] {
+    --prov-color: var(--greysondn-accent);
+    --prov-outline: var(--greysondn-outline);
+}
+
+.prov-icon[data-person="greysondn"] .prov-glyph {
+    display: none;
+}
+
+.prov-icon[data-person="greysondn"]::before {
+    content: "";
+    display: block;
+    width: 16px;
+    height: 16px;
+    margin: 3px;
+    background-color: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%2022A10%2010%200%200%201%202%2012%2010%2010%200%200%201%2012%202a10%2010%200%200%201%2010%2010%2010%2010%200%200%201-10%2010m0-2a8%208%200%200%200%208-8%208%208%200%200%200-8-8%208%208%200%200%200-8%208%208%208%200%200%200%208%208m0-9a1%201%200%200%201%201%201%201%201%200%200%201-1%201%201%201%200%200%201-1-1%201%201%200%200%201%201-1m0-3c2.63%200%205%201.57%206%204a6.505%206.505%200%200%201-8.5%203.5A6.52%206.52%200%200%201%206%2012c1-2.43%203.37-4%206-4m0%201.5A2.5%202.5%200%200%200%209.5%2012a2.5%202.5%200%200%200%202.5%202.5%202.5%202.5%200%200%200%202.5-2.5A2.5%202.5%200%200%200%2012%209.5%22/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%2022A10%2010%200%200%201%202%2012%2010%2010%200%200%201%2012%202a10%2010%200%200%201%2010%2010%2010%2010%200%200%201-10%2010m0-2a8%208%200%200%200%208-8%208%208%200%200%200-8-8%208%208%200%200%200-8%208%208%208%200%200%200%208%208m0-9a1%201%200%200%201%201%201%201%201%200%200%201-1%201%201%201%200%200%201-1-1%201%201%200%200%201%201-1m0-3c2.63%200%205%201.57%206%204a6.505%206.505%200%200%201-8.5%203.5A6.52%206.52%200%200%201%206%2012c1-2.43%203.37-4%206-4m0%201.5A2.5%202.5%200%200%200%209.5%2012a2.5%202.5%200%200%200%202.5%202.5%202.5%202.5%200%200%200%202.5-2.5A2.5%202.5%200%200%200%2012%209.5%22/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+
+.admonition.greysondn > .admonition-title::before,
+details.greysondn > summary::before {
+    content: "";
+    flex: none;
+    width: 20px;
+    height: 20px;
+    background-color: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%2022A10%2010%200%200%201%202%2012%2010%2010%200%200%201%2012%202a10%2010%200%200%201%2010%2010%2010%2010%200%200%201-10%2010m0-2a8%208%200%200%200%208-8%208%208%200%200%200-8-8%208%208%200%200%200-8%208%208%208%200%200%200%208%208m0-9a1%201%200%200%201%201%201%201%201%200%200%201-1%201%201%201%200%200%201-1-1%201%201%200%200%201%201-1m0-3c2.63%200%205%201.57%206%204a6.505%206.505%200%200%201-8.5%203.5A6.52%206.52%200%200%201%206%2012c1-2.43%203.37-4%206-4m0%201.5A2.5%202.5%200%200%200%209.5%2012a2.5%202.5%200%200%200%202.5%202.5%202.5%202.5%200%200%200%202.5-2.5A2.5%202.5%200%200%200%2012%209.5%22/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%2022A10%2010%200%200%201%202%2012%2010%2010%200%200%201%2012%202a10%2010%200%200%201%2010%2010%2010%2010%200%200%201-10%2010m0-2a8%208%200%200%200%208-8%208%208%200%200%200-8-8%208%208%200%200%200-8%208%208%208%200%200%200%208%208m0-9a1%201%200%200%201%201%201%201%201%200%200%201-1%201%201%201%200%200%201-1-1%201%201%200%200%201%201-1m0-3c2.63%200%205%201.57%206%204a6.505%206.505%200%200%201-8.5%203.5A6.52%206.52%200%200%201%206%2012c1-2.43%203.37-4%206-4m0%201.5A2.5%202.5%200%200%200%209.5%2012a2.5%202.5%200%200%200%202.5%202.5%202.5%202.5%200%200%200%202.5-2.5A2.5%202.5%200%200%200%2012%209.5%22/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* The same person in a chat from mkdocs-robust-chat. */
+.rc-msg[data-user="greysondn" i] .rc-bubble {
+    background: var(--greysondn-fill);
+    border-color: var(--greysondn-outline);
+}
+.rc-msg[data-user="greysondn" i] .rc-name,
+.rc-msg[data-user="greysondn" i] .rc-avatar {
+    color: var(--greysondn-accent);
+}
+.rc-msg[data-user="greysondn" i] .rc-avatar {
+    border-color: var(--greysondn-outline);
+}
+
+
+
+    
+    
+    
+
+
+
+.admonition.claude, details.claude {
+    --a-fill: color-mix(in srgb, #d97757 16%, var(--surface-1));
+    --a-outline: color-mix(in srgb, #d97757 50%, var(--surface-1));
+    --a-accent: color-mix(in srgb, #d97757 75%, var(--ink));
+    
+}
+
+.prov-icon[data-person="claude"] {
+    --prov-color: color-mix(in srgb, #d97757 75%, var(--ink));
+    --prov-outline: color-mix(in srgb, #d97757 50%, var(--surface-1));
+}
+
+
+/* The same person in a chat from mkdocs-robust-chat. */
+.rc-msg[data-user="claude" i] .rc-bubble {
+    background: color-mix(in srgb, #d97757 16%, var(--surface-1));
+    border-color: color-mix(in srgb, #d97757 50%, var(--surface-1));
+}
+.rc-msg[data-user="claude" i] .rc-name,
+.rc-msg[data-user="claude" i] .rc-avatar {
+    color: color-mix(in srgb, #d97757 75%, var(--ink));
+}
+.rc-msg[data-user="claude" i] .rc-avatar {
+    border-color: color-mix(in srgb, #d97757 50%, var(--surface-1));
+}
+details:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) {
+    box-sizing: border-box;
+    margin: var(--space-1) 0;
+    border: 1px solid var(--a-outline, var(--info-outline));
+    border-radius: var(--radius-1);
+    background: var(--a-fill, var(--info-fill));
+    color: var(--ink);
+    overflow: hidden;
+}
+details:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-0\.5);
+    padding: var(--space-0\.5) var(--space-1);
+    color: var(--a-accent, var(--info-accent));
+    font-weight: 700;
+    list-style: none;
+    cursor: pointer;
+}
+details:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary::-webkit-details-marker {
+    display: none;
+}
+details:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary::after {
+    content: "\25B8";
+    margin-left: auto;
+    transition: transform 0.12s;
+}
+details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary::after {
+    transform: rotate(90deg);
+}
+details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary {
+    border-bottom: 1px solid var(--a-outline, var(--info-outline));
+}
+</style>
+    <link rel="stylesheet" href="../../features/nav/nav.css">
+    <link rel="stylesheet" href="../../features/headernav/headernav.css">
+    <link rel="stylesheet" href="../../features/tags/tags.css">
+    <link rel="stylesheet" href="../../features/slashpages/slashpages.css">
+    <link rel="stylesheet" href="../../features/coverage/coverage.css">
+    <link rel="stylesheet" href="../../features/provenance/provenance.css">
+    <link rel="stylesheet" href="../../features/api/api.css">
+    <link rel="stylesheet" href="../../features/anchors/anchors.css">
+    
+<meta property="og:image" content="https://greysondn.github.io/glorp/dev/assets/social/project/optimization.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://greysondn.github.io/glorp/dev/assets/social/project/optimization.png">
+</head>
+<body class="kind-doc">
+    
+        <header class="site-header">
+            <div class="site-header-main">
+                
+                <a class="site-name" href="../..">Glorp</a>
+                
+    <nav class="site-tabs site-menu" aria-label="Sections" data-instant-swap="tabs">
+        <ul>
+            
+                
+                    <li>
+                        <a href="../../" 
+                           >Overview</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../tutorial/" 
+                           >Tutorial</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../how/" 
+                           >How</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../reference/" 
+                           >Reference</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../why/" 
+                           >Why</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../colophon/" 
+                           >Colophon</a>
+                    </li>
+                
+            
+                
+                    <li class="has-menu">
+                        <button class="menu-button" type="button" aria-expanded="false" aria-haspopup="true"
+                                data-active="true">
+                            Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
+                        </button>
+                        <ul class="menu">
+                            
+                                <li>
+                                    <a href="../" aria-current="true"
+                                       >Project</a>
+                                </li>
+                            
+                                <li>
+                                    <a href="https://github.com/greysondn/glorp" 
+                                       rel="noopener">Source</a>
+                                </li>
+                            
+                        </ul>
+                    </li>
+                
+            
+        </ul>
+    </nav>
+
+                
+
+            </div>
+            <div class="site-tools">
+                <button class="button nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false" hidden>Menu</button>
+                
+    <label class="visually-hidden" for="version-select">Version</label>
+    <select id="version-select" class="input version-select" hidden></select>
+
+                
+    <form class="search-form" action="../../search.html" method="get" role="search">
+        <label class="visually-hidden" for="search-field">Search the docs</label>
+        <input id="search-field" class="input search-field" type="search" name="q"
+               placeholder="Search (press /)" autocomplete="off">
+    </form>
+
+                
+            </div>
+        </header>
+    
+
+    <div class="site-body" data-base="../..">
+        
+            
+                
+                
+                    
+                
+            
+            
+                <nav class="site-nav" id="site-nav" aria-label="Navigation">
+                    
+                    
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../"
+                                           >
+                                            Project
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../status/"
+                                           >
+                                            Status
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../known-bugs/"
+                                           >
+                                            Known bugs and limits
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../roadmap/"
+                                           >
+                                            Roadmap
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="./"
+                                           aria-current="page">
+                                            Optimization
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../open-questions/"
+                                           >
+                                            Open questions
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                </nav>
+            
+        
+
+        <main class="site-content">
+            
+    
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <ol>
+            <li><a href="../..">Home</a></li>
+            
+                
+                <li>
+                    
+                        <a href="../">Project</a>
+                    
+                </li>
+            
+            <li><span aria-current="page">Optimization</span></li>
+        </ol>
+    </nav>
+
+    <h1 id="optimization">Optimization</h1>
+<!--prov:1-->
+
+<p><strong>Wanted.</strong> Everything here is opt-in. snesai's builds are compared byte for
+byte with shipped blobs (<code>tools/glorp_check.py</code>), so each pass has a switch,
+and off is the default.</p>
+<!--prov:2-->
+
+<ol>
+<li><strong>Dead code elimination.</strong> First, because it is safe: glorp's analysis
+   already knows what is reachable. Includes unreferenced functions, data and
+   unreachable branches. A function named in the map is a root, never
+   removed.</li>
+<li><strong>Compile time calculation.</strong> Constant folding (constants are already
+   worked out in operands and data), then evaluating code that builds a
+   table. A <code>*</code> for constants is missing.</li>
+<li><strong>Optimization per platform.</strong> After the first two. Peephole passes
+   written by each machine's package, from rules such as a store of zero, a
+   needless <code>sep</code>/<code>rep</code>, or a load that follows a store of the same place.
+   A pass may not move a labelled instruction, change a timing the map marks,
+   or touch machine level code that a person wrote (their instructions are
+   theirs; see "Actions" in <a href="../../why/purpose/">What glorp is for</a>).</li>
+</ol>
+<!--prov:3-->
+
+<p>What each compiler writes today, and the passes that would take the waste
+out, are in <a href="./">Optimization</a> (none built).</p>
+<!--prov:4-->
+
+<p><strong>Open:</strong> whether a pass runs on the portable tree, the machine tree, or
+both; how a test proves a pass changes the cost and not the meaning (the
+traces in <code>tests/glorp</code> are the way, since there is no emulator).</p>
+<!--prov:5-->
+
+<p>program:</p>
+<!--prov:6-->
+
+<ul>
+<li><strong>Registers tracked</strong> (<code>isa/w65816/registers.py</code>): A, X and Y a byte at a
+  time and the carry, through a run of instructions. A load of a number or a
+  <code>clc</code> or <code>sec</code> that is so already is left out, a store of zero is <code>stz</code>
+  where the operand allows one, and a load of a number that another register
+  holds is a transfer (idea 9, in part).</li>
+<li><strong>Constants</strong> (idea 1, in part): a product by a power of two is a shift; by
+  a number with few bits set it is shifts and adds from the top bit; an
+  unsigned quotient or remainder by a power of two is a shift or a mask. Each
+  is used only when it is no bigger than the loop that multiplies. A division
+  by another number, and a signed one, is still the loop.</li>
+<li><strong>Direct page</strong> (idea 8, in part): where a body is entered with <code>dp</code> known
+  to be on a whole page, a variable of the low RAM in that page is reached by
+  a one byte address, and stepped in place (<code>inc</code>, <code>dec</code>) as an absolute one
+  is. Nothing says <code>dp</code> or <code>db</code> to a body the map gives no <code>entry_state</code>, so a
+  project turns it on by saying them.</li>
+</ul>
+<!--prov:7-->
+
+<p>Not built from this list: calls by <code>jsr</code> within a bank, indexed forms for an
+array walked in a loop, and the passes that are not about addressing.</p>
+<!--prov:8-->
+
+<p>The ground rules are those of the list this grew from and do not change, but the first
+did not hold for the tidying pass and these (they are on); snesai's
+byte-for-byte checks are of what a person wrote as <code>asm.*</code>, which no pass
+touches:</p>
+<!--prov:9-->
+
+<ul>
+<li><strong>Every pass is opt-in and off by default.</strong> snesai compares its builds
+  byte for byte with shipped blobs (<code>tools/glorp_check.py</code>), so no pass may
+  change an existing build unless it is switched on, per project, per
+  function or per pass.</li>
+<li><strong>Machine level code that a person wrote is theirs.</strong> A pass works on what
+  the portable compilers wrote, and on nothing the author spelled as <code>asm.*</code>
+  (a pass may read it to learn what it clobbers; it may not rewrite it).
+  Labels, and anything the map pins to an address or a length, stay put.</li>
+<li><strong>Faster is not an error.</strong> Design.md already says timing is an aim: a
+  pass that saves cycles never needs a diagnostic, and a function with a
+  timing contract can still be padded back to it.</li>
+<li><strong>A pass is proved against the traces.</strong> <code>tests/glorp/portable</code> runs a
+  lowered body on a model of the machine beside Python's reading of the same
+  program, over random programs, and compares every access, call, result and
+  kept register. A pass is accepted when the same tests pass with it on, and
+  a second test says it made the code smaller or faster on a fixed set of
+  programs (so a pass that does nothing is noticed).</li>
+</ul>
+<!--prov:10-->
+
+<h2 id="the-ideas-in-the-order-they-are-worth-building">The ideas, in the order they are worth building</h2>
+<!--prov:11-->
+
+<p>"Where" says which level a pass works on: <strong>portable</strong> (the checked tree,
+before a processor is chosen) or <strong>machine</strong> (the instructions one
+processor's compiler wrote).</p>
+<!--prov:12-->
+
+<h3 id="1-fold-and-strength-reduce-constants-portable">1. Fold and strength-reduce constants (portable)</h3>
+<!--prov:13-->
+
+<p>Constants in operands and data are already worked out. Not yet:
+<code>2 * 8 + 1</code> as an expression, <code>x * 2**n</code> as a shift, <code>x // 2**n</code> and
+<code>x % 2**n</code> as a shift and a mask (unsigned only, or signed with the
+correction), <code>x + 0</code>, <code>x * 1</code>, <code>x &amp; 0xFF</code> on a value already known to fit,
+<code>not not x</code>, a comparison of two constants. It needs <code>*</code> for constants,
+which is also missing. Cheap, safe, machine independent;
+the checker already knows every value's type, so it knows the widths.
+<strong>Needs:</strong> nothing new.</p>
+<!--prov:14-->
+
+<h3 id="2-know-how-wide-a-value-really-is-portable-then-both-compilers">2. Know how wide a value really is (portable, then both compilers)</h3>
+<!--prov:15-->
+
+<p>The compilers keep a <code>UInt8</code> in a 16-bit slot and mask with <code>and #$ff</code> after
+every add. A range for each value (a type's own range, narrowed by a
+constant, by a mask or by a compare that dominates it) says when the mask
+cannot matter: <code>i + 1</code> where <code>i &lt; 5</code> was just tested; <code>seen_u8 + 1</code> stored
+straight into a <code>UInt8</code>, where the store takes the low byte and the mask is
+done by the store itself. It also says when an add needs no carry clear
+(the first add after a constant) and when a 16-bit compare could be 8-bit.
+<strong>Needs:</strong> a range per checked node, held beside <code>Checked.types</code>. The same
+facts drive 3, 6, 9 and 13, so it is worth doing first among the larger
+ones.</p>
+<!--prov:16-->
+
+<h3 id="3-stop-spilling-keep-the-last-result-in-the-accumulator-machine">3. Stop spilling: keep the last result in the accumulator (machine)</h3>
+<!--prov:17-->
+
+<p>Every intermediate is stored to a stack slot and loaded again, even when it
+is the next instruction's operand. Track "A holds this value" and "slot N
+holds this value", and drop a load that finds A already holding what it is
+about to load (<code>sta stack(5) / lda stack(5)</code>), and a store whose slot is
+never read again (dead store, see 11). On the 65816 this is the largest
+single saving in ordinary code: two instructions in three of the arithmetic
+above. On MIPS the equivalent is giving a temp a register for its whole
+life instead of a fresh one each time (the compiler already uses
+<code>v1</code>/<code>a0</code>, so it is already close).
+<strong>Needs:</strong> the <code>Effects</code> each instruction set already writes (what it reads
+and writes, flags as <code>p.c</code>), so liveness can be written once.</p>
+<!--prov:18-->
+
+<h3 id="4-a-leaf-function-does-not-need-a-frame-machine">4. A leaf function does not need a frame (machine)</h3>
+<!--prov:19-->
+
+<p>The open and the close (nine instructions each in the sample) save P, A, X
+and Y, then move the stack pointer for the temps. Three separate savings,
+each opt-in:</p>
+<!--prov:20-->
+
+<ul>
+<li><strong>Save only what the body clobbers.</strong> Today all four are saved because the
+  convention says the function keeps them. If the body never writes X, X is
+  not saved. The <code>Effects</code> already say which registers a body writes; calls
+  count as writing whatever the callee's declared convention says.</li>
+<li><strong>No temps, no frame.</strong> When idea 3 leaves no stack slots, <code>tsc / sbc /
+  tcs</code> and its undo both go.</li>
+<li><strong>Direct page scratch for a leaf.</strong> A leaf function with a few temps can
+  keep them in a reserved run of direct page (<code>lda dp</code> is 3 cycles and 2
+  bytes, <code>lda stack</code> is 4 and 2, <code>lda long</code> is 5 and 4), because nothing it
+  calls can overwrite them. A map entry would reserve the run.</li>
+</ul>
+<!--prov:21-->
+
+<p><strong>Needs:</strong> a convention the map can name ("this function's callers need
+only A kept") or a whole-program view of what each function really
+clobbers (the layout step already sees every function).</p>
+<!--prov:22-->
+
+<h2 id="7-fewer-mode-switches-machine">7. Fewer mode switches (machine)</h2>
+<!--prov:23-->
+
+<p><code>sep #$20 / lda long / rep #$20 / and #$ff</code> is a byte load made into a
+16-bit value, one switch pair per access. Two passes, both from the state
+facts glorp already carries for decoding (<code>m</code>, <code>x</code>, <code>db</code>, <code>dp</code>):</p>
+<!--prov:24-->
+
+<ul>
+<li><strong>Group</strong> consecutive 8-bit work into one <code>sep</code>/<code>rep</code> region.</li>
+<li><strong>Drop</strong> a switch when the state is already what the next instruction
+  needs (the caller's <code>sep #$30</code> before a <code>jsr</code> whose callee is entered in
+  8-bit mode is already written from the callee's known entry; the pair
+  after it is the part that can go when the caller's next code is 8-bit
+  too).</li>
+</ul>
+<!--prov:25-->
+
+<p><strong>Needs:</strong> a small dataflow over the function's own flow; the decoder has
+the lattice.</p>
+<!--prov:26-->
+
+<h2 id="8-cheaper-addressing-where-the-bank-and-page-are-known-machine">8. Cheaper addressing where the bank and page are known (machine)</h2>
+<!--prov:27-->
+
+<p><code>lda long(seen_u16)</code> (4 bytes, 5 cycles) is written because a variable's
+bank is not assumed. The state carries <code>db</code> and <code>dp</code>; where the data bank is
+known at that point and the variable is in it (or in the low 8 KB mirror of
+a bank <code>00</code>-<code>3F</code> when the data bank is one of those), the absolute form
+(3 bytes, 4 cycles) is the same access. Likewise a variable in the current
+direct page is <code>dp</code> (2 bytes, 3 cycles). A <strong>profile-free hot variable
+rule</strong> could rank variables by use counted per loop depth and offer the
+top few direct page slots.
+<strong>Needs:</strong> the data bank to be declared at entry (a map fact) or set by
+the program in a way the state can follow.</p>
+<!--prov:28-->
+
+<h2 id="9-small-peepholes-machine-one-rule-file-per-processor">9. Small peepholes (machine, one rule file per processor)</h2>
+<!--prov:29-->
+
+<p>Written by each machine's package, as was already said. A first set
+that the samples above show or imply:</p>
+<!--prov:30-->
+
+<table>
+<thead>
+<tr>
+<th>Pattern</th>
+<th>Becomes</th>
+<th>Needs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sta X / lda X</code></td>
+<td><code>sta X</code></td>
+<td>A not changed between</td>
+</tr>
+<tr>
+<td><code>lda #0 / sta X</code></td>
+<td><code>stz X</code></td>
+<td>A dead after</td>
+</tr>
+<tr>
+<td><code>clc / adc #1</code></td>
+<td><code>inc a</code></td>
+<td>carry dead after</td>
+</tr>
+<tr>
+<td><code>sec / sbc #1</code></td>
+<td><code>dec a</code></td>
+<td>carry dead after</td>
+</tr>
+<tr>
+<td><code>lda X / cmp #0</code></td>
+<td><code>lda X</code></td>
+<td>only zero and negative read</td>
+</tr>
+<tr>
+<td><code>rep #$20 / sep #$20</code></td>
+<td>nothing</td>
+<td>mode not read between</td>
+</tr>
+<tr>
+<td><code>and #$ff</code> after an add whose result is stored as a byte</td>
+<td>nothing</td>
+<td>the store keeps only the low byte (see 2)</td>
+</tr>
+<tr>
+<td><code>jsr f / rts</code></td>
+<td><code>jmp f</code></td>
+<td>no epilogue between (see 4)</td>
+</tr>
+<tr>
+<td><code>tsc ... tcs</code> with the pointer unchanged</td>
+<td>nothing</td>
+<td>stack unused between</td>
+</tr>
+</tbody>
+</table>
+<!--prov:31-->
+
+<p>MIPS has the same shape: <code>lui at</code> repeated for one global within a block is
+done once while <code>at</code> is not written in between; <code>addu x, y, zero</code> becomes
+the move it is. A pass may not move a labelled instruction or cross a
+branch target.</p>
+<!--prov:32-->
+
+<h2 id="10-fill-delay-slots-machine-mips">10. Fill delay slots (machine, MIPS)</h2>
+<!--prov:33-->
+
+<p>The emitter says it itself: "Lowering puts nothing in a delay slot but a
+no-op". A branch's slot can take the instruction before the branch when it
+does not feed the branch's condition; a load's delay can take the next
+independent instruction. The hazard rules (<code>hazards.py</code>) already say what
+may not follow what, in the same words for the game's code and ours, so the
+check that a fill is legal exists. Up to four no-ops in the loop above would go.
+<strong>Needs:</strong> the register read and write sets for MIPS (<code>Effects</code>).</p>
+<!--prov:34-->
+
+<h2 id="11-dead-code-dead-stores-unused-locals-portable-and-machine">11. Dead code, dead stores, unused locals (portable and machine)</h2>
+<!--prov:35-->
+
+<p>First on the older list and still first for safety. Beyond unreachable code and
+unreferenced functions: a local that is written and never read, a store
+whose value is overwritten before any read (including the stack-slot
+stores 3 leaves behind), and a branch whose condition the ranges of 2 decide
+at compile time. A function named in the map is a root and is never
+removed.</p>
+<!--prov:36-->
+
+<h2 id="12-share-exits-and-identical-code-machine-and-layout">12. Share exits and identical code (machine and layout)</h2>
+<!--prov:37-->
+
+<ul>
+<li><strong>Cross-jumping.</strong> Each <code>return</code> in a body writes its own epilogue (nine
+  instructions above). With more than one return, jump to one copy.</li>
+<li><strong>Identical function folding.</strong> Two functions with the same bytes after
+  relocation share one (not when the map pins both, or when a pointer to
+  either is compared).</li>
+<li><strong>Tail merging of data.</strong> A string that ends another string (<code>"END"</code> in
+  <code>"THE END"</code>) is stored once, as a charset-aware suffix; identical
+  literals and tables are stored once. The data side of this is cheap
+  because data is already placed by glorp.</li>
+<li><strong>Placement as packing.</strong> Free space placement could pack best-fit
+  decreasing rather than first-fit, which matters when a project is close to
+  full (snesai's states are pinned contiguous from 0xC10000, so they are
+  already exactly packed; this is for unpinned code).</li>
+</ul>
+<!--prov:38-->
+
+<h2 id="13-evaluate-at-compile-time-what-the-program-computes-once-portable">13. Evaluate at compile time what the program computes once (portable)</h2>
+<!--prov:39-->
+
+<p><code>@constant()</code> already exists for values. The larger step is a pure function
+called with constant arguments, or a table built by a loop (a sine table, a
+square table, a lookup that replaces a multiply, a charset's inverse), run
+by the checker's own meaning of the program and its result put into data. The
+meaning exists: the tests already run a body under Python's reading of the
+same program and compare it with the machine's. Promoting that reading from
+a test oracle to a build step gives glorp compile time evaluation for the
+price of a purity check (no reads of mutable memory, no calls that are not
+themselves pure, a step limit) and a rule that the output must fit its
+declared type. The older list asks for the first half of this ("evaluating
+code that builds a table").
+<strong>Needs:</strong> the evaluator pulled out of <code>tests/glorp/portable/random_program</code>
+into the package, and a decorator naming what is meant to run at build.</p>
+<!--prov:40-->
+
+<h2 id="14-loops-portable">14. Loops (portable)</h2>
+<!--prov:41-->
+
+<p>After 2 and 13. Each needs a proof, so each is opt-in per loop with a
+decorator rather than a global switch:</p>
+<!--prov:42-->
+
+<ul>
+<li><strong>Count down to zero</strong> when the counter is used only to count and its
+  order does not show: the test becomes the zero flag the decrement already
+  set, and the compare goes.</li>
+<li><strong>Hoist</strong> a value that does not change in the loop (the MIPS <code>lui</code> above
+  is the cheap case).</li>
+<li><strong>Unroll</strong> a loop with a small constant trip count, for a stated size
+  budget (a map says how many bytes this function may grow by).</li>
+<li><strong>Inline</strong> a leaf called once. <code>@inline</code> exists and is manual; the same
+  decision could be made for a function called from exactly one place.</li>
+</ul>
+<!--prov:43-->
+
+<h2 id="15-calls-machine">15. Calls (machine)</h2>
+<!--prov:44-->
+
+<p>The sample call writes arguments to the stack, loads them back into
+A, X and Y, swaps the direct page (<code>phd / pea / pld</code>) and switches mode on
+both sides. With the convention known at the call (glorp has the callee's
+<code>entered</code> facts), arguments that are already values in A or in a slot the
+callee reads can be left where they are, and the direct page swap is
+needed only when the callee uses direct page at all. Highest risk of the
+list, because it changes how two functions meet: do it only behind a
+per-callee map flag, and only after 3 and 4 have shown how much of the
+cost is really there.</p>
+<!--prov:45-->
+
+<h2 id="order-and-cost">Order and cost</h2>
+<!--prov:46-->
+
+<table>
+<thead>
+<tr>
+<th>Order</th>
+<th>Idea</th>
+<th>Level</th>
+<th>Effort</th>
+<th>Risk</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>11 dead code and stores</td>
+<td>both</td>
+<td>small</td>
+<td>low</td>
+</tr>
+<tr>
+<td>2</td>
+<td>1 constants</td>
+<td>portable</td>
+<td>small</td>
+<td>low</td>
+</tr>
+<tr>
+<td>3</td>
+<td>5 portable branches use the layout's own</td>
+<td>machine</td>
+<td>small</td>
+<td>low</td>
+</tr>
+<tr>
+<td>4</td>
+<td>9 peephole rules, the first few</td>
+<td>machine</td>
+<td>small each</td>
+<td>low</td>
+</tr>
+<tr>
+<td>5</td>
+<td>6 <code>cmp</code> for compare</td>
+<td>machine</td>
+<td>small</td>
+<td>low</td>
+</tr>
+<tr>
+<td>6</td>
+<td>3 keep the accumulator</td>
+<td>machine</td>
+<td>medium</td>
+<td>medium</td>
+</tr>
+<tr>
+<td>7</td>
+<td>2 ranges</td>
+<td>portable</td>
+<td>medium</td>
+<td>medium</td>
+</tr>
+<tr>
+<td>8</td>
+<td>4 leaf frames</td>
+<td>machine</td>
+<td>medium</td>
+<td>medium</td>
+</tr>
+<tr>
+<td>9</td>
+<td>7 and 8 mode switches, cheaper addressing</td>
+<td>machine</td>
+<td>medium</td>
+<td>medium</td>
+</tr>
+<tr>
+<td>10</td>
+<td>10 delay slots</td>
+<td>machine</td>
+<td>medium</td>
+<td>low</td>
+</tr>
+<tr>
+<td>11</td>
+<td>12 sharing and packing</td>
+<td>layout</td>
+<td>medium</td>
+<td>low</td>
+</tr>
+<tr>
+<td>12</td>
+<td>13 compile time evaluation</td>
+<td>portable</td>
+<td>large</td>
+<td>medium</td>
+</tr>
+<tr>
+<td>13</td>
+<td>14 loops, 15 calls</td>
+<td>both</td>
+<td>large</td>
+<td>high</td>
+</tr>
+</tbody>
+</table>
+<!--prov:47-->
+
+<p>The first five need nothing that is not already in the tree; they are
+rules over facts glorp has (<code>Effects</code>, the state lattice, the layout's
+branch lowering). The order is the author's to change: it is cheapest
+first, not most valuable first. If it is value that counts, 3, 4 and 7
+are where the 65816 samples above lose the most.</p>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 15}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 15}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+
+    
+
+        </main>
+
+        
+            
+
+    <aside class="page-toc" aria-label="On this page"
+           data-content=".site-content">
+        <div class="page-toc-inner">
+            <div class="toc-marker" hidden></div>
+            
+    <ul>
+        
+            <li>
+                <a href="#optimization">Optimization</a>
+                
+                    
+    <ul>
+        
+            <li>
+                <a href="#the-ideas-in-the-order-they-are-worth-building">The ideas, in the order they are worth building</a>
+                
+                    
+    <ul>
+        
+            <li>
+                <a href="#1-fold-and-strength-reduce-constants-portable">1. Fold and strength-reduce constants (portable)</a>
+                
+            </li>
+        
+            <li>
+                <a href="#2-know-how-wide-a-value-really-is-portable-then-both-compilers">2. Know how wide a value really is (portable, then both compilers)</a>
+                
+            </li>
+        
+            <li>
+                <a href="#3-stop-spilling-keep-the-last-result-in-the-accumulator-machine">3. Stop spilling: keep the last result in the accumulator (machine)</a>
+                
+            </li>
+        
+            <li>
+                <a href="#4-a-leaf-function-does-not-need-a-frame-machine">4. A leaf function does not need a frame (machine)</a>
+                
+            </li>
+        
+    </ul>
+
+                
+            </li>
+        
+            <li>
+                <a href="#7-fewer-mode-switches-machine">7. Fewer mode switches (machine)</a>
+                
+            </li>
+        
+            <li>
+                <a href="#8-cheaper-addressing-where-the-bank-and-page-are-known-machine">8. Cheaper addressing where the bank and page are known (machine)</a>
+                
+            </li>
+        
+            <li>
+                <a href="#9-small-peepholes-machine-one-rule-file-per-processor">9. Small peepholes (machine, one rule file per processor)</a>
+                
+            </li>
+        
+            <li>
+                <a href="#10-fill-delay-slots-machine-mips">10. Fill delay slots (machine, MIPS)</a>
+                
+            </li>
+        
+            <li>
+                <a href="#11-dead-code-dead-stores-unused-locals-portable-and-machine">11. Dead code, dead stores, unused locals (portable and machine)</a>
+                
+            </li>
+        
+            <li>
+                <a href="#12-share-exits-and-identical-code-machine-and-layout">12. Share exits and identical code (machine and layout)</a>
+                
+            </li>
+        
+            <li>
+                <a href="#13-evaluate-at-compile-time-what-the-program-computes-once-portable">13. Evaluate at compile time what the program computes once (portable)</a>
+                
+            </li>
+        
+            <li>
+                <a href="#14-loops-portable">14. Loops (portable)</a>
+                
+            </li>
+        
+            <li>
+                <a href="#15-calls-machine">15. Calls (machine)</a>
+                
+            </li>
+        
+            <li>
+                <a href="#order-and-cost">Order and cost</a>
+                
+            </li>
+        
+    </ul>
+
+                
+            </li>
+        
+    </ul>
+
+        </div>
+    </aside>
+
+        
+    </div>
+
+    
+        
+            <footer class="site-footer">
+                
+    <nav class="slash-links" aria-label="About this site">
+        <ul>
+            
+                <li><a href="../../colophon/" title="How this site is made.">/colophon</a></li>
+            
+        </ul>
+    </nav>
+
+                A repointing transpiler for classic game data.
+            </footer>
+        
+    
+    <script src="../../features/instant/instant.js" defer></script>
+    
+    
+    <script src="../../features/search/search.js" defer></script>
+
+    
+    <script src="../../features/toc/toc.js" defer></script>
+
+    <script src="../../features/code/code.js" defer></script>
+    
+    <script src="../../features/versions/versions.js" defer></script>
+
+    <script src="../../features/mermaid/mermaid.js" data-library="../../features/mermaid/vendor/mermaid.min.js" defer></script>
+    <script src="../../features/chat/chat.js" defer></script>
+    <script src="../../features/nav/nav.js" defer></script>
+    <script src="../../features/headernav/headernav.js" defer></script>
+    <script src="../../features/provenance/provenance.js" defer></script>
+    <script src="../../features/anchors/anchors.js" defer></script>
+        
+    
+</body>
+</html>

@@ -1,0 +1,30 @@
+/*
+    Admonitions as the `admonition` Markdown extension writes them. The
+    design system's `.admonition` gives the box; this adds what it leaves to
+    the page: spacing, the title as a paragraph, and the body written without
+    a wrapper. Colors per type and per person are in the generated
+    <style id="admonition-types"> in head.html.
+*/
+.admonition {
+    margin: var(--space-1) 0;
+}
+
+.admonition > .admonition-title {
+    margin: 0;
+}
+
+.admonition > :not(.admonition-title),
+details > summary ~ * {
+    margin-right: var(--space-1);
+    margin-left: var(--space-1);
+}
+
+.admonition > .admonition-title + *,
+details > summary + * {
+    margin-top: var(--space-1);
+}
+
+.admonition > :last-child:not(.admonition-title),
+details > summary ~ :last-child {
+    margin-bottom: var(--space-1);
+}

@@ -1,0 +1,118 @@
+/* The parent-site link and the section tabs in the header. */
+.site-parent {
+    margin-right: var(--space-1);
+    color: var(--ink-muted);
+    font-size: 15px;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.site-parent:hover {
+    color: var(--ink);
+    text-decoration: underline;
+}
+
+.site-header-main {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    gap: var(--space-0\.5) var(--space-1);
+    align-items: center;
+    min-width: 0;
+}
+
+.site-tabs ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-0\.25);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.site-tabs a {
+    display: block;
+    padding: var(--space-0\.25) var(--space-0\.5);
+    border-radius: var(--radius-1);
+    color: var(--ink-muted);
+    text-decoration: none;
+}
+
+.site-tabs a:hover {
+    color: var(--ink);
+    background: var(--surface-2);
+}
+
+.site-tabs a[aria-current="true"] {
+    color: var(--ink);
+    background: var(--surface-3);
+    font-weight: 700;
+}
+
+.site-parent:focus-visible,
+.site-tabs a:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+}
+
+/* Dropdowns in the header menu. */
+.site-menu li {
+    position: relative;
+}
+
+.menu-button {
+    padding: var(--space-0\.25) var(--space-0\.5);
+    border: 0;
+    border-radius: var(--radius-1);
+    background: none;
+    color: var(--ink-muted);
+    font: inherit;
+    cursor: pointer;
+}
+
+.menu-button:hover,
+.menu-button[aria-expanded="true"] {
+    color: var(--ink);
+    background: var(--surface-2);
+}
+
+.menu-button[data-active="true"] {
+    color: var(--ink);
+    background: var(--surface-3);
+    font-weight: 700;
+}
+
+.menu-button:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+}
+
+.menu-caret {
+    font-size: 10px;
+}
+
+.site-menu .menu {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 10;
+    display: none;
+    flex-direction: column;
+    gap: 0;
+    min-width: 180px;
+    margin: var(--space-0\.25) 0 0;
+    padding: var(--space-0\.25);
+    border: 1px solid var(--outline-3);
+    border-radius: var(--radius-1);
+    background: var(--surface-1);
+}
+
+.site-menu .has-menu:hover > .menu,
+.site-menu .has-menu:focus-within > .menu,
+.site-menu .menu-button[aria-expanded="true"] + .menu {
+    display: flex;
+}
+
+.site-menu .menu a {
+    white-space: nowrap;
+}

@@ -1,0 +1,55 @@
+/*
+    The page's table of contents, in the right column. It scrolls on its own
+    (toc.js keeps it following the reader) and outlines every heading section
+    that is on screen.
+*/
+.page-toc {
+    position: sticky;
+    top: var(--space-1);
+    flex: none;
+    align-self: flex-start;
+    width: 240px;
+    max-height: calc(100vh - (2 * var(--space-1)));
+    overflow-y: auto;
+}
+
+/* The padding leaves room for the box, which is drawn 2px outside its entries. */
+.page-toc-inner {
+    position: relative;
+    padding: 2px 0;
+}
+
+.page-toc ul {
+    margin: 0;
+    padding-left: var(--space-1);
+    list-style: none;
+}
+
+.page-toc-inner > ul {
+    padding-left: 0;
+}
+
+.page-toc a {
+    display: block;
+    padding: 2px var(--space-0\.5);
+    color: var(--ink-muted);
+    text-decoration: none;
+}
+
+.page-toc a.is-visible {
+    color: var(--ink);
+}
+
+.toc-marker {
+    position: absolute;
+    left: 0;
+    right: 0;
+    box-sizing: border-box;
+    border: 1px solid var(--info-accent);
+    border-radius: var(--radius-1);
+    pointer-events: none;
+}
+
+.toc-marker[hidden] {
+    display: none;
+}

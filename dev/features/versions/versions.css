@@ -1,0 +1,10 @@
+/* Version selector in the header. */
+.version-select {
+    width: auto;
+    padding: var(--space-0\.25) var(--space-0\.5);
+}
+
+/* The system's input style sets `display`, which would beat `hidden`. */
+.version-select[hidden] {
+    display: none;
+}

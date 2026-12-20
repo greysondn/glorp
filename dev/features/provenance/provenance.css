@@ -1,0 +1,133 @@
+/*
+ * The provenance icon: one, in the gutter of the page's column, beside the
+ * block pointed at. The gutter itself is made by `.site-content` in the
+ * theme's stylesheet.
+ */
+.prov-icon {
+    position: absolute;
+    z-index: 5;
+    display: none;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid var(--outline-2);
+    border-radius: var(--radius-1);
+    background: var(--surface-1);
+    color: var(--ink-muted);
+    font: inherit;
+    font-size: 13px;
+    line-height: 22px;
+    text-align: center;
+    cursor: help;
+}
+
+.prov-icon[data-visible="true"] {
+    display: block;
+}
+
+.prov-icon[data-kind="model"] {
+    color: var(--info-accent);
+}
+
+/* A person's own colors (written by the admonitions feature) win. */
+.prov-icon[data-person] {
+    color: var(--prov-color, var(--ink-muted));
+    border-color: var(--prov-outline, var(--outline-2));
+}
+
+/* The lock is a second mark, under the icon. */
+.prov-lockmark {
+    position: absolute;
+    top: calc(100% + 2px);
+    left: 0;
+    display: none;
+    width: 24px;
+    height: 24px;
+    border: 1px solid var(--warning-accent);
+    border-radius: var(--radius-1);
+    background: var(--surface-1);
+    color: var(--warning-accent);
+    font-size: 13px;
+    line-height: 22px;
+}
+
+.prov-icon[data-locked="true"] .prov-lockmark {
+    display: block;
+}
+
+.prov-icon img {
+    width: 16px;
+    height: 16px;
+    vertical-align: middle;
+}
+
+.prov-details {
+    position: absolute;
+    top: 0;
+    left: calc(100% + var(--space-0\.25));
+    z-index: 6;
+    display: none;
+    width: 280px;
+    padding: var(--space-0\.5);
+    border: 1px solid var(--outline-3);
+    border-radius: var(--radius-1);
+    background: var(--surface-1);
+    color: var(--ink);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    text-align: left;
+    cursor: default;
+}
+
+.prov-icon:hover .prov-details,
+.prov-icon:focus .prov-details,
+.prov-details:hover {
+    display: block;
+}
+
+.prov-details p {
+    margin: 0 0 var(--space-0\.25);
+}
+
+.prov-details .prov-meta {
+    color: var(--ink-muted);
+}
+
+.prov-details .prov-lock {
+    color: var(--warning-accent);
+    font-weight: 700;
+}
+
+/*
+ * The same icon, inline after an API heading, where it is always there. The
+ * details open below it. It inherits the heading's look, so the text is set
+ * back to the body's.
+ */
+.prov-inline {
+    position: relative;
+    display: inline-block;
+    margin-left: var(--space-0\.5);
+    vertical-align: middle;
+    cursor: help;
+    font-family: var(--font-body);
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.prov-inline .prov-details {
+    top: calc(100% + var(--space-0\.25));
+    left: 0;
+    font-family: var(--font-body);
+    font-weight: 400;
+}
+
+.prov-inline .prov-details p {
+    font-size: 0.8125rem;
+}
+
+@media (max-width: 760px) {
+    .prov-icon:not(.prov-inline) {
+        display: none !important;
+    }
+}

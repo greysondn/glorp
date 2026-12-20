@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Variables and platforms - Glorp</title>
+    
+    <link rel="stylesheet" href="../../../lab-lattice/tokens.css">
+    <link rel="stylesheet" href="../../../lab-lattice/components/bundle.css">
+    <link rel="stylesheet" href="../../../theme.css">
+    <link rel="stylesheet" href="../../../features/palette/palette.css">
+<script>
+(function () {
+    "use strict";
+
+    const OFFERED = ["dark"];
+    const KEY = "lab-lattice.palette";
+
+    /*
+     * Pick the palette: the visitor's saved choice if it is offered, else
+     * their system setting when both are offered, else the first offered.
+     */
+    function choose() {
+        let ret = OFFERED[0];
+        let saved = null;
+
+        try {
+            saved = window.localStorage.getItem(KEY);
+        } catch (error) {
+            saved = null;
+        }
+
+        if (OFFERED.includes(saved)) {
+            ret = saved;
+        } else if ((OFFERED.length > 1) && (window.matchMedia("(prefers-color-scheme: light)").matches)) {
+            ret = "light";
+        }
+
+        return ret;
+    }
+
+    document.documentElement.dataset.theme = choose();
+})();
+</script>
+    
+    <link rel="stylesheet" href="../../../features/search/search.css">
+
+    <link rel="stylesheet" href="../../../features/breadcrumbs/breadcrumbs.css">
+    
+    <link rel="stylesheet" href="../../../features/toc/toc.css">
+
+    <link rel="stylesheet" href="../../../features/code/code.css">
+    
+    <link rel="stylesheet" href="../../../features/versions/versions.css">
+
+    <link rel="stylesheet" href="../../../features/mermaid/mermaid.css">
+    <link rel="stylesheet" href="../../../features/chat/chat.css">
+    
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../../features/admonitions/admonitions.css">
+<style id="admonition-types">
+.admonition.note, details.note,.admonition.abstract, details.abstract,.admonition.summary, details.summary,.admonition.tldr, details.tldr,.admonition.info, details.info,.admonition.todo, details.todo {
+    --a-fill: var(--info-fill);
+    --a-outline: var(--info-outline);
+    --a-accent: var(--info-accent);
+}
+
+.admonition.tip, details.tip,.admonition.hint, details.hint,.admonition.important, details.important,.admonition.success, details.success,.admonition.check, details.check,.admonition.done, details.done {
+    --a-fill: var(--success-fill);
+    --a-outline: var(--success-outline);
+    --a-accent: var(--success-accent);
+}
+
+.admonition.question, details.question,.admonition.help, details.help,.admonition.faq, details.faq,.admonition.warning, details.warning,.admonition.caution, details.caution,.admonition.attention, details.attention {
+    --a-fill: var(--warning-fill);
+    --a-outline: var(--warning-outline);
+    --a-accent: var(--warning-accent);
+}
+
+.admonition.failure, details.failure,.admonition.fail, details.fail,.admonition.missing, details.missing,.admonition.danger, details.danger,.admonition.error, details.error,.admonition.bug, details.bug {
+    --a-fill: var(--danger-fill);
+    --a-outline: var(--danger-outline);
+    --a-accent: var(--danger-accent);
+}
+
+.admonition.example, details.example,.admonition.quote, details.quote,.admonition.cite, details.cite {
+    --a-fill: var(--surface-1);
+    --a-outline: var(--outline-3);
+    --a-accent: var(--ink-muted);
+}
+
+
+
+    
+    
+    
+
+
+
+.admonition.greysondn, details.greysondn {
+    --a-fill: var(--greysondn-fill);
+    --a-outline: var(--greysondn-outline);
+    --a-accent: var(--greysondn-accent);
+    font-family: var(--font-greysondn);
+}
+
+.prov-icon[data-person="greysondn"] {
+    --prov-color: var(--greysondn-accent);
+    --prov-outline: var(--greysondn-outline);
+}
+
+.prov-icon[data-person="greysondn"] .prov-glyph {
+    display: none;
+}
+
+.prov-icon[data-person="greysondn"]::before {
+    content: "";
+    display: block;
+    width: 16px;
+    height: 16px;
+    margin: 3px;
+    background-color: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%2022A10%2010%200%200%201%202%2012%2010%2010%200%200%201%2012%202a10%2010%200%200%201%2010%2010%2010%2010%200%200%201-10%2010m0-2a8%208%200%200%200%208-8%208%208%200%200%200-8-8%208%208%200%200%200-8%208%208%208%200%200%200%208%208m0-9a1%201%200%200%201%201%201%201%201%200%200%201-1%201%201%201%200%200%201-1-1%201%201%200%200%201%201-1m0-3c2.63%200%205%201.57%206%204a6.505%206.505%200%200%201-8.5%203.5A6.52%206.52%200%200%201%206%2012c1-2.43%203.37-4%206-4m0%201.5A2.5%202.5%200%200%200%209.5%2012a2.5%202.5%200%200%200%202.5%202.5%202.5%202.5%200%200%200%202.5-2.5A2.5%202.5%200%200%200%2012%209.5%22/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%2022A10%2010%200%200%201%202%2012%2010%2010%200%200%201%2012%202a10%2010%200%200%201%2010%2010%2010%2010%200%200%201-10%2010m0-2a8%208%200%200%200%208-8%208%208%200%200%200-8-8%208%208%200%200%200-8%208%208%208%200%200%200%208%208m0-9a1%201%200%200%201%201%201%201%201%200%200%201-1%201%201%201%200%200%201-1-1%201%201%200%200%201%201-1m0-3c2.63%200%205%201.57%206%204a6.505%206.505%200%200%201-8.5%203.5A6.52%206.52%200%200%201%206%2012c1-2.43%203.37-4%206-4m0%201.5A2.5%202.5%200%200%200%209.5%2012a2.5%202.5%200%200%200%202.5%202.5%202.5%202.5%200%200%200%202.5-2.5A2.5%202.5%200%200%200%2012%209.5%22/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+
+.admonition.greysondn > .admonition-title::before,
+details.greysondn > summary::before {
+    content: "";
+    flex: none;
+    width: 20px;
+    height: 20px;
+    background-color: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%2022A10%2010%200%200%201%202%2012%2010%2010%200%200%201%2012%202a10%2010%200%200%201%2010%2010%2010%2010%200%200%201-10%2010m0-2a8%208%200%200%200%208-8%208%208%200%200%200-8-8%208%208%200%200%200-8%208%208%208%200%200%200%208%208m0-9a1%201%200%200%201%201%201%201%201%200%200%201-1%201%201%201%200%200%201-1-1%201%201%200%200%201%201-1m0-3c2.63%200%205%201.57%206%204a6.505%206.505%200%200%201-8.5%203.5A6.52%206.52%200%200%201%206%2012c1-2.43%203.37-4%206-4m0%201.5A2.5%202.5%200%200%200%209.5%2012a2.5%202.5%200%200%200%202.5%202.5%202.5%202.5%200%200%200%202.5-2.5A2.5%202.5%200%200%200%2012%209.5%22/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%2022A10%2010%200%200%201%202%2012%2010%2010%200%200%201%2012%202a10%2010%200%200%201%2010%2010%2010%2010%200%200%201-10%2010m0-2a8%208%200%200%200%208-8%208%208%200%200%200-8-8%208%208%200%200%200-8%208%208%208%200%200%200%208%208m0-9a1%201%200%200%201%201%201%201%201%200%200%201-1%201%201%201%200%200%201-1-1%201%201%200%200%201%201-1m0-3c2.63%200%205%201.57%206%204a6.505%206.505%200%200%201-8.5%203.5A6.52%206.52%200%200%201%206%2012c1-2.43%203.37-4%206-4m0%201.5A2.5%202.5%200%200%200%209.5%2012a2.5%202.5%200%200%200%202.5%202.5%202.5%202.5%200%200%200%202.5-2.5A2.5%202.5%200%200%200%2012%209.5%22/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* The same person in a chat from mkdocs-robust-chat. */
+.rc-msg[data-user="greysondn" i] .rc-bubble {
+    background: var(--greysondn-fill);
+    border-color: var(--greysondn-outline);
+}
+.rc-msg[data-user="greysondn" i] .rc-name,
+.rc-msg[data-user="greysondn" i] .rc-avatar {
+    color: var(--greysondn-accent);
+}
+.rc-msg[data-user="greysondn" i] .rc-avatar {
+    border-color: var(--greysondn-outline);
+}
+
+
+
+    
+    
+    
+
+
+
+.admonition.claude, details.claude {
+    --a-fill: color-mix(in srgb, #d97757 16%, var(--surface-1));
+    --a-outline: color-mix(in srgb, #d97757 50%, var(--surface-1));
+    --a-accent: color-mix(in srgb, #d97757 75%, var(--ink));
+    
+}
+
+.prov-icon[data-person="claude"] {
+    --prov-color: color-mix(in srgb, #d97757 75%, var(--ink));
+    --prov-outline: color-mix(in srgb, #d97757 50%, var(--surface-1));
+}
+
+
+/* The same person in a chat from mkdocs-robust-chat. */
+.rc-msg[data-user="claude" i] .rc-bubble {
+    background: color-mix(in srgb, #d97757 16%, var(--surface-1));
+    border-color: color-mix(in srgb, #d97757 50%, var(--surface-1));
+}
+.rc-msg[data-user="claude" i] .rc-name,
+.rc-msg[data-user="claude" i] .rc-avatar {
+    color: color-mix(in srgb, #d97757 75%, var(--ink));
+}
+.rc-msg[data-user="claude" i] .rc-avatar {
+    border-color: color-mix(in srgb, #d97757 50%, var(--surface-1));
+}
+details:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) {
+    box-sizing: border-box;
+    margin: var(--space-1) 0;
+    border: 1px solid var(--a-outline, var(--info-outline));
+    border-radius: var(--radius-1);
+    background: var(--a-fill, var(--info-fill));
+    color: var(--ink);
+    overflow: hidden;
+}
+details:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-0\.5);
+    padding: var(--space-0\.5) var(--space-1);
+    color: var(--a-accent, var(--info-accent));
+    font-weight: 700;
+    list-style: none;
+    cursor: pointer;
+}
+details:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary::-webkit-details-marker {
+    display: none;
+}
+details:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary::after {
+    content: "\25B8";
+    margin-left: auto;
+    transition: transform 0.12s;
+}
+details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary::after {
+    transform: rotate(90deg);
+}
+details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary {
+    border-bottom: 1px solid var(--a-outline, var(--info-outline));
+}
+</style>
+    <link rel="stylesheet" href="../../../features/nav/nav.css">
+    <link rel="stylesheet" href="../../../features/headernav/headernav.css">
+    <link rel="stylesheet" href="../../../features/tags/tags.css">
+    <link rel="stylesheet" href="../../../features/slashpages/slashpages.css">
+    <link rel="stylesheet" href="../../../features/coverage/coverage.css">
+    <link rel="stylesheet" href="../../../features/provenance/provenance.css">
+    <link rel="stylesheet" href="../../../features/api/api.css">
+    <link rel="stylesheet" href="../../../features/anchors/anchors.css">
+    
+<meta property="og:image" content="https://greysondn.github.io/glorp/dev/assets/social/reference/language/variables-platforms.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://greysondn.github.io/glorp/dev/assets/social/reference/language/variables-platforms.png">
+</head>
+<body class="kind-doc">
+    
+        <header class="site-header">
+            <div class="site-header-main">
+                
+                <a class="site-name" href="../../..">Glorp</a>
+                
+    <nav class="site-tabs site-menu" aria-label="Sections" data-instant-swap="tabs">
+        <ul>
+            
+                
+                    <li>
+                        <a href="../../../" 
+                           >Overview</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../../tutorial/" 
+                           >Tutorial</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../../how/" 
+                           >How</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../" aria-current="true"
+                           >Reference</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../../why/" 
+                           >Why</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../../colophon/" 
+                           >Colophon</a>
+                    </li>
+                
+            
+                
+                    <li class="has-menu">
+                        <button class="menu-button" type="button" aria-expanded="false" aria-haspopup="true"
+                                >
+                            Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
+                        </button>
+                        <ul class="menu">
+                            
+                                <li>
+                                    <a href="../../../project/" 
+                                       >Project</a>
+                                </li>
+                            
+                                <li>
+                                    <a href="https://github.com/greysondn/glorp" 
+                                       rel="noopener">Source</a>
+                                </li>
+                            
+                        </ul>
+                    </li>
+                
+            
+        </ul>
+    </nav>
+
+                
+
+            </div>
+            <div class="site-tools">
+                <button class="button nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false" hidden>Menu</button>
+                
+    <label class="visually-hidden" for="version-select">Version</label>
+    <select id="version-select" class="input version-select" hidden></select>
+
+                
+    <form class="search-form" action="../../../search.html" method="get" role="search">
+        <label class="visually-hidden" for="search-field">Search the docs</label>
+        <input id="search-field" class="input search-field" type="search" name="q"
+               placeholder="Search (press /)" autocomplete="off">
+    </form>
+
+                
+            </div>
+        </header>
+    
+
+    <div class="site-body" data-base="../../..">
+        
+            
+                
+                
+                    
+                
+            
+            
+                <nav class="site-nav" id="site-nav" aria-label="Navigation">
+                    
+                    
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../../"
+                                           >
+                                            Reference
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../command/"
+                                           >
+                                            The command
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../python/"
+                                           >
+                                            Building from Python
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details open>
+                                            <summary class="nav-section-title">The language</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../"
+                                           >
+                                            Overview
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../types/"
+                                           >
+                                            Types
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../statements/"
+                                           >
+                                            Branches and loops
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../classes/"
+                                           >
+                                            Classes
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../everything-is-a-class/"
+                                           >
+                                            Everything is a class
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../arrays/"
+                                           >
+                                            Arrays, pointers and text
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../constants-modules/"
+                                           >
+                                            Constants, modules and structs
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="./"
+                                           aria-current="page">
+                                            Variables and platforms
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../portable/"
+                                           >
+                                            Portable code
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../machine-level/"
+                                           >
+                                            The written form
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../doc-comments/"
+                                           >
+                                            Doc comments
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">Data files</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../../files/"
+                                           >
+                                            Overview
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../files/projects/"
+                                           >
+                                            Projects and images
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../files/variables/"
+                                           >
+                                            Variables and guards
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../files/functions/"
+                                           >
+                                            Functions and actions
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../files/annotations/"
+                                           >
+                                            Annotations
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../files/patches/"
+                                           >
+                                            Patches
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">Machines</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../../machines/"
+                                           >
+                                            Overview
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../machines/nes-on-snes/"
+                                           >
+                                            The NES runtime
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">Inside glorp</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../../../internals/tree-and-passes/"
+                                           >
+                                            The tree and the passes
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../../internals/processor-contract/"
+                                           >
+                                            What a processor says
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../../internals/layout/"
+                                           >
+                                            Decoding and layout
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../../internals/lowering/"
+                                           >
+                                            Lowering
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../../internals/raising/"
+                                           >
+                                            Raising
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../../internals/translation/"
+                                           >
+                                            Translating between processors
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../../internals/mips/"
+                                           >
+                                            MIPS I
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../../internals/live-writes/"
+                                           >
+                                            Writing to a running game
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                </nav>
+            
+        
+
+        <main class="site-content">
+            
+    
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <ol>
+            <li><a href="../../..">Home</a></li>
+            
+                
+                <li>
+                    
+                        <a href="../../">Reference</a>
+                    
+                </li>
+            
+                
+                <li>
+                    
+                        <a href="../">The language</a>
+                    
+                </li>
+            
+            <li><span aria-current="page">Variables and platforms</span></li>
+        </ol>
+    </nav>
+
+    <h1 id="variables-and-platforms">Variables and platforms</h1>
+<!--prov:1-->
+
+<p>Written down as they were agreed, a nibble at a time. Source variables are
+and annotations are built (below); the platform map is not.</p>
+<!--prov:2-->
+
+<p><strong>Decided.</strong></p>
+<!--prov:3-->
+
+<ul>
+<li>A variable <strong>we own</strong> is declared in source and its address is chosen at
+  build time. It does not go in a map.</li>
+<li>A variable <strong>we do not own</strong> stays in a map: the map is where the original's
+  facts are kept.</li>
+<li><strong>A platform needs a map of its own</strong> (the SNES, for example): its
+  registers, RAM ranges, vectors and the like are facts about a machine we do
+  not own.</li>
+<li>Fixed addresses belong to the platform map and must be <strong>writable</strong>. The
+  author thinks today they are implied to be read-only and need an
+  <code>overwrite</code> flag. For platform vectors there should be a special set in the
+  map that permits injecting a hook address. <strong>Not checked:</strong> whether this
+  exists today; the author believes it does not.</li>
+<li>Distinct RAM ranges are needed (zero page and the like). The author and
+  the assistant may not agree on how they are structured; that is open.
+  <strong>Preferred way to hint a range:</strong> a decorator on the thing, like a tag on
+  a Python method. The same mechanism carries any metadata that matters in
+  some places and not others.</li>
+</ul>
+<!--prov:4-->
+
+<p><strong>Own code needs no address: built 2026-12-19.</strong> Free space and a placer were
+already there; the last fixed address a program of its own had to name was
+where the processor enters it. A <code>vector:</code> patch (<a href="../../files/patches/#vectors">Vectors</a>)
+points an interrupt vector at a body, which is placed in free space the vector
+reaches, ends in <code>rti</code>, and cannot be called. A made image that owns its
+vectors needs the map for free space only, then, apart from the registers and
+RAM it names (the platform map, not built). Placed code is always called by
+<code>jsl</code>; calling by <code>jsr</code> where both are in one bank is not done.</p>
+<!--prov:5-->
+
+<p><strong>The SNES's registers are the platform's: built 2026-12-19.</strong> Every program
+for the SNES may name the picture chip's, the sound ports', the work RAM
+port's, the CPU's and each DMA channel's registers without a map: by the
+manual's name in lowercase (<code>inidisp</code>, <code>bg1hofs</code>, <code>mdmaen</code>, <code>dmap0</code>), one
+byte each, and the wider ones also by their stem as one word (<code>vmadd</code> is
+<code>vmaddl</code> and <code>vmaddh</code>, <code>joy1</code>, <code>a1t0</code>, <code>das0</code>; <code>wmadd</code> and <code>mpy</code> are three
+bytes). The map is surer than the platform: a register whose name or place a
+variable or function of the map uses is left out, so a map may give one
+another width (snesai's <code>dmap0</code> is the control byte and the register it goes
+to, as one word).</p>
+<!--prov:6-->
+
+<p><strong>The SNES's RAM ranges and register bits: built 2026-12-19.</strong> The machine's
+work RAM is of kinds, which a variable asks for by annotation, as before
+(<code>x:Annotated(UInt8, "zero_page")</code>): <code>zero_page</code> (the first 256 bytes, which the
+direct page at zero reaches by an 8 bit address), <code>stack_page</code> (0x0100 to
+0x01FF, where emulation mode keeps the stack), <code>low_ram</code> (the first 8 KB, which
+every system bank shows, so a 16 bit address reaches it whatever the data bank
+is) and <code>wram</code> (all 128 KB). A range gives every word of the kinds it is in, so
+a variable that asks for <code>low_ram</code> may land in the zero page. These are facts
+of the machine, and the map still says what is free: a variable is put in the
+part of a range that a <code>ram: true</code> stretch covers, and is refused when that is
+nothing. A map's own annotated array is still a range of its own, wholly. Where
+two kinds of range cover the same bytes no two variables share one. The bits of
+the registers are constants in a module of the library, <code>snes.bits</code>
+(<code>from snes.bits import NMITIMEN_NMI</code>), named for the register, an underscore
+and the bit; the joypad's buttons are <code>JOY_A</code> and the rest, and the DMA
+channels' bits <code>DMA_CHANNEL_0</code> to <code>_7</code>. A project includes
+<code>glorp:snes/map.yaml</code> to have them and <code>SnesEntry</code>.</p>
+<!--prov:7-->
+
+<p><strong>Battery RAM and the stack: built 2026-12-19.</strong> <code>sram</code> is a kind of range too:
+where the layout shows the cartridge's battery RAM, which is 8 KB at 0x6000 of
+each bank 0x20 to 0x3F on HiROM and 32 KB at 0x0000 of each bank 0x70 to 0x7D
+on LoROM. How much a cartridge has, and so how much is free, is the map's to
+say, as with all RAM; a variable is put in one window, so is at most 8 KB or
+32 KB. A program that has a <code>Main</code> has the stack: the top of the first 8 KB,
+<code>stack_size</code> bytes of it (a setting, 0x200 unless it says), is taken out of
+the free RAM, so no variable is put in it. The platform starts the machine:
+the reset vector of a <code>Main</code> enters <code>snes.entry.start_up</code>, which goes to native
+mode with the stack at <code>STACK_TOP</code> and the direct page and the data bank at
+zero, and A, X and Y 16-bit (<code>start_native()</code>, an inline for a hand written
+entry), then runs the
+<code>Main.emulation_reset</code> that is copied over <code>reset_game</code>; so that reset is
+portable code, and a machine level one is refused. If it returns, the processor
+stops. A vector may now enter a body written at the machine
+level, which is placed too; and a body that machine code names in an operand
+(<code>asm.jsl(long(game))</code>) is placed when a vector reaches it, as one that a
+portable body calls is.</p>
+<!--prov:8-->
+
+<p><strong>The stack: built 2026-12-19.</strong> The processor's stack is reached by two
+words of the language, written like <code>load</code> and <code>store</code> with the type first:
+<code>stack_push(UInt16, value)</code> and <code>stack_pull(UInt16)</code>, which as a statement drops
+the top. The library class <code>Stack</code> (<code>from snes.stack import Stack</code>, in
+<code>glorp:snes/map.yaml</code>) is a static <code>@inline</code> method of each, laid out where it
+is called: <code>Stack.push_u16(x)</code>, <code>Stack.pop_u16(x)</code> (which is
+<code>x = stack_pull(UInt16)</code>) and <code>Stack.drop_u16()</code>, for <code>u8</code>, <code>u16</code> and <code>u32</code>.
+There is one for each width because a static method is not chosen by what it
+is given, and a pull is given what it is pulled into because an inline is
+laid out as statements, so has no value to give back; <code>stack_pull</code> itself is a
+value, <code>x = stack_pull(UInt16) + 1</code>. The 65816 lowers them as <code>pha</code> and <code>pla</code>
+(a byte with <code>m</code> set, a long as two words, the high one pushed first). The
+frame is read from the stack pointer, so what is pushed is added to every
+slot as it is (what lowering did already for its own pushes). <strong>A block pulls
+all that it pushes and only that:</strong> the push and its pull are in one block,
+and a <code>return</code> or <code>goto</code> after a push that is not pulled is refused, as what is
+left would be taken for the caller's address. The processors that have one
+raise <code>pha</code> and <code>pla</code> back (the 65816 at the width <code>m</code> says, the 6502 a byte)
+where the push and pull pair up in a block; a function that does not is left
+as the instructions. MIPS I has no stack instruction, and refuses it with
+that reason. The Game Boy's <code>push</code> and <code>pop</code> of register pairs, the SPC700's
+<code>push a</code>, and <code>phx</code>, <code>phy</code>, <code>phb</code> and <code>php</code> are not raised. A <code>Stack</code> of
+signed types, and a pull that is a value of an inline, are not built.</p>
+<!--prov:9-->
+
+<p><strong>The other platforms: built 2026-12-19.</strong> The same three things (registers
+named with no map, kinds of RAM to ask for by annotation, bits as constants in a
+library module) for each machine, by the machine's own manual:</p>
+<!--prov:10-->
+
+<table>
+<thead>
+<tr>
+<th>Machine</th>
+<th>Registers (lowercase)</th>
+<th>Kinds of RAM</th>
+<th>Bits</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NES (read)</td>
+<td><code>ppuctrl</code>, <code>oamdma</code>, <code>joy1</code>, <code>sq1_vol</code></td>
+<td><code>zero_page</code>, <code>stack_page</code>, <code>cpu_ram</code>, <code>prg_ram</code></td>
+<td><code>nes.bits</code></td>
+</tr>
+<tr>
+<td>Game Boy (read)</td>
+<td><code>lcdc</code>, <code>ie</code>, <code>interrupt_flags</code> (for <code>IF</code>, a word of the language), <code>wave_ram</code></td>
+<td><code>sram</code>, <code>wram</code>, <code>high_ram</code></td>
+<td><code>gbc.bits</code></td>
+</tr>
+<tr>
+<td>PlayStation</td>
+<td><code>i_stat</code>, <code>gp0</code>, <code>dma_gpu_chcr</code>, <code>timer1_mode</code>, <code>voice3_rate</code>, <code>spu_control</code></td>
+<td><code>kernel_ram</code>, <code>user_ram</code>, <code>main_ram</code>, <code>scratchpad</code></td>
+<td><code>psx.bits</code></td>
+</tr>
+<tr>
+<td>SNES sound</td>
+<td><code>cpu_io0</code>, <code>control</code>, <code>dsp_address</code>, <code>timer0_target</code></td>
+<td><code>zero_page</code>, <code>stack_page</code>, <code>apu_ram</code></td>
+<td><code>snes_apu.bits</code></td>
+</tr>
+</tbody>
+</table>
+<!--prov:11-->
+
+<p>The NES and the Game Boy are machines that code is read from and nothing is
+built for, so their names are for reading and for the map; they have no <code>Main</code>.
+The PlayStation has no made image yet, so no <code>Main</code> either: a program for it is
+bodies over an executable's functions, and its variables are put in the RAM the
+map says is free, in the kind they ask for. The sound processor has no vectors:
+its entry is where the main processor starts it, so there is no <code>Main</code>. Its
+DSP registers are reached through <code>dsp_address</code> and <code>dsp_data</code>, so
+<code>snes_apu.bits</code> holds their numbers as constants and they are not variables. A
+machine that is an image of another build (the sound processor's RAM in a SNES
+build) has its registers in that image, and a project that is for the sound
+processor alone has them in its one image. A project includes
+<code>glorp:nes/map.yaml</code>, <code>glorp:gbc/map.yaml</code>, <code>glorp:psx/map.yaml</code> or
+<code>glorp:snes_apu/map.yaml</code> for the bits. The values are from each machine's
+documentation and were not checked against a cartridge or a disc.</p>
+<!--prov:12-->
+
+<p>Not built: a register's bits as names in the registers' own namespace (a bit is
+a constant, not a field of <code>nmitimen</code>), and a cartridge's battery RAM size from
+its header.</p>
+<!--prov:13-->
+
+<p><strong><code>Main</code> says it, in source (the author, 2026-12-19; built the same day).</strong> The
+<code>vector:</code> patch is the low form. A program says how it is entered by one class
+named <code>Main</code>, which inherits from the class its platform ships
+(<code>SnesEntry</code>, from <code>glorp:snes/map.yaml</code>): each of its static methods is named
+for a vector, takes nothing, gives nothing, and is the body that vector
+enters. A vector it does not name enters the platform's <code>idle</code>; the one the
+platform requires (<code>emulation_reset</code>) has to be named. <code>Main</code> has no fields and
+no methods of an instance, and a name that is no vector is an error, so a
+typo is not a helper no one enters. One <code>Main</code> to a build; its vectors are
+those of the only image with a layout (<code>glorp.main_class</code>). The class is named
+for the platform's entry, never the processor's: vectors are the cartridge's.
+Not built: <code>Main</code> for platforms but the SNES, a <code>Main</code> that names its image
+when there are several, and a real fault handler for <code>idle</code>.</p>
+<!--prov:14-->
+
+<p><strong>Variables declared in source: built 2026-12-19.</strong> <code>name:Type</code> or
+<code>name:Type = value</code> at a module's top level is a variable that glorp puts in
+free RAM. It is read and written like a variable of the map, from portable code
+and as an operand, and imported from other modules like any name. Integers,
+<code>Bool</code>, <code>Char</code>, fixed point, structs, and arrays of any of them (text of a
+charset included) may be declared. A function's local of the same name covers
+it.</p>
+<!--prov:15-->
+
+<ul>
+<li><strong>Free RAM</strong> is a stretch of the map's <code>regions: free:</code> with <code>ram: true</code>.
+  Code is never put there, and variables go nowhere else. Only those that built
+  code names get a place.</li>
+<li><strong>Start values</strong> are set where <code>start_variables()</code> is written, which sets
+  every module's, in the order of the modules' names. A variable with a value
+  that is used, with <code>start_variables()</code> written nowhere that is built, is an
+  error. It is a statement of portable code; machine code calls a portable
+  function that says it.</li>
+</ul>
+<!--prov:16-->
+
+<p>Rules made while building, for the author to review:</p>
+<!--prov:17-->
+
+<ul>
+<li><code>ram: true</code> is how free RAM is told from free space for code.</li>
+<li>The values are written out at each <code>start_variables()</code>, on every platform. A
+  PSX executable could hold them in the image instead, which is not done.</li>
+<li>Nothing hooks <code>start_variables()</code> in for you: where a game starts is yours to
+  choose and patch.</li>
+<li>A struct variable takes no value, and its fields' defaults are not applied.</li>
+<li>A type has to be said.</li>
+</ul>
+<!--prov:18-->
+
+<p><strong>Added the same day:</strong></p>
+<!--prov:19-->
+
+<ul>
+<li><strong><code>Char</code> and fixed point</strong> are held as integers of their width. A start value
+  is worked out to those bits when building, and code reads the bits.</li>
+<li><strong>In a machine level function</strong>, <code>name:Type</code> on its own line is storage that
+  only that function's text names. It takes no value. In portable code it is an
+  error: a local there says what it starts with.</li>
+<li><strong>A patch</strong> <code>{name: n, what: 'module::var', to: 3}</code> gives the variable's
+  start value in place of the declared one. It takes <code>name</code>, <code>what</code> and <code>to</code>
+  only, and is part of the build, not a change listed when applying.</li>
+<li><strong>Annotations.</strong> A map array of type <code>Annotated(UInt8[256], "zero_page")</code> is a
+  range, which nothing else of the map may be in. <code>x:Annotated(UInt8, "zero_page")</code>
+  is put in a range that provides every word it asks for, and only there.</li>
+<li><strong>An unbound helper on the 65816</strong> is placed and called by <code>jsl</code>.</li>
+</ul>
+<!--prov:20-->
+
+<p><strong>Annotations on the rest: built 2026-12-19.</strong> <code>@annotate("...", ...)</code> goes on
+a function, method, struct or class, and <code>Annotated(type, "...", ...)</code> on a
+parameter, a return type, a struct field, a local, a constant (a static one
+too) and a variable. Each annotation is a string literal, as <code>"align(4)"</code>, the
+author's ruling: it is only read when building. They are kept in the tree and
+printed back, and change nothing that is built; only a variable's are read, to
+pick its range. A constant with no type written cannot be annotated.</p>
+<!--prov:21-->
+
+<p>A variable declared in source cannot be named in a patch's <code>when</code>.</p>
+<!--prov:22-->
+
+<p><strong>Annotations (the author, 2026-12-18).</strong> Metadata can belong to a whole
+item or to a part of one, and a decorator cannot name a part (one parameter
+of a function, say). So there are two forms, one for each case:</p>
+<!--prov:23-->
+
+<ul>
+<li><code>Annotated(type, annotation, ...)</code> for a part: a parameter, a field, a
+  variable. The type is the first argument and the annotations follow. The
+  annotation changes nothing about the type; readers that do not know an
+  annotation ignore it.</li>
+<li><code>@annotate(annotation, ...)</code> for a whole unit: a function, a struct or a
+  class.</li>
+</ul>
+<!--prov:24-->
+
+<p>Written with brackets in Python (<code>Annotated[int, x]</code>); here it is written
+with parentheses, because glorp has <strong>no generics or templates</strong>, and
+brackets are what Python uses to give a type a parameter. The author thinks
+generics are not feasible ("down that way lies madness"), so there are none.
+What each annotation means
+(zero page, alignment and so on) is not decided. The existing decorators
+(<code>@static</code>, <code>@pack_into</code>, <code>@reserved</code>) are not changed by this.</p>
+<!--prov:25-->
+
+<p><strong>No templates, macros or compile-time marks (the author, 2026-12-18).</strong> There
+is no way to say "this is a job for the compiler", and none is wanted. The
+compiler is expected to do as much at build time as it can, and whatever it
+cannot is left to run on the game console. What templates and macros exist
+for is already a design constant here. "Clever redefinitions" are not done
+yet and will probably come.</p>
+<!--prov:26-->
+
+<p><strong>Ranges and annotation words (the author, 2026-12-18).</strong></p>
+<!--prov:27-->
+
+<ul>
+<li>The vocabulary is emergent. If an annotation can apply on every platform,
+  use cross-platform words; if it belongs to one platform, use that platform's
+  words. Nobody can list them in advance; they are named as they are hit.</li>
+<li>A range is declared in the map as an annotated array of a declared size,
+  which gives the range. A variable (or whatever needs a place) then says
+  by annotation what it needs there. (Built: see above.)</li>
+<li><strong>A string's charset goes on a type</strong> (a class that owns it), not in the
+  map.</li>
+</ul>
+<!--prov:28-->
+
+<p><strong>To do (not started):</strong> look at what glorp already knows about each platform
+before designing the platform map.</p>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 23}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+
+    
+
+        </main>
+
+        
+            
+
+    <aside class="page-toc" aria-label="On this page"
+           data-content=".site-content">
+        <div class="page-toc-inner">
+            <div class="toc-marker" hidden></div>
+            
+    <ul>
+        
+            <li>
+                <a href="#variables-and-platforms">Variables and platforms</a>
+                
+            </li>
+        
+    </ul>
+
+        </div>
+    </aside>
+
+        
+    </div>
+
+    
+        
+            <footer class="site-footer">
+                
+    <nav class="slash-links" aria-label="About this site">
+        <ul>
+            
+                <li><a href="../../../colophon/" title="How this site is made.">/colophon</a></li>
+            
+        </ul>
+    </nav>
+
+                A repointing transpiler for classic game data.
+            </footer>
+        
+    
+    <script src="../../../features/instant/instant.js" defer></script>
+    
+    
+    <script src="../../../features/search/search.js" defer></script>
+
+    
+    <script src="../../../features/toc/toc.js" defer></script>
+
+    <script src="../../../features/code/code.js" defer></script>
+    
+    <script src="../../../features/versions/versions.js" defer></script>
+
+    <script src="../../../features/mermaid/mermaid.js" data-library="../../../features/mermaid/vendor/mermaid.min.js" defer></script>
+    <script src="../../../features/chat/chat.js" defer></script>
+    <script src="../../../features/nav/nav.js" defer></script>
+    <script src="../../../features/headernav/headernav.js" defer></script>
+    <script src="../../../features/provenance/provenance.js" defer></script>
+    <script src="../../../features/anchors/anchors.js" defer></script>
+        
+    
+</body>
+</html>

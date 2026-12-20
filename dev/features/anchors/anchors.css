@@ -1,0 +1,39 @@
+/* A chain beside a heading that links to it, shown when the heading is pointed at. */
+.anchor-link {
+    display: inline-block;
+    margin-left: var(--space-0\.5);
+    color: var(--ink-muted);
+    opacity: 0;
+    vertical-align: middle;
+    line-height: 0;
+    transition: opacity 0.1s;
+}
+
+.anchor-link svg {
+    width: 0.6em;
+    height: 0.6em;
+    min-width: 14px;
+    min-height: 14px;
+    fill: currentColor;
+}
+
+:is(h2, h3, h4):hover > .anchor-link,
+.anchor-link:focus-visible,
+.anchor-link[data-copied="true"] {
+    opacity: 1;
+}
+
+.anchor-link:hover {
+    color: var(--ink);
+}
+
+.anchor-link[data-copied="true"] {
+    color: var(--success-accent);
+}
+
+/* Touch screens have no hover, so the chain is always there, but quiet. */
+@media (hover: none) {
+    .anchor-link {
+        opacity: 0.5;
+    }
+}

@@ -1,0 +1,24 @@
+/* Breadcrumbs. Small text, in the system's caption size. */
+.breadcrumbs ol {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0 0 var(--space-1);
+    padding: 0;
+    color: var(--ink-muted);
+    font-size: 10px;
+    line-height: 15px;
+    list-style: none;
+}
+
+.breadcrumbs li + li::before {
+    content: "/";
+    margin: 0 var(--space-0\.5);
+}
+
+.breadcrumbs a {
+    color: var(--ink-muted);
+}
+
+.breadcrumbs [aria-current="page"] {
+    color: var(--ink);
+}

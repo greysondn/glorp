@@ -1,0 +1,35 @@
+/* The bars in a coverage table. Roles pick the color by how covered a file is. */
+meter {
+    width: 96px;
+    height: 12px;
+    vertical-align: middle;
+    border-radius: var(--radius-1);
+    background: var(--surface-3);
+}
+
+meter::-webkit-meter-bar {
+    border: 0;
+    border-radius: var(--radius-1);
+    background: var(--surface-3);
+}
+
+meter::-webkit-meter-optimum-value { background: var(--success-accent); }
+meter::-webkit-meter-suboptimum-value { background: var(--warning-accent); }
+meter::-webkit-meter-even-less-good-value { background: var(--danger-accent); }
+meter::-moz-meter-bar { background: var(--success-accent); }
+meter:-moz-meter-sub-optimum::-moz-meter-bar { background: var(--warning-accent); }
+meter:-moz-meter-sub-sub-optimum::-moz-meter-bar { background: var(--danger-accent); }
+
+table {
+    border-collapse: collapse;
+}
+
+td, th {
+    padding: var(--space-0\.25) var(--space-0\.5);
+    border-bottom: 1px solid var(--outline-1);
+    text-align: left;
+}
+
+td[align="right"], th[align="right"] {
+    text-align: right;
+}

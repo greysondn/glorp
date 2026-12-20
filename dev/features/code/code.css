@@ -1,0 +1,166 @@
+/*
+    Code blocks: restyles the output of `pymdownx.highlight` (Pygments) to
+    match the Lab Lattice `code-block` component, and styles the copy button
+    that code.js adds. Colors come from the `syntax-*` tokens only.
+
+    Pygments cannot tell Lab Lattice's "keyword" (def, class) from "control"
+    (for, if): it tags them all as keywords. Everything it tags as a keyword
+    is `syntax-keyword`; only word operators (in, and, not) are
+    `syntax-control`. Brackets are not colored by depth, because Pygments does
+    not mark depth.
+*/
+.highlight {
+    position: relative;
+    margin: var(--space-1) 0;
+    overflow: hidden;
+    background: var(--surface-1);
+    border: 1px solid var(--outline-1);
+    border-radius: var(--radius-1);
+    color: var(--syntax-text);
+}
+
+.highlight pre {
+    margin: 0;
+    padding: var(--space-1);
+    overflow-x: auto;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    font-family: var(--font-mono);
+    font-size: 14px;
+    line-height: 22px;
+    tab-size: 4;
+}
+
+.highlight code {
+    display: block;
+    min-width: max-content;
+    font: inherit;
+}
+
+/* The file name from a `title="..."` on the fence. */
+.highlight .filename {
+    display: block;
+    box-sizing: border-box;
+    height: 32px;
+    padding: 0 var(--space-1);
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--outline-2);
+    color: var(--ink-muted);
+    font-family: var(--font-body);
+    font-size: 10px;
+    line-height: 31px;
+}
+
+/*
+    Line numbers (`linenums_style: pymdownx-inline`). The number is drawn
+    from an attribute, so it is not part of the text and is never copied.
+*/
+.highlight .linenos {
+    user-select: none;
+}
+
+.highlight .linenos::before {
+    content: attr(data-linenos);
+    display: inline-block;
+    width: 3ch;
+    margin-right: var(--space-1);
+    text-align: right;
+    color: var(--neutral-45);
+}
+
+.highlight a:has(> .linenos) {
+    color: inherit;
+    text-decoration: none;
+}
+
+/*
+    The copy button: a 24px square, sized to sit inside the 32px title strip
+    (4px above and below). With no title strip it sits at the block's corner.
+*/
+.code-copy {
+    position: absolute;
+    top: var(--space-0\.5);
+    right: var(--space-0\.5);
+    box-sizing: border-box;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+}
+
+.highlight:has(> .filename) .code-copy {
+    top: var(--space-0\.25);
+    right: var(--space-0\.25);
+}
+
+.code-copy svg {
+    display: block;
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.code-copy .icon-done,
+.code-copy.is-copied .icon-copy {
+    display: none;
+}
+
+.code-copy.is-copied .icon-done {
+    display: block;
+    color: var(--success-accent);
+}
+
+.code-copy.is-failed {
+    color: var(--danger-accent);
+}
+
+/* Syntax colors, by Pygments class. */
+.highlight .c, .highlight .c1, .highlight .cm, .highlight .cp,
+.highlight .cpf, .highlight .ch, .highlight .cs {
+    color: var(--syntax-comment);
+}
+
+.highlight .k, .highlight .kd, .highlight .kn, .highlight .kp,
+.highlight .kr, .highlight .nt {
+    color: var(--syntax-keyword);
+}
+
+.highlight .ow {
+    color: var(--syntax-control);
+}
+
+.highlight .kt, .highlight .nc, .highlight .ne, .highlight .na {
+    color: var(--syntax-type);
+}
+
+.highlight .nf, .highlight .nb, .highlight .nd {
+    color: var(--syntax-function);
+}
+
+.highlight .fm {
+    color: var(--syntax-magic);
+}
+
+.highlight .s, .highlight .s1, .highlight .s2, .highlight .sa,
+.highlight .sb, .highlight .sc, .highlight .sd, .highlight .sh,
+.highlight .sx, .highlight .sr, .highlight .ss, .highlight .dl {
+    color: var(--syntax-string);
+}
+
+.highlight .m, .highlight .mi, .highlight .mf, .highlight .mh,
+.highlight .mo, .highlight .mb, .highlight .il, .highlight .kc,
+.highlight .se, .highlight .si {
+    color: var(--syntax-constant);
+}
+
+.highlight .gd {
+    color: var(--danger-accent);
+}
+
+.highlight .gi {
+    color: var(--success-accent);
+}

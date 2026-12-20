@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Classes - Glorp</title>
+    
+    <link rel="stylesheet" href="../../../lab-lattice/tokens.css">
+    <link rel="stylesheet" href="../../../lab-lattice/components/bundle.css">
+    <link rel="stylesheet" href="../../../theme.css">
+    <link rel="stylesheet" href="../../../features/palette/palette.css">
+<script>
+(function () {
+    "use strict";
+
+    const OFFERED = ["dark"];
+    const KEY = "lab-lattice.palette";
+
+    /*
+     * Pick the palette: the visitor's saved choice if it is offered, else
+     * their system setting when both are offered, else the first offered.
+     */
+    function choose() {
+        let ret = OFFERED[0];
+        let saved = null;
+
+        try {
+            saved = window.localStorage.getItem(KEY);
+        } catch (error) {
+            saved = null;
+        }
+
+        if (OFFERED.includes(saved)) {
+            ret = saved;
+        } else if ((OFFERED.length > 1) && (window.matchMedia("(prefers-color-scheme: light)").matches)) {
+            ret = "light";
+        }
+
+        return ret;
+    }
+
+    document.documentElement.dataset.theme = choose();
+})();
+</script>
+    
+    <link rel="stylesheet" href="../../../features/search/search.css">
+
+    <link rel="stylesheet" href="../../../features/breadcrumbs/breadcrumbs.css">
+    
+    <link rel="stylesheet" href="../../../features/toc/toc.css">
+
+    <link rel="stylesheet" href="../../../features/code/code.css">
+    
+    <link rel="stylesheet" href="../../../features/versions/versions.css">
+
+    <link rel="stylesheet" href="../../../features/mermaid/mermaid.css">
+    <link rel="stylesheet" href="../../../features/chat/chat.css">
+    
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../../features/admonitions/admonitions.css">
+<style id="admonition-types">
+.admonition.note, details.note,.admonition.abstract, details.abstract,.admonition.summary, details.summary,.admonition.tldr, details.tldr,.admonition.info, details.info,.admonition.todo, details.todo {
+    --a-fill: var(--info-fill);
+    --a-outline: var(--info-outline);
+    --a-accent: var(--info-accent);
+}
+
+.admonition.tip, details.tip,.admonition.hint, details.hint,.admonition.important, details.important,.admonition.success, details.success,.admonition.check, details.check,.admonition.done, details.done {
+    --a-fill: var(--success-fill);
+    --a-outline: var(--success-outline);
+    --a-accent: var(--success-accent);
+}
+
+.admonition.question, details.question,.admonition.help, details.help,.admonition.faq, details.faq,.admonition.warning, details.warning,.admonition.caution, details.caution,.admonition.attention, details.attention {
+    --a-fill: var(--warning-fill);
+    --a-outline: var(--warning-outline);
+    --a-accent: var(--warning-accent);
+}
+
+.admonition.failure, details.failure,.admonition.fail, details.fail,.admonition.missing, details.missing,.admonition.danger, details.danger,.admonition.error, details.error,.admonition.bug, details.bug {
+    --a-fill: var(--danger-fill);
+    --a-outline: var(--danger-outline);
+    --a-accent: var(--danger-accent);
+}
+
+.admonition.example, details.example,.admonition.quote, details.quote,.admonition.cite, details.cite {
+    --a-fill: var(--surface-1);
+    --a-outline: var(--outline-3);
+    --a-accent: var(--ink-muted);
+}
+
+
+
+    
+    
+    
+
+
+
+.admonition.greysondn, details.greysondn {
+    --a-fill: var(--greysondn-fill);
+    --a-outline: var(--greysondn-outline);
+    --a-accent: var(--greysondn-accent);
+    font-family: var(--font-greysondn);
+}
+
+.prov-icon[data-person="greysondn"] {
+    --prov-color: var(--greysondn-accent);
+    --prov-outline: var(--greysondn-outline);
+}
+
+.prov-icon[data-person="greysondn"] .prov-glyph {
+    display: none;
+}
+
+.prov-icon[data-person="greysondn"]::before {
+    content: "";
+    display: block;
+    width: 16px;
+    height: 16px;
+    margin: 3px;
+    background-color: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%2022A10%2010%200%200%201%202%2012%2010%2010%200%200%201%2012%202a10%2010%200%200%201%2010%2010%2010%2010%200%200%201-10%2010m0-2a8%208%200%200%200%208-8%208%208%200%200%200-8-8%208%208%200%200%200-8%208%208%208%200%200%200%208%208m0-9a1%201%200%200%201%201%201%201%201%200%200%201-1%201%201%201%200%200%201-1-1%201%201%200%200%201%201-1m0-3c2.63%200%205%201.57%206%204a6.505%206.505%200%200%201-8.5%203.5A6.52%206.52%200%200%201%206%2012c1-2.43%203.37-4%206-4m0%201.5A2.5%202.5%200%200%200%209.5%2012a2.5%202.5%200%200%200%202.5%202.5%202.5%202.5%200%200%200%202.5-2.5A2.5%202.5%200%200%200%2012%209.5%22/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%2022A10%2010%200%200%201%202%2012%2010%2010%200%200%201%2012%202a10%2010%200%200%201%2010%2010%2010%2010%200%200%201-10%2010m0-2a8%208%200%200%200%208-8%208%208%200%200%200-8-8%208%208%200%200%200-8%208%208%208%200%200%200%208%208m0-9a1%201%200%200%201%201%201%201%201%200%200%201-1%201%201%201%200%200%201-1-1%201%201%200%200%201%201-1m0-3c2.63%200%205%201.57%206%204a6.505%206.505%200%200%201-8.5%203.5A6.52%206.52%200%200%201%206%2012c1-2.43%203.37-4%206-4m0%201.5A2.5%202.5%200%200%200%209.5%2012a2.5%202.5%200%200%200%202.5%202.5%202.5%202.5%200%200%200%202.5-2.5A2.5%202.5%200%200%200%2012%209.5%22/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+
+.admonition.greysondn > .admonition-title::before,
+details.greysondn > summary::before {
+    content: "";
+    flex: none;
+    width: 20px;
+    height: 20px;
+    background-color: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%2022A10%2010%200%200%201%202%2012%2010%2010%200%200%201%2012%202a10%2010%200%200%201%2010%2010%2010%2010%200%200%201-10%2010m0-2a8%208%200%200%200%208-8%208%208%200%200%200-8-8%208%208%200%200%200-8%208%208%208%200%200%200%208%208m0-9a1%201%200%200%201%201%201%201%201%200%200%201-1%201%201%201%200%200%201-1-1%201%201%200%200%201%201-1m0-3c2.63%200%205%201.57%206%204a6.505%206.505%200%200%201-8.5%203.5A6.52%206.52%200%200%201%206%2012c1-2.43%203.37-4%206-4m0%201.5A2.5%202.5%200%200%200%209.5%2012a2.5%202.5%200%200%200%202.5%202.5%202.5%202.5%200%200%200%202.5-2.5A2.5%202.5%200%200%200%2012%209.5%22/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%2022A10%2010%200%200%201%202%2012%2010%2010%200%200%201%2012%202a10%2010%200%200%201%2010%2010%2010%2010%200%200%201-10%2010m0-2a8%208%200%200%200%208-8%208%208%200%200%200-8-8%208%208%200%200%200-8%208%208%208%200%200%200%208%208m0-9a1%201%200%200%201%201%201%201%201%200%200%201-1%201%201%201%200%200%201-1-1%201%201%200%200%201%201-1m0-3c2.63%200%205%201.57%206%204a6.505%206.505%200%200%201-8.5%203.5A6.52%206.52%200%200%201%206%2012c1-2.43%203.37-4%206-4m0%201.5A2.5%202.5%200%200%200%209.5%2012a2.5%202.5%200%200%200%202.5%202.5%202.5%202.5%200%200%200%202.5-2.5A2.5%202.5%200%200%200%2012%209.5%22/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* The same person in a chat from mkdocs-robust-chat. */
+.rc-msg[data-user="greysondn" i] .rc-bubble {
+    background: var(--greysondn-fill);
+    border-color: var(--greysondn-outline);
+}
+.rc-msg[data-user="greysondn" i] .rc-name,
+.rc-msg[data-user="greysondn" i] .rc-avatar {
+    color: var(--greysondn-accent);
+}
+.rc-msg[data-user="greysondn" i] .rc-avatar {
+    border-color: var(--greysondn-outline);
+}
+
+
+
+    
+    
+    
+
+
+
+.admonition.claude, details.claude {
+    --a-fill: color-mix(in srgb, #d97757 16%, var(--surface-1));
+    --a-outline: color-mix(in srgb, #d97757 50%, var(--surface-1));
+    --a-accent: color-mix(in srgb, #d97757 75%, var(--ink));
+    
+}
+
+.prov-icon[data-person="claude"] {
+    --prov-color: color-mix(in srgb, #d97757 75%, var(--ink));
+    --prov-outline: color-mix(in srgb, #d97757 50%, var(--surface-1));
+}
+
+
+/* The same person in a chat from mkdocs-robust-chat. */
+.rc-msg[data-user="claude" i] .rc-bubble {
+    background: color-mix(in srgb, #d97757 16%, var(--surface-1));
+    border-color: color-mix(in srgb, #d97757 50%, var(--surface-1));
+}
+.rc-msg[data-user="claude" i] .rc-name,
+.rc-msg[data-user="claude" i] .rc-avatar {
+    color: color-mix(in srgb, #d97757 75%, var(--ink));
+}
+.rc-msg[data-user="claude" i] .rc-avatar {
+    border-color: color-mix(in srgb, #d97757 50%, var(--surface-1));
+}
+details:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) {
+    box-sizing: border-box;
+    margin: var(--space-1) 0;
+    border: 1px solid var(--a-outline, var(--info-outline));
+    border-radius: var(--radius-1);
+    background: var(--a-fill, var(--info-fill));
+    color: var(--ink);
+    overflow: hidden;
+}
+details:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-0\.5);
+    padding: var(--space-0\.5) var(--space-1);
+    color: var(--a-accent, var(--info-accent));
+    font-weight: 700;
+    list-style: none;
+    cursor: pointer;
+}
+details:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary::-webkit-details-marker {
+    display: none;
+}
+details:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary::after {
+    content: "\25B8";
+    margin-left: auto;
+    transition: transform 0.12s;
+}
+details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary::after {
+    transform: rotate(90deg);
+}
+details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary {
+    border-bottom: 1px solid var(--a-outline, var(--info-outline));
+}
+</style>
+    <link rel="stylesheet" href="../../../features/nav/nav.css">
+    <link rel="stylesheet" href="../../../features/headernav/headernav.css">
+    <link rel="stylesheet" href="../../../features/tags/tags.css">
+    <link rel="stylesheet" href="../../../features/slashpages/slashpages.css">
+    <link rel="stylesheet" href="../../../features/coverage/coverage.css">
+    <link rel="stylesheet" href="../../../features/provenance/provenance.css">
+    <link rel="stylesheet" href="../../../features/api/api.css">
+    <link rel="stylesheet" href="../../../features/anchors/anchors.css">
+    
+<meta property="og:image" content="https://greysondn.github.io/glorp/dev/assets/social/reference/language/classes.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://greysondn.github.io/glorp/dev/assets/social/reference/language/classes.png">
+</head>
+<body class="kind-doc">
+    
+        <header class="site-header">
+            <div class="site-header-main">
+                
+                <a class="site-name" href="../../..">Glorp</a>
+                
+    <nav class="site-tabs site-menu" aria-label="Sections" data-instant-swap="tabs">
+        <ul>
+            
+                
+                    <li>
+                        <a href="../../../" 
+                           >Overview</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../../tutorial/" 
+                           >Tutorial</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../../how/" 
+                           >How</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../" aria-current="true"
+                           >Reference</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../../why/" 
+                           >Why</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../../colophon/" 
+                           >Colophon</a>
+                    </li>
+                
+            
+                
+                    <li class="has-menu">
+                        <button class="menu-button" type="button" aria-expanded="false" aria-haspopup="true"
+                                >
+                            Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
+                        </button>
+                        <ul class="menu">
+                            
+                                <li>
+                                    <a href="../../../project/" 
+                                       >Project</a>
+                                </li>
+                            
+                                <li>
+                                    <a href="https://github.com/greysondn/glorp" 
+                                       rel="noopener">Source</a>
+                                </li>
+                            
+                        </ul>
+                    </li>
+                
+            
+        </ul>
+    </nav>
+
+                
+
+            </div>
+            <div class="site-tools">
+                <button class="button nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false" hidden>Menu</button>
+                
+    <label class="visually-hidden" for="version-select">Version</label>
+    <select id="version-select" class="input version-select" hidden></select>
+
+                
+    <form class="search-form" action="../../../search.html" method="get" role="search">
+        <label class="visually-hidden" for="search-field">Search the docs</label>
+        <input id="search-field" class="input search-field" type="search" name="q"
+               placeholder="Search (press /)" autocomplete="off">
+    </form>
+
+                
+            </div>
+        </header>
+    
+
+    <div class="site-body" data-base="../../..">
+        
+            
+                
+                
+                    
+                
+            
+            
+                <nav class="site-nav" id="site-nav" aria-label="Navigation">
+                    
+                    
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../../"
+                                           >
+                                            Reference
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../command/"
+                                           >
+                                            The command
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../python/"
+                                           >
+                                            Building from Python
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details open>
+                                            <summary class="nav-section-title">The language</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../"
+                                           >
+                                            Overview
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../types/"
+                                           >
+                                            Types
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../statements/"
+                                           >
+                                            Branches and loops
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="./"
+                                           aria-current="page">
+                                            Classes
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../everything-is-a-class/"
+                                           >
+                                            Everything is a class
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../arrays/"
+                                           >
+                                            Arrays, pointers and text
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../constants-modules/"
+                                           >
+                                            Constants, modules and structs
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../variables-platforms/"
+                                           >
+                                            Variables and platforms
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../portable/"
+                                           >
+                                            Portable code
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../machine-level/"
+                                           >
+                                            The written form
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../doc-comments/"
+                                           >
+                                            Doc comments
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">Data files</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../../files/"
+                                           >
+                                            Overview
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../files/projects/"
+                                           >
+                                            Projects and images
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../files/variables/"
+                                           >
+                                            Variables and guards
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../files/functions/"
+                                           >
+                                            Functions and actions
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../files/annotations/"
+                                           >
+                                            Annotations
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../files/patches/"
+                                           >
+                                            Patches
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">Machines</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../../machines/"
+                                           >
+                                            Overview
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../machines/nes-on-snes/"
+                                           >
+                                            The NES runtime
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">Inside glorp</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../../../internals/tree-and-passes/"
+                                           >
+                                            The tree and the passes
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../../internals/processor-contract/"
+                                           >
+                                            What a processor says
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../../internals/layout/"
+                                           >
+                                            Decoding and layout
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../../internals/lowering/"
+                                           >
+                                            Lowering
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../../internals/raising/"
+                                           >
+                                            Raising
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../../internals/translation/"
+                                           >
+                                            Translating between processors
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../../internals/mips/"
+                                           >
+                                            MIPS I
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../../internals/live-writes/"
+                                           >
+                                            Writing to a running game
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                </nav>
+            
+        
+
+        <main class="site-content">
+            
+    
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <ol>
+            <li><a href="../../..">Home</a></li>
+            
+                
+                <li>
+                    
+                        <a href="../../">Reference</a>
+                    
+                </li>
+            
+                
+                <li>
+                    
+                        <a href="../">The language</a>
+                    
+                </li>
+            
+            <li><span aria-current="page">Classes</span></li>
+        </ol>
+    </nav>
+
+    <h1 id="classes">Classes</h1>
+<!--prov:1-->
+
+<p>The rulings below are dated. Where one says <code>struct</code>, write <code>class</code>: the two were made one on 2026-12-19.</p>
+<!--prov:2-->
+
+<p><strong>Wanted.</strong> A class is a struct that can have methods.</p>
+<!--prov:3-->
+
+<p><strong>Decided (the author, 2026-12-17).</strong></p>
+<!--prov:4-->
+
+<ul>
+<li>A class has the struct's syntax. A method is sugar: <code>x.foo(a, b)</code> is
+  <code>foo(x, a, b)</code>, and the rename of <code>self</code> is invisible to the person
+  writing it.</li>
+<li><strong>Single inheritance.</strong> (Not none, and not several.) <em>Replaced on
+  2026-12-18: see "Multiple inheritance" below.</em></li>
+<li><strong>Type compatibility is pure:</strong> a child can stand wherever its parent is
+  wanted, so a child cannot delete a parent's field, and a parent's fields
+  come first, in the parent's order, so a parent's offsets hold in the child.</li>
+<li><strong><code>super</code> is automatic</strong> unless a field or method is overridden: a child
+  has its parent's fields and methods without saying so, and writes only what
+  it changes.</li>
+</ul>
+<!--prov:5-->
+
+<p><strong>Decided (the author, 2026-12-18).</strong> These replace the first bullet above
+where they differ.</p>
+<!--prov:6-->
+
+<ul>
+<li><strong><code>class</code> is its own keyword</strong>, next to <code>struct</code>. A struct has no methods.</li>
+<li><strong>Inheritance runs one way:</strong> a class may inherit from a struct (and from
+  a class); a struct may not inherit from a class.</li>
+<li><strong><code>self</code> is written, not hidden.</strong> A method is declared
+  <code>def foo(self, bar, baz)</code>, with optional type hints. The first parameter is
+  the name the instance is bound to, and <code>self</code> is the standard name. The
+  call <code>x.foo(a, b)</code> is still <code>foo(x, a, b)</code>; what changed is that the
+  method's own text names its first parameter. (This replaces "the rename
+  of <code>self</code> is invisible".)</li>
+<li><strong>The actual type decides, and the build works it out</strong> (the author,
+  2026-12-18; see "Which method runs" below). There are no virtual calls
+  in the language. Every instance is a map variable with a declared type, so
+  the real type is known wherever the build can trace it.</li>
+<li><strong>Not wanted:</strong> closures, garbage collection, reflection.</li>
+<li><strong>Allocation:</strong> nothing at run time for now. The author expects a <code>new</code>
+  may come later, on the stack or elsewhere; it is not designed.</li>
+<li><strong>Why now:</strong> literals (the next item on the running list) want
+  non-standard types, such as a text type that owns its charset. Classes
+  are what declares such a type.</li>
+</ul>
+<!--prov:7-->
+
+<p><strong>Open, to be worked out.</strong></p>
+<!--prov:8-->
+
+<ul>
+<li><a href="../../../why/purpose/">What glorp is for</a> ("Wanted: an object-oriented face on the new code") says
+  where classes sit relative to translated routines: they wrap them, and
+  never replace a translated routine by re-deriving a quirk. That rule stays.</li>
+</ul>
+<!--prov:9-->
+
+<h2 id="which-method-runs-super-conventions-the-author-2026-12-18">Which method runs, <code>Super</code>, conventions (the author, 2026-12-18)</h2>
+<!--prov:10-->
+
+<p><strong>Decided.</strong></p>
+<!--prov:11-->
+
+<ul>
+<li><strong>Calling convention (settled 2026-12-18; this replaces the first version
+  of this bullet).</strong> The compiler has unilateral authority over our own code:
+  it picks where <code>self</code> and the arguments live and makes every caller agree,
+  so nothing is declared. For code we do not own, the map says how to call
+  it, as one fact on that routine's entry (per binary). The compiler resolves
+  a mixed call transparently, with an adapter at a boundary only if the two
+  conventions differ and it cannot simply use the hook's. A child inherits its
+  parent's; a method bound to an existing translated routine takes that
+  routine's. <strong>Not checked:</strong> whether the map has a place for this today.</li>
+<li><strong>An override cannot change the convention, the parameters or their types,
+  or the result.</strong> Only the code differs. Other parameter types add an overload
+  and are no override (built 2026-12-19, <a href="../everything-is-a-class/">Everything is a class</a>).</li>
+<li><strong><code>Super</code> is a reserved class name.</strong> <code>Super.foo(self, ...)</code> calls the
+  next class's <code>foo</code> in the order below; <code>self</code> is passed explicitly. It
+  means nothing at run time. If nothing later in the order has a <code>foo</code> (a
+  struct has no methods), it is an error. (Not <code>super()</code>.)</li>
+<li><strong>The actual type decides which method runs</strong>, not the static type of the
+  expression. The meaning is one meaning whether the method is inlined or
+  not. The compiler gets there by the cheapest route that works:</li>
+<li>inlined: the caller's type is known, so the right body goes in;</li>
+<li>not inlined, one concrete type ever passed: the call goes straight to it;</li>
+<li>not inlined, several concrete types passed: the routine is cloned once
+     per type, each clone calling that type's overrides. This costs code
+     size, so the compiler decides whether it is worth it;</li>
+<li>the type cannot be traced (a loop over a mixed array indexed by Y, an
+     address computed at run time or handed in by translated code): <strong>a build
+     error</strong> that says the type of the value is unknown there, so the user
+     declares it or asks for a tag. Never a silent jump table.</li>
+<li>A run-time choice, when a case truly needs one, is a separate and visible
+  feature that costs what it costs. It is not designed.</li>
+</ul>
+<!--prov:12-->
+
+<h2 id="multiple-inheritance-the-author-2026-12-18">Multiple inheritance (the author, 2026-12-18)</h2>
+<!--prov:13-->
+
+<p><strong>Decided.</strong></p>
+<!--prov:14-->
+
+<ul>
+<li><code>class Child(A, B)</code> is allowed. The order is <strong>Python's</strong>: Child, then A,
+  then B, so <strong>A wins</strong> where both define a method. For a longer graph the
+  order is Python's C3 linearization; an order that cannot be made
+  consistent is a build error.</li>
+<li><strong><code>Super</code> is cooperative, as in Python:</strong> it means the next class after the
+  current one in the <strong>actual type's</strong> order, not the class's own parent.
+  With the actual type deciding (above), this is settled per concrete type
+  when the build inlines or clones, so it costs nothing at run time. If A and
+  B both call <code>Super.foo</code> in a diamond, the shared ancestor's <code>foo</code> runs
+  once.</li>
+<li>Methods that A and B both define must agree on parameters, types and
+  calling convention, or it is an error.</li>
+<li>
+<p>Types are still not dynamic. This is a static type system written in
+  Python's shape, which the author finds odd. The syntax promises Python's
+  looks and not Python's run-time meaning; the errors should say so where
+  the two differ.</p>
+</li>
+<li>
+<p><strong>Fields (decided, 2026-12-18):</strong> the first data parent keeps today's rule
+  (its offsets hold in the child). A later data parent is placed after it,
+  and converting a child to that parent adds the parent's offset to the
+  address, at build time. A method is never rewritten for an offset: the
+  call passes the parent part's address.</p>
+</li>
+<li>
+<p><strong>Diamonds with fields (decided, 2026-12-18):</strong> nothing special. The
+  parents are packed in order, so a shared ancestor's fields appear once per
+  path (two copies), and a conflict is settled by the order, A before B.
+  Consequence, accepted: code of the shared ancestor that runs once (through
+  <code>Super</code>) works on one of the two copies, so the other is not touched by it.</p>
+</li>
+</ul>
+<!--prov:15-->
+
+<h2 id="built-2026-12-18">Built (2026-12-18)</h2>
+<!--prov:16-->
+
+<p>Syntax (<code>class</code>, bases, <code>self</code>, <code>@static</code>), layout (a later base after the
+first, a clashing name written <code>Base.name</code>, a struct may not inherit a
+class) and C3 order with signature agreement.</p>
+<!--prov:17-->
+
+<p><strong>A method is a function.</strong> <code>x.foo(a)</code> is <code>foo(&amp;x, a)</code> (<code>src/glorp/classes.py</code>):
+the function is the method made for the actual type of <code>x</code>, which is the
+declared type of a map variable, of an element of a map array, of <code>self</code>, or
+of a parameter the function was made for. It takes the instance by reference
+as <code>self</code>; <code>self.f</code> is that type's field by its name there. <code>Super.m(self,
+...)</code> is the next class's <code>m</code> in that type's order. One function is made for
+each (type, class the method is written in, method), and one for each set of
+types a function taking a class is given; they are named for them
+(<code>Loud_Voice_level</code>, <code>show_Loud</code>). A static function is <code>Class_name</code>, called
+<code>Class.name(x)</code> or on an instance.</p>
+<!--prov:18-->
+
+<p><strong>Placed in free space.</strong> A function that no patch binds and that a bound
+one calls (by any route, so every made function) is placed in free space,
+callees before callers, at the far end of a stretch so that a function
+written over another can still grow after it (<code>patcher._place_new</code>). Its name
+is bound to where it went before what calls it is laid out. This is the
+allocation translated routines use (<code>_check_room_at</code>, the grade of space).</p>
+<!--prov:19-->
+
+<p><strong>Structs in portable code.</strong> A parameter may be <code>v:&amp;Voice</code> for a struct or a
+class: <code>v.f</code>, <code>v.table[i]</code>, <code>v.sub.f</code> read and write through the address;
+<code>&amp;phys</code>, <code>&amp;voices[i]</code> and <code>&amp;v</code> are given. A reference to a struct is checked
+for the struct (the same one, as written in full).</p>
+<!--prov:20-->
+
+<p>What is not built of classes is in "What is left". A function <strong>bound to an
+address</strong> that takes a class and calls a method on it is a build error ("the
+type of v is not known here"), as it is one function for every type.</p>
+<!--prov:21-->
+
+<h2 id="structs">Structs</h2>
+<!--prov:22-->
+
+<p><strong><code>struct</code> is gone (the author, 2026-12-19):</strong> there is one word, <code>class</code>, and
+a class may have no methods. Fields are written as before. What this section
+and the rest of this page say of a struct holds for a class.</p>
+<!--prov:23-->
+
+<p><strong>Wanted.</strong> Structs whose data fields go in the order of the definition.</p>
+<!--prov:24-->
+
+<ul>
+<li>A field's offset is the sum of the sizes of the fields before it. There is
+  no padding that the author did not write.</li>
+<li>A struct gives <code>SIZE</code> and an offset for each field, usable in a machine
+  operand (<code>direct(P1 + Player.speed)</code>), so hand-written offsets go. A struct
+  describes RAM, ROM tables, or both: the map says where one is placed.</li>
+</ul>
+<!--prov:25-->
+
+<h3 id="built-2026-12-18_1">Built (2026-12-18)</h3>
+<!--prov:26-->
+
+<p>The language reads, prints and lays out structs as written below, with the
+types capitalised (<code>UInt8</code>, <a href="../types/">Types</a>, built).
+<code>struct</code> is a word of its own. Decorators: <code>@size(n)</code> on a struct,
+<code>@pack_into(pad)</code> or <code>@pack_into(pad, offset)</code> and <code>@reserved</code> on a field.
+Parsed into <code>ASTStruct</code> and <code>ASTField</code> (<code>AST.structs</code>), printed in one
+layout after the constants, and laid out by <code>glorp.structs</code>:
+<code>layouts(structs, constants)</code> gives each struct's size, fields and free pad
+pieces; <code>offsets(layout)</code> names <code>Channel.duty</code>; <code>initial(layout, order)</code> makes
+the bytes it starts as.</p>
+<!--prov:27-->
+
+<p>Rules as built: an offset is measured from where the pad was written, not
+from what is left of it; with no offset a field goes in the first free stretch
+of the pad it fits; what is left stays a pad of the same name, perhaps in
+several pieces; a struct packs only into its parents' pads, never its own;
+every name in a struct and its parents is different; a pad is at least one
+byte; a default is checked against the type's range; <code>@size</code> is checked,
+not set.</p>
+<!--prov:28-->
+
+<p><strong>Built (2026-12-18, later):</strong> struct names are bound like constants and
+functions (<code>modules.py</code>: imported by name or through the module), and each
+struct gives constants of its own, put in as numbers where they are used:
+<code>Channel.duty</code>, where a field is from the start of an instance
+(<code>asm.mov(direct_x(Channel.duty), ...)</code>, <code>direct(P1 + Channel.duty)</code>), and
+<code>Channel.SIZE</code>, how many bytes an instance is. A child's fields count after
+its parent's whole size (<code>Voice.pitch</code>). A struct's pad lengths and sizes may
+name constants, also imported ones. A struct's own constants are not
+reported as unused, may not be assigned to, and are a warning if used as a
+place, as any constant is.</p>
+<!--prov:29-->
+
+<p><strong>Built (instance form):</strong> a map variable may say <code>type: driver::Channel</code>, or
+<code>driver::Channel[3]</code>; its length must be the struct's size times the lengths,
+and <code>game.my_channel.duty</code> in a machine operand is the variable's address with
+the field's offset added (an addend). Portable code reads and writes fields
+too, of an instance, of an element of an array, and through <code>&amp;</code> or a pointer.
+The map's <code>type</code> is checked only when a build reads source.</p>
+<!--prov:30-->
+
+<p><strong>Fields</strong> may be another struct's type, an array, or an array of arrays
+(<code>main:Voice</code>, <code>backing:Voice[2]</code>, <code>table:UInt8[4]</code>), imported from another
+module or not. Layout takes the size times the lengths, and the starting bytes
+come from the held struct's own defaults. A struct that holds itself, directly
+or through others, is refused with the chain. There are no bit fields.</p>
+<!--prov:31-->
+
+<h3 id="instance-and-static-members-the-author-2026-12-18">Instance and static members (the author, 2026-12-18)</h3>
+<!--prov:32-->
+
+<p><strong>Ruled:</strong> <code>@static</code> decorates anything that belongs to the type itself, and
+nothing else is how it is done. Exactly one way. A member with no <code>@static</code>
+belongs to each instance.</p>
+<!--prov:33-->
+
+<table>
+<thead>
+<tr>
+<th>Member</th>
+<th>Written</th>
+<th>Reached as</th>
+<th>Is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Field</td>
+<td><code>duty:UInt8 = 0</code></td>
+<td><code>my_channel.duty</code>, an address, or <code>Channel.duty</code>, the offset</td>
+<td>storage in each instance</td>
+</tr>
+<tr>
+<td>Static constant</td>
+<td><code>@static</code> then <code>DEFAULT_DUTY = 4</code></td>
+<td><code>Channel.DEFAULT_DUTY</code></td>
+<td>one number, worked out when building</td>
+</tr>
+<tr>
+<td>Static function</td>
+<td><code>@static</code> then a <code>def</code>, no <code>self</code></td>
+<td><code>Channel.reset(x)</code></td>
+<td>a plain function with the type's name in front</td>
+</tr>
+<tr>
+<td>Method</td>
+<td>a <code>def</code> with <code>self</code> first, no <code>@static</code></td>
+<td><code>my_channel.reset()</code></td>
+<td>sugar for <code>reset(my_channel)</code> (above)</td>
+</tr>
+<tr>
+<td>Size</td>
+<td>automatic</td>
+<td><code>Channel.SIZE</code></td>
+<td>built in, as if <code>@static</code> (built)</td>
+</tr>
+</tbody>
+</table>
+<!--prov:34-->
+
+<ul>
+<li>Case is no longer what says static: a constant's upper case is still the
+  rule for what a constant is called, but in a struct body it needs
+  <code>@static</code> too, and a bare upper-case assignment there is an error.</li>
+<li>Static storage (a counter shared by every instance) is <strong>not</strong> a thing:
+  storage belongs in the map, as everywhere else in the language. Statics
+  are constants and functions only.</li>
+<li>An instance may reach a static (<code>my_channel.DEFAULT_DUTY</code>), as in Python;
+  it is the same number, worked out when building.</li>
+<li><strong>Built:</strong> <code>@static</code> constants in a struct body (<code>@static</code> on its own line,
+  then <code>NAME = value</code> or <code>NAME:type = value</code>), reached as <code>Channel.NAME</code>
+  and worked out like any constant, of numbers and other constants (not of
+  field offsets, which wait on constants). A bare upper-case assignment in
+  a struct is an error that says to use <code>@static</code>. Printed after the fields.</li>
+<li><code>@static def</code> in a class is built: no <code>self</code>, called <code>Class.reset(x)</code> or on an instance, laid out where it is called.</li>
+<li><strong>Open:</strong> whether a static constant may name the struct's own field
+  offsets; whether a plain struct may have static functions (probably
+  not: a struct has no methods).</li>
+</ul>
+<!--prov:35-->
+
+<h3 id="what-a-real-user-found-wanting-snesai-2026-12-18">What a real user found wanting (snesai, 2026-12-18)</h3>
+<!--prov:36-->
+
+<p>The NES and Game Boy sound drivers' channel records became structs with no
+change to the built bytes. The Mario physics block (44 bytes at
+<code>engine_physics</code>) did <strong>not</strong> fit: it is nine tables of seven or so bytes each,
+read as <code>engine_physics + 31</code> (a table's start plus an index) and indexed by Y.
+Naming it needed arrays, which are built now; not checked whether snesai has
+moved it over.</p>
+<!--prov:37-->
+
+<h3 id="iterated-form-the-author-2026-12-18">Iterated form (the author, 2026-12-18)</h3>
+<!--prov:38-->
+
+<div class="language-text highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>struct Channel:
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    """One sound channel."""
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    duty:UInt8 = 0
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    """Pulse width."""
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    spare:Pad(1)
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>struct NoiseChannel(Channel):
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    @pack_into(spare)
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    mode:UInt8
+</code></pre></div>
+<!--prov:39-->
+
+<ul>
+<li>Fields are written <code>name:Type = value</code>, each optionally followed by a doc
+  comment. A struct takes a parent in brackets and a doc comment first.</li>
+<li>Padding is a field of type <code>Pad(n)</code>, measured in bytes. <code>@size(n)</code> only
+  asserts the total.</li>
+<li>A child's fields are appended after the parent's whole size, unless
+  decorated. <code>@pack_into(pad)</code> puts the field in the named pad of a parent
+  (names resolve up the chain), packing from its start in written order;
+  what is left stays a pad of the same name; too big is an error; the size
+  never changes. <code>@pack_into(pad, offset)</code> starts <code>offset</code> bytes into the
+  pad and must land wholly inside it. Fields always win over a pad: it
+  shrinks, splits or disappears.</li>
+<li>This replaces the <code>mode:UInt8 in spare</code> form that was proposed before.</li>
+<li>The type lives in the <code>.glorp</code> file; a map variable says
+  <code>type: driver::Channel</code>, and its length is derived or checked.</li>
+<li>There is one padding type, <code>Pad(n)</code>. Bytes that nothing may be packed into
+  (hardware, original code) are a <code>Pad(n)</code> with the <code>@reserved</code> decorator:
+  <code>@pack_into</code> on it is refused. Without the decorator nothing is checked.
+  There is no <code>Reserved(n)</code> type; if it is wanted later it is sugar for
+  <code>@reserved</code> plus <code>Pad(n)</code>. (The author, 2026-12-18.)</li>
+</ul>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 30}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 28}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+
+    
+
+        </main>
+
+        
+            
+
+    <aside class="page-toc" aria-label="On this page"
+           data-content=".site-content">
+        <div class="page-toc-inner">
+            <div class="toc-marker" hidden></div>
+            
+    <ul>
+        
+            <li>
+                <a href="#classes">Classes</a>
+                
+                    
+    <ul>
+        
+            <li>
+                <a href="#which-method-runs-super-conventions-the-author-2026-12-18">Which method runs, Super, conventions (the author, 2026-12-18)</a>
+                
+            </li>
+        
+            <li>
+                <a href="#multiple-inheritance-the-author-2026-12-18">Multiple inheritance (the author, 2026-12-18)</a>
+                
+            </li>
+        
+            <li>
+                <a href="#built-2026-12-18">Built (2026-12-18)</a>
+                
+            </li>
+        
+            <li>
+                <a href="#structs">Structs</a>
+                
+                    
+    <ul>
+        
+            <li>
+                <a href="#built-2026-12-18_1">Built (2026-12-18)</a>
+                
+            </li>
+        
+            <li>
+                <a href="#instance-and-static-members-the-author-2026-12-18">Instance and static members (the author, 2026-12-18)</a>
+                
+            </li>
+        
+            <li>
+                <a href="#what-a-real-user-found-wanting-snesai-2026-12-18">What a real user found wanting (snesai, 2026-12-18)</a>
+                
+            </li>
+        
+            <li>
+                <a href="#iterated-form-the-author-2026-12-18">Iterated form (the author, 2026-12-18)</a>
+                
+            </li>
+        
+    </ul>
+
+                
+            </li>
+        
+    </ul>
+
+                
+            </li>
+        
+    </ul>
+
+        </div>
+    </aside>
+
+        
+    </div>
+
+    
+        
+            <footer class="site-footer">
+                
+    <nav class="slash-links" aria-label="About this site">
+        <ul>
+            
+                <li><a href="../../../colophon/" title="How this site is made.">/colophon</a></li>
+            
+        </ul>
+    </nav>
+
+                A repointing transpiler for classic game data.
+            </footer>
+        
+    
+    <script src="../../../features/instant/instant.js" defer></script>
+    
+    
+    <script src="../../../features/search/search.js" defer></script>
+
+    
+    <script src="../../../features/toc/toc.js" defer></script>
+
+    <script src="../../../features/code/code.js" defer></script>
+    
+    <script src="../../../features/versions/versions.js" defer></script>
+
+    <script src="../../../features/mermaid/mermaid.js" data-library="../../../features/mermaid/vendor/mermaid.min.js" defer></script>
+    <script src="../../../features/chat/chat.js" defer></script>
+    <script src="../../../features/nav/nav.js" defer></script>
+    <script src="../../../features/headernav/headernav.js" defer></script>
+    <script src="../../../features/provenance/provenance.js" defer></script>
+    <script src="../../../features/anchors/anchors.js" defer></script>
+        
+    
+</body>
+</html>

@@ -1,0 +1,17 @@
+/*
+    The Menu button and the folded navigation. Both apply only on a narrow
+    screen, and only once nav.js has set `data-nav` on the root element.
+*/
+.nav-toggle {
+    display: none;
+}
+
+@media (max-width: 760px) {
+    .nav-toggle:not([hidden]) {
+        display: inline-flex;
+    }
+
+    :root[data-nav="closed"] .site-nav {
+        display: none;
+    }
+}
