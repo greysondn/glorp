@@ -1166,7 +1166,10 @@ class Project:
                     value=block,
                     where=f"{machine.name}'s registers",
                 )
-                variable = self._reader.variable(entry)
+                variable = self._reader.variable(
+                    entry,
+                    is_of_one_release=False,
+                )
 
                 if (
                     (variable is not None) and

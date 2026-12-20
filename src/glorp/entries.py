@@ -287,12 +287,18 @@ class Reader:
 
         return ret
 
-    def variable(self, entry:Entry) -> values.Variable|None:
+    def variable(
+        self,
+        entry:Entry,
+        is_of_one_release:bool=True,
+    ) -> values.Variable|None:
         """
         Read a variable.
 
         Args:
             entry: the entry
+            is_of_one_release: False for what is the same in every release,
+                               as a machine's registers are
 
         Returns:
             it, or None if this release has not got it
@@ -301,7 +307,10 @@ class Reader:
             ValueError: when it is misshapen, or is a function
         """
         ret:values.Variable|None = None
-        block:dict[Any, Any]|None = self.for_release(entry)
+        block:dict[Any, Any]|None = self.for_release(
+            entry,
+            is_of_one_release,
+        )
         where:str = entry["where"]
 
         if (block is not None):

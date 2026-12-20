@@ -12,6 +12,7 @@ from .. import context
 from . import made_up
 
 from glorp import (
+    cli,
     loader,
     project,
 )
@@ -277,6 +278,42 @@ def test_second_release_needs_versions(tmp_path:pathlib.Path) -> None:
 
     with pytest.raises(ValueError, match="more than one release"):
         opened(tmp_path)
+
+@pytest.mark.parametrize("platform, register", [
+    ("psx", "i_stat"),
+    ("snes", "inidisp"),
+])
+def test_registers_are_for_every_release(
+    tmp_path:pathlib.Path,
+    platform:str,
+    register:str,
+) -> None:
+    """
+    A machine's registers are where they are in every release, so a project
+    of two releases has them without saying which each is for.
+    """
+    path:pathlib.Path = tmp_path / "game.yaml"
+    path.write_text(
+        "meta:\n" +
+        "    game: made up\n" +
+        f"    platform: {platform}\n" +
+        "    versions:\n" +
+        "        usa:\n" +
+        f"            files: {{main: {'a' * 40}}}\n" +
+        "        japan:\n" +
+        f"            files: {{main: {'b' * 40}}}\n",
+        encoding="utf-8",
+    )
+
+    for release in ("usa", "japan"):
+        read:project.Project = project.Project(
+            loader.Loader(path),
+            cli.PLATFORMS[platform](),
+            release,
+            {},
+        )
+
+        assert (register in [each["name"] for each in read.variables])
 
 @pytest.mark.parametrize("shape, expected", [
     ({"type": "always"}, True),
