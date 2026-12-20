@@ -1825,7 +1825,8 @@ class Patcher:
             problem += f", in the bank {patch['bank']}"
 
         found:tuple[AddressRange, bytes]|None = None
-        tops:list[Address] = []
+        # Where each body may end, with where its stretch begins.
+        tops:list[tuple[Address, Address]] = []
 
         # They go at the far end of free space, as a function written over
         # another grows into the space just after it.
@@ -1846,16 +1847,19 @@ class Patcher:
                     ):
                         top = min(top, written["span"].start.offset)
 
-                tops.append(Address(
-                    stretch["span"].start.space,
-                    stretch["span"].start.bank,
-                    top,
+                tops.append((
+                    stretch["span"].start,
+                    Address(
+                        stretch["span"].start.space,
+                        stretch["span"].start.bank,
+                        top,
+                    ),
                 ))
 
-        for top_at in tops:
+        for bottom, top_at in tops:
             if (found is None):
                 try:
-                    found = self._laid_below(patch, body, top_at)
+                    found = self._laid_below(patch, body, top_at, bottom)
                 except ValueError as error:
                     problem = str(error)
 
@@ -1918,6 +1922,7 @@ class Patcher:
         patch:Patch,
         body:ASTFunctionDef,
         top:Address,
+        bottom:Address,
     ) -> tuple[AddressRange, bytes]:
         """
         Lay a body out so that it ends where a place begins, or as near
@@ -1927,6 +1932,7 @@ class Patcher:
             patch: the patch
             body: the body, at the machine level
             top: the place it is to end at
+            bottom: where the free space it goes in begins
 
         Returns:
             where it is, and its bytes
@@ -1939,9 +1945,17 @@ class Patcher:
         ret:tuple[AddressRange, bytes]|None = None
 
         # What it takes does not depend on where it is, but the first try
-        # says it, and the second is where it goes.
-        for _ in range(2):
+        # says it, and the second is where it goes. The first is at the low
+        # end of the space, in the top's bank, as at the top there may be no
+        # bank left for it to run into.
+        lowest:int = max(bottom.offset, top.offset & ~0xFFFF)
+
+        for attempt in range(2):
             start:Address = top.plus(-length)
+
+            if (attempt == 0):
+                start = top.plus(lowest - top.offset)
+
             start = start.plus(-(start.offset % step))
             laid:layout.Layout = layout.Layout(
                 [self._isa],
