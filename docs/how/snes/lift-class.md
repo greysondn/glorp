@@ -10,6 +10,8 @@ You need your own copy of the ROM and glorp [installed](../install.md). The name
 
 This works for one structure at a fixed address. Code that reaches many of them through X or Y, as games do with enemies, stays as instructions.
 
+The class can also be written [in the project files](../../reference/files/classes.md), which says which game functions are its methods.
+
 ## 1. Find the structure
 
 Find where it starts, and each field's place and size, with an emulator's memory viewer or debugger. Find the functions that change it too. Glorp finds none of these.

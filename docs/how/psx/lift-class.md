@@ -10,6 +10,8 @@ This works for one structure at a fixed address. Code that reaches many of them 
 
 The names, addresses and bytes are made up. The made-up game here has a byte and a two byte number at `0x80020030`, and two functions, `heal` and `reward`, that add to them.
 
+The class can also be written [in the project files](../../reference/files/classes.md), which says which game functions are its methods.
+
 ## 1. Write the class
 
 `types.glorp`, with the fields in order. Use [`Pad`](../../reference/language/classes.md#fields-and-layout) for bytes you do not know. A field has to be aligned for its width.

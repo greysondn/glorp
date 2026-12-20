@@ -13,7 +13,7 @@ You need your own copy of the ROM and glorp [installed](../install.md). This use
 | Key | Why |
 | --- | --- |
 | `convention` | `jsl` or `jsr`, by how the function returns |
-| `args`, `returns` | what it takes and gives. Glorp passes them as up to three words in A, X and Y, in that order, and takes the result from A |
+| `args`, `returns` | what it takes and gives. Glorp passes them as up to three words in A, X and Y, in that order, and takes the result from A, unless `in` names [other registers](../../reference/files/functions.md) |
 | an `entry_state` annotation | the widths `m` and `x` it expects |
 
 A function that takes its input some other way, such as in a variable, has no `args`. Set the variable before the call.

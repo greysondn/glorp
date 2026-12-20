@@ -56,4 +56,4 @@ Write a summary line, a blank line, a description, then `Args:`, `Returns:` and 
 - It is not part of what the code means. Changing one changes no built byte.
 - Lowering and translation carry a function's doc comment to the function they make. An inline function's is dropped with it.
 
-A variable map entry, being YAML, has no doc comment.
+An entry of the project files takes a `doc` key, written the same way: a variable, a function, a [class](../files/classes.md), its fields and its methods.

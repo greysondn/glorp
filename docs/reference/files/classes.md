@@ -71,6 +71,8 @@ An address said to be in one register is passed as its low 16 bits. The function
 
 ## Using them
 
+`glorp decode` names the fields of a typed variable, such as `main.player.hp`, where the game reads them at a fixed address. Calls of methods have been built for the Super NES only, and run on neither console nor emulator.
+
 A variable's `type` may be a class, or an array of one, written `myGame.Enemy[8]`. Its `length` then comes from the class. Portable code imports the namespace as it does a module:
 
 ```glorp

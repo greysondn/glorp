@@ -92,14 +92,14 @@ Jobs that were asked for as how-to pages and that glorp does in part or not at a
 
 ### Lift a class with methods
 
-- **PlayStation** (partly): A hand written class typing a map variable makes decode write its fields; methods are hand written and reached through a replacing function. [Page](how/psx/lift-class.md).
+- **PlayStation** (partly): A class written in the project files or in glorp source, typing a map variable, makes decode name its fields; the bodies of methods are written or read by hand. [Page](how/psx/lift-class.md).
     - Generating a class from the fields code touches.
     - Raising of access through a pointer to one of many instances.
     - A patch `to:` a method.
-- **Super NES** (partly): A hand written class typing a map variable makes `decode --portable` write its fields; methods are hand written and reached through a replacing function. [Page](how/snes/lift-class.md).
+- **Super NES** (partly): A class written in the project files or in glorp source, typing a map variable, makes decode name its fields; the bodies of methods are written or read by hand. [Page](how/snes/lift-class.md).
     - Generating a class from the fields that code touches.
     - Raising of indexed access to an array of instances.
-    - A patch `to:` a method, or a map function that is a method with `self` as its argument.
+    - A patch `to:` a method.
     - `decode` writing a function of an instance as a method.
 - **NES** (no): No command lifts a NES function, so no class can be read from one.
     - The same as lift-function.
@@ -420,7 +420,7 @@ Jobs that were asked for as how-to pages and that glorp does in part or not at a
 - What each annotation means (zero page, alignment and so on), and annotations that change what is built.
 - Signed types on `Stack`, and a pull from it as a value.
 - Raising the Game Boy's `push` and `pop`, the SPC700's `push a`, and `phx`, `phy`, `phb`, `php`.
-- Doc comments on variable map entries (variables, sites), in YAML.
+- A `doc` on sites and other entries that are not variables, functions or classes.
 
 ## Optimization
 
@@ -456,7 +456,7 @@ Jobs that were asked for as how-to pages and that glorp does in part or not at a
 - Read a condition whose tests differ in width.
 - Read a `do while` with more than one test.
 - Read multiply and divide loops on the 6502, Game Boy and SPC700, and more 65816 forms: fewer turns than bits, shifts done in memory, the multiplier kept in A, no `bcs` for the bit out, and the loop lowering writes itself.
-- Raise methods: let the map say a function is a method and which `self` its callers pass.
+- Raise methods: a class in the project files says which functions are its methods and how `self` arrives, and decoding does not use that yet.
 - Decide whether to fold `lui` and `addiu` into one named reference or leave both with a comment.
 - Decide whether `asm` and sums may mix in one raised function.
 

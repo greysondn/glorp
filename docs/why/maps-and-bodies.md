@@ -16,10 +16,11 @@ They vary independently: one says which processor the code is for, the other
 how it passes values. Two functions for the same processor can pass their
 arguments differently.
 
-## Why do arguments not say where they go?
+## Why can an argument say where it goes?
 
-The convention already says, from the processor and the argument's position. A
-register written by hand would drift out of step with it.
+A game's functions take things where their authors put them, which need not be
+where the processor's usual convention would. `in` records that. Leave it out
+and the convention decides.
 
 ## Why is an unknown key in a function entry an error?
 

@@ -50,7 +50,7 @@ A key that is not here is an error.
 
 Arguments carry no location, only how to read them. Where each one goes comes
 from the processor, the convention and its position in the list.
-[Why not say which register?](../../why/maps-and-bodies.md#why-do-arguments-not-say-where-they-go)
+[Why say which register?](../../why/maps-and-bodies.md#why-can-an-argument-say-where-it-goes)
 An argument is a `name` and a `type`, such as `{name: amount, type: UInt8}`, or a `length` and `format` as a variable has. `in` names the register it is in: `{name: amount, type: UInt8, in: a}`. On the 65816 that is `a`, `x` or `y`, one word each, and either every argument says or none does. `returns` takes `in` too. On MIPS I only the usual registers, `a0` to `a3` in order, are accepted.
 
 `args`, `returns` and `convention` are read when a

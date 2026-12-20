@@ -46,6 +46,6 @@ applied: use_game: use the game's own (usa), in free space graded certain
 wrote out
 ```
 
-A function with no `args` is called with none, and one with no `returns` gives no value. The keys are on [Functions and actions](../../reference/files/functions.md). [Why do arguments not say where they go?](../../why/maps-and-bodies.md#why-do-arguments-not-say-where-they-go)
+A function with no `args` is called with none, and one with no `returns` gives no value. The keys are on [Functions and actions](../../reference/files/functions.md). [Why can an argument say where it goes?](../../why/maps-and-bodies.md#why-can-an-argument-say-where-it-goes)
 
 Calling the function you are replacing is refused, as the original is then gone.

@@ -59,7 +59,7 @@ In a machine operand, `game.lead.duty` is a variable's address plus the field's 
 
 `@size(n)` checks that the class comes to `n` bytes. It does not set the size.
 
-A variable of the [variable map](../files/variables.md) is an instance when its `type` is `module::Class`, or `module::Class[n]` for an array of them.
+A variable of the [variable map](../files/variables.md) is an instance when its `type` is `module::Class`, or `module::Class[n]` for an array of them. The class may be written in glorp source or [in the project files](../files/classes.md).
 
 ## Inheritance
 
