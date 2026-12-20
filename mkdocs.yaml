@@ -17,11 +17,13 @@ plugins:
             - Overview: index.md
             - Tutorial: tutorial/index.md
             - How: how/index.md
-            - Reference: reference/index.md
             - Why: why/index.md
-            - Ideas: ideas.md
+            - Reference: reference/index.md
+            - API: api/glorp.md
+            - About: about.md
             - Colophon: colophon.md
             - Extras:
+                - Ideas: ideas.md
                 - Source: https://github.com/greysondn/glorp
     - provenance
     - api:
@@ -363,6 +365,7 @@ plugins:
               name: glorp.values
     - slashpages:
         pages:
+            - about
             - ideas
             - colophon
 
@@ -381,6 +384,19 @@ nav:
         - Turn a game's function into text: how/edit-a-function.md
         - Change glorp: how/change.md
         - Build and publish these docs: how/docs.md
+    - Why:
+        - why/index.md
+        - What glorp is for: why/purpose.md
+        - The legal line: why/legal-line.md
+        - One language for every machine: why/one-tree.md
+        - Maps and bodies: why/maps-and-bodies.md
+        - Actions and patches: why/actions.md
+        - Back ends: why/back-ends.md
+        - Addresses: why/addresses.md
+        - What is known about memory: why/memory.md
+        - Behaviour and timing: why/behaviour.md
+        - The language's code: why/language-code.md
+        - The language's data: why/language-data.md
     - Reference:
         - reference/index.md
         - The command: reference/command.md
@@ -419,19 +435,6 @@ nav:
             - MIPS I: internals/mips.md
             - Writing to a running game: internals/live-writes.md
     - API: []
-    - Why:
-        - why/index.md
-        - What glorp is for: why/purpose.md
-        - The legal line: why/legal-line.md
-        - One language for every machine: why/one-tree.md
-        - Maps and bodies: why/maps-and-bodies.md
-        - Actions and patches: why/actions.md
-        - Back ends: why/back-ends.md
-        - Addresses: why/addresses.md
-        - What is known about memory: why/memory.md
-        - Behaviour and timing: why/behaviour.md
-        - The language's code: why/language-code.md
-        - The language's data: why/language-data.md
 
 markdown_extensions:
     - admonition

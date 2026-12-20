@@ -42,4 +42,3 @@ description: The command, the language, the files and the code.
 - [Lowering](../internals/lowering.md), [raising](../internals/raising.md) and [translating](../internals/translation.md)
 - [MIPS I](../internals/mips.md)
 - [Writing to a running game](../internals/live-writes.md)
-- [API](../api/glorp.md): every module, class and function, generated from the code.
