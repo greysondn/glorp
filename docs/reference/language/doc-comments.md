@@ -4,42 +4,56 @@ description: Where they go and what they hold.
 
 # Doc comments
 
-**Built for `.glorp` files**, on a module, a function, a struct, a field and a
-class. Map entries (YAML) and the generator are deferred by the author. What
-is built:
+A doc comment is text in triple quotes that documents the thing it is in. A `#` comment is dropped; a doc comment is kept.
 
-- The lexer reads `"""..."""` as one `DOC` token, over lines, raw: no
-  escapes, so a backslash is an error, and it closes at the first three
-  quotes. A single quoted string is still one line.
-- The parser takes it as the module's doc if it is the first thing in the
-  file (once, before imports), or as a function's if it is the first thing
-  in the body, and refuses it anywhere else, in an `if` or `while` too.
-  A function of only a doc comment has an empty body.
-- The tree keeps it in `doc` on `AST` and `ASTFunctionDef` (`set_doc`),
-  cleaned: dedented as Python's `inspect.cleandoc` does, blank lines at
-  the ends dropped, no space at a line's end, nothing left is an error,
-  and it may not hold three quotes together, a backslash or a character the
-  lexer refuses. **It is not part of `meaning()`**: a change to a doc
-  comment changes no code.
-- The printer writes one layout, whatever the source had: the quotes each
-  on a line of their own, the text between, indented as the body is, blank
-  lines empty. A module's is followed by a blank line.
-- Lowering (MIPS I and 65816) and translation carry a function's doc to the
-  function they make. Inlining changes a function in place, so it keeps its
-  own; an inline function's doc is dropped with it.
+```mermaid
+railroad-ebnf
+title "Doc comment"
 
-The wanted text:
+doc_comment = '"""' { character } '"""' ;
+```
 
-**Wanted.** Triple quoted doc comments, as in Python, with one right way.
+It goes in one of four places:
 
-- A doc comment is a `"""..."""` string that is the first statement of a
-  module, function, struct or class. `#` stays for ordinary comments, which
-  are dropped.
-- The parser keeps the string on the node, instead of throwing it away.
-  The printer writes it back where it was, so a file round trips.
-- One layout inside it: a summary line, a blank line, a description, then
-  `Args:`, `Returns:`, `Raises:` in that order. The coding standard
-  (`claude_standards/coding-standards`) uses the same layout for Python, so
-  one habit serves both.
-- **Open:** what a doc comment on a map entry (a variable, a `site`) looks
-  like, since those are in YAML and not in the language.
+| Documents | Goes |
+| --- | --- |
+| a module | first in the file, before imports |
+| a function or method | first in the body |
+| a class | first in the body |
+| a field | on the line after the field |
+
+Anywhere else is an error, including inside an `if` or a loop, and after a variable, a constant or a static.
+
+```glorp
+"""
+Sound.
+"""
+
+class Channel:
+    """
+    One sound channel.
+    """
+
+    duty:UInt8 = 0
+    """
+    Pulse width.
+    """
+
+def quiet():
+    """
+    Stop every channel.
+    """
+    pass
+```
+
+The text is raw. A backslash is an error, it cannot hold three quotes together, and it cannot be empty.
+
+Write a summary line, a blank line, a description, then `Args:`, `Returns:` and `Raises:` in that order. The parser does not check the layout. [Why this one?](../../why/language-data.md#why-are-doc-comments-laid-out-like-pythons)
+
+## What happens to it
+
+- The printer writes the quotes on lines of their own and indents the text with the body, whatever the source did. Indentation common to the lines and blank lines at the ends are dropped.
+- It is not part of what the code means. Changing one changes no built byte.
+- Lowering and translation carry a function's doc comment to the function they make. An inline function's is dropped with it.
+
+A variable map entry, being YAML, has no doc comment.

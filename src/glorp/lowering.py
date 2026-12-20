@@ -1,8 +1,7 @@
 """
 A project's portable bodies, each checked and lowered for where it goes.
 
-It knows a processor only by glorp.contract. See "The portable level,
-first version" in docs/reference/language/portable.md.
+It knows a processor only by glorp.contract. See docs/internals/lowering.md.
 """
 
 from collections.abc import (

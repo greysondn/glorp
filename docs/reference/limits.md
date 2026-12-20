@@ -2,12 +2,15 @@
 description: What is wrong, or refused, today.
 ---
 
-# Known bugs and limits
+# Limits and known bugs
 
-Each was found between 2026-12-15 and 2026-12-20. A limit that glorp refuses by name costs you an error message. A bug costs you an evening, so those come first.
+A limit that glorp refuses by name costs you an error message. A bug costs you an evening, so those come first.
 
 ## Bugs
 
+- `do while` with a register comparison, such as `do while (reg.a < imm8(5)):`, drops the comparison and loops while `1`.
+- `+` on two `Bool` or `Char` values builds, though they are not numbers.
+- A static constant cannot be read through an instance (`lead.TOP`).
 - `snes.ram` is wrong: the bytes of a segment are one shared byte, `SnesSystemRam()` raises `IndexError` and the mirrors are misplaced. Nothing else uses it. Do not build on it.
 - A patched cartridge keeps the checksum it had, which is then wrong.
 - A portable store to an address worked out at run time is not checked against guards, so it can write over code.
@@ -19,7 +22,7 @@ Each was found between 2026-12-15 and 2026-12-20. A limit that glorp refuses by 
 
 ## Accepted and not used
 
-- `action: copy` does nothing.
+- `action: copy` without `to` does nothing.
 - `equivalent_to` is not read, even when it names nothing.
 - The `workspaces`, `machine_specific`, `register` and `timing` annotations.
 
@@ -34,7 +37,7 @@ Each was found between 2026-12-15 and 2026-12-20. A limit that glorp refuses by 
 - ExHiROM, and LoROM past 4 MB.
 - Jump tables of 2 byte entries, as `jmp (table,x)` uses.
 - Lowering for code entered in emulation mode.
-- Machine code among portable statements.
+- Machine code among portable statements, on the 65816.
 - More than three words of arguments.
 - Moving on MIPS I, and moving what jumps through a register.
 - A body that calls what it replaces.

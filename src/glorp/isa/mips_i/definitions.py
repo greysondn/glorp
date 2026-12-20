@@ -1,10 +1,10 @@
 """
 The MIPS I instructions that are registered.
 
-They are built on demand (docs/why/back-ends.md, "Building a back end: on
-demand, and loudly"): these are what compiled PlayStation code was found to
-use. The codes are the MIPS IV Instruction Set manual's (revision 3.2, the MIPS
-I entries), and psx-spx's for the GTE. To add one, add its row or its
+They are built on demand (docs/why/back-ends.md, "Why is an instruction added
+only when it is needed?"): these are what compiled PlayStation code was found
+to use. The codes are the MIPS IV Instruction Set manual's (revision 3.2, the
+MIPS I entries), and psx-spx's for the GTE. To add one, add its row or its
 definition here, and its known word to the tests.
 """
 

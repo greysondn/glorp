@@ -19,9 +19,9 @@ plugins:
             - How: how/index.md
             - Reference: reference/index.md
             - Why: why/index.md
+            - Ideas: ideas.md
             - Colophon: colophon.md
             - Extras:
-                - Project: project/index.md
                 - Source: https://github.com/greysondn/glorp
     - provenance
     - api:
@@ -363,6 +363,7 @@ plugins:
               name: glorp.values
     - slashpages:
         pages:
+            - ideas
             - colophon
 
 extra:
@@ -383,15 +384,17 @@ nav:
     - Reference:
         - reference/index.md
         - The command: reference/command.md
+        - Limits and known bugs: reference/limits.md
         - Building from Python: reference/python.md
         - The language:
             - Overview: reference/language/index.md
             - Types: reference/language/types.md
             - Branches and loops: reference/language/statements.md
+            - Functions and decorators: reference/language/functions.md
             - Classes: reference/language/classes.md
             - Everything is a class: reference/language/everything-is-a-class.md
             - Arrays, pointers and text: reference/language/arrays.md
-            - Constants, modules and structs: reference/language/constants-modules.md
+            - Constants and modules: reference/language/constants-modules.md
             - Variables and platforms: reference/language/variables-platforms.md
             - Portable code: reference/language/portable.md
             - The written form: reference/language/machine-level.md
@@ -427,14 +430,8 @@ nav:
         - Addresses: why/addresses.md
         - What is known about memory: why/memory.md
         - Behaviour and timing: why/behaviour.md
-        - The larger project: why/snesai.md
-    - Project:
-        - project/index.md
-        - Status: project/status.md
-        - Known bugs and limits: project/known-bugs.md
-        - Roadmap: project/roadmap.md
-        - Optimization: project/optimization.md
-        - Open questions: project/open-questions.md
+        - The language's code: why/language-code.md
+        - The language's data: why/language-data.md
 
 markdown_extensions:
     - admonition
@@ -445,4 +442,8 @@ markdown_extensions:
         anchor_linenums: true
         pygments_lang_class: true
     - pymdownx.inlinehilite
-    - pymdownx.superfences
+    - pymdownx.superfences:
+        custom_fences:
+            - name: mermaid
+              class: mermaid
+              format: !!python/name:pymdownx.superfences.fence_code_format

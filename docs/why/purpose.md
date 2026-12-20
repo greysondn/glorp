@@ -1,76 +1,37 @@
 ---
-description: The aim, the plan that led to it and what is left out on purpose.
+description: Why glorp exists and why it is pointed the way it is.
 ---
 
 # What glorp is for
 
-This page records what glorp is for and the decisions made about how it
-will work, including the parts that are not built yet. It is the place to
-look before adding a feature, so that the feature goes where the design
-wants it.
+Glorp reads, rewrites and relocates the code and data of classic games, from cartridge systems before the Switch and from the PlayStation. It is the toolchain for bringing older games onto the Super NES, with new content, and for hacking games already on it.
 
-Sections are marked **built**, **decided** (agreed, not written; "as
-direction" when only the shape is agreed), **proposed** (written down, not
-agreed) or **open** (still to be settled). The known holes and the order of
-work are in [Status](../project/status.md).
-Facts about particular games and consoles are not here: they live in the
-`claude_game_notes` repo, and the machines
-glorp already knows are on [Machines](../reference/machines/index.md). The file layouts are
-on [Data files](../reference/files/index.md).
+## Why does glorp turn code into Python-like text?
 
-Glorp reads, rewrites and relocates the code and data of classic games. It
-was started for cartridge systems before the Switch.
+So that once a piece of code is identified, a person does not have to think hard about the machine it runs on. That settles smaller choices too:
 
-## Identify it once
+- what you paste from a disassembler or emulator is accepted as it is, and glorp converts it;
+- the text shows what is meant, a name or a whole address, and never a raw field to work out by hand;
+- the machine's rules are glorp's to keep. It asks only when it would otherwise have to guess, and then says what it needs.
 
-**Decided.** Once code is identified, a person should not have to think hard
-about the machine it runs on. That is the point of going to and from the
-Pythonic text, and it settles design choices that are otherwise even:
+How: [The tree and the passes](../internals/tree-and-passes.md).
 
-- what a person pastes from a disassembler or an emulator is accepted as it
-  is, and glorp does the converting;
-- the text shows what is meant (a name, a whole address), and never a raw
-  field that has to be worked out by hand;
-- the machine's rules are glorp's to keep. It asks only when it would
-  otherwise have to guess, and then says what it needs.
+## Why can glorp call code it does not understand?
 
-## How the plan got here
+Because writing new code and pointing at existing code are two jobs. Naming a game's functions and variables, so that they can be called, copied, replaced or moved, is mostly a linker and a symbol table. Keeping it apart from the compiler keeps the code small.
 
-Glorp began as a toolkit for bringing games from various platforms to the
-SNES, so the first plan was SNES first. Then PlayStation code needed editing,
-MIPS was rolled in, and the work moved to it. These notes were gathered over
-five sessions across that change, so where an older passage reads as SNES
-first, this is the order that holds:
+## Why were MIPS I and the 65816 the first back ends?
 
-**Decided.** **MIPS I is the first back end, and the 65816 is the second.**
-Both are wanted and both will be used. MIPS goes first because it is simpler
-and proves the basic toolchain. The 65816 then proves the parts MIPS leaves
-dark. On the PlayStation the first output is a change to what is in RAM on a
-running machine.
+PlayStation code needed editing, and MIPS I is the simpler of the two. It proves the basic toolchain: every length is four, there is no mode state and nothing has to grow. The 65816 then tests what MIPS leaves dark.
 
-It does two jobs that share a core, and keeping them apart in the mind is
-what keeps the code small:
+## Why recompile rather than interpret?
 
-- **Writing new code.** Your own functions, including "better" versions of
-  a game's own.
-- **Pointing at existing code.** Naming a game's functions and variables so
-  they can be called, copied, replaced or moved. Most of this is a linker and
-  a symbol table. It does not need to understand the code it points at.
+Translated code running natively on the 65816 can outrun the original, where an interpreter cannot. That holds when the source machine is no wider than 16 bits.
 
-The compiler that was started is the first job. The README's "repointing" is
-the second. The shared part, the descriptors and the lookup that binds a name
-to one, is the centre of gravity, and it is what is least built.
+## Why is sound harder than graphics?
 
-## Left out on purpose
+The Super NES sound system plays samples. Another machine's sound chip has to be imitated by code running on the SPC700, the sound processor.
 
-For now, and each can be added when something needs it:
+## Why use snesai's sound drivers?
 
-- building the moving of functions and the finding of who calls them, until
-  it is designed (the next thing to design: see "Addresses are logical, not
-  file offsets");
-- decompiling past step 2 of the ladder (recovering blocks, `if` and loops).
-  Step 2, assembly wrapped in Python, is wanted first;
-- more than one calling convention per processor beyond naming the field;
-- a mirror model that holds every byte as an object;
-- generating code for any processor other than MIPS I and the 65816 (and
-  the SPC700 code of the sound driver).
+`snesai` is an earlier project with working translators. Its NES and Game Boy drivers are generated from first principles and hold no game's code or data.

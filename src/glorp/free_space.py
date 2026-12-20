@@ -1,8 +1,8 @@
 """
 Free space, and how sure it is that it is free.
 
-Free is only what is claimed. See docs/why/actions.md, "How sure free space
-is".
+Free is only what is claimed. See docs/reference/files/index.md, "Regions and
+free space".
 """
 
 from enum import IntEnum

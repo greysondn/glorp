@@ -4,70 +4,36 @@ description: How portable code becomes MIPS I and 65816 instructions.
 
 # Lowering
 
-## Lowering to MIPS I
+Lowering takes a checked portable body and makes a new machine-level tree, for layout to place and encode. It prints, with each statement's source as a comment, and parses back to the same bytes. MIPS I and the 65816 have compilers. No other processor does.
 
-**Decided (2026-12-15, the choice delegated) and built.**
+## Before either compiler
 
-- o32. A caller extends narrow values, and neither the callee nor, for a
-  result, the caller trusts that the other did.
-- A local has one home for the whole body, a register while there are any
-  and then the stack. There is no liveness, so lowered code is longer and
-  slower than a person's would be.
-- Delay slots get a no-op, and so does a load that what follows would read
-  too soon.
-- The result is an ordinary tree at the machine level. It prints, with each
-  statement's source as a comment, and parses back to the same bytes.
+`glorp.portable.folding` works out what is already known. A number given to a local is put where the local is read, an `if` that is then settled is only the block that runs, and a local nothing reads is not given its number. It follows only locals: not memory, not what a call gives back, and not what a loop changes.
 
-## Lowering to the 65816
+## MIPS I
 
-**Decided (2026-12-15, the choice delegated) and built.**
+- The convention is o32: four arguments in `a0` to `a3` and the rest on the stack, the result in `v0`, and `s0` to `s7`, `gp`, `sp`, `fp` and `ra` left as they were found.
+- A caller extends narrow values, and neither side trusts that the other did.
+- A local has one home for the whole body, a register while there are any and then the stack. There is no liveness, so lowered code is longer and slower than a person's.
+- Delay slots get a no-op, and so does a load whose result would be read too soon.
+- `asm` may be mixed with portable statements if it runs straight on and leaves `sp` and `ra` alone. A call in `asm` has its delay slot written straight after it.
 
-- **The convention has to be said,** for the body and for each thing it
-  calls: `jsr` where it returns by `rts`, `jsl` where by `rtl`. There is no
-  usual one, and a wrong guess loses the stack.
-- **Arguments are words in A, X and Y,** a 32 bit one as two with the low
-  first. More than three words is not built and is refused. A result is in
-  A, its high word in X. A narrow value is extended to its word, and neither
-  a caller nor a callee is trusted to have done it.
-- **Everything else is as it was found:** A, X, Y, the flags, the data bank,
-  the direct page and the stack pointer, whichever widths it is entered in.
-- **A function may be free with its registers (2026-12-20, `@free_registers`,
-  the author's choice of an opt-in per function).** It does not keep A, X and
-  Y for its caller: it takes its arguments straight from them, and leaves its
-  result in A and, for a 32 bit one, X. It still keeps the flags, the data
-  bank and the direct page. A function that replaces one in a game is not
-  free, as the game's callers may count on the registers; a body that is new
-  may be, which saves about six bytes of pushes and pulls and some of the
-  moves of the arguments. A frame over ten bytes that is made through A still
-  keeps them, for a function that is given arguments.
-- **A callee's widths have to be said,** by an `entry_state` at its address
-  with `m` and `x`, unless it is lowered as well. Where that says `db` or
-  `dp`, lowering sets them for the call. A word is never passed through X or
-  Y to or from what is entered with `x: 1`: that is an error.
-- **What is known when building is worked out then (the author, 2026-12-19),**
-  as far as it reasonably can be. A checked body's locals are followed: a
-  number given to one is put where it is read and worked out, an `if` that is
-  then settled is only the block that runs, and a local nothing reads is not
-  given its number (`glorp.portable.folding`, for every processor). Not yet
-  followed: what is in memory (a class local's fields, an array's elements),
-  what a call gives back, and what a loop changes.
-- **A value is one or two words on the stack.** There is no register
-  allocation. Lowering gives each value it works out a slot of its own, and
-  the body is then tidied (`glorp.isa.w65816.tidy`): a value is read from
-  where it first was rather than from a copy, what writes only what nothing
-  reads is left out, and needless width switches are joined. Only registers,
-  flags and the body's own frame are touched, never other memory. A frame past what stack-relative reaches, 255 bytes, is
-  an error.
-- **Variables are reached long,** so no bank need be known. A computed
-  address is reached by setting the data bank for that one access, so **an
-  interrupt handler must not assume the data bank**. Nothing live is ever
-  below the stack pointer.
-- **What is on the stack at a known place is reached from the stack pointer,**
-  with no address worked out: a local array at a constant index, or a field of
-  a local class. A constant offset from an address that is worked out goes in
-  the instruction, and is not added first.
-- **32 bits are two accesses,** low first, as the processor has no wider.
-  An interrupt can fall between them.
-- **`address_of(name)`** is a `UInt32`, as no portable type is three bytes.
-- **`stack_push(T, v)` and `stack_pull(T)`** are `pha` and `pla`, a long as two
-  words with the high one first; a push is pulled in the block it is in.
+## 65816
+
+- **The convention has to be said,** for the body and for everything it calls: `jsr` where it returns by `rts`, `jsl` where by `rtl`, and `rti` for what a vector enters. There is no usual one.
+- **Arguments are words in A, X and Y,** a 32 bit one as two with the low word first. More than three words is refused. A result is in A, its high word in X.
+- **Everything else is as it was found:** A, X, Y, the flags, the data bank, the direct page and the stack pointer, whatever widths the code is entered in.
+- **`@free_registers`** on a function lets it clobber A, X and Y. It takes its arguments straight from them, which saves about six bytes of pushes and pulls. It still keeps the flags, the data bank and the direct page. A function with arguments and a frame over ten bytes keeps the registers anyway.
+- **A callee's widths have to be said** by an `entry_state` with `m` and `x`, unless it is lowered too. Where that says `db` or `dp`, lowering sets them for the call. A word is never passed through X or Y where `x` is 1.
+- **Values live on the stack,** one or two words each, with no register allocation. A frame past the reach of stack-relative addressing (255 bytes) is an error. Nothing live is ever below the stack pointer.
+- **Variables are reached by long address,** so no bank need be known. A computed address is reached by setting the data bank for that one access, so **an interrupt handler must not assume the data bank**.
+- **32 bits are two accesses,** low first. An interrupt can fall between them.
+- `address_of(name)` is a `UInt32`, as no portable type is three bytes.
+- `stack_push(T, v)` and `stack_pull(T)` are `pha` and `pla`. A push is pulled in the block it is in.
+- `asm` among portable statements is refused.
+
+### What the 65816 compiler tidies
+
+After lowering, `glorp.isa.w65816.tidy` reads a value from where it first was and not from a copy, drops what writes only what nothing reads, and joins needless width switches. It touches only registers, flags and the body's own frame, as other memory may be hardware.
+
+Where two forms mean the same, `glorp.isa.w65816.forms` takes the one with the fewest bytes and then the fewest cycles. `x = x + y` on a byte or word variable, with `y` a number or a variable as wide, works directly in the width of `x`. A small step is `inc` or `dec`, so `x - 3` on a word is three `dec a`. A 32 bit value or a longer expression takes the general form.

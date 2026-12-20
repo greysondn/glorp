@@ -83,7 +83,7 @@ Nothing was written. Put the parentheses back.
 In `project.yaml`, change `length: 0x40` to `length: 4` and build again.
 
 ```text
-glorp: error: tutorial: add_points: points.add_points is 45 bytes and there is room for 4, so it is 41 bytes short. Room is the function and what is free directly after it, graded unreached or surer
+glorp: error: project: add_points: points.add_points is 45 bytes and there is room for 4, so it is 41 bytes short. Room is the function and what is free directly after it, graded unreached or surer
 ```
 
 A function has to fit where the old one was, or in free space the project claims. Put `0x40` back.

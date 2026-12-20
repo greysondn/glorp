@@ -54,10 +54,12 @@ guide in the standards repo:
 
 @../claude_standards/documentation/tone.md
 
-Where things go: `how/` for jobs, `reference/` for the command, language and
-files, `internals/` for how glorp works, `why/` for decisions and their
-reasons, and `project/` for status, known bugs, the roadmap and open
-questions. Do not start a loose document beside them.
+Where things go: `how/` for jobs, `reference/` for the command, language,
+files and limits, and `internals/` for how glorp works. Those say what is
+true now: no dates, history or decisions. A reason goes in `why/`, as an
+answer to "why this?", and what is not built goes in `ideas.md`. A change to
+the language changes its railroad diagram. Do not start a loose document
+beside them.
 
 `mkdocs build --strict` has to pass. A new module goes in the `api` plugin's
 list, which `tests/docs_test.py` checks.

@@ -33,4 +33,5 @@ It does not talk to a running game, and it does not put files back on a disc. It
 - [How](how/index.md): steps for particular jobs.
 - [Reference](reference/index.md): the command, the language and the files.
 - [Why](why/index.md): what it is for and why it works as it does.
-- [Project](project/index.md): what is built, what is broken and what is next.
+- [Limits](reference/limits.md): what is broken or refused.
+- [Ideas](ideas.md): what is not built.

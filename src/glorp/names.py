@@ -1,8 +1,8 @@
 """
 Names: what a map calls a thing, as source can write it.
 
-A map's names are a person's words. See docs/why/actions.md, "Names", for the
-one rule that makes them names.
+A map's names are a person's words. See docs/reference/files/variables.md,
+"Names in source", for the one rule that makes them names.
 """
 
 import unicodedata

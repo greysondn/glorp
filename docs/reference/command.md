@@ -8,53 +8,59 @@ description: Every glorp command and its options.
 glorp {apply,identify,list,status,decode} ...
 ```
 
-From a checkout without installing, it is `python -m glorp` with `src` on the path.
+From a checkout that is not installed, it is `python -m glorp` with `src` on
+the path.
 
 | Command | Does |
 | --- | --- |
 | `glorp apply PROJECT... [-g FILE] -o FOLDER` | applies projects in order, all or nothing |
-| `glorp identify FILE...` | prints each file's SHA-1, as a map takes it |
-| `glorp list PROJECT [-g FILE]` | prints each name, its name in source, and the patches. Hardware registers are names too, so it is long |
+| `glorp identify FILE...` | prints each file's SHA-1, in the form `versions` takes |
+| `glorp list PROJECT [-g FILE]` | prints each name, its name in source, and the patches |
 | `glorp status FOLDER [-g FILE]` | checks a built folder and prints what was done to it |
 | `glorp decode PROJECT FUNCTION -g FILE [-o FILE]` | turns a function of the game into a body to edit |
 
-`list` and `decode` also take `--release` and `-W`. `decode` takes `--portable`, to print portable statements where it can.
+`-g`, `--game` names one of the game's files. Give it again for each other.
+A command that fails says why and exits with status 1.
 
 ## Options of `apply`
 
 | Option | Does |
 | --- | --- |
-| `-g`, `--game FILE` | one of the game's files. Give it again for each other |
-| `-o`, `--output FOLDER` | where the patched copies go |
-| `-p`, `--patch NAME` | apply only this patch. Give it again for each other |
+| `-o`, `--output FOLDER` | where the patched copies go. Required unless `--dry-run` |
+| `-p`, `--patch NAME` | applies only this patch. Give it again for each other, in the order wanted. Takes one project |
 | `--release NAME` | which release of the game |
-| `--dry-run` | do everything but write |
-| `-W {all,extra,error,pedantic}` | more warnings, or make them errors |
+| `--dry-run` | does everything but write |
+| `-W {all,extra,error,pedantic}` | [warnings](#warnings) |
+
+## Options of `list` and `decode`
+
+| Option | Does |
+| --- | --- |
+| `--release NAME` | which release of the game |
+| `-W` | [warnings](#warnings) |
+| `--portable` | `decode` only: writes portable statements, when the whole function is sums and copies of variables. The bytes it builds to are then the compiler's and may differ |
+| `-o`, `--output FILE` | `decode` only: the file to create. It does not overwrite one. Left out, the text is printed |
+
+`list` includes the hardware registers, which are names too, so it is long.
 
 ## Warnings
 
-**Decided (2026-12-16, by the author). Built, but for `pedantic`.** A
-warning is said and the build goes on. Which are said, and whether they stop the build, is set
-by levels, after GCC's `-W` (the command line's `-W all` and so on, and the
-same for `Analysis`):
+A warning is printed and the build goes on. `-W` chooses which are given, and
+whether they stop it. Give it once for each level.
 
 | Level | Does |
 |---|---|
-| (none) | the warnings glorp always gives, such as a constant where a place is wanted |
-| `all` | adds warnings that catch bad practice |
-| `extra` | `all`, and every other warning glorp has |
-| `error` | turns every warning given into an error, so the build is refused until it is fixed |
-| `pedantic` | adds warnings on following the coding standard in source. A stretch goal: it is taken, and says it has no warnings yet |
+| (none) | the warnings glorp always gives |
+| `all` | adds warnings on bad practice |
+| `extra` | `all`, and every other warning there is |
+| `error` | makes every warning given an error, so the project is refused |
+| `pedantic` | accepted. It has no warnings, and says so |
 
-The warnings there are so far, in `glorp/diagnostic.py`'s terms:
-
-| Warning | From | An error from |
+| Warning | Given from | An error from |
 |---|---|---|
-| a key the map does not know, code read as values | always | `error` |
-| a constant where a place is wanted | always | `all` (the author's ruling: an error in any "wall" mode) |
-| a constant nothing uses, an import nothing uses, an inline function nothing calls | `all` | `error` |
+| a variable has a key glorp does not read | always | `error` |
+| a variable with named values lies inside a function | always | `error` |
+| a label hides another name | always | `error` |
+| a constant where a place is wanted | always | `all` |
+| a constant or an import that nothing uses, an inline function that nothing calls | `all` | `error` |
 | a function dropped by its `env_if` | `extra` | `error` |
-
-`apply`, `list` and `decode` take `-W`, once for each level; `Analysis`
-takes `warning_levels`. A project with an error at the levels chosen is
-refused when it is read.

@@ -1,53 +1,91 @@
 ---
-description: Capitalised types and the hints of the data formats.
+description: Integers, fixed point, Bool, Char and Str.
 ---
 
 # Types
 
-**Decided (the author, 2026-12-18). Built 2026-12-18, except the
-longer names (below).** Every type
-name starts with a capital, including the ones that are hints to the
-compiler, so that a type used raw reads as a type (a typed initializer) and
-not as a magic function. A breaking change, taken at once: the lowercase
-spelling stops being a type and says what it is now.
+Every type name starts with a capital.
 
-**Proposed spellings** (the author to rule on each):
+| Type | Is |
+| --- | --- |
+| `UInt8`, `UInt16`, `UInt32` | unsigned integers of that many bits |
+| `Int8`, `Int16`, `Int32` | signed integers |
+| `Bool` | `True` or `False`, one byte |
+| `Char` | one character |
+| `Str` | text, for constants |
+| `UFixed16F8`, `Fixed16F8` and the like | [fixed point](#fixed-point) |
+| `T[n]`, `T[n][m]`, `T[]` | [arrays](arrays.md) |
+| `Pointer[T]` | [a pointer](arrays.md) |
+| a class's name | [a class](classes.md) |
+| `Pad(n)` | bytes that hold nothing, [in a class](classes.md) |
 
-| Now | Proposed |
-|---|---|
-| `u8` `s8` `u16` `s16` `u32` `s32` | `UInt8` `Int8` `UInt16` `Int16` `UInt32` `Int32` |
-| `u16f8` (fixed point) | `UFixed16F8` |
-| `bool` `str` `char` | `Bool` `Str` `Char` |
-| `f32` `f64` | `Float32` `Float64` |
-| struct names, `pad(n)` (see [Classes](classes.md)) | `Channel`, `Pad(n)` |
+The lower-case spellings (`u8`, `s16`, `bool`, `u16f8` and the rest) are refused, and the error gives the new one. [Why the capitals?](../../why/language-code.md#why-do-type-names-start-with-a-capital) There are no floating-point types.
 
-**Decided (the author, 2026-12-18).**
+A processor with no lowering for a width refuses it by name.
 
-- Types and constants colliding in spelling (`UInt8` against `TICK`) is a known
-  flaw of the scheme with no elegant fix. Let them collide for now. Longer
-  type names (`Uint8`, `Int16`) are wanted eventually: a deferred todo, to be
-  done when the types are settled. (Done 2026-12-19, as `UInt8`, [Everything is a class](everything-is-a-class.md).)
-- Syntax is only convention; hard checks are opt-in. So a `@constant()`
-  decorator is added (like `@inline`): the compiler then checks the
-  constant behaviour at compile time (all upper case, a value known at
-  compile time, never assigned). Without it nothing is checked.
-- A call with a type in its name makes two ways to do one task, so it goes.
-  The type becomes an argument, passed raw: `load(UInt16, address)`,
-  `store(UInt16, address, value)`, `load(UInt32, address)`.
-- Data format hints (`"uint"`, `"ascii"`, YAML `format:`) stay as they are
-  for now. When the types are settled they are brought up to match: deferred.
+## Integers
 
-**Built:** the capitalised types, `load(T, ...)` and `store(T, ...)`, and
-`Pad(n)`. A lower case spelling is refused with "now written ...". `load` and
-`store` keep their type on the call (`ASTFunctionCall.type`), apart from the
-arguments. `Float32` and `Float64` are not types in the code (nothing used them).
+Integers wrap. Nothing converts by itself: a narrower value is not widened, and signed and unsigned values are not mixed. A conversion is a call named for the type.
 
-**`@constant()` built (2026-12-18).** The author's ruling: an upper case name
-is only a convention, and `@constant()` is the explicit marker that opts in to
-compile time checking that the thing really is a constant. It goes alone on the
-line above a top level assignment, is kept on the node (`ASTConstant.marked`)
-and printed back, and is not part of `meaning()`. A marked constant is refused
-if its name is not all upper case, if its value cannot be worked out, or if it
-is assigned to. Since variables are declared in source (2026-12-19), an
-unmarked top level declaration is a variable and only a marked one is a
-constant. A static in a class is still a constant with no mark.
+```glorp
+def widen(low:UInt8) -> UInt32:
+    total:UInt32 = UInt32(low) + 1000
+    return total
+```
+
+A bare number takes the type of what it is used with. Two bare numbers compared with each other have no type, which is an error.
+
+## Fixed point
+
+A fixed-point type says its width (8, 16 or 32 bits) and how many of those bits are fraction. `UFixed16F8` is unsigned, 16 bits, 8 of them fraction. Without the `U` it is signed.
+
+A literal must be exact in its type: nothing rounds. A number with a fraction may be written only in a constant, as a variable's start value, or where it meets a fixed-point local.
+
+```glorp
+@constant()
+RATE:UFixed16F8 = 1.5
+```
+
+Used in code, `RATE` is its bits, `0x180`. Constants of fixed point have `+` and `-`.
+
+## Bool, Char and fixed point in a function
+
+A local, a parameter or a result may have one of these types. Each is held as the integer of its width.
+
+```glorp
+def step():
+    speed:Fixed16F8 = -1.5
+    speed = speed + 0.25
+    letter:Char = "A"
+    done:Bool = False
+
+    if (letter == "A"):
+        done = True
+```
+
+- `speed + 1` adds one, not the smallest step.
+- A `Char` takes one ASCII character and no number. In a comparison, the text goes on the right.
+- A `Bool` takes `True`, `False`, 0 or 1. It is not a condition by itself: write `(done == True)`.
+- Two of these types are not mixed. Mixing one with a plain integer is not refused, since both are integers once held.
+- Bitwise operators and shifts act on the bits, and a number there is bits.
+- `*` takes at most one fixed-point value, and `/` divides one by a count only.
+- A constant is already bits, so give it the local's type.
+- A function in the map gives and takes integers, which agree with these types of the same width. A call by the name of a function that a body replaces converts as that body says, and is refused when the bodies that replace it say differently.
+- An array element or a variable is given its integer.
+- An `@inline` function cannot take or give these types, and there is no reference to one (`&Bool`).
+
+## Str
+
+A `Str` is text in a constant, and a `Char` is a `Str` of one character. Text written into data says its encoding, ASCII if it says none. A terminator is written, never added. [Charsets](arrays.md) cover other encodings.
+
+## Load and store
+
+`load` and `store` reach memory at a computed address. The type is their first argument.
+
+```glorp
+def copy_word(source:UInt32, target:UInt32):
+    value:UInt16 = load(UInt16, source)
+    store(UInt16, target, value)
+```
+
+An address has the processor's pointer type, `UInt32` in this MIPS example. A `store` at a computed address is not checked against a variable's guard, as where it lands is not known. [Why is the type an argument?](../../why/language-code.md#why-is-the-type-an-argument-to-load-and-store)

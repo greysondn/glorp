@@ -1,8 +1,8 @@
 """
 A project, read for one release of a game: what exists and what to do.
 
-Everything that can be known wrong before a byte is written is found here.
-See docs/why/actions.md, "Putting code into a game".
+Everything that can be known wrong before a byte is written is found here. See
+docs/reference/files/index.md.
 """
 
 import pathlib

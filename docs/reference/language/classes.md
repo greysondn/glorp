@@ -4,284 +4,221 @@ description: Fields, methods, inheritance and layout.
 
 # Classes
 
-The rulings below are dated. Where one says `struct`, write `class`: the two were made one on 2026-12-19.
+A class is a list of fields, each placed after the one before, with methods if you want them. It is the one kind of type you can define. The word `struct` is refused.
 
+```mermaid
+railroad-ebnf
+title "Class"
 
-**Wanted.** A class is a struct that can have methods.
-
-**Decided (the author, 2026-12-17).**
-
-- A class has the struct's syntax. A method is sugar: `x.foo(a, b)` is
-  `foo(x, a, b)`, and the rename of `self` is invisible to the person
-  writing it.
-- **Single inheritance.** (Not none, and not several.) *Replaced on
-  2026-12-18: see "Multiple inheritance" below.*
-- **Type compatibility is pure:** a child can stand wherever its parent is
-  wanted, so a child cannot delete a parent's field, and a parent's fields
-  come first, in the parent's order, so a parent's offsets hold in the child.
-- **`super` is automatic** unless a field or method is overridden: a child
-  has its parent's fields and methods without saying so, and writes only what
-  it changes.
-
-**Decided (the author, 2026-12-18).** These replace the first bullet above
-where they differ.
-
-- **`class` is its own keyword**, next to `struct`. A struct has no methods.
-- **Inheritance runs one way:** a class may inherit from a struct (and from
-  a class); a struct may not inherit from a class.
-- **`self` is written, not hidden.** A method is declared
-  `def foo(self, bar, baz)`, with optional type hints. The first parameter is
-  the name the instance is bound to, and `self` is the standard name. The
-  call `x.foo(a, b)` is still `foo(x, a, b)`; what changed is that the
-  method's own text names its first parameter. (This replaces "the rename
-  of `self` is invisible".)
-- **The actual type decides, and the build works it out** (the author,
-  2026-12-18; see "Which method runs" below). There are no virtual calls
-  in the language. Every instance is a map variable with a declared type, so
-  the real type is known wherever the build can trace it.
-- **Not wanted:** closures, garbage collection, reflection.
-- **Allocation:** nothing at run time for now. The author expects a `new`
-  may come later, on the stack or elsewhere; it is not designed.
-- **Why now:** literals (the next item on the running list) want
-  non-standard types, such as a text type that owns its charset. Classes
-  are what declares such a type.
-
-**Open, to be worked out.**
-
-- [What glorp is for](../../why/purpose.md) ("Wanted: an object-oriented face on the new code") says
-  where classes sit relative to translated routines: they wrap them, and
-  never replace a translated routine by re-deriving a quirk. That rule stays.
-
-## Which method runs, `Super`, conventions (the author, 2026-12-18)
-
-**Decided.**
-
-- **Calling convention (settled 2026-12-18; this replaces the first version
-  of this bullet).** The compiler has unilateral authority over our own code:
-  it picks where `self` and the arguments live and makes every caller agree,
-  so nothing is declared. For code we do not own, the map says how to call
-  it, as one fact on that routine's entry (per binary). The compiler resolves
-  a mixed call transparently, with an adapter at a boundary only if the two
-  conventions differ and it cannot simply use the hook's. A child inherits its
-  parent's; a method bound to an existing translated routine takes that
-  routine's. **Not checked:** whether the map has a place for this today.
-- **An override cannot change the convention, the parameters or their types,
-  or the result.** Only the code differs. Other parameter types add an overload
-  and are no override (built 2026-12-19, [Everything is a class](everything-is-a-class.md)).
-- **`Super` is a reserved class name.** `Super.foo(self, ...)` calls the
-  next class's `foo` in the order below; `self` is passed explicitly. It
-  means nothing at run time. If nothing later in the order has a `foo` (a
-  struct has no methods), it is an error. (Not `super()`.)
-- **The actual type decides which method runs**, not the static type of the
-  expression. The meaning is one meaning whether the method is inlined or
-  not. The compiler gets there by the cheapest route that works:
-  1. inlined: the caller's type is known, so the right body goes in;
-  2. not inlined, one concrete type ever passed: the call goes straight to it;
-  3. not inlined, several concrete types passed: the routine is cloned once
-     per type, each clone calling that type's overrides. This costs code
-     size, so the compiler decides whether it is worth it;
-  4. the type cannot be traced (a loop over a mixed array indexed by Y, an
-     address computed at run time or handed in by translated code): **a build
-     error** that says the type of the value is unknown there, so the user
-     declares it or asks for a tag. Never a silent jump table.
-- A run-time choice, when a case truly needs one, is a separate and visible
-  feature that costs what it costs. It is not designed.
-
-## Multiple inheritance (the author, 2026-12-18)
-
-**Decided.**
-
-- `class Child(A, B)` is allowed. The order is **Python's**: Child, then A,
-  then B, so **A wins** where both define a method. For a longer graph the
-  order is Python's C3 linearization; an order that cannot be made
-  consistent is a build error.
-- **`Super` is cooperative, as in Python:** it means the next class after the
-  current one in the **actual type's** order, not the class's own parent.
-  With the actual type deciding (above), this is settled per concrete type
-  when the build inlines or clones, so it costs nothing at run time. If A and
-  B both call `Super.foo` in a diamond, the shared ancestor's `foo` runs
-  once.
-- Methods that A and B both define must agree on parameters, types and
-  calling convention, or it is an error.
-- Types are still not dynamic. This is a static type system written in
-  Python's shape, which the author finds odd. The syntax promises Python's
-  looks and not Python's run-time meaning; the errors should say so where
-  the two differ.
-
-- **Fields (decided, 2026-12-18):** the first data parent keeps today's rule
-  (its offsets hold in the child). A later data parent is placed after it,
-  and converting a child to that parent adds the parent's offset to the
-  address, at build time. A method is never rewritten for an offset: the
-  call passes the parent part's address.
-
-- **Diamonds with fields (decided, 2026-12-18):** nothing special. The
-  parents are packed in order, so a shared ancestor's fields appear once per
-  path (two copies), and a conflict is settled by the order, A before B.
-  Consequence, accepted: code of the shared ancestor that runs once (through
-  `Super`) works on one of the two copies, so the other is not touched by it.
-
-## Built (2026-12-18)
-
-Syntax (`class`, bases, `self`, `@static`), layout (a later base after the
-first, a clashing name written `Base.name`, a struct may not inherit a
-class) and C3 order with signature agreement.
-
-**A method is a function.** `x.foo(a)` is `foo(&x, a)` (`src/glorp/classes.py`):
-the function is the method made for the actual type of `x`, which is the
-declared type of a map variable, of an element of a map array, of `self`, or
-of a parameter the function was made for. It takes the instance by reference
-as `self`; `self.f` is that type's field by its name there. `Super.m(self,
-...)` is the next class's `m` in that type's order. One function is made for
-each (type, class the method is written in, method), and one for each set of
-types a function taking a class is given; they are named for them
-(`Loud_Voice_level`, `show_Loud`). A static function is `Class_name`, called
-`Class.name(x)` or on an instance.
-
-**Placed in free space.** A function that no patch binds and that a bound
-one calls (by any route, so every made function) is placed in free space,
-callees before callers, at the far end of a stretch so that a function
-written over another can still grow after it (`patcher._place_new`). Its name
-is bound to where it went before what calls it is laid out. This is the
-allocation translated routines use (`_check_room_at`, the grade of space).
-
-**Structs in portable code.** A parameter may be `v:&Voice` for a struct or a
-class: `v.f`, `v.table[i]`, `v.sub.f` read and write through the address;
-`&phys`, `&voices[i]` and `&v` are given. A reference to a struct is checked
-for the struct (the same one, as written in full).
-
-What is not built of classes is in "What is left". A function **bound to an
-address** that takes a class and calls a method on it is a build error ("the
-type of v is not known here"), as it is one function for every type.
-
-## Structs
-
-**`struct` is gone (the author, 2026-12-19):** there is one word, `class`, and
-a class may have no methods. Fields are written as before. What this section
-and the rest of this page say of a struct holds for a class.
-
-**Wanted.** Structs whose data fields go in the order of the definition.
-
-- A field's offset is the sum of the sizes of the fields before it. There is
-  no padding that the author did not write.
-- A struct gives `SIZE` and an offset for each field, usable in a machine
-  operand (`direct(P1 + Player.speed)`), so hand-written offsets go. A struct
-  describes RAM, ROM tables, or both: the map says where one is placed.
-
-### Built (2026-12-18)
-
-The language reads, prints and lays out structs as written below, with the
-types capitalised (`UInt8`, [Types](types.md), built).
-`struct` is a word of its own. Decorators: `@size(n)` on a struct,
-`@pack_into(pad)` or `@pack_into(pad, offset)` and `@reserved` on a field.
-Parsed into `ASTStruct` and `ASTField` (`AST.structs`), printed in one
-layout after the constants, and laid out by `glorp.structs`:
-`layouts(structs, constants)` gives each struct's size, fields and free pad
-pieces; `offsets(layout)` names `Channel.duty`; `initial(layout, order)` makes
-the bytes it starts as.
-
-Rules as built: an offset is measured from where the pad was written, not
-from what is left of it; with no offset a field goes in the first free stretch
-of the pad it fits; what is left stays a pad of the same name, perhaps in
-several pieces; a struct packs only into its parents' pads, never its own;
-every name in a struct and its parents is different; a pad is at least one
-byte; a default is checked against the type's range; `@size` is checked,
-not set.
-
-**Built (2026-12-18, later):** struct names are bound like constants and
-functions (`modules.py`: imported by name or through the module), and each
-struct gives constants of its own, put in as numbers where they are used:
-`Channel.duty`, where a field is from the start of an instance
-(`asm.mov(direct_x(Channel.duty), ...)`, `direct(P1 + Channel.duty)`), and
-`Channel.SIZE`, how many bytes an instance is. A child's fields count after
-its parent's whole size (`Voice.pitch`). A struct's pad lengths and sizes may
-name constants, also imported ones. A struct's own constants are not
-reported as unused, may not be assigned to, and are a warning if used as a
-place, as any constant is.
-
-**Built (instance form):** a map variable may say `type: driver::Channel`, or
-`driver::Channel[3]`; its length must be the struct's size times the lengths,
-and `game.my_channel.duty` in a machine operand is the variable's address with
-the field's offset added (an addend). Portable code reads and writes fields
-too, of an instance, of an element of an array, and through `&` or a pointer.
-The map's `type` is checked only when a build reads source.
-
-**Fields** may be another struct's type, an array, or an array of arrays
-(`main:Voice`, `backing:Voice[2]`, `table:UInt8[4]`), imported from another
-module or not. Layout takes the size times the lengths, and the starting bytes
-come from the held struct's own defaults. A struct that holds itself, directly
-or through others, is refused with the chain. There are no bit fields.
-
-### Instance and static members (the author, 2026-12-18)
-
-**Ruled:** `@static` decorates anything that belongs to the type itself, and
-nothing else is how it is done. Exactly one way. A member with no `@static`
-belongs to each instance.
-
-| Member | Written | Reached as | Is |
-|---|---|---|---|
-| Field | `duty:UInt8 = 0` | `my_channel.duty`, an address, or `Channel.duty`, the offset | storage in each instance |
-| Static constant | `@static` then `DEFAULT_DUTY = 4` | `Channel.DEFAULT_DUTY` | one number, worked out when building |
-| Static function | `@static` then a `def`, no `self` | `Channel.reset(x)` | a plain function with the type's name in front |
-| Method | a `def` with `self` first, no `@static` | `my_channel.reset()` | sugar for `reset(my_channel)` (above) |
-| Size | automatic | `Channel.SIZE` | built in, as if `@static` (built) |
-
-- Case is no longer what says static: a constant's upper case is still the
-  rule for what a constant is called, but in a struct body it needs
-  `@static` too, and a bare upper-case assignment there is an error.
-- Static storage (a counter shared by every instance) is **not** a thing:
-  storage belongs in the map, as everywhere else in the language. Statics
-  are constants and functions only.
-- An instance may reach a static (`my_channel.DEFAULT_DUTY`), as in Python;
-  it is the same number, worked out when building.
-- **Built:** `@static` constants in a struct body (`@static` on its own line,
-  then `NAME = value` or `NAME:type = value`), reached as `Channel.NAME`
-  and worked out like any constant, of numbers and other constants (not of
-  field offsets, which wait on constants). A bare upper-case assignment in
-  a struct is an error that says to use `@static`. Printed after the fields.
-- `@static def` in a class is built: no `self`, called `Class.reset(x)` or on an instance, laid out where it is called.
-- **Open:** whether a static constant may name the struct's own field
-  offsets; whether a plain struct may have static functions (probably
-  not: a struct has no methods).
-
-### What a real user found wanting (snesai, 2026-12-18)
-
-The NES and Game Boy sound drivers' channel records became structs with no
-change to the built bytes. The Mario physics block (44 bytes at
-`engine_physics`) did **not** fit: it is nine tables of seven or so bytes each,
-read as `engine_physics + 31` (a table's start plus an index) and indexed by Y.
-Naming it needed arrays, which are built now; not checked whether snesai has
-moved it over.
-
-### Iterated form (the author, 2026-12-18)
-
+class = { decorator } "class" name [ "(" name { "," name } ")" ] ":" class_body ;
+class_body = [ doc_comment ] { field | static_constant | function } ;
+field = { decorator } name ":" ( type | "Pad" "(" expression ")" ) [ "=" expression ] [ doc_comment ] ;
+static_constant = "@static" name [ ":" type ] "=" expression ;
 ```
-struct Channel:
-    """One sound channel."""
-    duty:UInt8 = 0
-    """Pulse width."""
-    spare:Pad(1)
 
-struct NoiseChannel(Channel):
+The class body is indented, and holds at least a doc comment or one member. `pass` is not a member. See [type](everything-is-a-class.md#types), [function](functions.md), [decorator](functions.md#decorators) and [doc_comment](doc-comments.md).
+
+A class name starts with a capital, has at least one lower case letter and has no underscore. A field name is lower case.
+
+```glorp
+class Channel:
+    """
+    One sound channel.
+    """
+
+    duty:UInt8 = 0
+    """
+    Pulse width.
+    """
+
+    volume:UInt8 = 15
+    period:UInt16
+
+lead:Channel
+
+def quiet():
+    lead.volume = 0
+```
+
+## Fields and layout
+
+Fields go in the order written, packed. There is no padding you did not write, and there are no bit fields. [Why?](../../why/language-data.md#why-are-fields-never-moved)
+
+A field may be an integer, `Bool`, `Char`, fixed point, another class, or an [array](arrays.md) of any of these. A class may not hold itself, directly or through others. A default is a number worked out when building, and has to fit the type. A field of a class takes no value of its own, because its fields have theirs.
+
+`Pad(n)` is `n` bytes that hold nothing. A length may use constants.
+
+Each class gives two kinds of number, put in where they are used:
+
+| Written | Is |
+| --- | --- |
+| `Channel.duty` | how far the field is from the start of an instance |
+| `Channel.SIZE` | how many bytes an instance is |
+
+In a machine operand, `game.lead.duty` is a variable's address plus the field's offset.
+
+`@size(n)` checks that the class comes to `n` bytes. It does not set the size.
+
+A variable of the [variable map](../files/variables.md) is an instance when its `type` is `module::Class`, or `module::Class[n]` for an array of them.
+
+## Inheritance
+
+```glorp
+class Voice:
+    level:UInt8
+    spare:Pad(3)
+
+@size(4)
+class NoiseVoice(Voice):
     @pack_into(spare)
     mode:UInt8
+
+    @pack_into(spare, 2)
+    period:UInt8
 ```
 
-- Fields are written `name:Type = value`, each optionally followed by a doc
-  comment. A struct takes a parent in brackets and a doc comment first.
-- Padding is a field of type `Pad(n)`, measured in bytes. `@size(n)` only
-  asserts the total.
-- A child's fields are appended after the parent's whole size, unless
-  decorated. `@pack_into(pad)` puts the field in the named pad of a parent
-  (names resolve up the chain), packing from its start in written order;
-  what is left stays a pad of the same name; too big is an error; the size
-  never changes. `@pack_into(pad, offset)` starts `offset` bytes into the
-  pad and must land wholly inside it. Fields always win over a pad: it
-  shrinks, splits or disappears.
-- This replaces the `mode:UInt8 in spare` form that was proposed before.
-- The type lives in the `.glorp` file; a map variable says
-  `type: driver::Channel`, and its length is derived or checked.
-- There is one padding type, `Pad(n)`. Bytes that nothing may be packed into
-  (hardware, original code) are a `Pad(n)` with the `@reserved` decorator:
-  `@pack_into` on it is refused. Without the decorator nothing is checked.
-  There is no `Reserved(n)` type; if it is wanted later it is sugar for
-  `@reserved` plus `Pad(n)`. (The author, 2026-12-18.)
+A child has its parents' fields and methods, and writes only what it changes. It can be used where a parent is wanted. [Why does the parent come first?](../../why/language-data.md#why-do-a-parents-fields-come-first)
+
+Several parents are allowed, as `class Child(A, B)`. Methods are looked up in Python's order (the C3 linearization): `Child`, then `A`, then `B`. An order that cannot be made consistent is an error.
+
+Layout with several parents:
+
+- The first parent's fields stay at their own offsets.
+- A later parent is placed after it.
+- A field name already taken is written `B.name`.
+- A shared ancestor appears once for each path to it, so a diamond holds two copies of its fields.
+
+A child's new fields start after its parents' whole size. Two decorators change where they go:
+
+| Written | Does |
+| --- | --- |
+| `@pack_into(pad)` | puts the field in the first free stretch of a parent's pad that fits it |
+| `@pack_into(pad, offset)` | puts it `offset` bytes into the pad |
+| `@reserved` on a pad | refuses `@pack_into` on that pad |
+
+Packing never changes the class's size. What is not used stays a pad of the same name. A class packs into its parents' pads only, never its own.
+
+## Methods
+
+```glorp
+class Voice:
+    level:UInt8
+
+    def bump(self, step:UInt8):
+        self.level = self.level + step
+
+class Loud(Voice):
+    boost:UInt8
+
+    def bump(self, step:UInt8):
+        Super.bump(self, step)
+        self.boost = step
+
+lead:Loud
+
+def raise_it():
+    lead.bump(2)
+```
+
+`x.bump(2)` is `bump(&x, 2)`. The first parameter is the instance, passed by reference, and is called `self` by convention. `self` on its own is not a value. Pass it on as `&self`.
+
+`Super.bump(self, step)` runs the next `bump` in the order of the instance's actual class, which with several parents may not be the class's own parent. `self` is written out. If nothing later in the order has the method, the build fails.
+
+A child's method with the same parameter types overrides the parent's, and has to give back the same type. One with other types is another [overload](everything-is-a-class.md#overloading).
+
+A method may be `@inline`, and then the call's instance takes the place of `self` in the copy. An inline method that gives a value is refused.
+
+### Which method runs
+
+The instance's actual class decides, and the build works it out. There are no virtual calls. [Why not?](../../why/language-data.md#why-are-there-no-virtual-calls)
+
+One function is made for each class a method runs for, and placed in free space. A function that takes `&Voice` and is given a `Loud` is made again for `Loud`, so it calls `Loud`'s methods:
+
+```glorp
+class Voice:
+    level:UInt8
+
+    def bump(self):
+        self.level = self.level + 1
+
+class Loud(Voice):
+    def bump(self):
+        self.level = self.level + 2
+
+lead:Loud
+
+def nudge(voice:&Voice):
+    voice.bump()
+
+def raise_it():
+    nudge(&lead)
+```
+
+Where the class cannot be told, the build fails and says so. This includes a function bound to an address that takes a class and calls a method on it.
+
+A method can be called on a local, a parameter, `self`, a variable, or an element of an array of the variable map. It cannot yet be called on a class held in a field, or on an element of an array declared in source.
+
+## Static members
+
+`@static` marks what belongs to the class itself. A member without it belongs to each instance. [Why the mark?](../../why/language-data.md#why-does-a-static-member-need-a-mark)
+
+```glorp
+class Channel:
+    volume:UInt8
+
+    @static
+    TOP = 15
+
+    @static
+    def limit() -> UInt8:
+        return Channel.TOP
+
+    def fill(self):
+        self.volume = Channel.TOP
+
+lead:Channel
+
+def loud() -> UInt8:
+    lead.fill()
+
+    return lead.limit()
+```
+
+A static constant is `NAME = value` or `NAME:type = value`, worked out from numbers and other constants. A field's offset is refused there. Reach it through the class, as `Channel.TOP`. A static function has no `self`, is called on the class or an instance, and cannot be overloaded.
+
+There is no static storage. Variables go at the top of a module or in the variable map.
+
+## Classes as values
+
+A class can be a local, a parameter or a result.
+
+```glorp
+class Pair:
+    low:UInt8
+    high:UInt8 = 9
+
+def made(low:UInt8) -> Pair:
+    ret:Pair = Pair()
+    ret.low = low
+
+    return ret
+
+def sum_of(pair:Pair) -> UInt8:
+    return pair.low + pair.high
+
+def total() -> UInt8:
+    first:Pair = made(1)
+    second:Pair = first
+
+    return sum_of(second)
+```
+
+- `Pair()` is all zero, except where a field has a default.
+- Giving or assigning a class copies it. A parameter written `&Pair` is a [reference](arrays.md#values-and-references) instead.
+- A result has to go to a local by name.
+- A local array of classes is refused, and so is copying a class that holds an array of classes.
+- On the Super NES, a call's arguments have to fit in A, X and Y. A class given or given back takes two of those three, so a function cannot do both.
+
+## Entering a program
+
+A program for the Super NES says how it is entered with a class named `Main`. See [Variables and platforms](variables-platforms.md#main).

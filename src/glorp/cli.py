@@ -1,8 +1,8 @@
 """
 The glorp command.
 
-It is the edge of the program: the one place that knows every machine.
-See docs/why/actions.md, "How it is run".
+It is the edge of the program: the one place that knows every machine. See
+docs/how/apply.md.
 """
 
 import argparse

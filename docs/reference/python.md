@@ -4,32 +4,52 @@ description: Run a build from a script, with values of your own.
 
 # Building from Python
 
-**Built (M5c, 2026-12-16; the design delegated, for `snesai`).**
-`glorp.analysis.Analysis` is the supported way in for another program. It
-reads a project once, from files or from their text held in memory, against
-the game's files given as bytes, and its `build` may be called many times,
-each with values that are laid over the project's `settings`. A build starts
-from the originals each time and gives back what it wrote into each file as
-runs of `(offset, bytes)`, by the image's name or the file's key, and never
-a folder. The runs are every byte written, the same as before or not, so
-that they can be laid over another build of the same file.
+`glorp.analysis.Analysis` is the way in for another program. It reads a project
+once and can build it many times, returning bytes rather than writing a folder.
+This builds the project of [the tutorial](../tutorial/index.md):
 
-What is learned of the originals is kept between builds: the graph of known
-code and the coverage gate's verdict, which depend only on the originals
-and the map. A write keeps the graph when it touches no known instruction
-and changes no known entry (a jump table, a header vector), because the
-walk is decided by the bytes it decoded and where it started. So a build
-follows again only what its own writes change. A patch that copies a range
-into free space changes no code and follows nothing again.
+```python
+import pathlib
 
-A build may also be given bytes by name, which a `write` patch puts into
-free space (built M6b, for `snesai`'s stages): the bytes belong to the
-caller, not the project, so one analysis builds one stage after another.
-Writing over what an earlier patch wrote, as sites in a copied bank do,
-is refused unless that patch says `overwrite: true`. The owner chose a
-flag on the patch over a rule for copies alone, so that a project can
-always say it means to write aggressively.
+from glorp.analysis import Analysis
 
-The command line writes a made image into its folder, named for the image
-with the machine's ending (built M7a, 2026-12-16). The receipt says its
-size and fill and not its bytes, which are the build's.
+analysis = Analysis(pathlib.Path("project.yaml"), [])
+
+for name, runs in analysis.build().items():
+    for offset, data in runs:
+        print(name, offset, len(data))
+```
+
+The second argument is the game's files, as bytes. The tutorial's project has
+none. For one that does, pass their contents:
+`[pathlib.Path("GAME.EXE").read_bytes()]`.
+
+## `Analysis`
+
+| Argument | Is |
+|---|---|
+| `path` | the project's file |
+| `files` | the game's files, as bytes |
+| `release` | the release. Left out, it is told from the files |
+| `texts` | text of project files by path, read in place of the disk |
+| `warning_levels` | [levels](command.md#warnings) such as `["all"]`. A project with an error at those levels is refused here |
+
+## `build`
+
+| Argument | Is |
+|---|---|
+| `settings` | numbers laid over the project's `settings` |
+| `chosen` | patch names, in the order wanted. Left out, all |
+| `given` | bytes by name, for [write patches](files/patches.md#writes) |
+
+It returns a dictionary. Each key is an image's name, or a file's key in
+`versions` where the file is no image. Each value is a list of runs,
+`(offset, data)`, holding every byte written, whether or not it changed, so
+that a run can be laid over another build of the same file.
+
+Each build starts from the originals. No receipt is written.
+
+Both raise `LookupError` when something needed is not there,
+`NotImplementedError` for what glorp does not do, and `ValueError` when the
+project does not hold up or a patch cannot be applied. The constructor also
+raises `OSError` for a file it cannot read.

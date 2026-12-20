@@ -4,84 +4,52 @@ description: Facts about code that are not functions.
 
 # Annotations
 
-Alongside functions, a game's file needs a few more things a
-person asserts about its bytes, because they cannot always be worked out. The
-kinds and their meaning are in
-[Annotations](#annotations-that-are-not-functions). Each says where
-and how long, and none holds the game's bytes.
+An annotation asserts something about some bytes that cannot always be worked
+out. Each says where and how long, and none holds the game's bytes.
 
 ```yaml
 annotations:
-    -   address: 0x8000            # decoding facts on entry, to break an ambiguity
+    -   address: 0x8000
         kind: entry_state
         state: {m: 0, x: 1}
     -   address: 0x8123
         kind: jump_table
         count: 12
-        entry_size: 4              # may be left out; only an address's size is built
-        owner: main::do_stuff      # goes when that function is replaced
-    -   address: 0x8150
-        kind: inner_entry          # entered from outside, inside a function
+        owner: main::do_stuff
     -   address: 0x8180
-        kind: no_return            # a call to this does not come back
+        kind: no_return
     -   address: 0x8200
-        kind: inline_data          # bytes after a call that are not instructions
+        kind: inline_data
         length: 4
-    -   address: 0x700000
-        kind: watched              # every access here is accounted for
-        length: 0xE0000
-        label: battery ram
-    -   address: 0x808123
-        kind: accounted            # the access here is handled
-    -   address: 0x80F800
-        kind: pointer              # a whole address held in data
-    -   address: 0x828000
-        kind: processor            # bytes another processor runs
-        isa: spc700
-        length: 0x1000
-    -   address: 0x4016
-        kind: register
-        device: joypad_port_1
-    -   address: 0x8340
-        kind: timing
-        original_cycles: 1364
-        checkpoints: [212, 704, 1100]   # visible writes must land here
 ```
 
-- `address` is a *logical* address (bank and offset), not a file offset.
-- `checkpoints` is only for a function that touches the picture or sound
-  hardware part-way through. The common case is one total and no list.
-- A `pointer` holds an address of the machine's full width (three bytes on
-  the SNES). A move of an entry writes one that names it again, and a move
-  is refused when one names the middle of what moves. Narrower pointers,
-  which need a bank, are not built.
-- A `processor` range is a program for another processor, such as the
-  sound processor's, carried in the image. It is data to this one: never
-  decoded, and a function may hold it as it holds `inline_data`. `isa`
-  names the processor it is for.
+| `kind` | Says | Its own keys |
+|---|---|---|
+| `entry_state` | what holds on entry to an address: `m`, `x`, `e`, `db`, `dp` on the 65816, `rom_bank` on the Game Boy | `state` |
+| `jump_table` | a table of addresses that code jumps through | `count`; `entry_size`; `owner`, the function it goes with |
+| `inline_data` | bytes inside code that are not instructions | `length` |
+| `inner_entry` | a place inside code that is entered from outside | `name`, `namespace`, `symbol` |
+| `no_return` | a routine that is never come back from | |
+| `pointer` | a whole address held in data | `length` |
+| `processor` | a program for another processor, carried in the image | `isa`, `length` |
+| `watched` | every access to this range has to be accounted for | `length`, `label` |
+| `accounted` | the access here is handled | `label` |
+| `register` | a hardware register and the device behind it. Not read | `device` |
+| `timing` | a function whose timing is part of its behaviour. Not read | `original_cycles`, `checkpoints` |
 
-## Annotations that are not functions
+Every annotation also takes `address`, `kind`, `space`, `bank` and `versions`.
+`address` is a logical address (bank and offset), not a file offset.
 
-**Proposed.** Function entries are not the only thing a person must
-sometimes assert about a game's bytes. The kinds (see
-[Annotations](annotations.md)):
-
-| Kind | Says |
-|---|---|
-| entry state | the decoding facts that hold on entry to an address, to break an ambiguity |
-| jump table | where it is, how many entries, how wide each is |
-| inline data | bytes inside code that are not instructions, and how many |
-| inner entry | a place inside code that is entered from outside |
-| no return | a routine that is never come back from |
-| register | a hardware register and the device behind it |
-| timing | a function whose timing is part of its behaviour (see below) |
-
-Annotations describe where and how long. They never hold the game's bytes
-(see "The legal line").
-
-**An extracted function must not carry the game's code.** It is tempting to
-say a lifted function is a portable artefact that can be dropped into another
-ROM. That is true of what the user's own run produces on their machine, but
-what is *shared* is only the description, the fingerprint and the user's own
-bodies. Lifted original code stays local, as everything else that records
-original bytes does.
+- A `jump_table` or `pointer` holds addresses of the machine's full width,
+  three bytes on the Super NES and four on the PlayStation. Other widths are
+  refused. `entry_size` and a pointer's `length` may be left out.
+- When a function that owns a jump table is replaced, the table goes with it.
+- A [move](patches.md#moves) of a function's entry writes each `pointer` that
+  names it again, and is refused if one names the middle of what moves.
+- A `processor` range is data to the main processor. It is never decoded, and a
+  function may hold it as it holds `inline_data`.
+- With a `watched` range in the map, a build first checks the game's code for
+  accesses to it. An access with no `accounted` annotation or
+  [site](patches.md#sites) is refused, and so is an `accounted` with no access.
+  Accesses through pointers or unknown banks cannot be judged, and the message
+  counts them.

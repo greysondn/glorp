@@ -2053,7 +2053,7 @@ class Checker(PointerMixin):
             raise NotImplementedError(
                 f"{self._function.name} uses an array ({found}): arrays are " +
                 "read and printed, but not lowered by either compiler yet " +
-                "(docs/reference/language/arrays.md, \"Arrays: the meaning\")"
+                "(docs/reference/language/arrays.md)"
             )
 
     def _declare_locals(self) -> None:

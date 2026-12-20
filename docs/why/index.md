@@ -4,15 +4,16 @@ description: What glorp is for and why it works as it does.
 
 # Why
 
-- [What glorp is for](purpose.md): the aim, and what is left out on purpose.
+The reasons behind glorp, one question at a time.
+
+- [What glorp is for](purpose.md)
 - [The legal line](legal-line.md): why there is no game in the box.
 - [One language for every machine](one-tree.md)
+- [The language's code](language-code.md): statements, loops, conditions and constants.
+- [The language's data](language-data.md): types, classes, arrays and platforms.
 - [Maps and bodies](maps-and-bodies.md)
 - [Actions and patches](actions.md)
 - [Back ends](back-ends.md)
 - [Addresses](addresses.md)
 - [What is known about memory](memory.md)
 - [Behaviour and timing](behaviour.md)
-- [The larger project](snesai.md)
-
-These are the decisions as they were written, with who made them and when. Not all of what they describe is built. [Status](../project/status.md) says which is.

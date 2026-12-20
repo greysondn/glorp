@@ -7,6 +7,7 @@ description: The command, the language, the files and the code.
 ## Using glorp
 
 - [The command](command.md)
+- [Limits and known bugs](limits.md)
 - [Building from Python](python.md)
 - [Machines](machines/index.md), and [the NES runtime](machines/nes-on-snes.md)
 
@@ -15,9 +16,10 @@ description: The command, the language, the files and the code.
 - [Overview](language/index.md)
 - [Types](language/types.md)
 - [Branches and loops](language/statements.md)
+- [Functions and decorators](language/functions.md)
 - [Classes](language/classes.md), and [everything is a class](language/everything-is-a-class.md)
 - [Arrays, pointers and text](language/arrays.md)
-- [Constants, modules and structs](language/constants-modules.md)
+- [Constants and modules](language/constants-modules.md)
 - [Variables and platforms](language/variables-platforms.md)
 - [Portable code](language/portable.md)
 - [The written form](language/machine-level.md)
