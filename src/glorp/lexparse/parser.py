@@ -8,6 +8,7 @@ from fractions import Fraction
 from typing import Optional
 
 from . import lexer
+from .position import locate
 from .ast import (
     ARITHMETIC,
     ASM_ROOT,
@@ -320,6 +321,9 @@ class Parser:
             ValueError: on anything outside a definition, a definition or
                         statement that is not shaped as expected, or machine
                         level text with no isa to belong to
+
+        Each error has source_line and source_column, as glorp.lexparse.
+        position says.
         """
         # Start from a clean slate, so one parser can be used many times.
         self._reset()
@@ -332,7 +336,41 @@ class Parser:
         if (isas is not None):
             self.isas = dict(isas)
 
-        # Start eating tokens.
+        # Whatever goes wrong, say where.
+        try:
+            self._read_module()
+        except Exception as error:
+            self._locate(error)
+            raise
+
+        return self.ast
+
+    def _locate(self, error:Exception) -> None:
+        """
+        Put on an error where in the source it is.
+
+        Args:
+            error: the error
+        """
+        line:int = 1
+        column:int|None = None
+
+        # Past the last token, it is the last token's line.
+        if (len(self.source) > 0):
+            token:Token = self.source[min(self.position, len(self.source) - 1)]
+            line = token.line
+            column = token.column
+
+        locate(error, line, column)
+
+    def _read_module(self) -> None:
+        """
+        Read what is at the top level, to the end of the source.
+
+        Raises:
+            NotImplementedError: as parse does
+            ValueError: as parse does
+        """
         while (self.position < len(self.source)):
             if (self.current_token.type == TokenType.DOC):
                 self._handle_module_doc()
@@ -364,8 +402,6 @@ class Parser:
                     "found " +
                     self._describe_current()
                 )
-
-        return self.ast
 
     @property
     def current_token(self) -> Token:

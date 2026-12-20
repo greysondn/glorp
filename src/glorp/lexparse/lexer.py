@@ -5,6 +5,7 @@ The glorp lexer: turns source text into a list of tokens.
 import re
 import unicodedata
 
+from .position import locate
 from .token import (
     Token,
     TokenType,
@@ -184,9 +185,33 @@ class Lexer:
                          a tab as indentation, or brackets that do not
                          balance
             ValueError: when a dedent matches no earlier indent
+
+        Each error has source_line and source_column, as glorp.lexparse.
+        position says.
         """
         # Start from a clean slate, so one lexer can be used many times.
         self._reset()
+
+        # Whatever goes wrong, say where.
+        try:
+            self._read_source(source)
+        except (SyntaxError, ValueError) as error:
+            locate(error, self.line, self.column)
+            raise
+
+        return self.stream
+
+    def _read_source(self, source:str) -> None:
+        """
+        Turn source text into tokens, on the stream.
+
+        Args:
+            source: the program text
+
+        Raises:
+            SyntaxError: as tokenize does
+            ValueError: as tokenize does
+        """
 
         # Windows ends lines in CRLF, which means just what LF does.
         self.source = source.replace("\r\n", "\n")
@@ -209,8 +234,6 @@ class Lexer:
 
         # Staple on what is owed, so the parser has less to do.
         self._finish()
-
-        return self.stream
 
     @property
     def current_symbol(self) -> str:
