@@ -4,3 +4,6 @@ bodies:
     -   file: entry.glorp
     -   file: bits.glorp
     -   file: stack.glorp
+    -   file: pad.glorp
+    -   file: screen.glorp
+    -   file: wram.glorp

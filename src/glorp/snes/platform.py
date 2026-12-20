@@ -10,8 +10,12 @@ Each image a project names is a bank of its own (see project.py), and the
 layout is the image's: the platform is told it when the image is loaded.
 """
 
-from typing import Optional
+from typing import (
+    Any,
+    Optional,
+)
 
+from glorp import fields
 from glorp.address import (
     Address,
     AddressRange,
@@ -149,6 +153,18 @@ LAYOUT_WORDS:dict[str, header.MapLayout] = {
 }
 """
 The layouts a made image may say, in lowercase.
+"""
+
+
+HEADER_KEYS:tuple[str, ...] = (
+    "fast",
+    "region",
+    "sram",
+    "title",
+    "version",
+)
+"""
+What a made image's header may say.
 """
 
 
@@ -432,6 +448,63 @@ class Platform:
                     self.address(number, bank=bank),
                     f"the {name} vector",
                 ))
+
+        return ret
+
+    def made_header(
+        self,
+        value:Any,
+        size:int,
+        layout:str,
+        where:str,
+    ) -> tuple[int, bytes]:
+        """
+        Make the cartridge header a made image asks for.
+
+        Args:
+            value: the header's block, as written
+            size: bytes in the image
+            layout: the image's layout word
+            where: where it was written
+
+        Returns:
+            where in the image it goes, and its bytes
+
+        Raises:
+            ValueError: when it is misshapen or the image cannot hold it
+        """
+        block:dict[Any, Any] = fields.mapping(value, where)
+        fields.known_keys(block, HEADER_KEYS, where)
+
+        if (layout.lower() not in LAYOUT_WORDS):
+            raise ValueError(
+                f"{where}: {layout!r} is no layout: say " +
+                " or ".join(LAYOUT_WORDS)
+            )
+
+        found:header.MapLayout = LAYOUT_WORDS[layout.lower()]
+        offset:int = header.HEADER_OFFSETS[found]
+
+        if (size < (offset + header.HEADER_LENGTH)):
+            raise ValueError(
+                f"{where}: a {layout} image with a header is at least " +
+                f"{offset + header.HEADER_LENGTH:#x} bytes"
+            )
+
+        try:
+            data:bytes = header.build_header(
+                found,
+                fields.text(fields.needed(block, "title", where), where),
+                size,
+                sram_size=fields.number(block.get("sram", 0), where),
+                region=fields.number(block.get("region", 1), where),
+                version=fields.number(block.get("version", 0), where),
+                is_fast=fields.flag(block.get("fast", False), where),
+            )
+        except ValueError as error:
+            raise ValueError(f"{where}: {error}") from error
+
+        ret:tuple[int, bytes] = (offset, data)
 
         return ret
 

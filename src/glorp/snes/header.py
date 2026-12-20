@@ -110,6 +110,21 @@ mode.
 """
 
 
+MAP_MODE_BYTES:dict[MapLayout, int] = {
+    MapLayout.LOROM: 0x20,
+    MapLayout.HIROM: 0x21,
+    MapLayout.EXHIROM: 0x25,
+}
+"""
+The mapping mode byte of a slow cartridge of each layout.
+"""
+
+ROM_AND_BATTERY_RAM:int = 0x02
+"""
+The cartridge type of ROM with battery RAM. ROM alone is 0.
+"""
+
+
 class SnesHeader(TypedDict):
     """
     What a SNES header says about the cartridge.
@@ -226,6 +241,85 @@ def write_checksum(image:bytearray, layout:MapLayout) -> None:
 
     image[offset:offset + 2] = (checksum ^ 0xFFFF).to_bytes(2, "little")
     image[offset + 2:offset + 4] = checksum.to_bytes(2, "little")
+
+
+def build_header(
+    layout:MapLayout,
+    title:str,
+    rom_size:int,
+    sram_size:int=0,
+    region:int=1,
+    version:int=0,
+    is_fast:bool=False,
+) -> bytes:
+    """
+    Make the first 32 bytes of a header, up to the vectors, with the checksum
+    fields as write_checksum finds them.
+
+    Args:
+        layout: how the ROM is wired
+        title: up to 21 plain ASCII characters
+        rom_size: bytes in the image
+        sram_size: bytes of battery RAM, 0 or a power of two from 2 KB
+        region: the destination code, 1 for North America
+        version: the version byte
+        is_fast: whether the ROM is fast
+
+    Returns:
+        the bytes
+
+    Raises:
+        ValueError: when a value does not fit its field
+    """
+    if (
+        (len(title) > TITLE_LENGTH) or
+        (not title.isascii()) or
+        (not title.isprintable())
+    ):
+        raise ValueError(
+            f"a title is at most {TITLE_LENGTH} plain ASCII characters"
+        )
+
+    if (
+        (sram_size != 0) and
+        ((sram_size < 0x800) or (sram_size > 0x20000) or
+         ((sram_size & (sram_size - 1)) != 0))
+    ):
+        raise ValueError("battery RAM is 0 or a power of two, 2 KB to 128 KB")
+
+    for name, value in (("region", region), ("version", version)):
+        if ((value < 0) or (value > 0xFF)):
+            raise ValueError(f"a {name} is one byte")
+
+    mode:int = MAP_MODE_BYTES[layout]
+    cartridge_type:int = 0
+    sram_code:int = 0
+
+    if (is_fast):
+        mode |= FAST_ROM_BIT
+
+    if (sram_size != 0):
+        cartridge_type = ROM_AND_BATTERY_RAM
+        sram_code = (sram_size // 1024).bit_length() - 1
+
+    # The size is said in KB as a power of two, rounded up.
+    rom_code:int = ((rom_size - 1) // 1024).bit_length()
+
+    ret:bytes = (
+        title.ljust(TITLE_LENGTH).encode("ascii") +
+        bytes((
+            mode,
+            cartridge_type,
+            rom_code,
+            sram_code,
+            region,
+            0,
+            version,
+        )) +
+        CHECKSUM_FILL
+    )
+
+    return ret
 
 
 def parse_header(data:bytes, layout:MapLayout) -> SnesHeader:

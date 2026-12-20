@@ -140,6 +140,7 @@ machine it is for when that is not the project's.
 
 MADE_KEYS:tuple[str, ...] = (
     "fill",
+    "header",
     "layout",
     "size",
 )
@@ -428,6 +429,7 @@ class Project:
         self.env_read:set[str] = set()
         self.images:dict[str, str] = {}
         self.made:dict[str, bytes] = {}
+        self.headers:dict[str, tuple[int, bytes, str]] = {}
         self._copies:list[Copied] = []
         self._image_of:dict[str, str] = {}
         self._layouts:dict[str, str] = {}
@@ -984,7 +986,25 @@ class Project:
             raise ValueError(f"{where}: a fill is one byte")
 
         data:bytes = bytes([fill]) * size
+        stamp:tuple[int, bytes]|None = None
+
+        if ("header" in block):
+            builder:Any = getattr(self.platform, "made_header", None)
+
+            if (builder is None):
+                raise ValueError(
+                    f"{where}: {self.platform.name} has no header to write"
+                )
+
+            stamp = builder(block["header"], size, layout, f"{where}, header")
+            data = (
+                data[:stamp[0]] + stamp[1] + data[stamp[0] + len(stamp[1]):]
+            )
+
         ret:str = image.checksum(data)
+
+        if (stamp is not None):
+            self.headers[ret] = (stamp[0], stamp[1], layout)
 
         # Two made alike are one file, which is refused by the caller.
         self.made[ret] = data

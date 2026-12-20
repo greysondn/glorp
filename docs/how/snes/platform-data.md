@@ -21,11 +21,15 @@ meta:
         built: {files: {}}
     images:
         -   name: rom
-            made: {size: 0x20000, fill: 0, layout: LoROM}
+            made:
+                size: 0x20000
+                fill: 0
+                layout: LoROM
+                header: {title: MY GAME, sram: 0x2000}
     regions:
         rom:
             free:
-                -   {start: 0x808000, end: 0x80F000, bank: rom,
+                -   {start: 0x808000, end: 0x80FFB0, bank: rom,
                     grade: certain, evidence: made empty}
         wram:
             free:
@@ -82,7 +86,19 @@ class Main(SnesEntry):
 | a variable in a kind of RAM | `Annotated(type, "kind")`, with `zero_page`, `stack_page`, `low_ram`, `wram` or `sram` |
 | an interrupt or reset vector | a static method of [`Main`](../../reference/language/variables-platforms.md#main), named for the vector |
 
-A register of two bytes, such as `vmadd` or `joy1`, is a `UInt16`. Nothing converts by itself, so `value:UInt8 = joy1` is an error. Registers of three bytes, such as `wmadd`, cannot be used from portable code, which has no integer of that size. Write `wmaddl`, `wmaddm` and `wmaddh`.
+A register of two bytes, such as `vmadd` or `joy1`, is a `UInt16`. Nothing converts by itself, so `value:UInt8 = joy1` is an error. Two registers are three bytes, `wmadd` and `mpy`, and portable code has no integer of that size. Use their bytes: `wmaddl`, `wmaddm` and `wmaddh`, or `mpyl`, `mpym` and `mpyh`.
+
+For the work RAM port, `snes.wram` sets the address for you:
+
+```glorp
+from snes.wram import set_wram_address
+
+def fill_start():
+    # 0x1F000 is 0x7FF000.
+    set_wram_address(0x1F000)
+    wmdata = 1
+    wmdata = 2
+```
 
 ## 3. Build
 
@@ -90,7 +106,7 @@ A register of two bytes, such as `vmadd` or `joy1`, is a `UInt16`. Nothing conve
 glorp apply project.yaml -o out
 ```
 
-The image is `out\rom.sfc`. It has vectors and no cartridge header.
+The image is `out\rom.sfc`, with its vectors and [cartridge header](start-game.md#3-build). `sram: 0x2000` there says the cartridge has the 8 KB that `best` is kept in.
 
 To see every name the platform brought, list the project. The registers are under `variables`.
 

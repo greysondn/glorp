@@ -77,7 +77,7 @@ whose release has no files is all made, and needs no `-g`:
 glorp apply examples/snesai/bootstrap/project.yaml -o out
 ```
 
-The receipt records each made image's size and fill, not its bytes, so a later
+The receipt records each made image's size, fill and header, not its bytes, so a later
 `apply` into the same folder makes it again and checks it.
 
 ## Change a function

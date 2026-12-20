@@ -1,0 +1,50 @@
+"""
+The controllers, read once a frame, with what is down told from what has
+just gone down.
+
+A project includes glorp:snes/map.yaml and writes
+
+    from snes.pad import pad_held, pad_pressed, read_pads
+
+and calls `read_pads()` once a frame, in `Main.native_nmi`, after turning the
+automatic read on with NMITIMEN_JOYPAD. Each list has one entry for each of
+joy1 to joy4, with the bits `snes.bits` names (JOY_A and the rest).
+`pad_held` is what is down, and `pad_pressed` what was not down at the read
+before. `start_variables()` empties both.
+"""
+
+from snes.bits import HVBJOY_JOYPAD_BUSY
+
+pad_held:UInt16[4] = [0, 0, 0, 0]
+pad_pressed:UInt16[4] = [0, 0, 0, 0]
+
+def read_pads():
+    """
+    Wait for the automatic read to finish, and fill `pad_held` and
+    `pad_pressed` from it.
+    """
+    # The read starts a little after the frame interrupt does, so a look at
+    # once would find it not yet busy and take the last frame's buttons.
+    waited:UInt8 = 0
+
+    while (waited < 8):
+        waited = waited + 1
+
+    while ((hvbjoy & HVBJOY_JOYPAD_BUSY) != 0):
+        pass
+
+    now:UInt16 = joy1
+    pad_pressed[0] = now & (pad_held[0] ^ 0xFFFF)
+    pad_held[0] = now
+
+    now = joy2
+    pad_pressed[1] = now & (pad_held[1] ^ 0xFFFF)
+    pad_held[1] = now
+
+    now = joy3
+    pad_pressed[2] = now & (pad_held[2] ^ 0xFFFF)
+    pad_held[2] = now
+
+    now = joy4
+    pad_pressed[3] = now & (pad_held[3] ^ 0xFFFF)
+    pad_held[3] = now

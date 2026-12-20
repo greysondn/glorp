@@ -338,6 +338,9 @@ plugins:
             - file: src/glorp/runtime/snes/entry.glorp
               name: glorp.runtime.snes.entry
             - file: src/glorp/runtime/snes/stack.glorp
+            - file: src/glorp/runtime/snes/pad.glorp
+            - file: src/glorp/runtime/snes/screen.glorp
+            - file: src/glorp/runtime/snes/wram.glorp
               name: glorp.runtime.snes.stack
             - file: src/glorp/runtime/snes_apu/bits.glorp
               name: glorp.runtime.snes_apu.bits

@@ -33,10 +33,10 @@ description: Steps for particular jobs, and which of them work on each platform.
 
 | Job | PlayStation | Super NES | NES | Game Boy |
 | --- | --- | --- | --- | --- |
-| Start a game | No | [Partly](snes/start-game.md) | No | No |
-| Use the platform's data | [Yes](psx/platform-data.md) | [Partly](snes/platform-data.md) | No | No |
+| Start a game | No | [Yes](snes/start-game.md) | No | No |
+| Use the platform's data | [Yes](psx/platform-data.md) | [Yes](snes/platform-data.md) | No | No |
 | Work with the stack | [Partly](psx/stack.md) | [Yes](snes/stack.md) | No | No |
-| Read the joypad | [Partly](psx/joypad.md) | [Partly](snes/joypad.md) | No | No |
+| Read the joypad | [Partly](psx/joypad.md) | [Yes](snes/joypad.md) | No | No |
 
 ## Pictures, text and sound
 

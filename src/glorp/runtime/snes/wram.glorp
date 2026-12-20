@@ -1,0 +1,25 @@
+"""
+The work RAM port, which reads and writes work RAM through `wmdata` at an
+address that steps by one. The address is 17 bits, in the three byte register
+wmadd, which is wider than any integer of the portable level, so this sets it.
+
+A project includes glorp:snes/map.yaml and writes
+
+    from snes.wram import set_wram_address
+
+    set_wram_address(0x1F000)
+    wmdata = 1
+    wmdata = 2
+
+which stores at 0x7FF000 and 0x7FF001.
+"""
+
+def set_wram_address(address:UInt32):
+    """
+    Say where `wmdata` reads and writes next, as an offset from the start of
+    work RAM: 0 is 0x7E0000 and 0x10000 is 0x7F0000. Bits above the 17th are
+    not looked at by the hardware.
+    """
+    wmaddl = UInt8(address)
+    wmaddm = UInt8(address >> 8)
+    wmaddh = UInt8(address >> 16)

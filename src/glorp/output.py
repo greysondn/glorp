@@ -24,6 +24,7 @@ from glorp import (
     image,
     patcher,
 )
+from glorp.snes import header
 from glorp.address import (
     Address,
     AddressRange,
@@ -92,12 +93,15 @@ class MadeFile(TypedDict):
         sha1: its checksum as made
         size: how many bytes it is made
         fill: the byte it is made of
+        header: where its cartridge header is, the header's bytes and its
+                layout's word, or None
     """
 
     name:str
     sha1:str
     size:int
     fill:int
+    header:tuple[int, bytes, str]|None
 
 
 class Build:
@@ -126,7 +130,12 @@ class Build:
         self.is_new:bool = is_new
         self.made:list[MadeFile] = list(made)
 
-    def add_made(self, name:str, data:bytes) -> None:
+    def add_made(
+        self,
+        name:str,
+        data:bytes,
+        stamp:tuple[int, bytes, str]|None=None,
+    ) -> None:
         """
         Take an image a project makes, to be written beside the copies.
 
@@ -134,7 +143,8 @@ class Build:
 
         Args:
             name: what its file is to be called
-            data: its bytes as made, all one byte
+            data: its bytes as made: all one byte but for the header
+            stamp: where its header is, the header and its layout's word
 
         Raises:
             ValueError: when the name is taken, or it is not all one byte
@@ -153,7 +163,16 @@ class Build:
             taken.add(made["name"].casefold())
 
         if (not known):
-            if ((len(data) == 0) or (data.count(data[0]) != len(data))):
+            plain:bytes = data
+
+            if (stamp is not None):
+                plain = (
+                    data[:stamp[0]] +
+                    (data[:1] * len(stamp[1])) +
+                    data[stamp[0] + len(stamp[1]):]
+                )
+
+            if ((len(plain) == 0) or (plain.count(plain[0]) != len(plain))):
                 raise ValueError(f"{name} is not made all of one byte")
 
             if (name.casefold() in taken):
@@ -163,7 +182,8 @@ class Build:
                 name=_plain_name(name),
                 sha1=sha1,
                 size=len(data),
-                fill=data[0],
+                fill=plain[0],
+                header=stamp,
             ))
 
     def save(self, folder:pathlib.Path) -> None:
@@ -186,10 +206,7 @@ class Build:
             ))
 
         for made in self.made:
-            targets.append((
-                folder / made["name"],
-                bytes(self.state.current[made["sha1"]]),
-            ))
+            targets.append((folder / made["name"], self._finished(made)))
 
         targets.append((folder / RECEIPT, self._receipt()))
 
@@ -204,6 +221,40 @@ class Build:
         folder.mkdir(parents=True, exist_ok=True)
         _write_all(targets)
         self.is_new = False
+
+    def _finished(self, made:MadeFile) -> bytes:
+        """
+        Give a made image as it is written out: with its header's checksum,
+        which only the whole image can say.
+
+        Args:
+            made: the image
+
+        Returns:
+            its bytes
+
+        Raises:
+            ValueError: when something was written over the header
+        """
+        ret:bytes = bytes(self.state.current[made["sha1"]])
+        stamp:tuple[int, bytes, str]|None = made["header"]
+
+        if (stamp is not None):
+            offset, data, word = stamp
+            kept:int = len(data) - len(header.CHECKSUM_FILL)
+
+            if (ret[offset:offset + kept] != data[:kept]):
+                raise ValueError(
+                    f"something was put over the header of {made['name']}: " +
+                    f"end the free space {offset:#x} bytes into the image, " +
+                    "or before"
+                )
+
+            whole:bytearray = bytearray(ret)
+            header.write_checksum(whole, header.MapLayout(word))
+            ret = bytes(whole)
+
+        return ret
 
     def _receipt(self) -> bytes:
         """
@@ -229,13 +280,23 @@ class Build:
             })
 
         for made in self.made:
-            made_files.append({
+            said:dict[str, Any] = {
                 "name": made["name"],
                 "size": hex(made["size"]),
                 "fill": hex(made["fill"]),
                 "original": made["sha1"],
-                "patched": image.checksum(self.state.current[made["sha1"]]),
-            })
+                "patched": image.checksum(self._finished(made)),
+            }
+
+            if (made["header"] is not None):
+                offset, data, word = made["header"]
+                said["header"] = {
+                    "at": hex(offset),
+                    "bytes": data.hex(),
+                    "layout": word,
+                }
+
+            made_files.append(said)
 
         for segment in self.state.segments:
             segments.append({
@@ -372,7 +433,7 @@ def resumed(
 
     for value in fields.listing(receipt.get("made", []), where):
         made:MadeFile = _made_in(fields.mapping(value, where))
-        originals[made["sha1"]] = bytes([made["fill"]]) * made["size"]
+        originals[made["sha1"]] = _as_made(made)
         current[made["sha1"]] = _patched_of(
             folder / made["name"],
             fields.needed(value, "patched", where),
@@ -495,6 +556,24 @@ def _plain_name(value:Any) -> str:
 
     return ret
 
+def _as_made(made:MadeFile) -> bytes:
+    """
+    Give a made image's bytes as they were made.
+
+    Args:
+        made: the image
+
+    Returns:
+        them
+    """
+    ret:bytes = bytes([made["fill"]]) * made["size"]
+
+    if (made["header"] is not None):
+        offset, data, _ = made["header"]
+        ret = ret[:offset] + data + ret[offset + len(data):]
+
+    return ret
+
 def _made_in(block:dict[Any, Any]) -> MadeFile:
     """
     Read a made image from a receipt, and make it again to check it.
@@ -518,9 +597,16 @@ def _made_in(block:dict[Any, Any]) -> MadeFile:
     if ((size <= 0) or (fill < 0) or (fill > 0xFF)):
         raise ValueError(f"{RECEIPT}: a made image is a byte, some times")
 
-    if (image.checksum(bytes([fill]) * size) != sha1):
-        raise ValueError(
-            f"{RECEIPT}: {hex(size)} bytes of {hex(fill)} are not {sha1}"
+    stamp:tuple[int, bytes, str]|None = None
+
+    if ("header" in block):
+        said:dict[Any, Any] = fields.mapping(block["header"], RECEIPT)
+        stamp = (
+            fields.number(fields.needed(said, "at", RECEIPT), RECEIPT),
+            bytes.fromhex(
+                fields.text(fields.needed(said, "bytes", RECEIPT), RECEIPT)
+            ),
+            fields.text(fields.needed(said, "layout", RECEIPT), RECEIPT),
         )
 
     ret:MadeFile = MadeFile(
@@ -528,7 +614,13 @@ def _made_in(block:dict[Any, Any]) -> MadeFile:
         sha1=sha1,
         size=size,
         fill=fill,
+        header=stamp,
     )
+
+    if (image.checksum(_as_made(ret)) != sha1):
+        raise ValueError(
+            f"{RECEIPT}: {hex(size)} bytes of {hex(fill)} are not {sha1}"
+        )
 
     return ret
 

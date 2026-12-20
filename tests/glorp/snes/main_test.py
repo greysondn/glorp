@@ -55,20 +55,28 @@ A frame interrupt that does nothing.
 """
 
 
-def built(folder:pathlib.Path, bodies:str) -> bytes:
+def built(
+    folder:pathlib.Path,
+    bodies:str,
+    project:str|None=None,
+) -> bytes:
     """
     Build the project from memory.
 
     Args:
         folder: where the project says it is
         bodies: the text of bodies.glorp
+        project: the text of game.yaml, or None for MAP
 
     Returns:
         the image, with what no run wrote as 0
     """
     path:pathlib.Path = folder / "game.yaml"
+    if (project is None):
+        project = MAP
+
     texts:dict[pathlib.Path, str] = {
-        path: MAP,
+        path: project,
         folder / "bodies.glorp": bodies,
     }
     analysis:Any = glorp.analysis.Analysis(path, [], texts=texts)

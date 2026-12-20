@@ -1,0 +1,158 @@
+"""
+The screen of a program of its own: the picture chip put into a known state,
+and the screen turned off and on.
+
+A project includes glorp:snes/map.yaml and writes
+
+    from snes.screen import reset_screen, show_screen
+
+A reset calls `reset_screen()`, then loads its colours, tiles and sprites,
+and calls `show_screen(15)`. The registers, the video RAM, the colours and the
+sprites hold whatever they held until they are written, which is why a
+program starts so.
+"""
+
+from snes.bits import INIDISP_BLANK, VMAIN_STEP_ON_HIGH
+
+def blank_screen():
+    """
+    Turn the screen off (forced blank), which lets video RAM, colours and
+    sprites be written at any time.
+    """
+    inidisp = INIDISP_BLANK
+
+def show_screen(brightness:UInt8):
+    """
+    Turn the screen on, at a brightness of 0 to 15.
+    """
+    inidisp = brightness & 0x0F
+
+def reset_registers():
+    """
+    Put every register of the picture chip to nothing shown: no layers, no
+    windows, no colour math, mode 0, scrolls at zero and the mode 7 matrix
+    one to one. DMA and HDMA are stopped.
+    """
+    mdmaen = 0
+    hdmaen = 0
+    obsel = 0
+    oamaddl = 0
+    oamaddh = 0
+    bgmode = 0
+    mosaic = 0
+    bg1sc = 0
+    bg2sc = 0
+    bg3sc = 0
+    bg4sc = 0
+    bg12nba = 0
+    bg34nba = 0
+
+    # The scrolls and mode 7 registers take two writes each, low byte first.
+    bg1hofs = 0
+    bg1hofs = 0
+    bg1vofs = 0
+    bg1vofs = 0
+    bg2hofs = 0
+    bg2hofs = 0
+    bg2vofs = 0
+    bg2vofs = 0
+    bg3hofs = 0
+    bg3hofs = 0
+    bg3vofs = 0
+    bg3vofs = 0
+    bg4hofs = 0
+    bg4hofs = 0
+    bg4vofs = 0
+    bg4vofs = 0
+    vmain = VMAIN_STEP_ON_HIGH
+    m7sel = 0
+    m7a = 0
+    m7a = 1
+    m7b = 0
+    m7b = 0
+    m7c = 0
+    m7c = 0
+    m7d = 0
+    m7d = 1
+    m7x = 0
+    m7x = 0
+    m7y = 0
+    m7y = 0
+    cgadd = 0
+    w12sel = 0
+    w34sel = 0
+    wobjsel = 0
+    wh0 = 0
+    wh1 = 0
+    wh2 = 0
+    wh3 = 0
+    wbglog = 0
+    wobjlog = 0
+    tm = 0
+    ts = 0
+    tmw = 0
+    tsw = 0
+    cgwsel = 0x30
+    cgadsub = 0
+    coldata = 0xE0
+    setini = 0
+
+def clear_video_ram():
+    """
+    Fill all 64 KB of video RAM with zeroes. The screen has to be off.
+    """
+    vmain = VMAIN_STEP_ON_HIGH
+    vmadd = 0
+
+    words:UInt16 = 0x8000
+
+    while (words != 0):
+        vmdata = 0
+        words = words - 1
+
+def clear_colours():
+    """
+    Make all 256 colours black. The screen has to be off.
+    """
+    cgadd = 0
+
+    bytes_left:UInt16 = 512
+
+    while (bytes_left != 0):
+        cgdata = 0
+        bytes_left = bytes_left - 1
+
+def clear_sprites():
+    """
+    Put all 128 sprites below the screen, where none is seen, and empty the
+    table of their ninth bits and sizes. The screen has to be off.
+    """
+    oamaddl = 0
+    oamaddh = 0
+
+    sprites:UInt8 = 128
+
+    while (sprites != 0):
+        oamdata = 0
+        oamdata = 0xF0
+        oamdata = 0
+        oamdata = 0
+        sprites = sprites - 1
+
+    high_bytes:UInt8 = 32
+
+    while (high_bytes != 0):
+        oamdata = 0
+        high_bytes = high_bytes - 1
+
+def reset_screen():
+    """
+    Turn the screen off and leave the picture chip with nothing in it:
+    registers reset, video RAM, colours and sprites cleared. It stays off
+    until `show_screen`.
+    """
+    blank_screen()
+    reset_registers()
+    clear_video_ram()
+    clear_colours()
+    clear_sprites()

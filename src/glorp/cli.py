@@ -135,6 +135,7 @@ def apply_command(options:argparse.Namespace) -> None:
                 build.add_made(
                     name + opened.platform.made_extension,
                     opened.made[sha1],
+                    opened.headers.get(sha1),
                 )
 
         build.state = patcher.Patcher(opened, build.state).apply(chosen)

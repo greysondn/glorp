@@ -21,7 +21,11 @@ meta:
         built: {files: {}}
     images:
         -   name: rom
-            made: {size: 0x20000, fill: 0, layout: LoROM}
+            made:
+                size: 0x20000
+                fill: 0
+                layout: LoROM
+                header: {title: MY GAME}
     regions:
         rom:
             free:
@@ -35,26 +39,26 @@ bodies:
     -   file: program.glorp
 ```
 
-This is a 128 KB LoROM image, all free, with 32 KB of work RAM for your variables.
+This is a 128 KB LoROM image with 32 KB of work RAM for your variables. `header` is the cartridge's own label, which emulators and flash carts read. The free space stops at `0x80FFB0`, short of it.
 
 ## 2. Write the program
 
 `program.glorp`:
 
 ```glorp
-from snes.bits import INIDISP_BLANK, NMITIMEN_NMI
+from snes.bits import NMITIMEN_NMI
 from snes.entry import SnesEntry
+from snes.screen import reset_screen, show_screen
 
 frames:UInt16 = 0
 
 def show_colour():
-    inidisp = INIDISP_BLANK
+    reset_screen()
     # The backdrop is colour 0, 15 bits, written low byte first.
     cgadd = 0
     cgdata = 0x00
     cgdata = 0x7C
-    tm = 0
-    inidisp = 0x0F
+    show_screen(15)
 
 class Main(SnesEntry):
     @static
@@ -73,13 +77,25 @@ class Main(SnesEntry):
 
 [`Main`](../../reference/language/variables-platforms.md#main) says how the program is entered. `emulation_reset` runs first, and `native_nmi` once a frame, after `NMITIMEN_NMI` turns it on. `start_variables()` gives `frames` its starting value.
 
+`reset_screen()` turns the screen off and clears the picture chip: its registers, video RAM, colours and sprites, which hold anything at all after power on. Load what you want seen, then `show_screen` with a brightness of 0 to 15.
+
 ## 3. Build
 
 ```powershell
 glorp apply project.yaml -o out
 ```
 
-The image is `out\rom.sfc`. It has its vectors and no cartridge header, which glorp does not write for a made image.
+The image is `out\rom.sfc`, with its vectors, header and checksum.
+
+The header takes these keys. Only `title` is required.
+
+| Key | Meaning | If not said |
+| --- | --- | --- |
+| `title` | up to 21 plain ASCII characters | |
+| `region` | the destination code: 0 Japan, 1 North America, 2 Europe | 1 |
+| `sram` | bytes of battery RAM: a power of two from `0x800` to `0x20000` | 0 |
+| `version` | the version byte | 0 |
+| `fast` | `true` for a cartridge of fast ROM | `false` |
 
 ## Next
 

@@ -46,7 +46,6 @@ A limit that glorp refuses by name costs you an error message. A bug costs you a
 
 - `decode --portable` on a function that relies on its caller's register widths.
 - `address_of` of a constant array.
-- A cartridge header for a made Super NES image: the vectors are written, the header is not.
 - ExHiROM, and LoROM past 4 MB.
 - Jump tables of 2 byte entries, as `jmp (table,x)` uses.
 - Lowering for code entered in emulation mode.

@@ -74,7 +74,7 @@ meta:
 |---|---|
 | `name` | the image's name |
 | `file` | the file of the release it is |
-| `made` | an image built from nothing: `size` bytes of `fill` (0 if not said), wired as `layout` |
+| `made` | an image built from nothing: `size` bytes of `fill` (0 if not said), wired as `layout`, with a `header` if asked |
 | `platform` | the machine its file is for, when that is not the build's |
 
 An image has `file` or `made`, not both.
@@ -82,6 +82,11 @@ An image has `file` or `made`, not both.
 - `layout` is `HiROM` or `LoROM` on the Super NES, and `ram` for a `snes_apu`
   image, which is sound RAM of at most 64 KB. A file's header says its own
   layout.
+- `header` writes a Super NES cartridge header into the image, with its
+  checksum over the finished bytes. Its keys are `title` (required), `region`,
+  `sram`, `version` and `fast`
+  ([Start a game](../../how/snes/start-game.md#3-build)). A build that puts
+  anything over the header fails. Without it the image has vectors only.
 - Each image's addresses are read with its own layout, so `0x008000` is
   `0x808000` in a LoROM image and `0xC08000` in a HiROM one.
 - An address where an image loads has to say `bank:`. RAM says no image.

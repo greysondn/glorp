@@ -153,9 +153,6 @@ Jobs that were asked for as how-to pages and that glorp does in part or not at a
     - Made images for psx (`A made image on the PlayStation is not built`), with the executable header written by glorp.
     - An entry class like SnesEntry.
     - Screen, pad and sound setup; disc image output.
-- **Super NES** (partly): A program with a `Main` builds into a made image, which has vectors and no cartridge header. [Page](how/snes/start-game.md).
-    - A cartridge header for a made image, written from the project.
-    - Screen setup that a new program can call.
 - **NES** (no): Glorp writes no NES image (`made` NES images are refused).
     - A NES build target: lowering, iNES writing, vectors.
 - **Game Boy** (no): Glorp makes no Game Boy cartridge; it only reads and translates existing ones.
@@ -163,10 +160,6 @@ Jobs that were asked for as how-to pages and that glorp does in part or not at a
 
 ### Use the platform's data
 
-- **Super NES** (partly): Registers, bits, RAM kinds and `Main` work from portable code. [Page](how/snes/platform-data.md).
-    - Lowering portable code to the SPC700, so that the `snes_apu` registers can be used.
-    - A three byte integer type, or byte access to wide registers (`wmadd` is named and refused).
-    - A cartridge header for a made image.
 - **NES** (no): No portable code builds for the NES or runs inside a translated copy; `nes.bits` is for reading code.
     - A NES build target with 6502 lowering, or portable code that runs in emulation mode inside the translated program.
 - **Game Boy** (no): Portable code cannot be built for the Game Boy, so its registers and bits have no use there.
@@ -187,8 +180,6 @@ Jobs that were asked for as how-to pages and that glorp does in part or not at a
 
 - **PlayStation** (partly): Portable code can test the game's own button variable once you have found it. [Page](how/psx/joypad.md).
     - A pad routine in the psx runtime (by BIOS or the joy_ registers) and named button bits.
-- **Super NES** (partly): Portable code reads `joy1` with the `snes.bits` button names. [Page](how/snes/joypad.md).
-    - A pad routine in the snes library that waits for the read and tells held from newly pressed.
 - **NES** (no): No portable code builds for or runs with a NES game.
     - A NES build target, or portable code inside the translated program.
 - **Game Boy** (no): No code of yours can be built for the Game Boy (a translated game's own reads of the pad are served by gbc.pad).
@@ -202,7 +193,7 @@ Jobs that were asked for as how-to pages and that glorp does in part or not at a
     - More room for data than free space in the executable (no file or disc loading).
 - **Super NES** (no): Glorp reads no image file; it has only the functions that encode tiles and colours.
     - An image import in glorp that brings a picture into a project.
-    - A library routine for screen setup and showing the picture, also over a running game.
+    - A library routine for showing the picture, also over a running game.
     - DMA from portable code (`address_of` of a constant array is refused).
 - **NES** (no): Glorp builds no NES program, and portable code cannot run in a translated copy.
     - A NES build target (lowering, iNES writing, made images) and a PPU upload routine.
@@ -230,7 +221,7 @@ Jobs that were asked for as how-to pages and that glorp does in part or not at a
     - GPU command constants.
     - Ordering with the game's DMA.
 - **Super NES** (no): Glorp has no sprite routine; only the registers are named.
-    - A sprite library: screen setup, clearing the sprite table, loading tiles and colours, placing a sprite.
+    - A sprite library: loading tiles and colours, placing a sprite.
 - **NES** (no): No NES build and no sprite routines.
     - A NES build target and OAM routines.
 - **Game Boy** (no): Glorp has no sprite routine for the Game Boy and builds no code for it.
@@ -325,6 +316,7 @@ Jobs that were asked for as how-to pages and that glorp does in part or not at a
 
 ## Language: branches, loops and portable code
 
+- Lower portable code to the SPC700, so that a program for the sound processor can be written portably, with the registers `snes_apu` names.
 - Lift a loop that ends a function.
 - Join a compare to a branch when other instructions are between them, from each instruction's flag effects.
 - Signed comparisons on registers.

@@ -143,6 +143,18 @@ A project with no `Main` can point a vector with a [`vector:` patch](../files/pa
 
 The other machines have no `Main`.
 
+## Super NES library
+
+What `glorp:snes/map.yaml` brings besides registers and bits. Each is in a program only if it is used.
+
+| Module | Names | For |
+| --- | --- | --- |
+| `snes.entry` | `SnesEntry`, `start_native` | [`Main`](#main) |
+| `snes.screen` | `reset_screen`, `blank_screen`, `show_screen`, `reset_registers`, `clear_video_ram`, `clear_colours`, `clear_sprites` | a known picture chip. The clears need the screen off |
+| `snes.pad` | `read_pads`, `pad_held`, `pad_pressed` | [the controllers](../../how/snes/joypad.md) |
+| `snes.wram` | `set_wram_address` | the 17 bit address of the work RAM port |
+| `snes.stack` | `Stack` | [the stack](#the-stack) |
+
 ## The stack
 
 `stack_push(type, value)` and `stack_pull(type)` reach the processor's stack. As a statement, `stack_pull` drops the top. MIPS I has no stack instruction and refuses both.
