@@ -408,6 +408,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../glorp.annotated/"
+                                           >
+                                            annotated
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../glorp.branches/"
                                            >
                                             branches
@@ -492,6 +501,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                         <a href="../glorp.diagnostic/"
                                            >
                                             diagnostic
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.documented/"
+                                           >
+                                            documented
                                         </a>
                                     </li>
                                 
@@ -2297,12 +2315,20 @@ other is glorp.project's.</p>
 <td>Take a function's action.</td>
 </tr>
 <tr>
+<td><a href="#glorp.entries._answer"><code>_answer(returns, where)</code></a></td>
+<td>Take the register a result is said to be in.</td>
+</tr>
+<tr>
 <td><a href="#glorp.entries._data_name"><code>_data_name(block, name, where)</code></a></td>
 <td>Write a full name as data does.</td>
 </tr>
 <tr>
 <td><a href="#glorp.entries._guards"><code>_guards(block, where)</code></a></td>
 <td>Take a variable's guards, which are one shape or a list of them.</td>
+</tr>
+<tr>
+<td><a href="#glorp.entries._registers"><code>_registers(listed, where)</code></a></td>
+<td>Take the register each argument is said to be in.</td>
 </tr>
 <tr>
 <td><a href="#glorp.entries._symbol"><code>_symbol(block, name, where)</code></a></td>
@@ -2355,7 +2381,7 @@ other is glorp.project's.</p>
 </table>
 <h2 id="classes">Classes</h2>
 <h3 id="glorp.entries.Function">Function</h3>
-<p class="api-kind">class &middot; <span class="api-source">src/glorp/entries.py:138</span></p>
+<p class="api-kind">class &middot; <span class="api-source">src/glorp/entries.py:140</span></p>
 
 <pre class="api-sig"><code>class Function(TypedDict)</code></pre>
 
@@ -2374,62 +2400,62 @@ returns: what it gives back as written, or None if it does not say
 convention: its calling convention, or None for the usual one
 where: where it was written</p>
 <h4 id="glorp.entries.Function.name">name</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:156</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:158</span></p>
 
 <pre class="api-sig"><code>name: str</code></pre>
 
 <h4 id="glorp.entries.Function.symbol">symbol</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:157</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:159</span></p>
 
 <pre class="api-sig"><code>symbol: str</code></pre>
 
 <h4 id="glorp.entries.Function.found">found</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:158</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:160</span></p>
 
 <pre class="api-sig"><code>found: AddressRange|None</code></pre>
 
 <h4 id="glorp.entries.Function.fixed_entry">fixed_entry</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:159</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:161</span></p>
 
 <pre class="api-sig"><code>fixed_entry: bool</code></pre>
 
 <h4 id="glorp.entries.Function.action">action</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:160</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:162</span></p>
 
 <pre class="api-sig"><code>action: str</code></pre>
 
 <h4 id="glorp.entries.Function.body">body</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:161</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:163</span></p>
 
 <pre class="api-sig"><code>body: str|None</code></pre>
 
 <h4 id="glorp.entries.Function.copy_to">copy_to</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:162</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:164</span></p>
 
 <pre class="api-sig"><code>copy_to: Address|None</code></pre>
 
 <h4 id="glorp.entries.Function.args">args</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:163</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:165</span></p>
 
 <pre class="api-sig"><code>args: list[Any]|None</code></pre>
 
 <h4 id="glorp.entries.Function.returns">returns</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:164</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:166</span></p>
 
 <pre class="api-sig"><code>returns: Any</code></pre>
 
 <h4 id="glorp.entries.Function.convention">convention</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:165</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:167</span></p>
 
 <pre class="api-sig"><code>convention: str|None</code></pre>
 
 <h4 id="glorp.entries.Function.where">where</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:166</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:168</span></p>
 
 <pre class="api-sig"><code>where: str</code></pre>
 
 <h3 id="glorp.entries.Annotation">Annotation</h3>
-<p class="api-kind">class &middot; <span class="api-source">src/glorp/entries.py:169</span></p>
+<p class="api-kind">class &middot; <span class="api-source">src/glorp/entries.py:171</span></p>
 
 <pre class="api-sig"><code>class Annotation(TypedDict)</code></pre>
 
@@ -2446,47 +2472,47 @@ label: what a watched range is called, what an account says, or
        whose processor's a processor range is, or None
 where: where it was written</p>
 <h4 id="glorp.entries.Annotation.kind">kind</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:185</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:187</span></p>
 
 <pre class="api-sig"><code>kind: str</code></pre>
 
 <h4 id="glorp.entries.Annotation.span">span</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:186</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:188</span></p>
 
 <pre class="api-sig"><code>span: AddressRange</code></pre>
 
 <h4 id="glorp.entries.Annotation.symbol">symbol</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:187</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:189</span></p>
 
 <pre class="api-sig"><code>symbol: str|None</code></pre>
 
 <h4 id="glorp.entries.Annotation.owner">owner</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:188</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:190</span></p>
 
 <pre class="api-sig"><code>owner: str|None</code></pre>
 
 <h4 id="glorp.entries.Annotation.count">count</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:189</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:191</span></p>
 
 <pre class="api-sig"><code>count: int</code></pre>
 
 <h4 id="glorp.entries.Annotation.state">state</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:190</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:192</span></p>
 
 <pre class="api-sig"><code>state: dict[Any, Any]|None</code></pre>
 
 <h4 id="glorp.entries.Annotation.label">label</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:191</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:193</span></p>
 
 <pre class="api-sig"><code>label: str|None</code></pre>
 
 <h4 id="glorp.entries.Annotation.where">where</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:192</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:194</span></p>
 
 <pre class="api-sig"><code>where: str</code></pre>
 
 <h3 id="glorp.entries.Stretch">Stretch</h3>
-<p class="api-kind">class &middot; <span class="api-source">src/glorp/entries.py:195</span></p>
+<p class="api-kind">class &middot; <span class="api-source">src/glorp/entries.py:197</span></p>
 
 <pre class="api-sig"><code>class Stretch(TypedDict)</code></pre>
 
@@ -2497,28 +2523,28 @@ where: where it was written</p>
 name: what is there
 where: where it was written</p>
 <h4 id="glorp.entries.Stretch.span">span</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:205</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:207</span></p>
 
 <pre class="api-sig"><code>span: AddressRange</code></pre>
 
 <h4 id="glorp.entries.Stretch.name">name</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:206</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:208</span></p>
 
 <pre class="api-sig"><code>name: str</code></pre>
 
 <h4 id="glorp.entries.Stretch.where">where</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:207</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:209</span></p>
 
 <pre class="api-sig"><code>where: str</code></pre>
 
 <h3 id="glorp.entries.Reader">Reader</h3>
-<p class="api-kind">class &middot; <span class="api-source">src/glorp/entries.py:210</span></p>
+<p class="api-kind">class &middot; <span class="api-source">src/glorp/entries.py:212</span></p>
 
 <pre class="api-sig"><code>class Reader</code></pre>
 
 <p>Reads entries for one release of a game.</p>
 <h4 id="glorp.entries.Reader.__init__">__init__</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/entries.py:215</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/entries.py:217</span></p>
 
 <pre class="api-sig"><code>def __init__(
     self,
@@ -2554,7 +2580,7 @@ where: where it was written</p>
 learns them, or None for none</p>
 </div>
 <h4 id="glorp.entries.Reader.for_release">for_release</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/entries.py:243</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/entries.py:245</span></p>
 
 <pre class="api-sig"><code>def for_release(
     self,
@@ -2586,7 +2612,7 @@ learns them, or None for none</p>
 <p>when it leaves the release to be guessed</p>
 </div>
 <h4 id="glorp.entries.Reader.variable">variable</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/entries.py:290</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/entries.py:292</span></p>
 
 <pre class="api-sig"><code>def variable(
     self,
@@ -2619,7 +2645,7 @@ as a machine's registers are</p>
 <p>when it is misshapen, or is a function</p>
 </div>
 <h4 id="glorp.entries.Reader._struct_of">_struct_of</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/entries.py:387</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/entries.py:389</span></p>
 
 <pre class="api-sig"><code>def _struct_of(self, block: dict[Any, Any], where: str) -&gt; str|None</code></pre>
 
@@ -2647,7 +2673,7 @@ as a machine's registers are</p>
 <p>when it is not text</p>
 </div>
 <h4 id="glorp.entries.Reader.function">function</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/entries.py:408</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/entries.py:410</span></p>
 
 <pre class="api-sig"><code>def function(self, entry: Entry) -&gt; Function|None</code></pre>
 
@@ -2675,7 +2701,7 @@ as a machine's registers are</p>
 <p>when it is misshapen</p>
 </div>
 <h4 id="glorp.entries.Reader.annotation">annotation</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/entries.py:482</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/entries.py:486</span></p>
 
 <pre class="api-sig"><code>def annotation(self, entry: Entry) -&gt; Annotation|None</code></pre>
 
@@ -2703,7 +2729,7 @@ as a machine's registers are</p>
 <p>when it is misshapen</p>
 </div>
 <h4 id="glorp.entries.Reader.labeled">labeled</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/entries.py:564</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/entries.py:568</span></p>
 
 <pre class="api-sig"><code>def labeled(self, entry: Entry) -&gt; Stretch|None</code></pre>
 
@@ -2721,7 +2747,7 @@ as a machine's registers are</p>
 <p>it, or None if this release has not got it</p>
 </div>
 <h4 id="glorp.entries.Reader.free">free</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/entries.py:589</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/entries.py:593</span></p>
 
 <pre class="api-sig"><code>def free(self, entry: Entry) -&gt; free_space.Free|None</code></pre>
 
@@ -2739,7 +2765,7 @@ as a machine's registers are</p>
 <p>it, or None if this release has not got it</p>
 </div>
 <h4 id="glorp.entries.Reader.bounded">bounded</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/entries.py:625</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/entries.py:629</span></p>
 
 <pre class="api-sig"><code>def bounded(
     self,
@@ -2776,7 +2802,7 @@ as a machine's registers are</p>
 <p>when the end is not after the start</p>
 </div>
 <h4 id="glorp.entries.Reader._sized">_sized</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/entries.py:659</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/entries.py:663</span></p>
 
 <pre class="api-sig"><code>def _sized(
     self,
@@ -2813,7 +2839,7 @@ as a machine's registers are</p>
 <p>when there is nothing in it</p>
 </div>
 <h4 id="glorp.entries.Reader._address">_address</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/entries.py:694</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/entries.py:698</span></p>
 
 <pre class="api-sig"><code>def _address(
     self,
@@ -2849,7 +2875,7 @@ as a machine's registers are</p>
 <p>the address</p>
 </div>
 <h4 id="glorp.entries.Reader._copied_to">_copied_to</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/entries.py:735</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/entries.py:739</span></p>
 
 <pre class="api-sig"><code>def _copied_to(
     self,
@@ -2875,7 +2901,7 @@ as a machine's registers are</p>
 <p>the place, or None</p>
 </div>
 <h4 id="glorp.entries.Reader._machine_of">_machine_of</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/entries.py:760</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/entries.py:764</span></p>
 
 <pre class="api-sig"><code>def _machine_of(self, bank: str|None) -&gt; Platform</code></pre>
 
@@ -2893,7 +2919,7 @@ as a machine's registers are</p>
 <p>an image's machine when it is another's, else the build's</p>
 </div>
 <h4 id="glorp.entries.Reader._annotated_length">_annotated_length</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/entries.py:778</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/entries.py:782</span></p>
 
 <pre class="api-sig"><code>def _annotated_length(
     self,
@@ -2930,7 +2956,7 @@ as a machine's registers are</p>
 <p>for a jump table that is not built</p>
 </div>
 <h4 id="glorp.entries.Reader._or_default">_or_default</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/entries.py:842</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/entries.py:846</span></p>
 
 <pre class="api-sig"><code>def _or_default(
     self,
@@ -2961,7 +2987,7 @@ as a machine's registers are</p>
 <p>the value</p>
 </div>
 <h4 id="glorp.entries.Reader._check_isa">_check_isa</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/entries.py:863</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/entries.py:867</span></p>
 
 <pre class="api-sig"><code>def _check_isa(self, block: dict[Any, Any], where: str) -&gt; None</code></pre>
 
@@ -2984,7 +3010,7 @@ as a machine's registers are</p>
 </div>
 <h2 id="functions">Functions</h2>
 <h3 id="glorp.entries._symbol">_symbol</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/entries.py:892</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/entries.py:896</span></p>
 
 <pre class="api-sig"><code>def _symbol(block: dict[Any, Any], name: str, where: str) -&gt; str</code></pre>
 
@@ -3015,8 +3041,55 @@ as a machine's registers are</p>
 <p><code>ValueError</code></p>
 <p>when a symbol given is not a name</p>
 </div>
+<h3 id="glorp.entries._registers">_registers</h3>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/entries.py:927</span></p>
+
+<pre class="api-sig"><code>def _registers(
+    listed: list[Any]|None,
+    where: str
+) -&gt; list[str|None]|None</code></pre>
+
+<p>Take the register each argument is said to be in.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>listed:list[Any]|None</code></p>
+<p>the arguments, or None</p>
+</div>
+<div class="api-arg">
+<p><code>where:str</code></p>
+<p>where they were written</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>list[str|None]|None</code></p>
+<p>a register or None for each, or None when none says</p>
+</div>
+<h3 id="glorp.entries._answer">_answer</h3>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/entries.py:952</span></p>
+
+<pre class="api-sig"><code>def _answer(returns: Any, where: str) -&gt; str|None</code></pre>
+
+<p>Take the register a result is said to be in.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>returns:Any</code></p>
+<p>what is said of the result</p>
+</div>
+<div class="api-arg">
+<p><code>where:str</code></p>
+<p>where it was written</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>str|None</code></p>
+<p>the register, or None</p>
+</div>
 <h3 id="glorp.entries._data_name">_data_name</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/entries.py:923</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/entries.py:970</span></p>
 
 <pre class="api-sig"><code>def _data_name(block: dict[Any, Any], name: str, where: str) -&gt; str</code></pre>
 
@@ -3042,7 +3115,7 @@ as a machine's registers are</p>
 <p>the two with "::", or just the name</p>
 </div>
 <h3 id="glorp.entries._guards">_guards</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/entries.py:943</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/entries.py:990</span></p>
 
 <pre class="api-sig"><code>def _guards(block: dict[Any, Any], where: str) -&gt; list[dict[Any, Any]]</code></pre>
 
@@ -3064,7 +3137,7 @@ as a machine's registers are</p>
 <p>the shapes, all of which have to hold</p>
 </div>
 <h3 id="glorp.entries._action">_action</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/entries.py:968</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/entries.py:1015</span></p>
 
 <pre class="api-sig"><code>def _action(
     block: dict[Any, Any],
@@ -3109,42 +3182,42 @@ says</p>
 
 <p>A variable's keys. Maps have others, which are only warned about.</p>
 <h3 id="glorp.entries.FUNCTION_KEYS">FUNCTION_KEYS</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:65</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:66</span></p>
 
 <pre class="api-sig"><code>FUNCTION_KEYS: tuple[str, ...] = ( ...</code></pre>
 
 <p>A function's keys.</p>
 <h3 id="glorp.entries.STRETCH_KEYS">STRETCH_KEYS</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:87</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:89</span></p>
 
 <pre class="api-sig"><code>STRETCH_KEYS: tuple[str, ...] = ( ...</code></pre>
 
 <p>The keys of a labeled or free stretch.</p>
 <h3 id="glorp.entries.ANNOTATION_KEYS">ANNOTATION_KEYS</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:102</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:104</span></p>
 
 <pre class="api-sig"><code>ANNOTATION_KEYS: dict[str, tuple[str, ...]] = { ...</code></pre>
 
 <p>Each kind of annotation, and the keys that only it has.</p>
 <h3 id="glorp.entries.ACTIONS">ACTIONS</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:119</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:121</span></p>
 
 <pre class="api-sig"><code>ACTIONS: tuple[str, ...] = ("use", "copy", "replace")</code></pre>
 
 <p>The three actions.</p>
 <h3 id="glorp.entries.NEVER_WRITTEN">NEVER_WRITTEN</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:124</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:126</span></p>
 
 <pre class="api-sig"><code>NEVER_WRITTEN: dict[str, str] = {"type": "never"}</code></pre>
 
 <p>The guard that readonly stands for.</p>
 <h3 id="glorp.entries.ANNOTATED">ANNOTATED</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:130</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/entries.py:132</span></p>
 
 <pre class="api-sig"><code>ANNOTATED: re.Pattern[str] = re.compile( ...</code></pre>
 
 <p>The type of a variable that is a range: its own type, then what it provides.</p>
-<script type="application/json" class="api-provenance">{"entries": {"glorp.entries": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 937}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 81}], "kind": "model", "person": "claude"}, "glorp.entries.PLACE_KEYS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude"}, "glorp.entries.VARIABLE_KEYS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 15}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.FUNCTION_KEYS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.entries.STRETCH_KEYS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude"}, "glorp.entries.ANNOTATION_KEYS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.entries.ACTIONS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.NEVER_WRITTEN": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.ANNOTATED": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.entries.Function": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 29}], "kind": "model", "person": "claude"}, "glorp.entries.Function.name": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Function.symbol": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Function.found": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Function.fixed_entry": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Function.action": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Function.body": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Function.copy_to": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Function.args": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Function.returns": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Function.convention": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Function.where": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Annotation": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.entries.Annotation.kind": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Annotation.span": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Annotation.symbol": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Annotation.owner": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Annotation.count": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Annotation.state": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Annotation.label": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Annotation.where": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Stretch": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.entries.Stretch.span": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Stretch.name": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Stretch.where": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Reader": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 612}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 69}], "kind": "model", "person": "claude"}, "glorp.entries.Reader.__init__": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}], "kind": "model", "person": "claude"}, "glorp.entries.Reader.for_release": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 46}], "kind": "model", "person": "claude"}, "glorp.entries.Reader.variable": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 60}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 36}], "kind": "model", "person": "claude"}, "glorp.entries.Reader._struct_of": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.entries.Reader.function": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 73}], "kind": "model", "person": "claude"}, "glorp.entries.Reader.annotation": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 81}], "kind": "model", "person": "claude"}, "glorp.entries.Reader.labeled": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.entries.Reader.free": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 31}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.entries.Reader.bounded": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 33}], "kind": "model", "person": "claude"}, "glorp.entries.Reader._sized": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 34}], "kind": "model", "person": "claude"}, "glorp.entries.Reader._address": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 40}], "kind": "model", "person": "claude"}, "glorp.entries.Reader._copied_to": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.entries.Reader._machine_of": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude"}, "glorp.entries.Reader._annotated_length": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 63}], "kind": "model", "person": "claude"}, "glorp.entries.Reader._or_default": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.entries.Reader._check_isa": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 23}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude"}, "glorp.entries._symbol": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 30}], "kind": "model", "person": "claude"}, "glorp.entries._data_name": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude"}, "glorp.entries._guards": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.entries._action": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 51}], "kind": "model", "person": "claude"}}, "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<script type="application/json" class="api-provenance">{"entries": {"glorp.entries": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 937}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 128}], "kind": "model", "person": "claude"}, "glorp.entries.PLACE_KEYS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude"}, "glorp.entries.VARIABLE_KEYS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 15}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude"}, "glorp.entries.FUNCTION_KEYS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.STRETCH_KEYS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude"}, "glorp.entries.ANNOTATION_KEYS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.entries.ACTIONS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.NEVER_WRITTEN": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.ANNOTATED": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.entries.Function": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 29}], "kind": "model", "person": "claude"}, "glorp.entries.Function.name": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Function.symbol": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Function.found": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Function.fixed_entry": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Function.action": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Function.body": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Function.copy_to": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Function.args": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Function.returns": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Function.convention": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Function.where": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Annotation": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.entries.Annotation.kind": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Annotation.span": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Annotation.symbol": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Annotation.owner": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Annotation.count": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Annotation.state": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Annotation.label": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Annotation.where": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Stretch": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.entries.Stretch.span": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Stretch.name": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Stretch.where": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.entries.Reader": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 612}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 71}], "kind": "model", "person": "claude"}, "glorp.entries.Reader.__init__": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}], "kind": "model", "person": "claude"}, "glorp.entries.Reader.for_release": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 46}], "kind": "model", "person": "claude"}, "glorp.entries.Reader.variable": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 60}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 36}], "kind": "model", "person": "claude"}, "glorp.entries.Reader._struct_of": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.entries.Reader.function": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 73}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude"}, "glorp.entries.Reader.annotation": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 81}], "kind": "model", "person": "claude"}, "glorp.entries.Reader.labeled": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.entries.Reader.free": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 31}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.entries.Reader.bounded": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 33}], "kind": "model", "person": "claude"}, "glorp.entries.Reader._sized": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 34}], "kind": "model", "person": "claude"}, "glorp.entries.Reader._address": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 40}], "kind": "model", "person": "claude"}, "glorp.entries.Reader._copied_to": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.entries.Reader._machine_of": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude"}, "glorp.entries.Reader._annotated_length": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 63}], "kind": "model", "person": "claude"}, "glorp.entries.Reader._or_default": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.entries.Reader._check_isa": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 23}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude"}, "glorp.entries._symbol": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 30}], "kind": "model", "person": "claude"}, "glorp.entries._registers": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.entries._answer": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.entries._data_name": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude"}, "glorp.entries._guards": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.entries._action": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 51}], "kind": "model", "person": "claude"}}, "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
     
 
         </main>
@@ -3418,6 +3491,16 @@ says</p>
         
             <li>
                 <a href="#glorp.entries._symbol">_symbol</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.entries._registers">_registers</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.entries._answer">_answer</a>
                 
             </li>
         

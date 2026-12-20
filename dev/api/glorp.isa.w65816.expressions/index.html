@@ -408,6 +408,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../glorp.annotated/"
+                                           >
+                                            annotated
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../glorp.branches/"
                                            >
                                             branches
@@ -492,6 +501,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                         <a href="../glorp.diagnostic/"
                                            >
                                             diagnostic
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.documented/"
+                                           >
+                                            documented
                                         </a>
                                     </li>
                                 
@@ -2390,7 +2408,7 @@ of 16 with the low first: the processor has no wider.</p>
 </table>
 <h2 id="classes">Classes</h2>
 <h3 id="glorp.isa.w65816.expressions.Pointed">Pointed</h3>
-<p class="api-kind">class &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:129</span></p>
+<p class="api-kind">class &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:131</span></p>
 
 <pre class="api-sig"><code>class Pointed(NamedTuple)</code></pre>
 
@@ -2406,17 +2424,17 @@ of 16 with the low first: the processor has no wider.</p>
 <p>the constant bytes on from it, which instructions carry</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Pointed.words">words</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:138</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:140</span></p>
 
 <pre class="api-sig"><code>words: Value</code></pre>
 
 <h4 id="glorp.isa.w65816.expressions.Pointed.offset">offset</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:139</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:141</span></p>
 
 <pre class="api-sig"><code>offset: int</code></pre>
 
 <h3 id="glorp.isa.w65816.expressions.Stacked">Stacked</h3>
-<p class="api-kind">class &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:142</span></p>
+<p class="api-kind">class &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:144</span></p>
 
 <pre class="api-sig"><code>class Stacked(NamedTuple)</code></pre>
 
@@ -2428,12 +2446,12 @@ of 16 with the low first: the processor has no wider.</p>
 <p>the distance from the stack pointer, with nothing pushed</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Stacked.slot">slot</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:150</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:152</span></p>
 
 <pre class="api-sig"><code>slot: int</code></pre>
 
 <h3 id="glorp.isa.w65816.expressions.Fixed">Fixed</h3>
-<p class="api-kind">class &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:153</span></p>
+<p class="api-kind">class &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:155</span></p>
 
 <pre class="api-sig"><code>class Fixed(NamedTuple)</code></pre>
 
@@ -2445,18 +2463,18 @@ of 16 with the low first: the processor has no wider.</p>
 <p>where it is, with its bank</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Fixed.address">address</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:162</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:164</span></p>
 
 <pre class="api-sig"><code>address: int</code></pre>
 
 <h3 id="glorp.isa.w65816.expressions.Expressions">Expressions</h3>
-<p class="api-kind">class &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:168</span></p>
+<p class="api-kind">class &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:170</span></p>
 
 <pre class="api-sig"><code>class Expressions</code></pre>
 
 <p>Lowers the expressions of one checked body.</p>
 <h4 id="glorp.isa.w65816.expressions.Expressions.__init__">__init__</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:173</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:175</span></p>
 
 <pre class="api-sig"><code>def __init__(
     self,
@@ -2503,7 +2521,7 @@ it is not said, so that a long address is used</p>
 said, so that it is not used</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions.assign">assign</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:210</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:212</span></p>
 
 <pre class="api-sig"><code>def assign(self, target: ASTReference, value: ASTNode) -&gt; None</code></pre>
 
@@ -2519,7 +2537,7 @@ said, so that it is not used</p>
 <p>the expression</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._is_variable">_is_variable</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:231</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:233</span></p>
 
 <pre class="api-sig"><code>def _is_variable(self, node: ASTNode) -&gt; bool</code></pre>
 
@@ -2537,7 +2555,7 @@ said, so that it is not used</p>
 <p>True when it is, and not a local, an array or a part of one</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._in_place_operand">_in_place_operand</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:251</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:253</span></p>
 
 <pre class="api-sig"><code>def _in_place_operand(
     self,
@@ -2563,7 +2581,7 @@ said, so that it is not used</p>
 <p>the operand, or None where it is not that shape</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._work_in_place">_work_in_place</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:291</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:293</span></p>
 
 <pre class="api-sig"><code>def _work_in_place(self, target: ASTReference, value: ASTNode) -&gt; None</code></pre>
 
@@ -2579,7 +2597,7 @@ said, so that it is not used</p>
 <p>the sum, with the target as its left</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions.put">put</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:362</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:364</span></p>
 
 <pre class="api-sig"><code>def put(self, node: ASTNode, into: Value) -&gt; None</code></pre>
 
@@ -2595,7 +2613,7 @@ said, so that it is not used</p>
 <p>the slots</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions.call_statement">call_statement</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:377</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:379</span></p>
 
 <pre class="api-sig"><code>def call_statement(self, node: ASTFunctionCall) -&gt; None</code></pre>
 
@@ -2607,7 +2625,7 @@ said, so that it is not used</p>
 <p>the call</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions.evaluate">evaluate</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:395</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:397</span></p>
 
 <pre class="api-sig"><code>def evaluate(self, node: ASTNode) -&gt; Value</code></pre>
 
@@ -2631,7 +2649,7 @@ said, so that it is not used</p>
 <p>on what is no value, which checking does not allow</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions.new_label">new_label</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:430</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:432</span></p>
 
 <pre class="api-sig"><code>def new_label(self, word: str) -&gt; str</code></pre>
 
@@ -2649,7 +2667,7 @@ said, so that it is not used</p>
 <p>the name</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions.jump_if">jump_if</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:444</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:446</span></p>
 
 <pre class="api-sig"><code>def jump_if(self, node: ASTNode, label: str, holds: bool) -&gt; None</code></pre>
 
@@ -2669,7 +2687,7 @@ said, so that it is not used</p>
 <p>which of the two</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._jump_if_joined">_jump_if_joined</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:477</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:479</span></p>
 
 <pre class="api-sig"><code>def _jump_if_joined(
     self,
@@ -2694,7 +2712,7 @@ said, so that it is not used</p>
 <p>whether to jump when it holds, or when it does not</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._number">_number</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:493</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:495</span></p>
 
 <pre class="api-sig"><code>def _number(self, node: ASTNumber) -&gt; Value</code></pre>
 
@@ -2712,7 +2730,7 @@ said, so that it is not used</p>
 <p>them</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._unary">_unary</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:513</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:515</span></p>
 
 <pre class="api-sig"><code>def _unary(self, node: ASTUnaryOperation) -&gt; Value</code></pre>
 
@@ -2730,7 +2748,7 @@ said, so that it is not used</p>
 <p>its words</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._binary">_binary</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:532</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:534</span></p>
 
 <pre class="api-sig"><code>def _binary(self, node: ASTBinaryOperation) -&gt; Value</code></pre>
 
@@ -2748,7 +2766,7 @@ said, so that it is not used</p>
 <p>its words</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._worked">_worked</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:555</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:557</span></p>
 
 <pre class="api-sig"><code>def _worked(self, node: ASTBinaryOperation, type_: str) -&gt; Value</code></pre>
 
@@ -2770,7 +2788,7 @@ said, so that it is not used</p>
 <p>its words</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._simplified">_simplified</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:592</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:594</span></p>
 
 <pre class="api-sig"><code>def _simplified(
     self,
@@ -2796,7 +2814,7 @@ said, so that it is not used</p>
 <p>the node, or the one that is the same</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._multiplier">_multiplier</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:647</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:649</span></p>
 
 <pre class="api-sig"><code>def _multiplier(
     self,
@@ -2822,7 +2840,7 @@ said, so that it is not used</p>
 <p>the number, or None where the loop is to be used</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._times_number">_times_number</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:682</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:684</span></p>
 
 <pre class="api-sig"><code>def _times_number(
     self,
@@ -2853,7 +2871,7 @@ said, so that it is not used</p>
 <p>its words</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._shift">_shift</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:709</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:711</span></p>
 
 <pre class="api-sig"><code>def _shift(
     self,
@@ -2884,7 +2902,7 @@ said, so that it is not used</p>
 <p>its words</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._moves_words">_moves_words</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:759</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:761</span></p>
 
 <pre class="api-sig"><code>def _moves_words(self, node: ASTBinaryOperation, type_: str) -&gt; bool</code></pre>
 
@@ -2908,7 +2926,7 @@ in at the top are its sign.</p>
 <p>whether it is at least a word, to the left or of an unsigned one</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._shift_by_words">_shift_by_words</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:783</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:785</span></p>
 
 <pre class="api-sig"><code>def _shift_by_words(
     self,
@@ -2941,7 +2959,7 @@ at all: the result is that word, where nothing else can change it.</p>
 <p>its words</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._named">_named</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:843</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:845</span></p>
 
 <pre class="api-sig"><code>def _named(self, node: ASTFunctionCall) -&gt; Value</code></pre>
 
@@ -2965,7 +2983,7 @@ at all: the result is that word, where nothing else can change it.</p>
 <p>for a store, which checking does not allow</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._multiplied">_multiplied</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:902</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:904</span></p>
 
 <pre class="api-sig"><code>def _multiplied(self, left: Value, right: Value, type_: str) -&gt; Value</code></pre>
 
@@ -2991,7 +3009,7 @@ at all: the result is that word, where nothing else can change it.</p>
 <p>its words</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._divided">_divided</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:927</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:929</span></p>
 
 <pre class="api-sig"><code>def _divided(
     self,
@@ -3028,7 +3046,7 @@ the quotient</p>
 <p>the words asked for</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._conversion">_conversion</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:971</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:973</span></p>
 
 <pre class="api-sig"><code>def _conversion(self, node: ASTNode, type_: str) -&gt; Value</code></pre>
 
@@ -3050,7 +3068,7 @@ the quotient</p>
 <p>its words</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._read">_read</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1010</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1012</span></p>
 
 <pre class="api-sig"><code>def _read(self, type_: str, source: Place) -&gt; Value</code></pre>
 
@@ -3072,7 +3090,7 @@ the quotient</p>
 <p>what is read</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._write">_write</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1042</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1044</span></p>
 
 <pre class="api-sig"><code>def _write(self, held: Value, type_: str, target: Place) -&gt; None</code></pre>
 
@@ -3092,7 +3110,7 @@ the quotient</p>
 <p>a variable's name, or a place in memory</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._push">_push</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1083</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1085</span></p>
 
 <pre class="api-sig"><code>def _push(self, node: ASTFunctionCall) -&gt; None</code></pre>
 
@@ -3104,7 +3122,7 @@ the quotient</p>
 <p>the push</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._pull">_pull</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1110</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1112</span></p>
 
 <pre class="api-sig"><code>def _pull(self, type_: str) -&gt; Value</code></pre>
 
@@ -3122,7 +3140,7 @@ the quotient</p>
 <p>the value, which the caller releases</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._store">_store</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1138</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1140</span></p>
 
 <pre class="api-sig"><code>def _store(self, node: ASTFunctionCall) -&gt; None</code></pre>
 
@@ -3134,7 +3152,7 @@ the quotient</p>
 <p>the store</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._place">_place</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1153</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1155</span></p>
 
 <pre class="api-sig"><code>def _place(self, node: ASTNode) -&gt; Place</code></pre>
 
@@ -3152,7 +3170,7 @@ the quotient</p>
 <p>the place</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._done_with">_done_with</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1182</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1184</span></p>
 
 <pre class="api-sig"><code>def _done_with(self, place: Place) -&gt; None</code></pre>
 
@@ -3164,7 +3182,7 @@ the quotient</p>
 <p>the place</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._slot_of">_slot_of</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1192</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1194</span></p>
 
 <pre class="api-sig"><code>def _slot_of(self, base: ASTNode, offset: int) -&gt; int|None</code></pre>
 
@@ -3187,7 +3205,7 @@ the quotient</p>
 is not known or no instruction reaches that far</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._is_address_of">_is_address_of</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1222</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1224</span></p>
 
 <pre class="api-sig"><code>def _is_address_of(self, node: ASTNode) -&gt; bool</code></pre>
 
@@ -3205,7 +3223,7 @@ is not known or no instruction reaches that far</p>
 <p>whether it is</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._is_local_address">_is_local_address</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1240</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1242</span></p>
 
 <pre class="api-sig"><code>def _is_local_address(self, node: ASTNode) -&gt; bool</code></pre>
 
@@ -3223,7 +3241,7 @@ is not known or no instruction reaches that far</p>
 <p>whether it is</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._stack_pointers">_stack_pointers</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1257</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1259</span></p>
 
 <pre class="api-sig"><code>def _stack_pointers(self) -&gt; dict[str, int]</code></pre>
 
@@ -3235,7 +3253,7 @@ is not known or no instruction reaches that far</p>
 <p>each one's place, by its name</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._only_reached">_only_reached</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1278</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1280</span></p>
 
 <pre class="api-sig"><code>def _only_reached(self) -&gt; set[str]</code></pre>
 
@@ -3247,7 +3265,7 @@ is not known or no instruction reaches that far</p>
 <p>their names</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._reach">_reach</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1317</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1319</span></p>
 
 <pre class="api-sig"><code>def _reach(self, place: Place) -&gt; None</code></pre>
 
@@ -3260,7 +3278,7 @@ is not known or no instruction reaches that far</p>
 as the body runs needs anything for</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._let_go">_let_go</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1336</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1338</span></p>
 
 <pre class="api-sig"><code>def _let_go(self, place: Place) -&gt; None</code></pre>
 
@@ -3272,7 +3290,7 @@ as the body runs needs anything for</p>
 <p>what was reached</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._accessed">_accessed</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1350</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1352</span></p>
 
 <pre class="api-sig"><code>def _accessed(self, place: Place, offset: int) -&gt; ASTOperand</code></pre>
 
@@ -3294,7 +3312,7 @@ as the body runs needs anything for</p>
 <p>the operand</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._is_in_direct_page">_is_in_direct_page</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1401</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1403</span></p>
 
 <pre class="api-sig"><code>def _is_in_direct_page(self, place: ASTReference, offset: int) -&gt; bool</code></pre>
 
@@ -3316,7 +3334,7 @@ as the body runs needs anything for</p>
 <p>whether it is</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._seen_from_bank">_seen_from_bank</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1440</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1442</span></p>
 
 <pre class="api-sig"><code>def _seen_from_bank(self, place: ASTReference) -&gt; str|None</code></pre>
 
@@ -3335,7 +3353,7 @@ as the body runs needs anything for</p>
 None where it has to be a long one</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._call">_call</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1475</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1477</span></p>
 
 <pre class="api-sig"><code>def _call(self, node: ASTFunctionCall, into: Value) -&gt; None</code></pre>
 
@@ -3351,7 +3369,7 @@ None where it has to be a long one</p>
 <p>the slots for its result, or none when that is dropped</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._enter">_enter</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1538</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1582</span></p>
 
 <pre class="api-sig"><code>def _enter(self, entered: states.State) -&gt; None</code></pre>
 
@@ -3363,13 +3381,13 @@ None where it has to be a long one</p>
 <p>the state it wants</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._bank_is_back">_bank_is_back</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1558</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1602</span></p>
 
 <pre class="api-sig"><code>def _bank_is_back(self) -&gt; None</code></pre>
 
 <p>Say that the data bank is the one the body was entered in, after pulling it back, where it is known.</p>
 <h4 id="glorp.isa.w65816.expressions.Expressions._sets_bank">_sets_bank</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1566</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1610</span></p>
 
 <pre class="api-sig"><code>def _sets_bank(self, entered: states.State) -&gt; bool</code></pre>
 
@@ -3387,7 +3405,7 @@ None where it has to be a long one</p>
 <p>whether it does</p>
 </div>
 <h4 id="glorp.isa.w65816.expressions.Expressions._leave">_leave</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1584</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1628</span></p>
 
 <pre class="api-sig"><code>def _leave(self, entered: states.State) -&gt; None</code></pre>
 
@@ -3400,7 +3418,7 @@ None where it has to be a long one</p>
 </div>
 <h2 id="functions">Functions</h2>
 <h3 id="glorp.isa.w65816.expressions._is_bank">_is_bank</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1603</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1647</span></p>
 
 <pre class="api-sig"><code>def _is_bank(word: Word) -&gt; bool</code></pre>
 
@@ -3418,7 +3436,7 @@ None where it has to be a long one</p>
 <p>whether it is, and so is at most a byte</p>
 </div>
 <h3 id="glorp.isa.w65816.expressions._as_byte">_as_byte</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1621</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1665</span></p>
 
 <pre class="api-sig"><code>def _as_byte(word: Word) -&gt; ASTNode|int</code></pre>
 
@@ -3436,7 +3454,7 @@ None where it has to be a long one</p>
 <p>the low byte of the number, or the bank as it is</p>
 </div>
 <h3 id="glorp.isa.w65816.expressions._split">_split</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1639</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1683</span></p>
 
 <pre class="api-sig"><code>def _split(node: ASTNode) -&gt; tuple[ASTNode, int]</code></pre>
 
@@ -3454,7 +3472,7 @@ None where it has to be a long one</p>
 <p>the address without it, and the offset</p>
 </div>
 <h3 id="glorp.isa.w65816.expressions._nodes_in">_nodes_in</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1665</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:1709</span></p>
 
 <pre class="api-sig"><code>def _nodes_in(node: Any) -&gt; list[ASTNode]</code></pre>
 
@@ -3473,83 +3491,83 @@ None where it has to be a long one</p>
 </div>
 <h2 id="variables">Variables</h2>
 <h3 id="glorp.isa.w65816.expressions.BOTH_BYTES">BOTH_BYTES</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:55</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:57</span></p>
 
 <pre class="api-sig"><code>BOTH_BYTES: int = 0x101</code></pre>
 
 <p>What times a bank gives a word with that bank in each byte.</p>
 <h3 id="glorp.isa.w65816.expressions.FURTHEST">FURTHEST</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:60</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:62</span></p>
 
 <pre class="api-sig"><code>FURTHEST: int = 0xFFFC</code></pre>
 
 <p>The most that an instruction's offset from X takes of a constant, so that the last bytes of 32 bits are still within it.</p>
 <h3 id="glorp.isa.w65816.expressions.IN_PLACE">IN_PLACE</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:67</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:69</span></p>
 
 <pre class="api-sig"><code>IN_PLACE: dict[Operator, tuple[str, str|None]] = { ...</code></pre>
 
 <p>The operators that a variable can be worked with where it is, <code>x = x + y</code>: the instruction, and what is done to the carry before it.</p>
 <h3 id="glorp.isa.w65816.expressions.IN_PLACE_BITS">IN_PLACE_BITS</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:79</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:81</span></p>
 
 <pre class="api-sig"><code>IN_PLACE_BITS: tuple[int, ...] = (8, 16)</code></pre>
 
 <p>The widths that are worked in place: a byte or a word, which one load, one operation and one store do.</p>
 <h3 id="glorp.isa.w65816.expressions.STEP_MOST">STEP_MOST</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:85</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:87</span></p>
 
 <pre class="api-sig"><code>STEP_MOST: int = 4</code></pre>
 
 <p>The most that is added or taken as that many <code>inc</code> or <code>dec</code>, which are costed against the load, add and store, and win for a few.</p>
 <h3 id="glorp.isa.w65816.expressions.IN_BANK">IN_BANK</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:92</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:94</span></p>
 
 <pre class="api-sig"><code>IN_BANK: str = "in bank"</code></pre>
 
 <p>A variable that is in the data bank.</p>
 <h3 id="glorp.isa.w65816.expressions.MIRRORED">MIRRORED</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:97</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:99</span></p>
 
 <pre class="api-sig"><code>MIRRORED: str = "mirrored"</code></pre>
 
 <p>A variable that the data bank shows, as the low RAM is shown.</p>
 <h3 id="glorp.isa.w65816.expressions.BANK_BITS">BANK_BITS</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:102</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:104</span></p>
 
 <pre class="api-sig"><code>BANK_BITS: int = 16</code></pre>
 
 <p>How far up the bank is in an address.</p>
 <h3 id="glorp.isa.w65816.expressions.BANK_MASK">BANK_MASK</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:107</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:109</span></p>
 
 <pre class="api-sig"><code>BANK_MASK: int = 0xFFFF</code></pre>
 
 <p>The bits of an address inside its bank.</p>
 <h3 id="glorp.isa.w65816.expressions.WORK_RAM_BANK">WORK_RAM_BANK</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:112</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:114</span></p>
 
 <pre class="api-sig"><code>WORK_RAM_BANK: int = 0x7E</code></pre>
 
 <p>The bank the work RAM is in.</p>
 <h3 id="glorp.isa.w65816.expressions.LOW_RAM_SIZE">LOW_RAM_SIZE</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:117</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:119</span></p>
 
 <pre class="api-sig"><code>LOW_RAM_SIZE: int = 0x2000</code></pre>
 
 <p>How much of the work RAM's start is seen from the low banks too.</p>
 <h3 id="glorp.isa.w65816.expressions.MIRRORING_BANKS">MIRRORING_BANKS</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:122</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:124</span></p>
 
 <pre class="api-sig"><code>MIRRORING_BANKS: int = 0x40</code></pre>
 
 <p>How many banks, from 00 and from 80, see the registers and the low RAM at their start.</p>
 <h3 id="glorp.isa.w65816.expressions.Place">Place</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:165</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/isa/w65816/expressions.py:167</span></p>
 
 <pre class="api-sig"><code>Place = ASTReference|Pointed|Stacked|Fixed</code></pre>
 
-<script type="application/json" class="api-provenance">{"entries": {"glorp.isa.w65816.expressions": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1125}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 561}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.BOTH_BYTES": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.FURTHEST": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.IN_PLACE": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.IN_PLACE_BITS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.STEP_MOST": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.IN_BANK": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.MIRRORED": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.BANK_BITS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.BANK_MASK": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.WORK_RAM_BANK": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.LOW_RAM_SIZE": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.MIRRORING_BANKS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Pointed": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Pointed.words": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Pointed.offset": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Stacked": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Stacked.slot": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Fixed": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Fixed.address": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Place": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 929}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 505}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions.__init__": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions.assign": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._is_variable": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._in_place_operand": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 39}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._work_in_place": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 70}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions.put": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions.call_statement": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 15}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions.evaluate": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 34}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions.new_label": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions.jump_if": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 32}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._jump_if_joined": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._number": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._unary": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._binary": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._worked": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._simplified": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 54}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._multiplier": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 34}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._times_number": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 26}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._shift": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._moves_words": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._shift_by_words": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 56}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._named": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 41}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._multiplied": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._divided": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 43}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._conversion": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 30}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._read": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 28}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._write": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._push": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 26}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._pull": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._store": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._place": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 28}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._done_with": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._slot_of": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 29}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._is_address_of": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._is_local_address": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._stack_pointers": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._only_reached": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 38}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._reach": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._let_go": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._accessed": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 50}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._is_in_direct_page": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 38}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._seen_from_bank": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 34}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._call": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 57}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._enter": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._bank_is_back": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._sets_bank": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._leave": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions._is_bank": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions._as_byte": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions._split": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions._nodes_in": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude"}}, "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<script type="application/json" class="api-provenance">{"entries": {"glorp.isa.w65816.expressions": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1175}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 555}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.BOTH_BYTES": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.FURTHEST": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.IN_PLACE": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.IN_PLACE_BITS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.STEP_MOST": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.IN_BANK": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.MIRRORED": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.BANK_BITS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.BANK_MASK": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.WORK_RAM_BANK": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.LOW_RAM_SIZE": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.MIRRORING_BANKS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Pointed": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Pointed.words": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Pointed.offset": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Stacked": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Stacked.slot": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Fixed": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Fixed.address": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Place": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 977}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 499}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions.__init__": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions.assign": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._is_variable": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._in_place_operand": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 39}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._work_in_place": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 70}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions.put": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions.call_statement": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 15}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions.evaluate": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 34}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions.new_label": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions.jump_if": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 32}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._jump_if_joined": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._number": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._unary": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._binary": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._worked": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._simplified": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 54}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._multiplier": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 34}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._times_number": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 26}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._shift": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._moves_words": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._shift_by_words": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 56}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._named": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 41}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._multiplied": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._divided": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 43}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._conversion": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 30}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._read": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 28}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._write": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._push": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 26}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._pull": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._store": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._place": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 28}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._done_with": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._slot_of": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 29}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._is_address_of": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._is_local_address": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._stack_pointers": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._only_reached": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 38}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._reach": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._let_go": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._accessed": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 50}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._is_in_direct_page": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 38}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._seen_from_bank": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 34}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._call": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 53}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 51}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._enter": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._bank_is_back": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._sets_bank": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions.Expressions._leave": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions._is_bank": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions._as_byte": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions._split": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude"}, "glorp.isa.w65816.expressions._nodes_in": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude"}}, "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
     
 
         </main>

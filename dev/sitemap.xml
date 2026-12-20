@@ -41,7 +41,7 @@
          <lastmod>2026-12-20</lastmod>
     </url>
     <url>
-         <loc>https://greysondn.github.io/glorp/dev/how/annotations/docs-annotated/</loc>
+         <loc>https://greysondn.github.io/glorp/dev/how/annotations/docs/</loc>
          <lastmod>2026-12-20</lastmod>
     </url>
     <url>
@@ -53,83 +53,7 @@
          <lastmod>2026-12-20</lastmod>
     </url>
     <url>
-         <loc>https://greysondn.github.io/glorp/dev/how/gameboy/debug/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
-         <loc>https://greysondn.github.io/glorp/dev/how/gameboy/edit-function/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
-         <loc>https://greysondn.github.io/glorp/dev/how/gameboy/find-functions/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
-         <loc>https://greysondn.github.io/glorp/dev/how/gameboy/image/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
-         <loc>https://greysondn.github.io/glorp/dev/how/gameboy/lift-array/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
-         <loc>https://greysondn.github.io/glorp/dev/how/gameboy/lift-class/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
-         <loc>https://greysondn.github.io/glorp/dev/how/gameboy/lift-function/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
-         <loc>https://greysondn.github.io/glorp/dev/how/gameboy/lift-variable/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
-         <loc>https://greysondn.github.io/glorp/dev/how/gameboy/profile/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
-         <loc>https://greysondn.github.io/glorp/dev/how/nes/edit-function/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
-         <loc>https://greysondn.github.io/glorp/dev/how/nes/find-functions/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
-         <loc>https://greysondn.github.io/glorp/dev/how/nes/lift-array/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
-         <loc>https://greysondn.github.io/glorp/dev/how/nes/lift-class/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
-         <loc>https://greysondn.github.io/glorp/dev/how/nes/lift-function/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
-         <loc>https://greysondn.github.io/glorp/dev/how/nes/lift-variable/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
-         <loc>https://greysondn.github.io/glorp/dev/how/nes/profile/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
-         <loc>https://greysondn.github.io/glorp/dev/how/nes/replace-function/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
          <loc>https://greysondn.github.io/glorp/dev/how/psx/debug/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
-         <loc>https://greysondn.github.io/glorp/dev/how/psx/edit-function/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
-         <loc>https://greysondn.github.io/glorp/dev/how/psx/find-functions/</loc>
          <lastmod>2026-12-20</lastmod>
     </url>
     <url>
@@ -153,15 +77,7 @@
          <lastmod>2026-12-20</lastmod>
     </url>
     <url>
-         <loc>https://greysondn.github.io/glorp/dev/how/psx/picture/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
          <loc>https://greysondn.github.io/glorp/dev/how/psx/platform-data/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
-         <loc>https://greysondn.github.io/glorp/dev/how/psx/profile/</loc>
          <lastmod>2026-12-20</lastmod>
     </url>
     <url>
@@ -169,23 +85,7 @@
          <lastmod>2026-12-20</lastmod>
     </url>
     <url>
-         <loc>https://greysondn.github.io/glorp/dev/how/psx/sound/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
-         <loc>https://greysondn.github.io/glorp/dev/how/psx/sprite/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
          <loc>https://greysondn.github.io/glorp/dev/how/psx/stack/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
-         <loc>https://greysondn.github.io/glorp/dev/how/psx/start-game/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
-         <loc>https://greysondn.github.io/glorp/dev/how/psx/text/</loc>
          <lastmod>2026-12-20</lastmod>
     </url>
     <url>
@@ -198,10 +98,6 @@
     </url>
     <url>
          <loc>https://greysondn.github.io/glorp/dev/how/snes/edit-function/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
-         <loc>https://greysondn.github.io/glorp/dev/how/snes/find-functions/</loc>
          <lastmod>2026-12-20</lastmod>
     </url>
     <url>
@@ -229,27 +125,11 @@
          <lastmod>2026-12-20</lastmod>
     </url>
     <url>
-         <loc>https://greysondn.github.io/glorp/dev/how/snes/picture/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
          <loc>https://greysondn.github.io/glorp/dev/how/snes/platform-data/</loc>
          <lastmod>2026-12-20</lastmod>
     </url>
     <url>
-         <loc>https://greysondn.github.io/glorp/dev/how/snes/profile/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
          <loc>https://greysondn.github.io/glorp/dev/how/snes/replace-function/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
-         <loc>https://greysondn.github.io/glorp/dev/how/snes/sound/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
-         <loc>https://greysondn.github.io/glorp/dev/how/snes/sprite/</loc>
          <lastmod>2026-12-20</lastmod>
     </url>
     <url>
@@ -258,10 +138,6 @@
     </url>
     <url>
          <loc>https://greysondn.github.io/glorp/dev/how/snes/start-game/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
-         <loc>https://greysondn.github.io/glorp/dev/how/snes/text/</loc>
          <lastmod>2026-12-20</lastmod>
     </url>
     <url>
@@ -322,6 +198,10 @@
     </url>
     <url>
          <loc>https://greysondn.github.io/glorp/dev/reference/files/annotations/</loc>
+         <lastmod>2026-12-20</lastmod>
+    </url>
+    <url>
+         <loc>https://greysondn.github.io/glorp/dev/reference/files/classes/</loc>
          <lastmod>2026-12-20</lastmod>
     </url>
     <url>
@@ -465,6 +345,10 @@
          <lastmod>2026-12-20</lastmod>
     </url>
     <url>
+         <loc>https://greysondn.github.io/glorp/dev/api/glorp.annotated/</loc>
+         <lastmod>2026-12-20</lastmod>
+    </url>
+    <url>
          <loc>https://greysondn.github.io/glorp/dev/api/glorp.branches/</loc>
          <lastmod>2026-12-20</lastmod>
     </url>
@@ -502,6 +386,10 @@
     </url>
     <url>
          <loc>https://greysondn.github.io/glorp/dev/api/glorp.diagnostic/</loc>
+         <lastmod>2026-12-20</lastmod>
+    </url>
+    <url>
+         <loc>https://greysondn.github.io/glorp/dev/api/glorp.documented/</loc>
          <lastmod>2026-12-20</lastmod>
     </url>
     <url>
@@ -1113,7 +1001,7 @@
          <lastmod>2026-12-20</lastmod>
     </url>
     <url>
-         <loc>https://greysondn.github.io/glorp/dev/api/glorp.runtime.gbc/</loc>
+         <loc>https://greysondn.github.io/glorp/dev/api/glorp.runtime.nes/</loc>
          <lastmod>2026-12-20</lastmod>
     </url>
     <url>
@@ -1121,15 +1009,11 @@
          <lastmod>2026-12-20</lastmod>
     </url>
     <url>
-         <loc>https://greysondn.github.io/glorp/dev/api/glorp.runtime/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
-         <loc>https://greysondn.github.io/glorp/dev/api/glorp.runtime.snes_apu/</loc>
-         <lastmod>2026-12-20</lastmod>
-    </url>
-    <url>
          <loc>https://greysondn.github.io/glorp/dev/api/glorp.runtime.nes_snes/</loc>
+         <lastmod>2026-12-20</lastmod>
+    </url>
+    <url>
+         <loc>https://greysondn.github.io/glorp/dev/api/glorp.runtime/</loc>
          <lastmod>2026-12-20</lastmod>
     </url>
     <url>
@@ -1137,7 +1021,11 @@
          <lastmod>2026-12-20</lastmod>
     </url>
     <url>
-         <loc>https://greysondn.github.io/glorp/dev/api/glorp.runtime.nes/</loc>
+         <loc>https://greysondn.github.io/glorp/dev/api/glorp.runtime.gbc/</loc>
+         <lastmod>2026-12-20</lastmod>
+    </url>
+    <url>
+         <loc>https://greysondn.github.io/glorp/dev/api/glorp.runtime.snes_apu/</loc>
          <lastmod>2026-12-20</lastmod>
     </url>
     <url>

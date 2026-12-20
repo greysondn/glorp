@@ -408,6 +408,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../glorp.annotated/"
+                                           >
+                                            annotated
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../glorp.branches/"
                                            >
                                             branches
@@ -492,6 +501,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                         <a href="../glorp.diagnostic/"
                                            >
                                             diagnostic
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.documented/"
+                                           >
+                                            documented
                                         </a>
                                     </li>
                                 
@@ -2298,6 +2316,10 @@ docs/reference/files/index.md.</p>
 <td>Take a list, noting where each thing in it was.</td>
 </tr>
 <tr>
+<td><a href="#glorp.loader._give_namespace"><code>_give_namespace(entries, meta)</code></a></td>
+<td>Put a file's own namespace on each of its entries that says none.</td>
+</tr>
+<tr>
 <td><a href="#glorp.loader._included"><code>_included(path, written)</code></a></td>
 <td>Find a file that another includes.</td>
 </tr>
@@ -2344,11 +2366,15 @@ docs/reference/files/index.md.</p>
 <td><a href="#glorp.loader.MODULE_SUFFIX"><code>MODULE_SUFFIX</code></a></td>
 <td>What a file of bodies' name ends in.</td>
 </tr>
+<tr>
+<td><a href="#glorp.loader.NAMED_LISTS"><code>NAMED_LISTS</code></a></td>
+<td>The lists whose entries take their file's namespace.</td>
+</tr>
 </tbody>
 </table>
 <h2 id="classes">Classes</h2>
 <h3 id="glorp.loader.Entry">Entry</h3>
-<p class="api-kind">class &middot; <span class="api-source">src/glorp/loader.py:92</span></p>
+<p class="api-kind">class &middot; <span class="api-source">src/glorp/loader.py:97</span></p>
 
 <pre class="api-sig"><code>class Entry(TypedDict)</code></pre>
 
@@ -2356,19 +2382,31 @@ docs/reference/files/index.md.</p>
 <p class="api-label">Keys</p>
 
 <p>value: what was written
+is_library: whether a file that ships with glorp wrote it
+is_method: whether it was made of a class's method
 where: where, for a message</p>
 <h4 id="glorp.loader.Entry.value">value</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/loader.py:101</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/loader.py:108</span></p>
 
 <pre class="api-sig"><code>value: Any</code></pre>
 
 <h4 id="glorp.loader.Entry.where">where</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/loader.py:102</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/loader.py:109</span></p>
 
 <pre class="api-sig"><code>where: str</code></pre>
 
+<h4 id="glorp.loader.Entry.is_library">is_library</h4>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/loader.py:110</span></p>
+
+<pre class="api-sig"><code>is_library: NotRequired[bool]</code></pre>
+
+<h4 id="glorp.loader.Entry.is_method">is_method</h4>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/loader.py:111</span></p>
+
+<pre class="api-sig"><code>is_method: NotRequired[bool]</code></pre>
+
 <h3 id="glorp.loader.BodyFile">BodyFile</h3>
-<p class="api-kind">class &middot; <span class="api-source">src/glorp/loader.py:105</span></p>
+<p class="api-kind">class &middot; <span class="api-source">src/glorp/loader.py:120</span></p>
 
 <pre class="api-sig"><code>class BodyFile(TypedDict)</code></pre>
 
@@ -2377,23 +2415,24 @@ where: where, for a message</p>
 
 <p>path: the file</p>
 <h4 id="glorp.loader.BodyFile.path">path</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/loader.py:113</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/loader.py:128</span></p>
 
 <pre class="api-sig"><code>path: pathlib.Path</code></pre>
 
 <h3 id="glorp.loader.Loader">Loader</h3>
-<p class="api-kind">class &middot; <span class="api-source">src/glorp/loader.py:116</span></p>
+<p class="api-kind">class &middot; <span class="api-source">src/glorp/loader.py:131</span></p>
 
 <pre class="api-sig"><code>class Loader</code></pre>
 
 <p>Gathers a project: a data file and all that it includes.</p>
 <h4 id="glorp.loader.Loader.__init__">__init__</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/loader.py:121</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/loader.py:136</span></p>
 
 <pre class="api-sig"><code>def __init__(
     self,
     path: pathlib.Path,
-    texts: Optional[Mapping[pathlib.Path, str]] = None
+    texts: Optional[Mapping[pathlib.Path, str]] = None,
+    is_whole: bool = True
 ) -&gt; None</code></pre>
 
 <p>Gather a project, from files or from text held in memory.</p>
@@ -2409,6 +2448,11 @@ where: where, for a message</p>
 disk, or None to read only the disk. A path is as the
 project would find it, and is compared once resolved</p>
 </div>
+<div class="api-arg">
+<p><code>is_whole:bool</code></p>
+<p>False for files that only annotate, which need
+say neither a platform nor releases</p>
+</div>
 <p class="api-label">Raises</p>
 
 <div class="api-arg">
@@ -2420,7 +2464,7 @@ project would find it, and is compared once resolved</p>
 <p>when one is not shaped as a data file is</p>
 </div>
 <h4 id="glorp.loader.Loader._take_file">_take_file</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/loader.py:180</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/loader.py:199</span></p>
 
 <pre class="api-sig"><code>def _take_file(self, path: pathlib.Path) -&gt; None</code></pre>
 
@@ -2437,8 +2481,20 @@ project would find it, and is compared once resolved</p>
 <p><code>ValueError</code></p>
 <p>when it is not shaped as a data file is</p>
 </div>
+<h4 id="glorp.loader.Loader._take_classes">_take_classes</h4>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/loader.py:253</span></p>
+
+<pre class="api-sig"><code>def _take_classes(self) -&gt; None</code></pre>
+
+<p>Read the classes, make a function of each method, and write the types that name a class as the rest of the project reads them.</p>
+<p class="api-label">Raises</p>
+
+<div class="api-arg">
+<p><code>ValueError</code></p>
+<p>when a class or what names one is misshapen</p>
+</div>
 <h4 id="glorp.loader.Loader.text_of">text_of</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/loader.py:224</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/loader.py:316</span></p>
 
 <pre class="api-sig"><code>def text_of(self, path: pathlib.Path) -&gt; str</code></pre>
 
@@ -2462,7 +2518,7 @@ project would find it, and is compared once resolved</p>
 <p>when it is not held and cannot be read</p>
 </div>
 <h4 id="glorp.loader.Loader._take_imports">_take_imports</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/loader.py:247</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/loader.py:339</span></p>
 
 <pre class="api-sig"><code>def _take_imports(self, path: pathlib.Path) -&gt; None</code></pre>
 
@@ -2480,7 +2536,7 @@ project would find it, and is compared once resolved</p>
 <p>when a line is not shaped so</p>
 </div>
 <h4 id="glorp.loader.Loader._take_settings">_take_settings</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/loader.py:282</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/loader.py:374</span></p>
 
 <pre class="api-sig"><code>def _take_settings(self, value: Any, where: str) -&gt; None</code></pre>
 
@@ -2502,7 +2558,7 @@ project would find it, and is compared once resolved</p>
 <p>when one is said twice</p>
 </div>
 <h4 id="glorp.loader.Loader._take_meta">_take_meta</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/loader.py:302</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/loader.py:394</span></p>
 
 <pre class="api-sig"><code>def _take_meta(self, value: Any, where: str) -&gt; None</code></pre>
 
@@ -2524,7 +2580,7 @@ project would find it, and is compared once resolved</p>
 <p>when it disagrees with another file's</p>
 </div>
 <h4 id="glorp.loader.Loader._take_releases">_take_releases</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/loader.py:347</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/loader.py:439</span></p>
 
 <pre class="api-sig"><code>def _take_releases(self, value: Any, where: str) -&gt; None</code></pre>
 
@@ -2546,7 +2602,7 @@ project would find it, and is compared once resolved</p>
 <p>when one is not a SHA-1, or disagrees</p>
 </div>
 <h4 id="glorp.loader.Loader._take_regions">_take_regions</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/loader.py:382</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/loader.py:474</span></p>
 
 <pre class="api-sig"><code>def _take_regions(self, value: Any, where: str) -&gt; None</code></pre>
 
@@ -2562,7 +2618,7 @@ project would find it, and is compared once resolved</p>
 <p>where it was written</p>
 </div>
 <h4 id="glorp.loader.Loader._take_bodies">_take_bodies</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/loader.py:400</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/loader.py:492</span></p>
 
 <pre class="api-sig"><code>def _take_bodies(
     self,
@@ -2587,7 +2643,7 @@ project would find it, and is compared once resolved</p>
 <p>where it was written</p>
 </div>
 <h4 id="glorp.loader.Loader._take_sources">_take_sources</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/loader.py:447</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/loader.py:539</span></p>
 
 <pre class="api-sig"><code>def _take_sources(
     self,
@@ -2612,7 +2668,7 @@ project would find it, and is compared once resolved</p>
 <p>where it was written</p>
 </div>
 <h4 id="glorp.loader.Loader.roots">roots</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/loader.py:469</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/loader.py:561</span></p>
 
 <pre class="api-sig"><code>def roots(self) -&gt; list[pathlib.Path]</code></pre>
 
@@ -2625,7 +2681,7 @@ project would find it, and is compared once resolved</p>
 bodies, and then where what ships with glorp is</p>
 </div>
 <h4 id="glorp.loader.Loader.module_of">module_of</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/loader.py:487</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/loader.py:579</span></p>
 
 <pre class="api-sig"><code>def module_of(self, path: pathlib.Path) -&gt; str</code></pre>
 
@@ -2650,7 +2706,7 @@ bodies, and then where what ships with glorp is</p>
 or not a file of bodies</p>
 </div>
 <h4 id="glorp.loader.Loader.find_module">find_module</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/loader.py:525</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/loader.py:617</span></p>
 
 <pre class="api-sig"><code>def find_module(self, module: str) -&gt; pathlib.Path|None</code></pre>
 
@@ -2675,7 +2731,7 @@ or not a file of bodies</p>
 </div>
 <h2 id="functions">Functions</h2>
 <h3 id="glorp.loader._included">_included</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/loader.py:562</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/loader.py:654</span></p>
 
 <pre class="api-sig"><code>def _included(path: pathlib.Path, written: str) -&gt; pathlib.Path</code></pre>
 
@@ -2698,7 +2754,7 @@ ships with glorp, after LIBRARY_PREFIX</p>
 <p>the file</p>
 </div>
 <h3 id="glorp.loader._read_yaml">_read_yaml</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/loader.py:581</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/loader.py:673</span></p>
 
 <pre class="api-sig"><code>def _read_yaml(path: pathlib.Path, text: str) -&gt; Any</code></pre>
 
@@ -2725,8 +2781,24 @@ ships with glorp, after LIBRARY_PREFIX</p>
 <p><code>ValueError</code></p>
 <p>when it is not YAML</p>
 </div>
+<h3 id="glorp.loader._give_namespace">_give_namespace</h3>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/loader.py:698</span></p>
+
+<pre class="api-sig"><code>def _give_namespace(entries: list, meta: Any) -&gt; None</code></pre>
+
+<p>Put a file's own namespace on each of its entries that says none.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>entries:list</code></p>
+<p>the entries, which are changed</p>
+</div>
+<div class="api-arg">
+<p><code>meta:Any</code></p>
+<p>the file's meta, or None</p>
+</div>
 <h3 id="glorp.loader._entries">_entries</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/loader.py:606</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/loader.py:714</span></p>
 
 <pre class="api-sig"><code>def _entries(value: Any, where: str) -&gt; list[Entry]</code></pre>
 
@@ -2748,7 +2820,7 @@ ships with glorp, after LIBRARY_PREFIX</p>
 <p>the entries</p>
 </div>
 <h3 id="glorp.loader._agreed">_agreed</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/loader.py:631</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/loader.py:739</span></p>
 
 <pre class="api-sig"><code>def _agreed(held: str, found: str, where: str) -&gt; str</code></pre>
 
@@ -2781,48 +2853,54 @@ ships with glorp, after LIBRARY_PREFIX</p>
 </div>
 <h2 id="variables">Variables</h2>
 <h3 id="glorp.loader.FILE_KEYS">FILE_KEYS</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/loader.py:27</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/loader.py:29</span></p>
 
 <pre class="api-sig"><code>FILE_KEYS: tuple[str, ...] = ( ...</code></pre>
 
 <p>What may be at the top of a file.</p>
 <h3 id="glorp.loader.MODULE_SUFFIX">MODULE_SUFFIX</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/loader.py:43</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/loader.py:46</span></p>
 
 <pre class="api-sig"><code>MODULE_SUFFIX: str = ".glorp"</code></pre>
 
 <p>What a file of bodies' name ends in.</p>
 <h3 id="glorp.loader.ENTRY_LISTS">ENTRY_LISTS</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/loader.py:48</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/loader.py:51</span></p>
 
 <pre class="api-sig"><code>ENTRY_LISTS: tuple[str, ...] = ( ...</code></pre>
 
 <p>The lists that projects are made of.</p>
 <h3 id="glorp.loader.META_KEYS">META_KEYS</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/loader.py:58</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/loader.py:62</span></p>
 
 <pre class="api-sig"><code>META_KEYS: tuple[str, ...] = ( ...</code></pre>
 
 <p>What may be in meta.</p>
 <h3 id="glorp.loader.LIBRARY_PREFIX">LIBRARY_PREFIX</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/loader.py:73</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/loader.py:78</span></p>
 
 <pre class="api-sig"><code>LIBRARY_PREFIX: str = "glorp:"</code></pre>
 
 <p>What starts an include of a file that ships with glorp, as in glorp:nes_snes/shims.yaml, which is under LIBRARY.</p>
 <h3 id="glorp.loader.LIBRARY">LIBRARY</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/loader.py:79</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/loader.py:84</span></p>
 
 <pre class="api-sig"><code>LIBRARY: pathlib.Path = pathlib.Path(__file__).parent / "runtime"</code></pre>
 
 <p>Where the files that ship with glorp are: code that runs on the target, as the NES's shims on the SNES. It is always a source root, so its modules are named from it, as nes_snes.shims.</p>
 <h3 id="glorp.loader.ENCODING">ENCODING</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/loader.py:86</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/loader.py:91</span></p>
 
 <pre class="api-sig"><code>ENCODING: str = "utf-8-sig"</code></pre>
 
 <p>How the files are read: UTF-8, with or without a mark at the start.</p>
-<script type="application/json" class="api-provenance">{"entries": {"glorp.loader": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 652}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.loader.FILE_KEYS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}], "kind": "model", "person": "claude"}, "glorp.loader.MODULE_SUFFIX": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.loader.ENTRY_LISTS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude"}, "glorp.loader.META_KEYS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude"}, "glorp.loader.LIBRARY_PREFIX": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.loader.LIBRARY": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.loader.ENCODING": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.loader.Entry": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude"}, "glorp.loader.Entry.value": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.loader.Entry.where": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.loader.BodyFile": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude"}, "glorp.loader.BodyFile.path": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.loader.Loader": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 445}], "kind": "model", "person": "claude"}, "glorp.loader.Loader.__init__": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 58}], "kind": "model", "person": "claude"}, "glorp.loader.Loader._take_file": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 43}], "kind": "model", "person": "claude"}, "glorp.loader.Loader.text_of": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude"}, "glorp.loader.Loader._take_imports": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 34}], "kind": "model", "person": "claude"}, "glorp.loader.Loader._take_settings": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude"}, "glorp.loader.Loader._take_meta": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 44}], "kind": "model", "person": "claude"}, "glorp.loader.Loader._take_releases": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 34}], "kind": "model", "person": "claude"}, "glorp.loader.Loader._take_regions": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.loader.Loader._take_bodies": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 46}], "kind": "model", "person": "claude"}, "glorp.loader.Loader._take_sources": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude"}, "glorp.loader.Loader.roots": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.loader.Loader.module_of": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 37}], "kind": "model", "person": "claude"}, "glorp.loader.Loader.find_module": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 36}], "kind": "model", "person": "claude"}, "glorp.loader._included": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.loader._read_yaml": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.loader._entries": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.loader._agreed": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 23}], "kind": "model", "person": "claude"}}, "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<h3 id="glorp.loader.NAMED_LISTS">NAMED_LISTS</h3>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/loader.py:114</span></p>
+
+<pre class="api-sig"><code>NAMED_LISTS: tuple[str, ...] = ("classes", "functions", "variables")</code></pre>
+
+<p>The lists whose entries take their file's namespace.</p>
+<script type="application/json" class="api-provenance">{"entries": {"glorp.loader": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 648}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 113}], "kind": "model", "person": "claude"}, "glorp.loader.FILE_KEYS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.loader.MODULE_SUFFIX": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.loader.ENTRY_LISTS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.loader.META_KEYS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.loader.LIBRARY_PREFIX": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.loader.LIBRARY": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.loader.ENCODING": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.loader.Entry": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.loader.Entry.value": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.loader.Entry.where": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.loader.Entry.is_library": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.loader.Entry.is_method": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.loader.NAMED_LISTS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.loader.BodyFile": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude"}, "glorp.loader.BodyFile.path": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.loader.Loader": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 441}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 81}], "kind": "model", "person": "claude"}, "glorp.loader.Loader.__init__": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 56}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude"}, "glorp.loader.Loader._take_file": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 40}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.loader.Loader._take_classes": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 60}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude"}, "glorp.loader.Loader.text_of": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude"}, "glorp.loader.Loader._take_imports": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 34}], "kind": "model", "person": "claude"}, "glorp.loader.Loader._take_settings": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude"}, "glorp.loader.Loader._take_meta": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 44}], "kind": "model", "person": "claude"}, "glorp.loader.Loader._take_releases": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 34}], "kind": "model", "person": "claude"}, "glorp.loader.Loader._take_regions": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.loader.Loader._take_bodies": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 46}], "kind": "model", "person": "claude"}, "glorp.loader.Loader._take_sources": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude"}, "glorp.loader.Loader.roots": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.loader.Loader.module_of": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 37}], "kind": "model", "person": "claude"}, "glorp.loader.Loader.find_module": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 36}], "kind": "model", "person": "claude"}, "glorp.loader._included": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.loader._read_yaml": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.loader._give_namespace": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude"}, "glorp.loader._entries": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.loader._agreed": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 23}], "kind": "model", "person": "claude"}}, "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
     
 
         </main>
@@ -2865,6 +2943,16 @@ ships with glorp, after LIBRARY_PREFIX</p>
                 
             </li>
         
+            <li>
+                <a href="#glorp.loader.Entry.is_library">is_library</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.loader.Entry.is_method">is_method</a>
+                
+            </li>
+        
     </ul>
 
                 
@@ -2899,6 +2987,11 @@ ships with glorp, after LIBRARY_PREFIX</p>
         
             <li>
                 <a href="#glorp.loader.Loader._take_file">_take_file</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.loader.Loader._take_classes">_take_classes</a>
                 
             </li>
         
@@ -2984,6 +3077,11 @@ ships with glorp, after LIBRARY_PREFIX</p>
             </li>
         
             <li>
+                <a href="#glorp.loader._give_namespace">_give_namespace</a>
+                
+            </li>
+        
+            <li>
                 <a href="#glorp.loader._entries">_entries</a>
                 
             </li>
@@ -3036,6 +3134,11 @@ ships with glorp, after LIBRARY_PREFIX</p>
         
             <li>
                 <a href="#glorp.loader.ENCODING">ENCODING</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.loader.NAMED_LISTS">NAMED_LISTS</a>
                 
             </li>
         

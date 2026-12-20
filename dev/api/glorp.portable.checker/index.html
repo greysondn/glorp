@@ -408,6 +408,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../glorp.annotated/"
+                                           >
+                                            annotated
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../glorp.branches/"
                                            >
                                             branches
@@ -492,6 +501,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                         <a href="../glorp.diagnostic/"
                                            >
                                             diagnostic
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.documented/"
+                                           >
+                                            documented
                                         </a>
                                     </li>
                                 
@@ -2452,40 +2470,58 @@ docs/reference/language/portable.md.</p>
 type: the type given back, converted to, loaded or stored
 parameters: the types of what it is given
 convention: the callee's convention, or None for the usual one
+registers: the register each argument goes in, or None
+answer: the register the result comes back in, or None
+references: which arguments are passed as addresses
 address: where the callee is, or None where it is no call</p>
 <h4 id="glorp.portable.checker.Callee.kind">kind</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/checker.py:160</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/checker.py:163</span></p>
 
 <pre class="api-sig"><code>kind: Kind</code></pre>
 
 <h4 id="glorp.portable.checker.Callee.type">type</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/checker.py:161</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/checker.py:164</span></p>
 
 <pre class="api-sig"><code>type: str|None</code></pre>
 
 <h4 id="glorp.portable.checker.Callee.parameters">parameters</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/checker.py:162</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/checker.py:165</span></p>
 
 <pre class="api-sig"><code>parameters: list[str]</code></pre>
 
 <h4 id="glorp.portable.checker.Callee.convention">convention</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/checker.py:163</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/checker.py:166</span></p>
 
 <pre class="api-sig"><code>convention: str|None</code></pre>
 
 <h4 id="glorp.portable.checker.Callee.address">address</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/checker.py:164</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/checker.py:167</span></p>
 
 <pre class="api-sig"><code>address: Address|None</code></pre>
 
+<h4 id="glorp.portable.checker.Callee.registers">registers</h4>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/checker.py:168</span></p>
+
+<pre class="api-sig"><code>registers: NotRequired[list[str|None]|None]</code></pre>
+
+<h4 id="glorp.portable.checker.Callee.answer">answer</h4>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/checker.py:169</span></p>
+
+<pre class="api-sig"><code>answer: NotRequired[str|None]</code></pre>
+
+<h4 id="glorp.portable.checker.Callee.references">references</h4>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/checker.py:170</span></p>
+
+<pre class="api-sig"><code>references: NotRequired[list[bool]]</code></pre>
+
 <h3 id="glorp.portable.checker.Checked">Checked</h3>
-<p class="api-kind">class &middot; <span class="api-source">src/glorp/portable/checker.py:167</span></p>
+<p class="api-kind">class &middot; <span class="api-source">src/glorp/portable/checker.py:173</span></p>
 
 <pre class="api-sig"><code>class Checked</code></pre>
 
 <p>A body with all that was found out about it.</p>
 <h4 id="glorp.portable.checker.Checked.__init__">__init__</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:172</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:178</span></p>
 
 <pre class="api-sig"><code>def __init__(
     self,
@@ -2510,7 +2546,7 @@ address: where the callee is, or None where it is no call</p>
 <p>its convention, or None for the usual one</p>
 </div>
 <h4 id="glorp.portable.checker.Checked.name">name</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:209</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:218</span></p>
 
 <pre class="api-sig"><code>@property
 def name(self) -&gt; str</code></pre>
@@ -2523,7 +2559,7 @@ def name(self) -&gt; str</code></pre>
 <p>its namespace and name, with dots</p>
 </div>
 <h4 id="glorp.portable.checker.Checked.place">place</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:220</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:229</span></p>
 
 <pre class="api-sig"><code>def place(self, node: ASTNode) -&gt; str</code></pre>
 
@@ -2541,7 +2577,7 @@ def name(self) -&gt; str</code></pre>
 <p>the body's name, and the line where that is known</p>
 </div>
 <h4 id="glorp.portable.checker.Checked.called">called</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:237</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:246</span></p>
 
 <pre class="api-sig"><code>def called(self) -&gt; list[Address]</code></pre>
 
@@ -2553,7 +2589,7 @@ def name(self) -&gt; str</code></pre>
 <p>each address, once for each call</p>
 </div>
 <h4 id="glorp.portable.checker.Checked.labels">labels</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:252</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:261</span></p>
 
 <pre class="api-sig"><code>def labels(self) -&gt; set[str]</code></pre>
 
@@ -2565,7 +2601,7 @@ def name(self) -&gt; str</code></pre>
 <p>their names</p>
 </div>
 <h4 id="glorp.portable.checker.Checked.has_call">has_call</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:267</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:276</span></p>
 
 <pre class="api-sig"><code>def has_call(self, node: ASTNode) -&gt; bool</code></pre>
 
@@ -2583,13 +2619,13 @@ def name(self) -&gt; str</code></pre>
 <p>True when it does</p>
 </div>
 <h3 id="glorp.portable.checker.Checker">Checker</h3>
-<p class="api-kind">class &middot; <span class="api-source">src/glorp/portable/checker.py:287</span></p>
+<p class="api-kind">class &middot; <span class="api-source">src/glorp/portable/checker.py:296</span></p>
 
 <pre class="api-sig"><code>class Checker(PointerMixin)</code></pre>
 
 <p>Checks one body for one place it is to go, once.</p>
 <h4 id="glorp.portable.checker.Checker.__init__">__init__</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:292</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:301</span></p>
 
 <pre class="api-sig"><code>def __init__(
     self,
@@ -2625,7 +2661,7 @@ def name(self) -&gt; str</code></pre>
 <p>when its signature does not hold up</p>
 </div>
 <h4 id="glorp.portable.checker.Checker.check">check</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:375</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:388</span></p>
 
 <pre class="api-sig"><code>def check(self) -&gt; Checked</code></pre>
 
@@ -2651,7 +2687,7 @@ def name(self) -&gt; str</code></pre>
 <p>when it breaks one of the portable level's rules</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._with_elements_loaded">_with_elements_loaded</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:415</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:428</span></p>
 
 <pre class="api-sig"><code>def _with_elements_loaded(
     self,
@@ -2688,7 +2724,7 @@ with them written out</p>
 declared as two shapes</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._infer_arrays">_infer_arrays</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:476</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:489</span></p>
 
 <pre class="api-sig"><code>def _infer_arrays(self, body: list[ASTNode]) -&gt; None</code></pre>
 
@@ -2706,7 +2742,7 @@ declared as two shapes</p>
 <p>when no use says</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._element_by_use">_element_by_use</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:519</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:532</span></p>
 
 <pre class="api-sig"><code>def _element_by_use(self, name: str, later: list[ASTNode]) -&gt; str|None</code></pre>
 
@@ -2728,7 +2764,7 @@ declared as two shapes</p>
 <p>the element's type, or None when nothing says</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._element_taken">_element_taken</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:559</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:572</span></p>
 
 <pre class="api-sig"><code>def _element_taken(self, call: ASTFunctionCall, name: str) -&gt; str|None</code></pre>
 
@@ -2751,7 +2787,7 @@ declared as two shapes</p>
 the callee is not known to take one</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._find_local_arrays">_find_local_arrays</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:618</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:631</span></p>
 
 <pre class="api-sig"><code>def _find_local_arrays(self, body: list[ASTNode]) -&gt; None</code></pre>
 
@@ -2774,7 +2810,7 @@ the callee is not known to take one</p>
 its length is not known</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._box_taken">_box_taken</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:673</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:686</span></p>
 
 <pre class="api-sig"><code>def _box_taken(self, function: ASTFunctionDef) -&gt; None</code></pre>
 
@@ -2786,7 +2822,7 @@ its length is not known</p>
 <p>the body, changed where it stands</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._refuse_whole_arrays">_refuse_whole_arrays</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:726</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:739</span></p>
 
 <pre class="api-sig"><code>def _refuse_whole_arrays(self, body: list[ASTNode]) -&gt; None</code></pre>
 
@@ -2804,7 +2840,7 @@ its length is not known</p>
 <p>when one is</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._load_in_block">_load_in_block</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:795</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:808</span></p>
 
 <pre class="api-sig"><code>def _load_in_block(self, block: list[ASTNode]) -&gt; None</code></pre>
 
@@ -2816,7 +2852,7 @@ its length is not known</p>
 <p>the statements</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._is_whole_array">_is_whole_array</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:861</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:874</span></p>
 
 <pre class="api-sig"><code>def _is_whole_array(self, target: ASTNode) -&gt; bool</code></pre>
 
@@ -2834,7 +2870,7 @@ its length is not known</p>
 <p>whether it is</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._is_stored_through">_is_stored_through</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:884</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:897</span></p>
 
 <pre class="api-sig"><code>def _is_stored_through(self, target: ASTNode) -&gt; bool</code></pre>
 
@@ -2852,7 +2888,7 @@ its length is not known</p>
 <p>whether it is</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._stored_through">_stored_through</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:903</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:916</span></p>
 
 <pre class="api-sig"><code>def _stored_through(self, node: ASTAssignment) -&gt; ASTNode</code></pre>
 
@@ -2870,7 +2906,7 @@ its length is not known</p>
 <p>the store</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._scalar_address">_scalar_address</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:924</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:937</span></p>
 
 <pre class="api-sig"><code>def _scalar_address(self, name: str) -&gt; ASTNode</code></pre>
 
@@ -2889,7 +2925,7 @@ its length is not known</p>
 parameter holds</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._is_element">_is_element</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:945</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:958</span></p>
 
 <pre class="api-sig"><code>def _is_element(self, node: ASTNode) -&gt; bool</code></pre>
 
@@ -2907,7 +2943,7 @@ parameter holds</p>
 <p>whether it is</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._is_row">_is_row</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:970</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:983</span></p>
 
 <pre class="api-sig"><code>def _is_row(self, node: ASTNode) -&gt; bool</code></pre>
 
@@ -2925,7 +2961,7 @@ parameter holds</p>
 <p>whether it is</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._root_of_any">_root_of_any</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1012</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1025</span></p>
 
 <pre class="api-sig"><code>@staticmethod
 def _root_of_any(node: ASTNode) -&gt; str|None</code></pre>
@@ -2944,7 +2980,7 @@ def _root_of_any(node: ASTNode) -&gt; str|None</code></pre>
 <p>the name, or None when it is of none</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._root_of">_root_of</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1035</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1048</span></p>
 
 <pre class="api-sig"><code>@staticmethod
 def _root_of(node: ASTSubscript) -&gt; ASTReference</code></pre>
@@ -2963,7 +2999,7 @@ def _root_of(node: ASTSubscript) -&gt; ASTReference</code></pre>
 <p>the name</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._element_type">_element_type</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1052</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1065</span></p>
 
 <pre class="api-sig"><code>def _element_type(self, node: ASTSubscript) -&gt; str</code></pre>
 
@@ -2981,7 +3017,7 @@ def _root_of(node: ASTSubscript) -&gt; ASTReference</code></pre>
 <p>the type</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._initialised">_initialised</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1072</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1085</span></p>
 
 <pre class="api-sig"><code>def _initialised(self, node: ASTAssignment) -&gt; list[ASTNode]</code></pre>
 
@@ -3006,7 +3042,7 @@ loop</p>
 <p>when a list is not the array's shape</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._filled">_filled</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1124</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1137</span></p>
 
 <pre class="api-sig"><code>def _filled(
     self,
@@ -3047,7 +3083,7 @@ loop</p>
 <p>the statements</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._shifted">_shifted</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1186</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1199</span></p>
 
 <pre class="api-sig"><code>def _shifted(self, step: ASTNode, size: int) -&gt; ASTNode</code></pre>
 
@@ -3069,7 +3105,7 @@ loop</p>
 <p>the expression</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._offset">_offset</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1209</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1222</span></p>
 
 <pre class="api-sig"><code>@staticmethod
 def _offset(start: ASTNode, number: int) -&gt; ASTNode</code></pre>
@@ -3092,7 +3128,7 @@ def _offset(start: ASTNode, number: int) -&gt; ASTNode</code></pre>
 <p>the expression</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._elements_loaded">_elements_loaded</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1227</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1240</span></p>
 
 <pre class="api-sig"><code>def _elements_loaded(self, node: ASTNode) -&gt; ASTNode</code></pre>
 
@@ -3110,7 +3146,7 @@ def _offset(start: ASTNode, number: int) -&gt; ASTNode</code></pre>
 <p>it, or for an element the load that it is</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._argument_loaded">_argument_loaded</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1290</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1303</span></p>
 
 <pre class="api-sig"><code>def _argument_loaded(
     self,
@@ -3141,7 +3177,7 @@ def _offset(start: ASTNode, number: int) -&gt; ASTNode</code></pre>
 <p>it as it is to be lowered</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._whole_array_of">_whole_array_of</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1329</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1342</span></p>
 
 <pre class="api-sig"><code>def _whole_array_of(
     self,
@@ -3170,7 +3206,7 @@ None when it is no array</p>
 time it is</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._row_of">_row_of</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1372</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1385</span></p>
 
 <pre class="api-sig"><code>def _row_of(
     self,
@@ -3198,7 +3234,7 @@ that are left</p>
 <p>when an index is not worked out the same each time</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._referenced">_referenced</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1426</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1439</span></p>
 
 <pre class="api-sig"><code>def _referenced(self, node: ASTFunctionCall) -&gt; ASTNode</code></pre>
 
@@ -3222,7 +3258,7 @@ that are left</p>
 <p>when it is not a name, or a name that is no variable</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._copied">_copied</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1514</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1527</span></p>
 
 <pre class="api-sig"><code>def _copied(
     self,
@@ -3259,7 +3295,7 @@ that are left</p>
 <p>when its length is not known here</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._can_share">_can_share</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1578</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1591</span></p>
 
 <pre class="api-sig"><code>def _can_share(
     self,
@@ -3299,7 +3335,7 @@ copied.</p>
 <p>whether it need not be copied</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._writes">_writes</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1641</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1654</span></p>
 
 <pre class="api-sig"><code>def _writes(
     self,
@@ -3331,7 +3367,7 @@ round again adds nothing)</p>
 <p>whether it may</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._writes_by_call">_writes_by_call</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1691</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1704</span></p>
 
 <pre class="api-sig"><code>def _writes_by_call(
     self,
@@ -3367,7 +3403,7 @@ round again adds nothing)</p>
 <p>whether it does</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._copy_statements">_copy_statements</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1738</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1751</span></p>
 
 <pre class="api-sig"><code>def _copy_statements(
     self,
@@ -3408,7 +3444,7 @@ round again adds nothing)</p>
 <p>the statements</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._address_of_element">_address_of_element</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1836</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1849</span></p>
 
 <pre class="api-sig"><code>def _address_of_element(
     self,
@@ -3445,7 +3481,7 @@ allowed</p>
 <p>when a local array has fewer indexes than lengths</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._place_in_local">_place_in_local</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1886</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1899</span></p>
 
 <pre class="api-sig"><code>def _place_in_local(
     self,
@@ -3483,7 +3519,7 @@ and each index that is not with its step in bytes</p>
 <p>when there are not as many indexes as lengths</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._array_start">_array_start</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1946</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1959</span></p>
 
 <pre class="api-sig"><code>def _array_start(self, name: str) -&gt; ASTNode</code></pre>
 
@@ -3502,7 +3538,7 @@ and each index that is not with its step in bytes</p>
 address that a parameter is</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._scaled">_scaled</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1969</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:1982</span></p>
 
 <pre class="api-sig"><code>def _scaled(self, index: ASTNode, stride: int) -&gt; ASTNode</code></pre>
 
@@ -3532,7 +3568,7 @@ is not a plain expression, which would be worked
 out more than once</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._refuse_arrays">_refuse_arrays</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2022</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2035</span></p>
 
 <pre class="api-sig"><code>def _refuse_arrays(self) -&gt; None</code></pre>
 
@@ -3545,7 +3581,7 @@ out more than once</p>
 an array or a list is written</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._declare_locals">_declare_locals</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2059</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2072</span></p>
 
 <pre class="api-sig"><code>def _declare_locals(self) -&gt; None</code></pre>
 
@@ -3557,7 +3593,7 @@ an array or a list is written</p>
 <p>when one is declared as two types</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._declare">_declare</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2071</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2084</span></p>
 
 <pre class="api-sig"><code>def _declare(self, node: ASTAssignment) -&gt; None</code></pre>
 
@@ -3575,7 +3611,7 @@ an array or a list is written</p>
 <p>when the local is another type already</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._check_labels">_check_labels</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2090</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2103</span></p>
 
 <pre class="api-sig"><code>def _check_labels(self) -&gt; None</code></pre>
 
@@ -3593,7 +3629,7 @@ surely assigned on a jump into a block is not worked out.</p>
 <p>for a label twice, or a goto to none</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._flow">_flow</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2127</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2140</span></p>
 
 <pre class="api-sig"><code>def _flow(self, assigned: set[str]) -&gt; None</code></pre>
 
@@ -3610,7 +3646,7 @@ shrinks, so it ends.</p>
 <p>the locals that surely have values at the start</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._flow_block">_flow_block</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2154</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2167</span></p>
 
 <pre class="api-sig"><code>def _flow_block(
     self,
@@ -3642,7 +3678,7 @@ None when nothing reaches it</p>
 <p>what is sure on the way out, or None when there is no way out</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._block">_block</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2229</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2242</span></p>
 
 <pre class="api-sig"><code>def _block(
     self,
@@ -3668,7 +3704,7 @@ None when nothing reaches it</p>
 <p>those on the way out, or None when there is no way out</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._statement">_statement</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2264</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2277</span></p>
 
 <pre class="api-sig"><code>def _statement(self, node: ASTNode, assigned: set[str]) -&gt; set[str]|None</code></pre>
 
@@ -3704,7 +3740,7 @@ None when nothing reaches it</p>
 <p>when it breaks a rule, saying which line</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._check_names">_check_names</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2314</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2327</span></p>
 
 <pre class="api-sig"><code>def _check_names(self, node: ASTNode, assigned: set[str]) -&gt; None</code></pre>
 
@@ -3726,7 +3762,7 @@ None when nothing reaches it</p>
 <p>when one is</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._check_line">_check_line</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2337</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2350</span></p>
 
 <pre class="api-sig"><code>def _check_line(self, node: ASTNode, assigned: set[str]) -&gt; None</code></pre>
 
@@ -3752,7 +3788,7 @@ None when nothing reaches it</p>
 <p>when it breaks a rule</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._assignment">_assignment</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2371</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2384</span></p>
 
 <pre class="api-sig"><code>def _assignment(self, node: ASTAssignment, assigned: set[str]) -&gt; None</code></pre>
 
@@ -3774,7 +3810,7 @@ None when nothing reaches it</p>
 <p>when it breaks a rule</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._check_writable">_check_writable</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2401</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2414</span></p>
 
 <pre class="api-sig"><code>def _check_writable(self, variable: values.Variable) -&gt; None</code></pre>
 
@@ -3796,7 +3832,7 @@ None when nothing reaches it</p>
 <p>when a guard says it is never written</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._return">_return</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2426</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2439</span></p>
 
 <pre class="api-sig"><code>def _return(self, node: ASTReturn) -&gt; None</code></pre>
 
@@ -3814,7 +3850,7 @@ None when nothing reaches it</p>
 <p>when it does not agree with the signature</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._instruction">_instruction</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2451</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2464</span></p>
 
 <pre class="api-sig"><code>def _instruction(self, node: ASTInstruction) -&gt; None</code></pre>
 
@@ -3836,7 +3872,7 @@ None when nothing reaches it</p>
 <p>when it uses a local by name</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._call_statement">_call_statement</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2483</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2496</span></p>
 
 <pre class="api-sig"><code>def _call_statement(self, node: ASTFunctionCall) -&gt; None</code></pre>
 
@@ -3854,7 +3890,7 @@ None when nothing reaches it</p>
 <p>when it would do nothing</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._condition">_condition</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2508</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2521</span></p>
 
 <pre class="api-sig"><code>def _condition(self, node: ASTNode) -&gt; None</code></pre>
 
@@ -3872,7 +3908,7 @@ None when nothing reaches it</p>
 <p>when it is a value, or breaks a rule</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._value">_value</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2549</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2562</span></p>
 
 <pre class="api-sig"><code>def _value(self, node: ASTNode, wanted: str) -&gt; None</code></pre>
 
@@ -3894,7 +3930,7 @@ None when nothing reaches it</p>
 <p>when it is not, or breaks a rule</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._check_passed">_check_passed</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2617</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2630</span></p>
 
 <pre class="api-sig"><code>def _check_passed(
     self,
@@ -3920,8 +3956,30 @@ of what), or None where it takes a scalar value</p>
 <p><code>ValueError</code></p>
 <p>when the way, or the element and lengths, differ</p>
 </div>
+<h4 id="glorp.portable.checker.Checker._is_ancestor">_is_ancestor</h4>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2688</span></p>
+
+<pre class="api-sig"><code>def _is_ancestor(self, wanted: tuple, given: tuple) -&gt; bool</code></pre>
+
+<p>Say whether a class given is a child of the class taken, with the parent's fields at its start.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>wanted:tuple</code></p>
+<p>what is taken</p>
+</div>
+<div class="api-arg">
+<p><code>given:tuple</code></p>
+<p>what is passed</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>bool</code></p>
+<p>whether it is</p>
+</div>
 <h4 id="glorp.portable.checker.Checker._operator_called">_operator_called</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2672</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2708</span></p>
 
 <pre class="api-sig"><code>def _operator_called(self, node: ASTNode, type_: str) -&gt; None</code></pre>
 
@@ -3943,7 +4001,7 @@ of what), or None where it takes a scalar value</p>
 <p>when that class has no such method</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._check_not_condition">_check_not_condition</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2695</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2731</span></p>
 
 <pre class="api-sig"><code>def _check_not_condition(self, operator: Operator) -&gt; None</code></pre>
 
@@ -3961,7 +4019,7 @@ of what), or None where it takes a scalar value</p>
 <p>when it makes a condition</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._count">_count</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2711</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2747</span></p>
 
 <pre class="api-sig"><code>def _count(self, node: ASTNode, shifted: str) -&gt; None</code></pre>
 
@@ -3983,7 +4041,7 @@ of what), or None where it takes a scalar value</p>
 <p>when it has a sign, or is a number out of range</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._natural">_natural</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2741</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2777</span></p>
 
 <pre class="api-sig"><code>def _natural(self, node: ASTNode) -&gt; str|None</code></pre>
 
@@ -4007,7 +4065,7 @@ of what), or None where it takes a scalar value</p>
 <p>when a call in it gives nothing back</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._found_type">_found_type</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2761</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2797</span></p>
 
 <pre class="api-sig"><code>def _found_type(self, node: ASTNode) -&gt; str|None</code></pre>
 
@@ -4031,7 +4089,7 @@ of what), or None where it takes a scalar value</p>
 <p>when a call in it gives nothing back</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._variable">_variable</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2807</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2843</span></p>
 
 <pre class="api-sig"><code>def _variable(self, reference: ASTReference) -&gt; values.Variable</code></pre>
 
@@ -4055,7 +4113,7 @@ of what), or None where it takes a scalar value</p>
 <p>when it is none</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._callee">_callee</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2842</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2878</span></p>
 
 <pre class="api-sig"><code>def _callee(self, node: ASTFunctionCall) -&gt; Callee</code></pre>
 
@@ -4083,7 +4141,7 @@ of what), or None where it takes a scalar value</p>
 <p>when what has it cannot be called like that</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._bound_call">_bound_call</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2863</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2899</span></p>
 
 <pre class="api-sig"><code>def _bound_call(self, node: ASTFunctionCall) -&gt; Callee</code></pre>
 
@@ -4111,7 +4169,7 @@ of what), or None where it takes a scalar value</p>
 <p>when what has it cannot be called like that</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._is_written_by_checking">_is_written_by_checking</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2928</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2964</span></p>
 
 <pre class="api-sig"><code>def _is_written_by_checking(self, node: ASTFunctionCall) -&gt; bool</code></pre>
 
@@ -4129,7 +4187,7 @@ of what), or None where it takes a scalar value</p>
 <p>whether it is</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._check_not_mapped">_check_not_mapped</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2947</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2983</span></p>
 
 <pre class="api-sig"><code>def _check_not_mapped(self, word: str) -&gt; None</code></pre>
 
@@ -4147,7 +4205,7 @@ of what), or None where it takes a scalar value</p>
 <p>when the map has it, as the call could mean either</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._check_addressed">_check_addressed</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2965</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:3001</span></p>
 
 <pre class="api-sig"><code>def _check_addressed(self, node: ASTNode) -&gt; None</code></pre>
 
@@ -4169,7 +4227,7 @@ of what), or None where it takes a scalar value</p>
 <p>when it is no name, or is a local</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._function_called">_function_called</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:2987</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:3023</span></p>
 
 <pre class="api-sig"><code>def _function_called(self, node: ASTFunctionCall) -&gt; Callee</code></pre>
 
@@ -4198,7 +4256,7 @@ of what), or None where it takes a scalar value</p>
 known to take</p>
 </div>
 <h4 id="glorp.portable.checker.Checker._arguments">_arguments</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:3061</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/checker.py:3105</span></p>
 
 <pre class="api-sig"><code>def _arguments(self, node: ASTFunctionCall, callee: Callee) -&gt; None</code></pre>
 
@@ -4221,7 +4279,7 @@ known to take</p>
 </div>
 <h2 id="functions">Functions</h2>
 <h3 id="glorp.portable.checker._check_count">_check_count</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/portable/checker.py:3094</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/portable/checker.py:3138</span></p>
 
 <pre class="api-sig"><code>def _check_count(node: ASTFunctionCall, count: int) -&gt; None</code></pre>
 
@@ -4243,7 +4301,7 @@ known to take</p>
 <p>when it is given another number</p>
 </div>
 <h3 id="glorp.portable.checker._passing_of">_passing_of</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/portable/checker.py:3124</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/portable/checker.py:3168</span></p>
 
 <pre class="api-sig"><code>def _passing_of(type_: str|None, name: str) -&gt; Passing|None</code></pre>
 
@@ -4275,7 +4333,7 @@ known to take</p>
 <p>when a reference is to what is no integer</p>
 </div>
 <h3 id="glorp.portable.checker._is_struct">_is_struct</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/portable/checker.py:3171</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/portable/checker.py:3215</span></p>
 
 <pre class="api-sig"><code>def _is_struct(name: str) -&gt; bool</code></pre>
 
@@ -4293,7 +4351,7 @@ known to take</p>
 <p>whether it is</p>
 </div>
 <h3 id="glorp.portable.checker._described">_described</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/portable/checker.py:3189</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/portable/checker.py:3233</span></p>
 
 <pre class="api-sig"><code>def _described(info: tuple) -&gt; str</code></pre>
 
@@ -4311,7 +4369,7 @@ known to take</p>
 <p>the words</p>
 </div>
 <h3 id="glorp.portable.checker._same_passed">_same_passed</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/portable/checker.py:3210</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/portable/checker.py:3254</span></p>
 
 <pre class="api-sig"><code>def _same_passed(wanted: tuple, given: tuple) -&gt; bool</code></pre>
 
@@ -4334,7 +4392,7 @@ known to take</p>
 callee states the same (one it leaves out is any)</p>
 </div>
 <h3 id="glorp.portable.checker._is_local_array">_is_local_array</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/portable/checker.py:3235</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/portable/checker.py:3279</span></p>
 
 <pre class="api-sig"><code>def _is_local_array(node: ASTNode) -&gt; bool</code></pre>
 
@@ -4352,7 +4410,7 @@ callee states the same (one it leaves out is any)</p>
 <p>whether it does</p>
 </div>
 <h3 id="glorp.portable.checker._is_array_literal">_is_array_literal</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/portable/checker.py:3254</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/portable/checker.py:3298</span></p>
 
 <pre class="api-sig"><code>def _is_array_literal(node: ASTNode) -&gt; bool</code></pre>
 
@@ -4370,7 +4428,7 @@ callee states the same (one it leaves out is any)</p>
 <p>whether it does</p>
 </div>
 <h3 id="glorp.portable.checker._list_shape">_list_shape</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/portable/checker.py:3273</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/portable/checker.py:3317</span></p>
 
 <pre class="api-sig"><code>def _list_shape(value: ASTList) -&gt; list[int]</code></pre>
 
@@ -4388,7 +4446,7 @@ callee states the same (one it leaves out is any)</p>
 <p>each length, outermost first</p>
 </div>
 <h3 id="glorp.portable.checker._flattened">_flattened</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/portable/checker.py:3293</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/portable/checker.py:3337</span></p>
 
 <pre class="api-sig"><code>def _flattened(
     name: str,
@@ -4425,7 +4483,7 @@ callee states the same (one it leaves out is any)</p>
 as deep</p>
 </div>
 <h3 id="glorp.portable.checker._parts_of">_parts_of</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/portable/checker.py:3335</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/portable/checker.py:3379</span></p>
 
 <pre class="api-sig"><code>def _parts_of(node: ASTNode) -&gt; list[ASTNode]</code></pre>
 
@@ -4443,7 +4501,7 @@ as deep</p>
 <p>the parts</p>
 </div>
 <h3 id="glorp.portable.checker._is_repeatable">_is_repeatable</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/portable/checker.py:3355</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/portable/checker.py:3399</span></p>
 
 <pre class="api-sig"><code>def _is_repeatable(node: ASTNode) -&gt; bool</code></pre>
 
@@ -4461,7 +4519,7 @@ as deep</p>
 <p>whether it does not</p>
 </div>
 <h3 id="glorp.portable.checker._joined">_joined</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/portable/checker.py:3374</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/portable/checker.py:3418</span></p>
 
 <pre class="api-sig"><code>def _joined(
     first: set[str]|None,
@@ -4523,18 +4581,18 @@ as deep</p>
 
 <p>The operators whose right is a count and has a type of its own.</p>
 <h3 id="glorp.portable.checker.NO_ARRAY_WORDS">NO_ARRAY_WORDS</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/checker.py:3110</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/checker.py:3154</span></p>
 
 <pre class="api-sig"><code>NO_ARRAY_WORDS: frozenset[str] = ( ...</code></pre>
 
 <p>The words that are the level's own calls, none of which is given an array.</p>
 <h3 id="glorp.portable.checker.Passing">Passing</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/checker.py:3117</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/checker.py:3161</span></p>
 
 <pre class="api-sig"><code>Passing = tuple[str, tuple]</code></pre>
 
 <p>How a parameter takes what it is given: "reference" or "value", and what: an array as ("array", element, lengths) or a scalar as ("scalar", type).</p>
-<script type="application/json" class="api-provenance">{"entries": {"glorp.portable.checker": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2384}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1013}], "kind": "model", "person": "claude"}, "glorp.portable.checker.LOCAL_ADDRESS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.MOST_UNROLLED": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.ADDRESS_OF": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.OWN_WORDS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude"}, "glorp.portable.checker.CONDITION_OPERATORS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude"}, "glorp.portable.checker.SHIFTS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Kind": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Kind.CALL": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Kind.CONVERT": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Kind.LOAD": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Kind.STORE": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Kind.ADDRESS_OF": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Kind.LOCAL_ADDRESS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Kind.PUSH": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Kind.PULL": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Callee": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Callee.kind": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Callee.type": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Callee.parameters": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Callee.convention": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Callee.address": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checked": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 80}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 38}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checked.__init__": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 29}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checked.name": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checked.place": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checked.called": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checked.labels": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checked.has_call": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2024}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 782}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker.__init__": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 49}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 33}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker.check": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 34}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._with_elements_loaded": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 60}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._infer_arrays": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 42}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._element_by_use": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 39}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._element_taken": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 58}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._find_local_arrays": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 53}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._box_taken": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 52}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._refuse_whole_arrays": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 68}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._load_in_block": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 65}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._is_whole_array": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._is_stored_through": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._stored_through": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._scalar_address": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._is_element": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._is_row": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 40}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._root_of_any": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._root_of": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._element_type": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._initialised": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 51}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._filled": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 61}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._shifted": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._offset": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._elements_loaded": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 62}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._argument_loaded": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 38}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._whole_array_of": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 42}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._row_of": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 53}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._referenced": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 87}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._copied": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 63}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._can_share": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 62}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._writes": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 49}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._writes_by_call": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 46}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._copy_statements": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 97}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._address_of_element": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 49}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._place_in_local": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 59}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._array_start": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._scaled": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 52}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._refuse_arrays": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 36}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._declare_locals": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._declare": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._check_labels": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 36}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._flow": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 26}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._flow_block": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 74}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._block": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 30}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._statement": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 45}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._check_names": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._check_line": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._assignment": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 29}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._check_writable": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._return": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._instruction": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 31}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._call_statement": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._condition": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 38}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._value": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 47}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._check_passed": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 54}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._operator_called": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._check_not_condition": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 15}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._count": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 29}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._natural": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._found_type": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 41}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._variable": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 33}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._callee": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._bound_call": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 43}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._is_written_by_checking": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._check_not_mapped": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._check_addressed": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._function_called": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 61}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._arguments": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude"}, "glorp.portable.checker._check_count": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 15}], "kind": "model", "person": "claude"}, "glorp.portable.checker.NO_ARRAY_WORDS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Passing": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker._passing_of": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 46}], "kind": "model", "person": "claude"}, "glorp.portable.checker._is_struct": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.portable.checker._described": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.portable.checker._same_passed": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.portable.checker._is_local_array": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.portable.checker._is_array_literal": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.portable.checker._list_shape": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude"}, "glorp.portable.checker._flattened": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 41}], "kind": "model", "person": "claude"}, "glorp.portable.checker._parts_of": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude"}, "glorp.portable.checker._is_repeatable": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.portable.checker._joined": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}}, "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<script type="application/json" class="api-provenance">{"entries": {"glorp.portable.checker": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2429}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1012}], "kind": "model", "person": "claude"}, "glorp.portable.checker.LOCAL_ADDRESS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.MOST_UNROLLED": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.ADDRESS_OF": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.OWN_WORDS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude"}, "glorp.portable.checker.CONDITION_OPERATORS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude"}, "glorp.portable.checker.SHIFTS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Kind": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Kind.CALL": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Kind.CONVERT": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Kind.LOAD": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Kind.STORE": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Kind.ADDRESS_OF": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Kind.LOCAL_ADDRESS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Kind.PUSH": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Kind.PULL": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Callee": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Callee.kind": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Callee.type": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Callee.parameters": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Callee.convention": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Callee.address": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Callee.registers": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Callee.answer": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Callee.references": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checked": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 80}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 41}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checked.__init__": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 29}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checked.name": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checked.place": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checked.called": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checked.labels": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checked.has_call": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2059}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 782}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker.__init__": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 53}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 33}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker.check": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 34}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._with_elements_loaded": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 60}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._infer_arrays": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 42}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._element_by_use": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 39}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._element_taken": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 58}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._find_local_arrays": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 53}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._box_taken": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 52}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._refuse_whole_arrays": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 68}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._load_in_block": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 65}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._is_whole_array": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._is_stored_through": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._stored_through": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._scalar_address": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._is_element": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._is_row": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 40}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._root_of_any": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._root_of": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._element_type": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._initialised": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 51}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._filled": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 61}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._shifted": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._offset": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._elements_loaded": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 62}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._argument_loaded": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 38}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._whole_array_of": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 42}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._row_of": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 53}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._referenced": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 87}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._copied": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 63}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._can_share": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 62}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._writes": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 49}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._writes_by_call": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 46}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._copy_statements": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 97}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._address_of_element": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 49}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._place_in_local": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 59}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._array_start": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._scaled": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 52}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._refuse_arrays": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 36}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._declare_locals": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._declare": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._check_labels": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 36}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._flow": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 26}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._flow_block": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 74}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._block": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 30}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._statement": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 45}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._check_names": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._check_line": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._assignment": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 29}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._check_writable": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._return": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._instruction": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 31}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._call_statement": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._condition": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 38}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._value": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 47}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._check_passed": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 57}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._is_ancestor": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._operator_called": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._check_not_condition": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 15}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._count": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 29}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._natural": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._found_type": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 41}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._variable": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 33}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._callee": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._bound_call": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 43}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._is_written_by_checking": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._check_not_mapped": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._check_addressed": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._function_called": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 61}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Checker._arguments": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude"}, "glorp.portable.checker._check_count": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 15}], "kind": "model", "person": "claude"}, "glorp.portable.checker.NO_ARRAY_WORDS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude"}, "glorp.portable.checker.Passing": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.checker._passing_of": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 46}], "kind": "model", "person": "claude"}, "glorp.portable.checker._is_struct": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.portable.checker._described": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.portable.checker._same_passed": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.portable.checker._is_local_array": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.portable.checker._is_array_literal": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.portable.checker._list_shape": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude"}, "glorp.portable.checker._flattened": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 41}], "kind": "model", "person": "claude"}, "glorp.portable.checker._parts_of": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude"}, "glorp.portable.checker._is_repeatable": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.portable.checker._joined": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}}, "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
     
 
         </main>
@@ -4640,6 +4698,21 @@ as deep</p>
         
             <li>
                 <a href="#glorp.portable.checker.Callee.address">address</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.portable.checker.Callee.registers">registers</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.portable.checker.Callee.answer">answer</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.portable.checker.Callee.references">references</a>
                 
             </li>
         
@@ -4967,6 +5040,11 @@ as deep</p>
         
             <li>
                 <a href="#glorp.portable.checker.Checker._check_passed">_check_passed</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.portable.checker.Checker._is_ancestor">_is_ancestor</a>
                 
             </li>
         

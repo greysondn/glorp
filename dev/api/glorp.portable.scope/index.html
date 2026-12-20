@@ -408,6 +408,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../glorp.annotated/"
+                                           >
+                                            annotated
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../glorp.branches/"
                                            >
                                             branches
@@ -492,6 +501,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                         <a href="../glorp.diagnostic/"
                                            >
                                             diagnostic
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.documented/"
+                                           >
+                                            documented
                                         </a>
                                     </li>
                                 
@@ -2322,7 +2340,7 @@ from both, and where both say it they have to agree.</p>
 </table>
 <h2 id="classes">Classes</h2>
 <h3 id="glorp.portable.scope.Declared">Declared</h3>
-<p class="api-kind">class &middot; <span class="api-source">src/glorp/portable/scope.py:39</span></p>
+<p class="api-kind">class &middot; <span class="api-source">src/glorp/portable/scope.py:42</span></p>
 
 <pre class="api-sig"><code>class Declared(TypedDict)</code></pre>
 
@@ -2334,39 +2352,51 @@ returns: the entry's result, or None when it does not say
 convention: its calling convention, or None for the usual one
 defaults: meta's defaults
 body: the one body that is to be there, or None
-where: where it was written</p>
+where: where it was written
+registers: the register each argument is in, or None
+answer: the register the result is in, or None</p>
 <h4 id="glorp.portable.scope.Declared.args">args</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/scope.py:52</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/scope.py:57</span></p>
 
 <pre class="api-sig"><code>args: list[Any]|None</code></pre>
 
 <h4 id="glorp.portable.scope.Declared.returns">returns</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/scope.py:53</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/scope.py:58</span></p>
 
 <pre class="api-sig"><code>returns: Any</code></pre>
 
 <h4 id="glorp.portable.scope.Declared.convention">convention</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/scope.py:54</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/scope.py:59</span></p>
 
 <pre class="api-sig"><code>convention: str|None</code></pre>
 
 <h4 id="glorp.portable.scope.Declared.defaults">defaults</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/scope.py:55</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/scope.py:60</span></p>
 
 <pre class="api-sig"><code>defaults: Mapping[str, Any]</code></pre>
 
 <h4 id="glorp.portable.scope.Declared.body">body</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/scope.py:56</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/scope.py:61</span></p>
 
 <pre class="api-sig"><code>body: ASTFunctionDef|None</code></pre>
 
 <h4 id="glorp.portable.scope.Declared.where">where</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/scope.py:57</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/scope.py:62</span></p>
 
 <pre class="api-sig"><code>where: str</code></pre>
 
+<h4 id="glorp.portable.scope.Declared.registers">registers</h4>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/scope.py:63</span></p>
+
+<pre class="api-sig"><code>registers: list[str|None]|None</code></pre>
+
+<h4 id="glorp.portable.scope.Declared.answer">answer</h4>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/scope.py:64</span></p>
+
+<pre class="api-sig"><code>answer: str|None</code></pre>
+
 <h3 id="glorp.portable.scope.Signature">Signature</h3>
-<p class="api-kind">class &middot; <span class="api-source">src/glorp/portable/scope.py:60</span></p>
+<p class="api-kind">class &middot; <span class="api-source">src/glorp/portable/scope.py:67</span></p>
 
 <pre class="api-sig"><code>class Signature(TypedDict)</code></pre>
 
@@ -2376,23 +2406,23 @@ where: where it was written</p>
 <p>parameters: each one's type, or None when nobody says
 result: the result's type, or None for none that is said</p>
 <h4 id="glorp.portable.scope.Signature.parameters">parameters</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/scope.py:69</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/scope.py:76</span></p>
 
 <pre class="api-sig"><code>parameters: list[str]|None</code></pre>
 
 <h4 id="glorp.portable.scope.Signature.result">result</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/scope.py:70</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/portable/scope.py:77</span></p>
 
 <pre class="api-sig"><code>result: str|None</code></pre>
 
 <h3 id="glorp.portable.scope.Scope">Scope</h3>
-<p class="api-kind">class &middot; <span class="api-source">src/glorp/portable/scope.py:73</span></p>
+<p class="api-kind">class &middot; <span class="api-source">src/glorp/portable/scope.py:80</span></p>
 
 <pre class="api-sig"><code>class Scope</code></pre>
 
 <p>The names that bodies can use.</p>
 <h4 id="glorp.portable.scope.Scope.__init__">__init__</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/scope.py:78</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/scope.py:85</span></p>
 
 <pre class="api-sig"><code>def __init__(
     self,
@@ -2428,7 +2458,7 @@ result: the result's type, or None for none that is said</p>
 None where the processor has none</p>
 </div>
 <h4 id="glorp.portable.scope.Scope.resolve">resolve</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/scope.py:103</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/scope.py:113</span></p>
 
 <pre class="api-sig"><code>def resolve(self, namespace: str, name: str) -&gt; str|None</code></pre>
 
@@ -2451,7 +2481,7 @@ None where the processor has none</p>
 <p>the full name in source, or None if nothing has it</p>
 </div>
 <h4 id="glorp.portable.scope.Scope.type_of_variable">type_of_variable</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/scope.py:129</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/scope.py:139</span></p>
 
 <pre class="api-sig"><code>def type_of_variable(self, variable: values.Variable) -&gt; str</code></pre>
 
@@ -2475,7 +2505,7 @@ None where the processor has none</p>
 <p>when the portable level has none for it</p>
 </div>
 <h4 id="glorp.portable.scope.Scope.held">held</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/scope.py:152</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/scope.py:162</span></p>
 
 <pre class="api-sig"><code>def held(self, type_: str) -&gt; str</code></pre>
 
@@ -2493,7 +2523,7 @@ None where the processor has none</p>
 <p>the address's type for a pointer's, else the type</p>
 </div>
 <h4 id="glorp.portable.scope.Scope.signature_of_callee">signature_of_callee</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/scope.py:169</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/scope.py:179</span></p>
 
 <pre class="api-sig"><code>def signature_of_callee(self, declared: Declared|None) -&gt; Signature</code></pre>
 
@@ -2511,7 +2541,7 @@ None where the processor has none</p>
 <p>as much of its signature as is known</p>
 </div>
 <h4 id="glorp.portable.scope.Scope.signature_of_body">signature_of_body</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/scope.py:204</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/scope.py:214</span></p>
 
 <pre class="api-sig"><code>def signature_of_body(
     self,
@@ -2543,7 +2573,7 @@ None where the processor has none</p>
 <p>when a type is said by nobody, or the two disagree</p>
 </div>
 <h4 id="glorp.portable.scope.Scope._of_entry">_of_entry</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/scope.py:256</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/scope.py:266</span></p>
 
 <pre class="api-sig"><code>def _of_entry(
     self,
@@ -2564,7 +2594,7 @@ None where the processor has none</p>
 <p>the arguments' types and the result's, None where not said</p>
 </div>
 <h4 id="glorp.portable.scope.Scope._type_of_value">_type_of_value</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/scope.py:293</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/scope.py:303</span></p>
 
 <pre class="api-sig"><code>def _type_of_value(
     self,
@@ -2605,7 +2635,7 @@ None where the processor has none</p>
 <p>when it is misshapen</p>
 </div>
 <h4 id="glorp.portable.scope.Scope._check_order">_check_order</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/scope.py:338</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/portable/scope.py:352</span></p>
 
 <pre class="api-sig"><code>def _check_order(self, type_: str, order: str, where: str) -&gt; None</code></pre>
 
@@ -2632,7 +2662,7 @@ None where the processor has none</p>
 </div>
 <h2 id="functions">Functions</h2>
 <h3 id="glorp.portable.scope._agreed">_agreed</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/portable/scope.py:360</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/portable/scope.py:374</span></p>
 
 <pre class="api-sig"><code>def _agreed(
     written: str|None,
@@ -2673,7 +2703,7 @@ None where the processor has none</p>
 <p>when neither says, or they disagree</p>
 </div>
 <h3 id="glorp.portable.scope._of_text">_of_text</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/portable/scope.py:401</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/portable/scope.py:415</span></p>
 
 <pre class="api-sig"><code>def _of_text(body: ASTFunctionDef) -&gt; list[str]|None</code></pre>
 
@@ -2697,7 +2727,7 @@ None where the processor has none</p>
 <pre class="api-sig"><code>VALUE_KEYS: tuple[str, ...] = ( ...</code></pre>
 
 <p>The keys of an argument or a result in data.</p>
-<script type="application/json" class="api-provenance">{"entries": {"glorp.portable.scope": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 394}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 32}], "kind": "model", "person": "claude"}, "glorp.portable.scope.VALUE_KEYS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Declared": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Declared.args": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Declared.returns": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Declared.convention": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Declared.defaults": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Declared.body": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Declared.where": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Signature": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Signature.parameters": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Signature.result": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Scope": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 259}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Scope.__init__": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Scope.resolve": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 25}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Scope.type_of_variable": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Scope.held": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Scope.signature_of_callee": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 28}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Scope.signature_of_body": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 51}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Scope._of_entry": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 36}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Scope._type_of_value": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 44}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Scope._check_order": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude"}, "glorp.portable.scope._agreed": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 39}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.scope._of_text": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 26}], "kind": "model", "person": "claude"}}, "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<script type="application/json" class="api-provenance">{"entries": {"glorp.portable.scope": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 394}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 46}], "kind": "model", "person": "claude"}, "glorp.portable.scope.VALUE_KEYS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Declared": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Declared.args": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Declared.returns": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Declared.convention": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Declared.defaults": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Declared.body": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Declared.where": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Declared.registers": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Declared.answer": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Signature": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Signature.parameters": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Signature.result": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Scope": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 259}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 34}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Scope.__init__": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Scope.resolve": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 25}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Scope.type_of_variable": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Scope.held": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Scope.signature_of_callee": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 28}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Scope.signature_of_body": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 51}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Scope._of_entry": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 36}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Scope._type_of_value": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 44}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.portable.scope.Scope._check_order": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude"}, "glorp.portable.scope._agreed": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 39}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.portable.scope._of_text": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 26}], "kind": "model", "person": "claude"}}, "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
     
 
         </main>
@@ -2757,6 +2787,16 @@ None where the processor has none</p>
         
             <li>
                 <a href="#glorp.portable.scope.Declared.where">where</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.portable.scope.Declared.registers">registers</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.portable.scope.Declared.answer">answer</a>
                 
             </li>
         

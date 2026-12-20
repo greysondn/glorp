@@ -408,6 +408,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../glorp.annotated/"
+                                           >
+                                            annotated
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../glorp.branches/"
                                            >
                                             branches
@@ -492,6 +501,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                         <a href="../glorp.diagnostic/"
                                            >
                                             diagnostic
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../glorp.documented/"
+                                           >
+                                            documented
                                         </a>
                                     </li>
                                 
@@ -2320,7 +2338,7 @@ imports".</p>
 <td>Write the imports a function written with full names needs, as one that was decoded is.</td>
 </tr>
 <tr>
-<td><a href="#glorp.modules.resolve"><code>resolve(trees, namespaces, reserved, instances, map_names)</code></a></td>
+<td><a href="#glorp.modules.resolve"><code>resolve(trees, namespaces, reserved, instances, map_names, annotated)</code></a></td>
 <td>Write every reference in every module as its full name.</td>
 </tr>
 <tr>
@@ -2346,13 +2364,13 @@ imports".</p>
 </table>
 <h2 id="classes">Classes</h2>
 <h3 id="glorp.modules._Bindings">_Bindings</h3>
-<p class="api-kind">class &middot; <span class="api-source">src/glorp/modules.py:242</span></p>
+<p class="api-kind">class &middot; <span class="api-source">src/glorp/modules.py:246</span></p>
 
 <pre class="api-sig"><code>class _Bindings</code></pre>
 
 <p>What each name used in one module stands for.</p>
 <h4 id="glorp.modules._Bindings.__init__">__init__</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/modules.py:247</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/modules.py:251</span></p>
 
 <pre class="api-sig"><code>def __init__(
     self,
@@ -2363,7 +2381,8 @@ imports".</p>
     reserved: frozenset[str],
     instances: frozenset[str] = frozenset(),
     map_names: frozenset[str] = frozenset(),
-    stored: frozenset[str] = frozenset()
+    stored: frozenset[str] = frozenset(),
+    annotated: frozenset[str] = frozenset()
 ) -&gt; None</code></pre>
 
 <p>Work out a module's names, from its constants, functions and imports.</p>
@@ -2400,6 +2419,9 @@ imports".</p>
 <div class="api-arg">
 <p><code>stored:frozenset[str]</code></p>
 </div>
+<div class="api-arg">
+<p><code>annotated:frozenset[str]</code></p>
+</div>
 <p class="api-label">Raises</p>
 
 <div class="api-arg">
@@ -2408,7 +2430,7 @@ imports".</p>
 things take one name</p>
 </div>
 <h4 id="glorp.modules._Bindings.rewrite">rewrite</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/modules.py:292</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/modules.py:298</span></p>
 
 <pre class="api-sig"><code>def rewrite(self, function: ASTFunctionDef) -&gt; None</code></pre>
 
@@ -2427,7 +2449,7 @@ things take one name</p>
 imported</p>
 </div>
 <h4 id="glorp.modules._Bindings._type_in_full">_type_in_full</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/modules.py:334</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/modules.py:340</span></p>
 
 <pre class="api-sig"><code>def _type_in_full(self, type_: str) -&gt; str</code></pre>
 
@@ -2445,7 +2467,7 @@ imported</p>
 <p>it, with the struct's name in full</p>
 </div>
 <h4 id="glorp.modules._Bindings.shadowed">shadowed</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/modules.py:357</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/modules.py:363</span></p>
 
 <pre class="api-sig"><code>def shadowed(self, function: ASTFunctionDef) -&gt; list[Diagnostic]</code></pre>
 
@@ -2463,7 +2485,7 @@ imported</p>
 <p>a warning for each</p>
 </div>
 <h4 id="glorp.modules._Bindings.rewrite_variable">rewrite_variable</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/modules.py:393</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/modules.py:399</span></p>
 
 <pre class="api-sig"><code>def rewrite_variable(self, variable: ASTVariable) -&gt; None</code></pre>
 
@@ -2482,7 +2504,7 @@ imported</p>
 imported</p>
 </div>
 <h4 id="glorp.modules._Bindings.rewrite_struct">rewrite_struct</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/modules.py:422</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/modules.py:428</span></p>
 
 <pre class="api-sig"><code>def rewrite_struct(self, struct: ASTClass) -&gt; None</code></pre>
 
@@ -2501,7 +2523,7 @@ imported</p>
 imported</p>
 </div>
 <h4 id="glorp.modules._Bindings._qualified">_qualified</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/modules.py:456</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/modules.py:462</span></p>
 
 <pre class="api-sig"><code>def _qualified(self, name: str) -&gt; str</code></pre>
 
@@ -2519,7 +2541,7 @@ imported</p>
 <p>the name</p>
 </div>
 <h4 id="glorp.modules._Bindings.rewrite_constant">rewrite_constant</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/modules.py:483</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/modules.py:489</span></p>
 
 <pre class="api-sig"><code>def rewrite_constant(self, constant: ASTConstant) -&gt; None</code></pre>
 
@@ -2538,7 +2560,7 @@ imported</p>
 imported</p>
 </div>
 <h4 id="glorp.modules._Bindings.unused">unused</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/modules.py:496</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/modules.py:502</span></p>
 
 <pre class="api-sig"><code>def unused(self) -&gt; list[str]</code></pre>
 
@@ -2550,7 +2572,7 @@ imported</p>
 <p>each name an import binds, as written, that nothing used</p>
 </div>
 <h4 id="glorp.modules._Bindings._full">_full</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/modules.py:509</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/modules.py:515</span></p>
 
 <pre class="api-sig"><code>def _full(self, name: str) -&gt; str</code></pre>
 
@@ -2574,7 +2596,7 @@ imported</p>
 <p>when its first part is not bound and it has more</p>
 </div>
 <h4 id="glorp.modules._Bindings._imported_whole">_imported_whole</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/modules.py:544</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/modules.py:550</span></p>
 
 <pre class="api-sig"><code>def _imported_whole(self, name: str) -&gt; bool</code></pre>
 
@@ -2592,7 +2614,7 @@ imported</p>
 <p>True when one is the start of it</p>
 </div>
 <h4 id="glorp.modules._Bindings._take">_take</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/modules.py:563</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/modules.py:569</span></p>
 
 <pre class="api-sig"><code>def _take(
     self,
@@ -2623,7 +2645,7 @@ imported</p>
 <p>when it names what is not there</p>
 </div>
 <h4 id="glorp.modules._Bindings._bind">_bind</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/modules.py:615</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/modules.py:622</span></p>
 
 <pre class="api-sig"><code>def _bind(self, name: str, full: str) -&gt; None</code></pre>
 
@@ -2730,7 +2752,8 @@ of the language's own words</p>
     namespaces: Collection[str],
     reserved: Collection[str] = (),
     instances: Collection[str] = (),
-    map_names: Collection[str] = ()
+    map_names: Collection[str] = (),
+    annotated: Collection[str] = ()
 ) -&gt; list[Diagnostic]</code></pre>
 
 <p>Write every reference in every module as its full name.</p>
@@ -2758,6 +2781,11 @@ have no namespace, as <code>pulse1</code> in <code>pulse1.duty</code></p>
 <p>the names the map gives with no namespace, which a
 label may hide</p>
 </div>
+<div class="api-arg">
+<p><code>annotated:Collection[str]</code></p>
+<p>the modules made of the map's classes, each of which is
+its namespace's and may share the name</p>
+</div>
 <p class="api-label">returns</p>
 
 <div class="api-arg">
@@ -2773,7 +2801,7 @@ names what is not there, or a name of another module is
 used without one</p>
 </div>
 <h3 id="glorp.modules._walk">_walk</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/modules.py:642</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/modules.py:649</span></p>
 
 <pre class="api-sig"><code>def _walk(node: Any, own: set[str], full: Any) -&gt; None</code></pre>
 
@@ -2794,7 +2822,7 @@ is added as it is assigned with its type</p>
 <p>gives a name's full name</p>
 </div>
 <h3 id="glorp.modules._declared">_declared</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/modules.py:671</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/modules.py:678</span></p>
 
 <pre class="api-sig"><code>def _declared(
     node: Any,
@@ -2820,7 +2848,7 @@ none</p>
 <p>each name</p>
 </div>
 <h3 id="glorp.modules._label_of">_label_of</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/modules.py:700</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/modules.py:707</span></p>
 
 <pre class="api-sig"><code>def _label_of(node: ASTNode) -&gt; str|None</code></pre>
 
@@ -2838,7 +2866,7 @@ none</p>
 <p>its name, or None when it is no label</p>
 </div>
 <h3 id="glorp.modules._local_of">_local_of</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/modules.py:718</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/modules.py:725</span></p>
 
 <pre class="api-sig"><code>def _local_of(node: ASTNode) -&gt; str|None</code></pre>
 
@@ -2856,7 +2884,7 @@ none</p>
 <p>its name, or None when it declares none</p>
 </div>
 <h3 id="glorp.modules._joined">_joined</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/modules.py:736</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/modules.py:743</span></p>
 
 <pre class="api-sig"><code>def _joined(module: str, name: str) -&gt; str</code></pre>
 
@@ -2878,7 +2906,7 @@ none</p>
 <p>the two with a dot, or the name alone</p>
 </div>
 <h3 id="glorp.modules._is_package">_is_package</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/modules.py:755</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/modules.py:762</span></p>
 
 <pre class="api-sig"><code>def _is_package(named: str, places: set[str]) -&gt; bool</code></pre>
 
@@ -2900,7 +2928,7 @@ none</p>
 <p>True when some module is under it</p>
 </div>
 <h3 id="glorp.modules._has_name">_has_name</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/modules.py:775</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/modules.py:782</span></p>
 
 <pre class="api-sig"><code>def _has_name(
     trees: Mapping[str, AST],
@@ -2943,7 +2971,7 @@ sites name places in it too.</p>
 <pre class="api-sig"><code>SEPARATOR: str = "."</code></pre>
 
 <p>What joins the parts of a module's name.</p>
-<script type="application/json" class="api-provenance">{"entries": {"glorp.modules": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 509}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 299}], "kind": "model", "person": "claude"}, "glorp.modules.SEPARATOR": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.modules.absolute": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 34}], "kind": "model", "person": "claude"}, "glorp.modules.wanted": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 25}], "kind": "model", "person": "claude"}, "glorp.modules.imports_for": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 48}], "kind": "model", "person": "claude"}, "glorp.modules.resolve": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 53}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude"}, "glorp.modules._Bindings": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 209}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 189}], "kind": "model", "person": "claude"}, "glorp.modules._Bindings.__init__": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 33}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude"}, "glorp.modules._Bindings.rewrite": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.modules._Bindings._type_in_full": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude"}, "glorp.modules._Bindings.shadowed": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 35}], "kind": "model", "person": "claude"}, "glorp.modules._Bindings.rewrite_variable": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 28}], "kind": "model", "person": "claude"}, "glorp.modules._Bindings.rewrite_struct": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 33}], "kind": "model", "person": "claude"}, "glorp.modules._Bindings._qualified": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 26}], "kind": "model", "person": "claude"}, "glorp.modules._Bindings.rewrite_constant": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}], "kind": "model", "person": "claude"}, "glorp.modules._Bindings.unused": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}], "kind": "model", "person": "claude"}, "glorp.modules._Bindings._full": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 29}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude"}, "glorp.modules._Bindings._imported_whole": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.modules._Bindings._take": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 51}], "kind": "model", "person": "claude"}, "glorp.modules._Bindings._bind": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 25}], "kind": "model", "person": "claude"}, "glorp.modules._walk": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}], "kind": "model", "person": "claude"}, "glorp.modules._declared": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}], "kind": "model", "person": "claude"}, "glorp.modules._label_of": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude"}, "glorp.modules._local_of": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude"}, "glorp.modules._joined": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.modules._is_package": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.modules._has_name": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 28}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude"}}, "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<script type="application/json" class="api-provenance">{"entries": {"glorp.modules": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 508}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 307}], "kind": "model", "person": "claude"}, "glorp.modules.SEPARATOR": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.modules.absolute": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 34}], "kind": "model", "person": "claude"}, "glorp.modules.wanted": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 25}], "kind": "model", "person": "claude"}, "glorp.modules.imports_for": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 48}], "kind": "model", "person": "claude"}, "glorp.modules.resolve": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 52}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 26}], "kind": "model", "person": "claude"}, "glorp.modules._Bindings": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 209}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 192}], "kind": "model", "person": "claude"}, "glorp.modules._Bindings.__init__": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 33}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.modules._Bindings.rewrite": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.modules._Bindings._type_in_full": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude"}, "glorp.modules._Bindings.shadowed": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 35}], "kind": "model", "person": "claude"}, "glorp.modules._Bindings.rewrite_variable": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 28}], "kind": "model", "person": "claude"}, "glorp.modules._Bindings.rewrite_struct": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 33}], "kind": "model", "person": "claude"}, "glorp.modules._Bindings._qualified": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 26}], "kind": "model", "person": "claude"}, "glorp.modules._Bindings.rewrite_constant": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}], "kind": "model", "person": "claude"}, "glorp.modules._Bindings.unused": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}], "kind": "model", "person": "claude"}, "glorp.modules._Bindings._full": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 29}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude"}, "glorp.modules._Bindings._imported_whole": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.modules._Bindings._take": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 51}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.modules._Bindings._bind": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 25}], "kind": "model", "person": "claude"}, "glorp.modules._walk": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}], "kind": "model", "person": "claude"}, "glorp.modules._declared": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}], "kind": "model", "person": "claude"}, "glorp.modules._label_of": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude"}, "glorp.modules._local_of": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude"}, "glorp.modules._joined": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.modules._is_package": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.modules._has_name": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 28}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude"}}, "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
     
 
         </main>

@@ -565,6 +565,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../classes/"
+                                           >
+                                            Classes
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../annotations/"
                                            >
                                             Annotations
@@ -770,7 +779,7 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 </tr>
 <tr>
 <td><code>length</code></td>
-<td>how many bytes. Required</td>
+<td>how many bytes. Required unless <code>type</code> says it</td>
 </tr>
 <tr>
 <td><code>format</code></td>
@@ -781,8 +790,8 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 <td><code>little</code> or <code>big</code>. Left out, the machine's</td>
 </tr>
 <tr>
-<td><code>description</code></td>
-<td>what it is for</td>
+<td><code>doc</code></td>
+<td>what it is, for <a href="../../../how/annotations/docs/">documentation</a>. <code>description</code> is read the same way</td>
 </tr>
 <tr>
 <td><code>values</code></td>
@@ -798,7 +807,7 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 </tr>
 <tr>
 <td><code>type</code></td>
-<td>the struct or array it is, see below</td>
+<td>its type: a number such as <code>UInt8</code>, an array, or a <a href="../classes/">class</a></td>
 </tr>
 <tr>
 <td><code>namespace</code>, <code>symbol</code></td>
