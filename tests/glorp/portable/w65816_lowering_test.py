@@ -710,6 +710,38 @@ def test_a_shift_by_whole_words_moves_words() -> None:
                     # Nothing is left to shift, so nothing is a loop.
                     assert "dex" not in printed(machine)
 
+def test_a_word_shifted_by_a_byte_swaps_its_bytes() -> None:
+    """
+    A 16-bit shift by 8, to the left or unsigned to the right, is xba and a
+    mask, with no loop, and gives what the shift gives.
+    """
+    for type_, operator in (
+        ("UInt16", "<<"), ("Int16", "<<"), ("UInt16", ">>"),
+    ):
+        source:str = (
+            f"def tried(given:{type_}) -> {type_}:\n" +
+            f"    return given {operator} 8\n"
+        )
+        machine:Any = lowered(source)
+        code:bytes = built(machine)
+        value:int = random_program.wrapped(0xA3C5, type_)
+        memory:dict[int, int] = dict.fromkeys(reachable(), 0)
+        trace, before = ran(code, [value & 0xFFFF, 0, 0], memory, 0, False, 1)
+        meant:int = value >> 8
+
+        if (operator == "<<"):
+            meant = value << 8
+
+        check_kept(
+            trace,
+            before,
+            random_program.wrapped(meant, type_),
+            type_,
+        )
+        assert "xba" in printed(machine)
+        assert "dex" not in printed(machine)
+
+
 def test_an_address_split_into_its_parts_is_two_immediates() -> None:
     """
     The low word and the bank of an address are written as they are, with

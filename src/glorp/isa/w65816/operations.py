@@ -31,6 +31,21 @@ INLINE_SHIFTS:int = 3
 The most shifts that are written out one after another, with no loop.
 """
 
+BYTE_BITS:int = 8
+"""
+How far a shift is a swap of the two bytes of a word.
+"""
+
+HIGH_BYTE:int = 0xFF00
+"""
+A word's high byte, which is what is left of it after a shift left by a byte.
+"""
+
+LOW_BYTE:int = 0x00FF
+"""
+A word's low byte, which is what is left of it after a shift right by a byte.
+"""
+
 LOOP_BYTES:int = 40
 """
 About how many bytes the loop that multiplies takes, before what it takes for
@@ -233,7 +248,9 @@ class Operations(LabelMaker):
         """
         times:int = min(count, words_in(type_) * WORD_BITS)
 
-        if (times <= INLINE_SHIFTS):
+        if (self._swaps_bytes(operator, into, count, type_)):
+            self._shift_by_a_byte(operator, into)
+        elif (times <= INLINE_SHIFTS):
             for _ in range(times):
                 self._shift_once(operator, into, type_)
         else:
@@ -242,6 +259,57 @@ class Operations(LabelMaker):
             self._shift_by_x(operator, into, type_)
 
         self._finish_shift(operator, into, type_)
+
+    def _swaps_bytes(
+        self,
+        operator:Operator,
+        into:Value,
+        count:int,
+        type_:str,
+    ) -> bool:
+        """
+        Say whether a shift is a swap of the two bytes of a word, which is
+        two instructions and a mask, where a loop is six and more.
+
+        Args:
+            operator: which way
+            into: the value
+            count: how far
+            type_: its type
+
+        Returns:
+            whether it is a word shifted by a byte, left or unsigned right
+        """
+        ret:bool = (
+            (count == BYTE_BITS) and
+            (len(into) == 1) and
+            (integers.bits(type_) == WORD_BITS) and
+            (
+                (operator == Operator.SHIFT_LEFT) or
+                (not integers.is_signed(type_))
+            )
+        )
+
+        return ret
+
+    def _shift_by_a_byte(self, operator:Operator, into:Value) -> None:
+        """
+        Shift a word by a byte: swap its bytes, and clear the one that came
+        in.
+
+        Args:
+            operator: which way
+            into: the value
+        """
+        held:int = LOW_BYTE
+
+        if (operator == Operator.SHIFT_LEFT):
+            held = HIGH_BYTE
+
+        self._out.on_word("lda", into[0])
+        self._out.op("xba")
+        self._out.immediate("and", held)
+        self._out.on_word("sta", into[0])
 
     def shift_by_value(
         self,

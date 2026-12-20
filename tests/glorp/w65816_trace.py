@@ -936,6 +936,9 @@ class Trace:
             case 0x5B:
                 self.d = self.a & 0xFFFF
                 self._note(self.d, 2)
+            case 0xEB:
+                self.a = ((self.a & 0xFF) << 8) | ((self.a >> 8) & 0xFF)
+                self._note(self.a, 1)
             case 0x60:
                 self.back(False)
             case 0x6B:
