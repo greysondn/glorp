@@ -8,7 +8,7 @@ You can name an array in the map (the data file that says what is where), and us
 
 The contents of a ROM table are not written out. Glorp has no command that turns its bytes into an array in source, and portable code reads them from where they are.
 
-You need your own copy of the ROM and glorp [installed](install.md). The names, addresses and bytes here are made up. Read [Lift a function](lift-function.md) first: this uses its steps.
+You need your own copy of the ROM and glorp [installed](../install.md). The names, addresses and bytes here are made up. Read [Lift a function](lift-function.md) first: this uses its steps.
 
 ## 1. Find it
 
@@ -42,7 +42,7 @@ functions:
     -   {name: read_cost, namespace: main, address: 0x808800, length: 0x0B, convention: jsl}
 ```
 
-`scores` is in memory and `costs` is a table in the ROM. `type` makes each an [array](../reference/files/variables.md#structs-and-arrays), and `length` is the whole of it in bytes. Do not mark the table's bytes as free.
+`scores` is in memory and `costs` is a table in the ROM. `type` makes each an [array](../../reference/files/variables.md#structs-and-arrays), and `length` is the whole of it in bytes. Do not mark the table's bytes as free.
 
 ## 3. Decode what reads it
 
@@ -134,4 +134,4 @@ applied: game: rebuilt read_cost (usa), in free space graded certain
 wrote out_indexed
 ```
 
-The index is [not checked while the game runs](../why/language-data.md#why-is-an-index-not-checked-while-running). Run the result in an emulator.
+The index is [not checked while the game runs](../../why/language-data.md#why-is-an-index-not-checked-while-running). Run the result in an emulator.

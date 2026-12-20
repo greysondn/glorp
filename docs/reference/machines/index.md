@@ -5,9 +5,9 @@ description: What glorp knows about each machine.
 # Machines
 
 Glorp knows the PlayStation, the NES, the Super NES and the Game Boy (with the
-Game Boy Color). This page says what is where on the three cartridge machines,
-what they have in common and what is not covered. The PlayStation is
-`glorp.psx`, with [MIPS I](../../internals/mips.md) as its processor.
+Game Boy Color). This page says what is where on each, what the three
+cartridge machines (NES, Super NES and Game Boy) have in common and what is not
+covered. The PlayStation's processor is [MIPS I](../../internals/mips.md).
 
 Everything here is about the *machines*. Facts about particular games live in
 the `claude_game_notes` repo, laid out `CONSOLE/GAME/`; the hardware notes are
@@ -24,15 +24,15 @@ A translated NES or Game Boy program is built for the Super NES.
 
 ## Where things are
 
-| What | NES | SNES | Game Boy / Color |
-|---|---|---|---|
-| Processor and its opcode table | `isa.mos6502` | `isa.w65816` | `isa.sm83` |
-| Cartridge file or header | `nes.header` | `snes.header` | `gbc.header` |
-| Address map | `nes.memory` | `snes.memory` | `gbc.memory` |
-| Hardware registers | `nes.memory` | `snes.registers` | `gbc.memory` |
-| Bank switching | `nes.mappers` | (the header's layout) | `gbc.mappers` |
-| Tile format | `machine.tiles.NES_2BPP` | `SNES_2BPP`, `SNES_4BPP`, `SNES_8BPP` | `GB_2BPP` |
-| Color | none (a fixed set) | `machine.color` | `machine.color` |
+| What | NES | SNES | Game Boy / Color | PlayStation |
+|---|---|---|---|---|
+| Processor and its opcode table | `isa.mos6502` | `isa.w65816` | `isa.sm83` | `isa.mips_i` |
+| Cartridge or executable header | `nes.header` | `snes.header` | `gbc.header` | `psx.platform` (PS-X EXE) |
+| Address map | `nes.memory` | `snes.memory` | `gbc.memory` | `psx.platform` |
+| Hardware registers | `nes.memory` | `snes.registers` | `gbc.memory` | `psx.registers` |
+| Bank switching | `nes.mappers` | (the header's layout) | `gbc.mappers` | none (overlays are [banks in the map](../files/projects.md#addresses-in-a-file)) |
+| Tile format | `machine.tiles.NES_2BPP` | `SNES_2BPP`, `SNES_4BPP`, `SNES_8BPP` | `GB_2BPP` | none |
+| Color | none (a fixed set) | `machine.color` | `machine.color` | `machine.color` (15 bit) |
 
 The shared pieces are in `glorp.machine`: `memory` (regions and mirrors, with
 exclusive ends), `tiles` (planar tile encode and decode) and `color` (15 bit
@@ -65,15 +65,15 @@ with `operation(opcode)`, or an instruction with `find(mnemonic, mode=...)`
 
 ## Sizes at a glance
 
-| | NES | SNES | Game Boy | Game Boy Color |
-|---|---|---|---|---|
-| Work RAM | 2 KB | 128 KB | 8 KB | 32 KB (4 KB banks) |
-| Video RAM | 2 KB (+ cartridge) | 64 KB | 8 KB | 16 KB (2 banks) |
-| Sprites on screen | 64 (8 a line) | 128 (32 a line) | 40 (10 a line) | 40 (10 a line) |
-| Color | 54 usable, fixed | 256 entries of 15 bits | 4 shades | 8 + 8 palettes of 4 |
-| Screen | 256 x 240 | 256 x 224 (or 239) | 160 x 144 | 160 x 144 |
-| CPU clock | 1.79 MHz | 3.58 MHz (2.68 slow) | 4.19 MHz | 4.19 or 8.39 MHz |
-| Sound | 5 channels | a sample player (SPC700) | 4 channels | 4 channels |
+| | NES | SNES | Game Boy | Game Boy Color | PlayStation |
+|---|---|---|---|---|---|
+| Work RAM | 2 KB | 128 KB | 8 KB | 32 KB (4 KB banks) | 2 MB, and 1 KB scratchpad |
+| Video RAM | 2 KB (+ cartridge) | 64 KB | 8 KB | 16 KB (2 banks) | 1 MB |
+| Sprites on screen | 64 (8 a line) | 128 (32 a line) | 40 (10 a line) | 40 (10 a line) | no sprite table: the GPU draws what it is sent |
+| Color | 54 usable, fixed | 256 entries of 15 bits | 4 shades | 8 + 8 palettes of 4 | 15 bit, or palettes of 16 or 256; a 24 bit display mode |
+| Screen | 256 x 240 | 256 x 224 (or 239) | 160 x 144 | 160 x 144 | 256 to 640 wide, 240 or 480 tall (NTSC) |
+| CPU clock | 1.79 MHz | 3.58 MHz (2.68 slow) | 4.19 MHz | 4.19 or 8.39 MHz | 33.87 MHz |
+| Sound | 5 channels | a sample player (SPC700) | 4 channels | 4 channels | 24 sampled voices, 512 KB sound RAM |
 
 These are from the hardware documentation, not measured.
 

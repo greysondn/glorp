@@ -8,6 +8,15 @@ A limit that glorp refuses by name costs you an error message. A bug costs you a
 
 ## Bugs
 
+- `glorp identify` fails on a file over 64 KB, which is every Super NES ROM, and reports a smaller one as loading into sound RAM. It does not try the Game Boy or the NES.
+- A project that lists two releases is refused on the PlayStation and the Super NES, even with `--release`.
+- `glorp list` refuses a project with a NES or Game Boy image.
+- Portable code that names a variable of a Game Boy image builds, and reads and writes the Super NES address with the same number. A Game Boy variable written without `bank` is taken as a Super NES address.
+- A portable replacement in a translated NES program is built for native mode unless an `entry_state` says otherwise, with no warning.
+- `glorp decode` drops a function's description and doc comment.
+- On the PlayStation, a helper function can be put in the free space a replacement needs, and the patch is then refused as already written.
+- A constant expression such as `UInt8((SIZE + 2) & 0xFF)` is refused when the part inside does not fit.
+- A site's `to` cannot name a body.
 - `do while` with a register comparison, such as `do while (reg.a < imm8(5)):`, drops the comparison and loops while `1`.
 - `+` on two `Bool` or `Char` values builds, though they are not numbers.
 - A static constant cannot be read through an instance (`lead.TOP`).
@@ -17,10 +26,8 @@ A limit that glorp refuses by name costs you an error message. A bug costs you a
 - A skipped patch can leave a caller giving the original function the new body's arguments. `args` in the map avoids it.
 - On MIPS I, an address held as numbers (`lui` and `ori` or `addiu`, or a pointer in data) into the middle of a replaced function is not noticed.
 - On HiROM, code run from a bank's mirror below `0xC0` is taken to run in the `0xC0` spelling, so a `jsr` to the lower half reads ROM where the processor reaches the system area.
-- `glorp identify` does not try the Game Boy or the NES, and reports their files as loading into the sound chip's memory.
 - The decoder reads straight on past returns, so data there decodes as code. It rebuilds the same, but is not safe to edit.
 
-- `glorp identify` also reports a 64 KB Super NES ROM as loading into the sound chip's memory.
 - Adding a called function to the map without an `entry_state` loses the register widths its callers gave, and `glorp decode` then fails.
 
 ## Accepted and not used

@@ -82,7 +82,7 @@ The receipt records each made image's size and fill, not its bytes, so a later
 
 ## Change a function
 
-See [Turn a game's function into text](edit-a-function.md).
+See [Lift a function](snes/lift-function.md).
 
 ## Write a body without assembly
 

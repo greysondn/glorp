@@ -90,4 +90,4 @@ A function has to fit where the old one was, or in free space the project claims
 
 ## Next
 
-[Turn a game's function into text](../how/edit-a-function.md), which needs a game of your own.
+[Lift a function](../how/snes/lift-function.md), which needs a game of your own.

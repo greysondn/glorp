@@ -96,7 +96,7 @@ settings:
 | `always` | makes a conditional branch a `bra` |
 | `load` | makes a read (`lda`, `ldx`, `ldy`, `adc`, `and`, `cmp`, `eor`, `ora`, `sbc`) use the number `value`. A read of a number gets the new number |
 | `hook` | puts a `jml` to `to` |
-| `call` | puts a `jsr` or `jsl` to `to` |
+| `call` | points an existing `jsr` or `jsl` at `to` |
 | `operand` | names `to` in place of an absolute or long address. The data bank in `state` must reach it |
 | `byte` | changes one data byte. There is no `expect` |
 | `track` | checks what is there and changes nothing |

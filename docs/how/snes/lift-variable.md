@@ -6,9 +6,9 @@ description: Name a variable of a Super NES game, and use it by name in portable
 
 A variable of a game is a stretch of its memory. Lifting one means naming it in the map (the data file that says what is where), so that decoded code and your own portable code (code tied to no processor) use the name.
 
-The variable stays in the map. Declaring `lives:UInt8` in source does not lift it: a [variable of source](../reference/language/variables-platforms.md#declarations) is new storage, at an address glorp picks.
+The variable stays in the map. Declaring `lives:UInt8` in source does not lift it: a [variable of source](../../reference/language/variables-platforms.md#declarations) is new storage, at an address glorp picks.
 
-You need your own copy of the ROM and glorp [installed](install.md). The names, addresses and bytes here are made up.
+You need your own copy of the ROM and glorp [installed](../install.md). The names, addresses and bytes here are made up.
 
 ## 1. Identify the ROM
 
@@ -62,7 +62,7 @@ def use_bonus():
     asm.rtl()
 ```
 
-The [free region](../reference/files/index.md#regions-and-free-space) is for step 5.
+The [free region](../../reference/files/index.md#regions-and-free-space) is for step 5.
 
 ## 3. Name it
 
@@ -74,7 +74,7 @@ variables:
     -   {name: bonus, namespace: main, address: 0x7E0022, length: 1, format: uint}
 ```
 
-The keys are on [Variables and guards](../reference/files/variables.md).
+The keys are on [Variables and guards](../../reference/files/variables.md).
 
 ## 4. Read it back as portable code
 
@@ -120,7 +120,7 @@ The built bytes are the compiler's and are not the game's. Run `out\game.sfc` in
 
 ## If the name does not appear
 
-- **The function reaches it through the data bank**, as `asm.lda(absolute(0x10))`. Glorp cannot tell which bank that is. Say it with an [annotation](../reference/files/annotations.md): `{address: 0x808140, kind: entry_state, state: {db: 0x7E}}`.
+- **The function reaches it through the data bank**, as `asm.lda(absolute(0x10))`. Glorp cannot tell which bank that is. Say it with an [annotation](../../reference/files/annotations.md): `{address: 0x808140, kind: entry_state, state: {db: 0x7E}}`.
 - **The sizes differ.** Portable code is decoded only where the variable is as wide as the register that reads it, one byte or two.
 - **The output is still `asm`.** See [what can be decoded as portable](lift-function.md#what-comes-out-as-portable-code).
 - **It is part of a structure or a list.** See [Lift a class](lift-class.md) or [Lift an array](lift-array.md).

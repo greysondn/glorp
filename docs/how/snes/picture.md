@@ -4,11 +4,11 @@ description: Put an image on the screen from portable code, on the Super NES.
 
 # Add a picture
 
-This puts a picture on the Super NES's screen from [portable code](../reference/language/portable.md), in a program of its own.
+This puts a picture on the Super NES's screen from [portable code](../../reference/language/portable.md), in a program of its own.
 
-Glorp does not read image files. It has functions that encode [tiles](../api/glorp.machine.tiles.md) (the 8 by 8 squares the screen is drawn from) and [colours](../api/glorp.machine.color.md), and you write the script around them. The one below is enough for a still picture.
+Glorp does not read image files. It has functions that encode [tiles](../../api/glorp.machine.tiles.md) (the 8 by 8 squares the screen is drawn from) and [colours](../../api/glorp.machine.color.md), and you write the script around them. The one below is enough for a still picture.
 
-You need glorp [installed](install.md). Run the scripts with the Python it is installed in.
+You need glorp [installed](../install.md). Run the scripts with the Python it is installed in.
 
 ## 1. Make the picture
 
@@ -352,8 +352,6 @@ python add_header.py out\rom.sfc
 
 The script changes a file glorp wrote, so glorp will no longer apply to or report on that folder. Build into a new folder each time.
 
-## In a game, or on another machine
+## In a game
 
-- The program above sets up the whole screen for itself. In a game you are patching, the video RAM, palette and registers it writes are the game's, and you have to choose places and a moment that do not clash.
-- The [PlayStation](platform-data.md#on-the-playstation)'s `gp0` and `gp1` can be written from portable code. Glorp has no encoder for its pictures.
-- Glorp builds no programs for the NES or the Game Boy. Its NES tile functions convert a NES game's own tiles for [the NES runtime](../reference/machines/nes-on-snes.md).
+The program above sets up the whole screen for itself. In a game you are patching, the video RAM, palette and registers it writes are the game's, and you have to choose places and a moment that do not clash.

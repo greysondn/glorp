@@ -6,7 +6,7 @@ description: Describe a structure of a Super NES game as a class, and give it me
 
 A ROM holds no classes. It holds fields in memory and functions that change them. Glorp can name the fields where you say they are. The class and its methods you write by hand, and `decode` shows you what to put in them.
 
-You need your own copy of the ROM and glorp [installed](install.md). The names, addresses and bytes here are made up. Read [Lift a function](lift-function.md) first: this uses its steps.
+You need your own copy of the ROM and glorp [installed](../install.md). The names, addresses and bytes here are made up. Read [Lift a function](lift-function.md) first: this uses its steps.
 
 This works for one structure at a fixed address. Code that reaches many of them through X or Y, as games do with enemies, stays as instructions.
 
@@ -16,7 +16,7 @@ Find where it starts, and each field's place and size, with an emulator's memory
 
 ## 2. Write the class
 
-`types.glorp`, with the fields in order. Fields are packed, so use [`Pad`](../reference/language/classes.md#fields-and-layout) for bytes you do not know.
+`types.glorp`, with the fields in order. Fields are packed, so use [`Pad`](../../reference/language/classes.md#fields-and-layout) for bytes you do not know.
 
 ```glorp
 class Player:
@@ -136,4 +136,4 @@ wrote out
 
 Each method is placed in free space, and each game function now calls it. The code that called the game's functions does not change. Run `out\game.sfc` in an emulator to see that it still behaves.
 
-For what classes can do, such as inheritance, see [Classes](../reference/language/classes.md).
+For what classes can do, such as inheritance, see [Classes](../../reference/language/classes.md).

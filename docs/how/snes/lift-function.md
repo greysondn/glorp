@@ -6,7 +6,7 @@ description: Turn a simple function of a Super NES ROM into portable code and bu
 
 `glorp decode --portable` writes a function of your ROM as portable code (code tied to no processor). It does this for [simple functions only](#what-comes-out-as-portable-code). Any other comes out as 65816 instructions.
 
-You need your own copy of the ROM and glorp [installed](install.md). The names, addresses and bytes here are made up.
+You need your own copy of the ROM and glorp [installed](../install.md). The names, addresses and bytes here are made up.
 
 ## 1. Find the function
 
@@ -113,7 +113,7 @@ The portable body is usually longer than the original, and `apply` will not move
 glorp: error: tight: rebuilt add_life: add_life.add_life is 24 bytes and there is room for 14, so it is 10 bytes short. Room is the function and what is free directly after it, graded unreached or surer
 ```
 
-A game rarely leaves that room, and zeros are not proof that it did. The [grade](../reference/files/index.md#regions-and-free-space) is your statement of how sure you are.
+A game rarely leaves that room, and zeros are not proof that it did. The [grade](../../reference/files/index.md#regions-and-free-space) is your statement of how sure you are.
 
 The build leaves the header's checksum as it was.
 
@@ -157,4 +157,4 @@ glorp decode game.yaml main::caller -g game.sfc --portable
 glorp: Not all of the function is sums and copies of variables, so it is left as instructions
 ```
 
-You can still [edit the instructions](edit-a-function.md), or write the portable function yourself and patch it in as in step 4.
+You can still [edit the instructions](edit-function.md), or write the portable function yourself and patch it in as in step 4.
