@@ -22,57 +22,15 @@ A lowering rule belongs to a processor, not to a platform. Every platform that u
 
 A new construct in the portable level also needs the checker, `src/glorp/portable/checker.py`, to accept it and give it a type.
 
-## Example: multiply by 0
-
-The 65816 has no multiply instruction, so a multiplication that shifts and adds do not cover becomes a loop. `x * 0` is one of those, and counts 16 times round a loop to arrive at 0.
-
-In `src/glorp/isa/w65816/expressions.py`, `_simplified` rewrites an operation as a cheaper one before it is lowered. A multiplication by 0 can become a mask of no bits. The other value is still read, which matters when it is hardware.
-
-Change the test on `number.value` from `> 0` to `>= 0`, and give 0 its own branch ahead of the others:
-
-```python
-        if (
-            (isinstance(number, ASTNumber)) and
-            (number.value >= 0) and
-            (number.value & (number.value - 1) == 0) and
-            (self._checked.types.get(number) == type_)
-        ):
-            power:int = number.value.bit_length() - 1
-            made:tuple[Operator, int]|None = None
-
-            if (number.value == 0):
-                # Only the multiplication: a division by 0 is left as it is.
-                if (operator == Operator.MULTIPLY):
-                    made = (Operator.BIT_AND, 0)
-            elif (operator == Operator.MULTIPLY):
-                made = (Operator.SHIFT_LEFT, power)
-```
-
-The rest of the method stays as it is. Add a sentence to its docstring for the new case.
-
 ## Test it
 
-Add a test to `tests/glorp/portable/w65816_lowering_test.py`, which already has `lowered` and `printed`:
-
-```python
-def test_a_multiplication_by_nothing_has_no_loop() -> None:
-    """
-    Check that times 0 is a mask, and does not count round a loop.
-    """
-    made:str = printed(lowered(
-        "def tried(given:UInt16) -> UInt16:\n" +
-        "    return given * 0\n"
-    ))
-
-    assert ("multiply" not in made)
-    assert ("asm.and_(imm16(0))" in made)
-```
+Add a test to `tests/glorp/portable/w65816_lowering_test.py`, which has `lowered` and `printed` to lower a source text and read the result. For MIPS I, the tests are beside it.
 
 ```powershell
 pipenv run invoke test
 ```
 
-That file also runs random programs on a model of the 65816 and compares each access, call and result with what the source means. A rule that produces wrong code for a program it generates fails there. It does not generate every construct, so test the values yours changes.
+The 65816 file also runs random programs on a model of the processor and compares each access, call and result with what the source means. A rule that produces wrong code for a program it generates fails there. It does not generate every construct, so test the values yours changes.
 
 ## Lowering for a new processor or platform
 

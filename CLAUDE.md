@@ -63,3 +63,8 @@ beside them.
 
 `mkdocs build --strict` has to pass. A new module goes in the `api` plugin's
 list, which `tests/docs_test.py` checks.
+
+A how page shows what glorp does. Where glorp cannot do a job, or the reader
+would have to write a tool or a library routine to get round it, that is a
+missing feature: write it down in `ideas.md` and leave the code out of the
+docs.

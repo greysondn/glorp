@@ -19,81 +19,13 @@ Two rules keep a pass honest:
 
 A label is a line with no `mnemonic`, so a pattern of two instructions does not match across one.
 
-## Example: two flips that undo each other
-
-`~~x` lowers to `eor #$FFFF` twice, which leaves A as it was. Put the pass beside the others:
-
-```python
-def _undone(lines:list[_Line]) -> list[ASTNode]:
-    """
-    Leave out two flips of A by the same number in a row, which leave A as
-    it was, where nothing reads the flags that the second one set.
-
-    Args:
-        lines: the lines
-
-    Returns:
-        the nodes
-    """
-    after:list[set] = _alive(lines)
-    ret:list[ASTNode] = []
-    place:int = 0
-
-    # Step over each pair that undoes itself, and keep every other line.
-    while (place < len(lines)):
-        first:_Line = lines[place]
-        is_pair:bool = False
-
-        if ((first.mnemonic == "eor") and (place + 1 < len(lines))):
-            second:_Line = lines[place + 1]
-            is_pair = (
-                (second.mnemonic == "eor") and
-                (first.kind == IMMEDIATE) and
-                (second.kind == IMMEDIATE) and
-                (first.number is not None) and
-                (first.number == second.number) and
-                (first.m == second.m) and
-                (not (after[place + 1] & {"p.n", "p.z"}))
-            )
-
-        if (is_pair):
-            place += 2
-        else:
-            ret.append(first.node)
-            place += 1
-
-    return ret
-```
-
-Then call it in the loop in `tidied`, after the last pass there:
-
-```python
-        ret = _joined(_lines(ret))
-        ret = _undone(_lines(ret))
-```
-
-The docstring at the top of `tidy.py` lists what the module does, so add a line to it.
-
-This removes the pair for a `UInt16`. A `UInt8` is masked between the two flips, so they are not neighbours and both stay.
-
 A pass that replaces an instruction, and does not only drop one, builds a new `ASTInstruction` and copies the old one's `annotations` onto it. `_moved` in the same file does that.
+
+Call the new pass in the loop in `tidied`, after the last pass there, and add a line to the docstring at the top of `tidy.py`, which lists what the module does.
 
 ## Test it
 
-Add a test to `tests/glorp/portable/w65816_lowering_test.py`:
-
-```python
-def test_two_flips_that_undo_each_other_are_left_out() -> None:
-    """
-    Check that a not of a not writes neither flip of the accumulator.
-    """
-    made:str = printed(lowered(
-        "def tried(given:UInt16) -> UInt16:\n" +
-        "    return ~~given\n"
-    ))
-
-    assert ("eor" not in made)
-```
+Add a test to `tests/glorp/portable/w65816_lowering_test.py`, which has `lowered` and `printed` to lower a source text and read the result.
 
 ```powershell
 pipenv run invoke test

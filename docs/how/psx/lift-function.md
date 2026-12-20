@@ -6,7 +6,7 @@ description: Turn a simple function of a PlayStation game into portable code and
 
 `glorp decode --portable` writes a function as portable code (code tied to no processor), for [simple functions only](lift-variable.md#if-the-name-does-not-appear). Any other comes out as MIPS instructions.
 
-Start with the `game.yaml` from [Lift a variable](lift-variable.md), with each variable the function touches named. The function needs an `address` and a `length`, the bytes up to and including the instruction after the last `jr ra`. [Find the functions](find-functions.md) guesses them.
+Start with the `game.yaml` from [Lift a variable](lift-variable.md), with each variable the function touches named. The function needs an `address` and a `length`, the bytes up to and including the instruction after the last `jr ra`.
 
 ## 1. Decode it
 
@@ -59,4 +59,4 @@ A game rarely leaves that room. [Replace a function](replace-function.md) says w
 
 ## 3. Check it
 
-Comparing files proves nothing about a portable body, as the bytes differ. [Read what was built](debug.md#read-what-was-built), then run `out\GAME.EXE` in an emulator.
+Comparing files proves nothing about a portable body, as the bytes differ. Run `out\GAME.EXE` in an emulator.

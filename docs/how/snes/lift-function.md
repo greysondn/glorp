@@ -10,7 +10,7 @@ You need your own copy of the ROM and glorp [installed](../install.md). The name
 
 ## 1. Find the function
 
-Glorp has no command for this. Use an emulator's debugger or a disassembler, or [a script over glorp's code follower](find-functions.md). You need:
+Glorp has no command for this. Use an emulator's debugger or a disassembler. You need:
 
 | Key | Is |
 |---|---|

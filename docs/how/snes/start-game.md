@@ -79,24 +79,9 @@ class Main(SnesEntry):
 glorp apply project.yaml -o out
 ```
 
-The image is `out\rom.sfc`.
-
-## 4. Add a header
-
-The image has its vectors and no cartridge header. Save the [`add_header.py` script](picture.md#6-add-a-header), change its title, and run it:
-
-```powershell
-python add_header.py out\rom.sfc
-```
-
-```text
-LoROM: MADE UP GAME
-```
-
-Run `out\rom.sfc` in an emulator.
+The image is `out\rom.sfc`. It has its vectors and no cartridge header, which glorp does not write for a made image.
 
 ## Next
 
 - [Read the joypad](joypad.md)
-- [Show a picture](picture.md), [draw a sprite](sprite.md) or [display text](text.md)
-- [Play a sound](sound.md)
+- [Work with the stack](stack.md)

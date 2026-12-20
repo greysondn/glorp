@@ -90,7 +90,7 @@ A register of two bytes, such as `vmadd` or `joy1`, is a `UInt16`. Nothing conve
 glorp apply project.yaml -o out
 ```
 
-The image is `out\rom.sfc`. It has vectors and no cartridge header. [Add a picture](picture.md#6-add-a-header) shows how to give it one.
+The image is `out\rom.sfc`. It has vectors and no cartridge header.
 
 To see every name the platform brought, list the project. The registers are under `variables`.
 
@@ -102,6 +102,6 @@ A variable of your map with the same name or place as a register wins, and the r
 
 ## The sound processor
 
-The Super NES's sound processor has a map too, `glorp:snes_apu/map.yaml`, but portable code is not lowered to it. Write its instructions, as in [Play a sound](sound.md).
+The Super NES's sound processor has a map too, `glorp:snes_apu/map.yaml`, but portable code is not lowered to it. Write its instructions.
 
 The full list of what each platform names is under [Platforms](../../reference/language/variables-platforms.md#platforms).

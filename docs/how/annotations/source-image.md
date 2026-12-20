@@ -27,45 +27,6 @@ For the right file, the first line of output is the game and the release, such a
 glorp: error: game.yaml is not for these files. Their SHA-1s are 7118192b279d60c539ea555293b90652ead8aaa1, and it knows the releases usa
 ```
 
-## Check several files at once
-
-Save this as `which_release.py`.
-
-```python
-"""
-Say which release of a project each file is.
-"""
-
-import pathlib
-import sys
-
-from glorp import image
-from glorp.loader import Loader
-
-loader = Loader(pathlib.Path(sys.argv[1]))
-
-for path in map(pathlib.Path, sys.argv[2:]):
-    sha1, _ = image.read_file(path)
-    found = [
-        f"{release} ({key})"
-        for release, files in loader.releases.items()
-        for key, known in files.items()
-        if known == sha1
-    ]
-    print(f"{path.name}: {', '.join(found) or 'not in this project, ' + sha1}")
-```
-
-```powershell
-python which_release.py game.yaml usa.sfc europe.sfc
-```
-
-```text
-usa.sfc: usa (main)
-europe.sfc: not in this project, 7118192b279d60c539ea555293b90652ead8aaa1
-```
-
-`main` is the file's key under `files`.
-
 ## Record a file in your own map
 
 ```powershell

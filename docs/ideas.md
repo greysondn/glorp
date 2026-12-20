@@ -12,23 +12,28 @@ Jobs that were asked for as how-to pages and that glorp does in part or not at a
 
 ### Find the functions in a binary
 
-- **PlayStation** (partly): A script over the public API writes map entries for every `jal` target, with guessed lengths. [Page](how/psx/find-functions.md).
-    - A command for it.
-    - Finding functions reached by `jalr`, tables or not called at all, and lengths that are not guesses.
-- **Super NES** (partly): A user script over `glorp.jumps.KnownCode` finds direct `jsr`/`jsl` targets from vectors, map functions and jump tables. [Page](how/snes/find-functions.md).
-    - A command that writes map entries.
-    - Real function extents (the script's lengths are guesses).
+- **PlayStation** (no): No command finds functions.
+    - A command that writes map entries for the functions a binary calls, with their lengths.
+    - Finding functions reached by `jalr`, through tables, or not called at all.
+- **Super NES** (no): No command finds functions.
+    - A command that writes map entries from vectors, direct calls and jump tables, with real function lengths.
     - Jump tables of two byte entries, and finding tables without being told.
     - Calls through registers or pointers, and code reached only by jumps.
     - A way to start on SPC700 code, which has no header.
-- **NES** (partly): A script over `source_code` lists what NROM code calls, with guessed lengths. [Page](how/nes/find-functions.md).
-    - a command for it
-    - mappers other than 0
-    - finding what is reached only through pointers
-- **Game Boy** (partly): A script over Project.source_code lists functions reached by calls with a known target. [Page](how/gameboy/find-functions.md).
-    - a command for it
-    - lengths of found functions
-    - following jp hl, jump tables and unknown-bank calls
+- **NES** (no): No command finds functions, and `glorp list` refuses a project with a NES image.
+    - A command that writes map entries for the functions a NES program calls, with their lengths.
+    - Mappers other than 0.
+    - Finding what is reached only through pointers.
+- **Game Boy** (no): No command finds functions.
+    - A command that writes map entries for the functions a Game Boy program calls, with their lengths.
+    - Following `jp hl`, jump tables and unknown-bank calls.
+
+### Name a variable in the ROM
+
+- **NES** (no): The map takes the entry, but no command shows or uses the name (`list` and `decode` do not work on a NES image).
+    - `glorp list` and `glorp decode` for projects with NES images.
+- **Game Boy** (no): The map takes the entry, but no command shows or uses the name (`list` refuses the project and `decode` does not find its functions).
+    - `glorp list` and `glorp decode` for projects with Game Boy images.
 
 ### Lift a variable
 
@@ -36,13 +41,12 @@ Jobs that were asked for as how-to pages and that glorp does in part or not at a
     - A way to find a variable from the ROM.
     - A source declaration that keeps the game's address, so the variable can live in portable source.
     - Decoding an absolute operand without a hand written `entry_state` `db` annotation.
-- **NES** (partly): A map names a NES variable and a script over the decoder writes it by name in portable code, which no build can put back. [Page](how/nes/lift-variable.md).
-    - a command that decodes a source image's function (`glorp decode` does not find them)
-    - RAM variables nameable at the NES's own addresses (today they are written as Super NES low RAM)
-    - a way to build or run the portable result against the game
-- **Game Boy** (partly): A named variable shows by name in SM83 text and in portable statements from a script, but the result cannot be built. [Page](how/gameboy/lift-variable.md).
-    - a way to build portable code for the Game Boy, or to bind a Game Boy variable to where the translated program keeps it (bank 0x7E)
-    - `glorp decode` reading Game Boy functions (it only reads the project's own, not source images')
+- **NES** (no): The map takes a NES variable, but no command decodes a NES function to show it.
+    - `glorp decode` and `decode --portable` for a source image's functions.
+    - RAM variables nameable at the NES's own addresses (today they are written as Super NES low RAM).
+- **Game Boy** (no): The map takes a Game Boy variable, but no command decodes a Game Boy function to show it.
+    - A way to build portable code for the Game Boy, or to bind a Game Boy variable to where the translated program keeps it (bank 0x7E).
+    - `glorp decode` reading Game Boy functions (it only reads the project's own, not source images').
 
 ### Lift a function
 
@@ -59,14 +63,14 @@ Jobs that were asked for as how-to pages and that glorp does in part or not at a
     - A longer portable body going into free space with a jump left behind, without doing it by hand.
     - A way to check a portable build behaves as the original.
     - A build that updates the header checksum.
-- **NES** (partly): A script raises functions made of byte copies and simple arithmetic to portable code; others stay 6502 instructions, and nothing builds the result for the game. [Page](how/nes/lift-function.md).
-    - `glorp decode --portable` for source image functions
-    - raising of indexed accesses, calls and two byte arithmetic on the 6502
-    - lowering to 6502, or lowering that works in the 65816's emulation mode
-- **Game Boy** (partly): A script over decoder.raise_function writes simple byte-wide functions as portable statements; they cannot be built. [Page](how/gameboy/lift-function.md).
-    - `glorp decode --portable` for functions of a Game Boy image
-    - raising of calls, ldh, access through hl/bc/de and run-time indexes
-    - names of source-image functions in decoded calls (project.names_by_address leaves them out)
+- **NES** (no): No command lifts a function of a NES image.
+    - `glorp decode --portable` for source image functions.
+    - Raising of indexed accesses, calls and two byte arithmetic on the 6502.
+    - Lowering to 6502, or lowering that works in the 65816's emulation mode.
+- **Game Boy** (no): No command lifts a function of a Game Boy image.
+    - `glorp decode --portable` for functions of a Game Boy image.
+    - Raising of calls, ldh, access through hl/bc/de and run-time indexes.
+    - Names of source-image functions in decoded calls (project.names_by_address leaves them out).
 
 ### Lift an array
 
@@ -77,13 +81,14 @@ Jobs that were asked for as how-to pages and that glorp does in part or not at a
     - Raising of indexed access, including loops over an array.
     - Writing a ROM table out as a source array (`decode` handles functions only).
     - Moving a ROM table into source and repointing its readers.
-- **NES** (partly): Reads at a fixed offset of a RAM array or ROM table come out as elements; indexed reads stay instructions. [Page](how/nes/lift-array.md).
-    - raising of X and Y indexed accesses on the 6502
-    - a way to write a ROM table's values out as a source array
-- **Game Boy** (partly): Constant-index elements of a declared byte array are lifted by name. [Page](how/gameboy/lift-array.md).
-    - loops and run-time indexes through hl lifted
-    - extraction of a ROM table's contents into source
-    - building for the Game Boy
+- **NES** (no): No command lifts a NES function or writes out a ROM table.
+    - Raising of X and Y indexed accesses on the 6502.
+    - A way to write a ROM table's values out as a source array.
+- **Game Boy** (no): No command lifts a Game Boy function or writes out a ROM table.
+    - `glorp decode --portable` for Game Boy functions.
+    - Loops and run-time indexes through `hl` lifted.
+    - A ROM table's contents written out as source.
+    - Building for the Game Boy.
 
 ### Lift a class with methods
 
@@ -96,59 +101,65 @@ Jobs that were asked for as how-to pages and that glorp does in part or not at a
     - Raising of indexed access to an array of instances.
     - A patch `to:` a method, or a map function that is a method with `self` as its argument.
     - `decode` writing a function of an instance as a method.
-- **NES** (partly): A struct at a fixed address lifts single byte field accesses by name; methods are written by hand and are neither built nor checked. [Page](how/nes/lift-class.md).
-    - the same as lift-function
-    - raising of two byte fields and of accesses through X or Y
-    - checking of methods that nothing builds
-- **Game Boy** (partly): Fields of a class placed on a Game Boy variable are named in lifted functions; methods are written by hand and the class is not built. [Page](how/gameboy/lift-class.md).
-    - access through a register pair recognised as fields of an instance
-    - building classes and methods for the Game Boy
+- **NES** (no): No command lifts a NES function, so no class can be read from one.
+    - The same as lift-function.
+    - Raising of two byte fields and of accesses through X or Y.
+    - Checking of methods that nothing builds.
+- **Game Boy** (no): No command lifts a Game Boy function, so no class can be read from one.
+    - `glorp decode --portable` for Game Boy functions.
+    - Access through a register pair recognised as fields of an instance.
+    - Building classes and methods for the Game Boy.
 
 ### Replace a function with your own
 
-- **NES** (partly): In a script-made Super NES copy a function can be replaced with 65816 `asm` that fits where it was; portable bodies are refused (emulation mode). [Page](how/nes/replace-function.md).
-    - portable lowering for emulation mode, or a 6502 build target
-    - a command that makes the translated copy
-    - room to move a longer replacement (32 KB programs do not fit the runtime at all)
-- **Game Boy** (partly): A 65816 function of the same name takes the place of a translated one. [Page](how/gameboy/edit-function.md).
-    - replacing it on the Game Boy itself
-    - writing the replacement in portable code
+- **NES** (no): Glorp cannot write a NES file, and no command makes the Super NES copy a patch could apply to.
+    - A command that makes the translated copy.
+    - A 6502 build target, or portable lowering for emulation mode.
+    - Room to move a longer replacement (32 KB programs do not fit the runtime).
+- **Game Boy** (no): Glorp cannot write the cartridge, and no command translates it for a patch to apply to.
+    - Replacing a function on the Game Boy itself.
+    - A command that translates, taking your functions in place of translated ones.
+    - Replacements written in portable code.
 
 ### Edit part of a function
 
-- **PlayStation** (partly): A variable patch writes single instruction words. [Page](how/psx/edit-function.md).
-    - Sites on MIPS I (65816 only), with a check of the expected instruction.
+- **PlayStation** (no): Sites are 65816 only, so no instruction of a MIPS function can be changed as an instruction.
+    - Sites on MIPS I, with a check of the expected instruction.
     - Inserting instructions.
-- **NES** (partly): A `site` changes single instructions in a Super NES copy made by a script (16 KB NROM only); the NES file cannot be edited. [Page](how/nes/edit-function.md).
-    - patching of NES images and a NES file as output
-    - a command that makes the translated copy
-- **Game Boy** (partly): The translated 65816 function can be printed, edited, read back and built into the Super NES image from Python; the cartridge itself cannot be edited. [Page](how/gameboy/edit-function.md).
-    - SM83 encoding to edit the cartridge's own function
-    - translation and image building from a project or the command
+- **NES** (no): Glorp cannot write a NES file, and no command makes the Super NES copy a patch could apply to.
+    - Patching of NES images with a NES file as output.
+    - A command that makes the translated copy.
+- **Game Boy** (no): Glorp cannot write the cartridge, and no command translates it for a patch to apply to.
+    - SM83 encoding to edit the cartridge's own function.
+    - Translation and image building from a project and the command.
 
 ### Use an annotated function
 
 - **NES** (no): Portable code cannot call a NES function: nothing builds it for the NES, and calls into emulation mode are refused.
-    - a 6502 build target, or calls into emulation from lowered code
+    - A 6502 build target, or calls into emulation from lowered code.
 - **Game Boy** (no): Portable code calling a source-image function is refused ("is not bound to an address").
-    - portable calls from new code into translated functions, with a stated calling convention
+    - Portable calls from new code into translated functions, with a stated calling convention.
 
 ### Use an annotated variable
 
 - **NES** (no): Portable code naming a NES variable cannot be built where the variable exists (only `asm` in a translated copy can use the name).
-    - a 6502 build target, or portable lowering for emulation mode
+    - A 6502 build target, or portable lowering for emulation mode.
 - **Game Boy** (no): Portable code naming a source-image variable builds, but reaches the Super NES address with the same number (a bug).
-    - refuse it, or bind it to where the translated program keeps the variable
+    - Refuse it, or bind it to where the translated program keeps the variable.
 
 ### Start a game
 
-- **PlayStation** (partly): A script writes a blank PS-X EXE and a patch puts a portable program at its start (run on the MIPS trace only). [Page](how/psx/start-game.md).
-    - Made images for psx (`A made image on the PlayStation is not built`), a header writer, an entry class like SnesEntry.
+- **PlayStation** (no): Glorp makes no PlayStation program from nothing.
+    - Made images for psx (`A made image on the PlayStation is not built`), with the executable header written by glorp.
+    - An entry class like SnesEntry.
     - Screen, pad and sound setup; disc image output.
+- **Super NES** (partly): A program with a `Main` builds into a made image, which has vectors and no cartridge header. [Page](how/snes/start-game.md).
+    - A cartridge header for a made image, written from the project.
+    - Screen setup that a new program can call.
 - **NES** (no): Glorp writes no NES image (`made` NES images are refused).
-    - a NES build target: lowering, iNES writing, vectors
+    - A NES build target: lowering, iNES writing, vectors.
 - **Game Boy** (no): Glorp makes no Game Boy cartridge; it only reads and translates existing ones.
-    - gb as a build platform: SM83 encoding, a made image, header and checksum writing from a project
+    - Gb as a build platform: SM83 encoding, a made image, header and checksum writing from a project.
 
 ### Use the platform's data
 
@@ -157,129 +168,137 @@ Jobs that were asked for as how-to pages and that glorp does in part or not at a
     - A three byte integer type, or byte access to wide registers (`wmadd` is named and refused).
     - A cartridge header for a made image.
 - **NES** (no): No portable code builds for the NES or runs inside a translated copy; `nes.bits` is for reading code.
-    - a NES build target with 6502 lowering, or portable code that runs in emulation mode inside the translated program
+    - A NES build target with 6502 lowering, or portable code that runs in emulation mode inside the translated program.
 - **Game Boy** (no): Portable code cannot be built for the Game Boy, so its registers and bits have no use there.
-    - a portable lowering for the SM83 (isa/sm83 is a Reader only)
-    - gb as a build platform in cli.PLATFORMS, with encoding and a made cartridge image
+    - A portable lowering for the SM83 (isa/sm83 is a Reader only).
+    - Gb as a build platform in cli.PLATFORMS, with encoding and a made cartridge image.
 
 ### Work with the stack
 
 - **PlayStation** (partly): All-asm functions use `sp` freely; portable code manages its own frame. [Page](how/psx/stack.md).
     - `stack_push` and `stack_pull` on MIPS I (refused).
 - **NES** (no): Portable code does not build for the NES, and glorp offers nothing for the 6502 stack.
-    - a NES build target and stack operations in portable code
+    - A NES build target and stack operations in portable code.
 - **Game Boy** (no): Portable code has no Game Boy form and SM83 cannot be written; translation handles a game's push and pop but not sp as a value.
-    - SM83 assembly or lowering
-    - translation of code that uses sp as a value
+    - SM83 assembly or lowering.
+    - Translation of code that uses sp as a value.
 
 ### Read the joypad
 
 - **PlayStation** (partly): Portable code can test the game's own button variable once you have found it. [Page](how/psx/joypad.md).
     - A pad routine in the psx runtime (by BIOS or the joy_ registers) and named button bits.
+- **Super NES** (partly): Portable code reads `joy1` with the `snes.bits` button names. [Page](how/snes/joypad.md).
+    - A pad routine in the snes library that waits for the read and tells held from newly pressed.
 - **NES** (no): No portable code builds for or runs with a NES game.
-    - a NES build target, or portable code inside the translated program
+    - A NES build target, or portable code inside the translated program.
 - **Game Boy** (no): No code of yours can be built for the Game Boy (a translated game's own reads of the pad are served by gbc.pad).
-    - SM83 lowering or assembly, with Game Boy builds
+    - SM83 lowering or assembly, with Game Boy builds.
 
 ### Add a picture to your code
 
-- **PlayStation** (partly): A script turns a PPM into constant words and portable code copies them to video memory; checked on the MIPS trace only. [Page](how/psx/picture.md).
-    - A picture import and GPU upload routine.
-    - A way to try output on an emulator.
+- **PlayStation** (no): Glorp reads no image file and has no routine that puts a picture in video memory.
+    - An image import in glorp.
+    - A GPU upload routine in the psx library.
     - More room for data than free space in the executable (no file or disc loading).
-- **Super NES** (partly): A still picture in a program of its own, with a user script over `glorp.machine.tiles` and `glorp.machine.color`. [Page](how/snes/picture.md).
-    - An image converter in glorp that reads an image file.
-    - A way to bring an image file into a project without a generator script.
+- **Super NES** (no): Glorp reads no image file; it has only the functions that encode tiles and colours.
+    - An image import in glorp that brings a picture into a project.
+    - A library routine for screen setup and showing the picture, also over a running game.
     - DMA from portable code (`address_of` of a constant array is refused).
-    - A header for a made image.
-    - A library for screen setup, and help drawing over a running game.
 - **NES** (no): Glorp builds no NES program, and portable code cannot run in a translated copy.
-    - a NES build target (lowering, iNES writing, made images) and a PPU upload routine
+    - A NES build target (lowering, iNES writing, made images) and a PPU upload routine.
 - **Game Boy** (no): Portable code cannot be built for the Game Boy.
-    - SM83 lowering and Game Boy builds
-    - image file to Game Boy tile, map and palette conversion as part of glorp
+    - SM83 lowering and Game Boy builds.
+    - Image file to Game Boy tile, map and palette conversion as part of glorp.
 
 ### Show an image
 
-- **PlayStation** (partly): The same copy shows the picture where that video memory is displayed; checked on the MIPS trace only. [Page](how/psx/picture.md).
+- **PlayStation** (no): Glorp has no way to show an image.
+    - The same as for a picture.
     - GPU display and drawing setup routines.
-    - A way to try output on an emulator.
-- **Super NES** (partly): Showing a still image is the same job as adding a picture. [Page](how/snes/picture.md).
-    - The same as for picture.
+- **Super NES** (no): Glorp has no way to show an image.
+    - The same as for a picture.
 - **NES** (no): No NES build; the tile functions encode bytes and put nothing on screen.
-    - a NES build target and PPU upload routines
-- **Game Boy** (partly): Only by writing over a game's uncompressed tiles in a copy of the cartridge used for the translated image. [Page](how/gameboy/image.md).
-    - Game Boy builds with code that draws your own image
-    - finding and replacing tile maps, and compressed tiles
+    - A NES build target and PPU upload routines.
+- **Game Boy** (no): Glorp has no way to show an image of yours.
+    - Game Boy builds with code that draws an image.
+    - Tiles and tile maps found and replaced by glorp, compressed ones too.
 
 ### Draw a sprite
 
-- **PlayStation** (partly): Portable code writes the GP0 words for a textured rectangle; checked on the MIPS trace only. [Page](how/psx/sprite.md).
-    - Sprite and texture upload routines, GPU command constants, ordering with the game's DMA.
+- **PlayStation** (no): Glorp has no sprite routine; only the GPU's registers are named.
+    - Sprite and texture upload routines in the psx library.
+    - GPU command constants.
+    - Ordering with the game's DMA.
+- **Super NES** (no): Glorp has no sprite routine; only the registers are named.
+    - A sprite library: screen setup, clearing the sprite table, loading tiles and colours, placing a sprite.
 - **NES** (no): No NES build and no sprite routines.
-    - a NES build target and OAM routines
-- **Game Boy** (partly): A game's sprite tiles can be replaced in the translated image; no new sprite can be drawn. [Page](how/gameboy/image.md).
-    - Game Boy builds, or a way to add your own code that writes OAM
+    - A NES build target and OAM routines.
+- **Game Boy** (no): Glorp has no sprite routine for the Game Boy and builds no code for it.
+    - Game Boy builds, or a way to add your own code that writes OAM.
 
 ### Display text
 
-- **PlayStation** (partly): A script turns a word into dot positions that portable code draws; checked on the MIPS trace only. [Page](how/psx/text.md).
-    - A font, a text routine and a charset path to the screen.
+- **PlayStation** (no): Glorp has no font and no text routine.
+    - A font and a print routine in the psx library.
+    - A charset path from a string to the screen.
+- **Super NES** (no): Glorp has charsets but no font and no print routine.
+    - A font and a print routine in the snes library.
 - **NES** (no): No NES build and no text routines.
-    - a NES build target, a font upload and a print routine
+    - A NES build target, a font upload and a print routine.
 - **Game Boy** (no): Glorp has no text or font support for the Game Boy and builds no code for it.
-    - Game Boy builds, a font and a routine that writes to a tile map
+    - Game Boy builds, a font and a routine that writes to a tile map.
 
 ### Play a sound
 
-- **PlayStation** (partly): Portable code can key on an SPU voice on a sample the game already loaded; never run against an SPU. [Page](how/psx/sound.md).
-    - ADPCM encoding, sound RAM upload and voice routines.
+- **PlayStation** (no): Glorp has no sound routine; only the SPU's registers are named.
+    - Voice routines in the psx library.
+    - ADPCM encoding and sound RAM upload.
     - Names for the SPU's control bits.
-- **Super NES** (partly): A hand written SPC700 program and sample build as a `snes_apu` image, and portable code sends it; checked up to the bytes arriving and the DSP register writes, not heard. [Page](how/snes/sound.md).
-    - Lowering portable code to the SPC700.
-    - A sound driver or library that ships with glorp, including the upload routine.
+- **Super NES** (no): Glorp has no sound driver, no upload routine and no sample encoder.
+    - A sound driver and upload routine that ship with glorp.
     - A BRR sample encoder.
-    - A way to include one project's built image in another without a generator script.
+    - Lowering portable code to the SPC700.
+    - A way to include one project's built image in another.
 - **NES** (no): No NES build and no sound routines.
-    - a NES build target and an APU library
+    - A NES build target and an APU library.
 - **Game Boy** (no): Nothing lets your code play a sound; a translated game's own sound writes go to a driver you supply.
-    - Game Boy builds, or a documented driver and call for playing a sound from your own code in a translated program
+    - Game Boy builds, or a documented driver and call for playing a sound from your own code in a translated program.
 
 ### Debug code
 
-- **PlayStation** (partly): Build errors, `--dry-run`, a script that disassembles the built file, and marker variables. [Page](how/psx/debug.md).
-    - A command that shows what was built (`decode` needs a map entry and the original's checksum).
-    - An emulator transport for `glorp.psx.live`; source-level debug information.
-- **Super NES** (partly): `@env_if(env.debug ...)` makes debug-only code, and a user script prints placed addresses for an emulator's breakpoints. [Page](how/snes/debug.md).
-    - A symbol file for emulator debuggers.
-    - A map from addresses back to source lines.
+- **PlayStation** (partly): Build errors and `--dry-run` work, and marker variables of your own. [Page](how/psx/debug.md).
+    - A command that lists or disassembles what a build placed.
+    - A symbol file for emulator debuggers, and a map back to source lines.
+    - An emulator transport for `glorp.psx.live`.
+- **Super NES** (partly): `@env_if(env.debug ...)` makes debug-only code. [Page](how/snes/debug.md).
+    - A command or receipt that gives the addresses of what was placed.
+    - A symbol file for emulator debuggers, and a map back to source lines.
     - A way to print or log from portable code.
-    - Addresses in the receipt or a command that lists them.
 - **NES** (no): Glorp runs no NES code and writes no symbol or debug files.
-    - symbol files for an emulator from the map, or an emulator hookup
-- **Game Boy** (partly): A script maps Game Boy instruction addresses to the translated Super NES ones for use in an emulator's debugger. [Page](how/gameboy/debug.md).
-    - a symbol or address-map file written by the build
-    - build.image returning its placements, so the map needs no second layout
+    - Symbol files for an emulator from the map, or an emulator hookup.
+- **Game Boy** (no): Glorp writes no symbol or address-map file for a translated program.
+    - A symbol or address-map file written by the build.
+    - `build.image` returning its placements, so the map needs no second layout.
 
 ### Profile code
 
-- **PlayStation** (partly): Portable code can read a hardware timer round a call. [Page](how/psx/profile.md).
-    - A MIPS cycle counter (cycles modules exist only for 65816 and SPC700).
-    - Names for the timer mode bits.
-- **Super NES** (partly): A user script adds up the cycles of one placed function's instructions; real profiling is an emulator's. [Page](how/snes/profile.md).
-    - A profiler, or a command that reports cycles for a function.
-    - Counting of loops, calls and memory speed.
-- **NES** (partly): A script prints each instruction's cycle cost for a NES function; no paths, no measurement. [Page](how/nes/profile.md).
-    - running NES code, or path analysis over a function and its calls
-- **Game Boy** (partly): A script prints static cycle sums per translated function, Game Boy and 65816. [Page](how/gameboy/profile.md).
-    - measurement of running code, or path-aware and whole-call totals including runtime routines
+- **PlayStation** (no): Glorp has no profiler and counts no MIPS cycles.
+    - A MIPS cycle counter and a command that reports a function's cycles.
+    - A timing routine over the hardware timers, with the mode bits named.
+- **Super NES** (no): Glorp has no profiler and no command that reports cycles.
+    - A command that reports the cycles of a function, counting loops, calls and memory speed.
+    - A profiler for running code.
+- **NES** (no): Glorp reports no cycles for NES code.
+    - A command that reports the cycles of a function and its calls.
+- **Game Boy** (no): Glorp reports no cycles for Game Boy code or its translation.
+    - A command that reports the cycles of a function and its calls, runtime routines included.
 
 ### Add a lowering rule
 
 - **NES** (no): Nothing lowers to the 6502; `isa.mos6502` is a reader only.
-    - a 6502 `InstructionSet` with `lower` (a compiler), encoding and layout
+    - A 6502 `InstructionSet` with `lower` (a compiler), encoding and layout.
 - **Game Boy** (no): The SM83 has no compiler, so there is nothing to add a lowering rule to (translation rules in gbc.to_snes are a different thing).
-    - an SM83 instruction set that encodes, and an SM83 compiler with a `lower` method
+    - An SM83 instruction set that encodes, and an SM83 compiler with a `lower` method.
 
 ### Add a peephole optimization
 
@@ -289,9 +308,20 @@ Jobs that were asked for as how-to pages and that glorp does in part or not at a
     - A pass over translated and hand written `asm` code.
     - Only if passes should be added without editing glorp: a registry of passes that `tidied` runs.
 - **NES** (no): There is no lowered 6502 code to optimize.
-    - the 6502 compiler first, then a tidy pass for it
+    - The 6502 compiler first, then a tidy pass for it.
 - **Game Boy** (no): There is no lowered SM83 code, and translated code gets no peephole pass.
-    - an SM83 compiler, then a tidy pass for it (or a tidy pass over translated 65816 code)
+    - An SM83 compiler, then a tidy pass for it (or a tidy pass over translated 65816 code).
+
+### Generate docs for what is only annotated
+
+- **Every platform** (no): No command writes documentation from a project's map entries.
+    - A command, or the api plugin, that writes a page of every map entry, with no game file and no body needed.
+
+### Document an annotation fully
+
+- **Every platform** (no): Entries accept extra keys, but nothing writes them out.
+    - Documentation that carries every key of an entry.
+    - Text on the annotation layer's facts, which cannot carry any.
 
 ### Annotate the same field in several images
 
@@ -396,6 +426,8 @@ Jobs that were asked for as how-to pages and that glorp does in part or not at a
 ## Optimization
 
 - A switch for each pass, or levels such as `-O1`, or both.
+- A multiplication by 0 on the 65816 should be a mask of no bits, still reading the other value. Today it counts 16 times round the multiply loop.
+- A tidy pass that drops two `eor`s of the same number in a row, as `~~x` writes, where nothing reads the second one's flags.
 - Whether a pass that shortens a function with a timing contract pads it back.
 - Constants: fold expressions, identities and comparisons of constants; divide by numbers that are not powers of two without the loop.
 - Keep the range of each value, to leave out masks, carry clears and 16 bit compares.
