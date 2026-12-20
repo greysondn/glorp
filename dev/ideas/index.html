@@ -504,16 +504,16 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 <!--prov:15-->
 
 <ul>
-<li><strong>PlayStation</strong> (partly): A hand written class typing a map variable makes decode write its fields; methods are hand written and reached through a replacing function. <a href="../how/psx/lift-class/">Page</a>.<ul>
+<li><strong>PlayStation</strong> (partly): A class written in the project files or in glorp source, typing a map variable, makes decode name its fields; the bodies of methods are written or read by hand. <a href="../how/psx/lift-class/">Page</a>.<ul>
 <li>Generating a class from the fields code touches.</li>
 <li>Raising of access through a pointer to one of many instances.</li>
 <li>A patch <code>to:</code> a method.</li>
 </ul>
 </li>
-<li><strong>Super NES</strong> (partly): A hand written class typing a map variable makes <code>decode --portable</code> write its fields; methods are hand written and reached through a replacing function. <a href="../how/snes/lift-class/">Page</a>.<ul>
+<li><strong>Super NES</strong> (partly): A class written in the project files or in glorp source, typing a map variable, makes decode name its fields; the bodies of methods are written or read by hand. <a href="../how/snes/lift-class/">Page</a>.<ul>
 <li>Generating a class from the fields that code touches.</li>
 <li>Raising of indexed access to an array of instances.</li>
-<li>A patch <code>to:</code> a method, or a map function that is a method with <code>self</code> as its argument.</li>
+<li>A patch <code>to:</code> a method.</li>
 <li><code>decode</code> writing a function of an instance as a method.</li>
 </ul>
 </li>
@@ -1054,7 +1054,7 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 <li>What each annotation means (zero page, alignment and so on), and annotations that change what is built.</li>
 <li>Signed types on <code>Stack</code>, and a pull from it as a value.</li>
 <li>Raising the Game Boy's <code>push</code> and <code>pop</code>, the SPC700's <code>push a</code>, and <code>phx</code>, <code>phy</code>, <code>phb</code>, <code>php</code>.</li>
-<li>Doc comments on variable map entries (variables, sites), in YAML.</li>
+<li>A <code>doc</code> on sites and other entries that are not variables, functions or classes.</li>
 </ul>
 <!--prov:64-->
 
@@ -1098,7 +1098,7 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 <li>Read a condition whose tests differ in width.</li>
 <li>Read a <code>do while</code> with more than one test.</li>
 <li>Read multiply and divide loops on the 6502, Game Boy and SPC700, and more 65816 forms: fewer turns than bits, shifts done in memory, the multiplier kept in A, no <code>bcs</code> for the bit out, and the loop lowering writes itself.</li>
-<li>Raise methods: let the map say a function is a method and which <code>self</code> its callers pass.</li>
+<li>Raise methods: a class in the project files says which functions are its methods and how <code>self</code> arrives, and decoding does not use that yet.</li>
 <li>Decide whether to fold <code>lui</code> and <code>addiu</code> into one named reference or leave both with a comment.</li>
 <li>Decide whether <code>asm</code> and sums may mix in one raised function.</li>
 </ul>

@@ -842,7 +842,7 @@ it. It never holds the function's body.
 
 <p>Arguments carry no location, only how to read them. Where each one goes comes
 from the processor, the convention and its position in the list.
-<a href="../../../why/maps-and-bodies/#why-do-arguments-not-say-where-they-go">Why not say which register?</a>
+<a href="../../../why/maps-and-bodies/#why-can-an-argument-say-where-it-goes">Why say which register?</a>
 An argument is a <code>name</code> and a <code>type</code>, such as <code>{name: amount, type: UInt8}</code>, or a <code>length</code> and <code>format</code> as a variable has. <code>in</code> names the register it is in: <code>{name: amount, type: UInt8, in: a}</code>. On the 65816 that is <code>a</code>, <code>x</code> or <code>y</code>, one word each, and either every argument says or none does. <code>returns</code> takes <code>in</code> too. On MIPS I only the usual registers, <code>a0</code> to <code>a3</code> in order, are accepted.</p>
 <!--prov:6-->
 
