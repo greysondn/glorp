@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -369,6 +371,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../../limits/"
+                                           >
+                                            Limits and known bugs
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../../python/"
                                            >
                                             Building from Python
@@ -412,6 +423,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../functions/"
+                                           >
+                                            Functions and decorators
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../classes/"
                                            >
                                             Classes
@@ -441,7 +461,7 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                     <li>
                                         <a href="../constants-modules/"
                                            >
-                                            Constants, modules and structs
+                                            Constants and modules
                                         </a>
                                     </li>
                                 
@@ -705,341 +725,296 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
     <h1 id="arrays-pointers-and-text">Arrays, pointers and text</h1>
 <!--prov:1-->
 
-<h2 id="arrays-declarations-literals-the-author-2026-12-18">Arrays, declarations, literals (the author, 2026-12-18)</h2>
+<p>An array is a type: a number of elements of one type, packed with no padding. It can be written on a variable, a local, a class field, a constant, a parameter or a variable map entry's <code>type:</code>.</p>
 <!--prov:2-->
 
-<p><strong>Decided.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Written</th>
+<th>Is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>UInt8[4]</code></td>
+<td>four <code>UInt8</code></td>
+</tr>
+<tr>
+<td><code>UInt8[]</code></td>
+<td>as many as the value has</td>
+</tr>
+<tr>
+<td><code>UInt8[3][4]</code></td>
+<td>three of <code>UInt8[4]</code>, so the first index is below 3. <a href="../../../why/language-data/#why-is-the-first-index-the-outer-one">Why that order?</a></td>
+</tr>
+</tbody>
+</table>
 <!--prov:3-->
 
-<ul>
-<li><strong>Arrays:</strong> <code>Type[]</code> is the general form and assumes dense packing (each
-  element is the size of <code>Type</code>). <code>Type[length]</code> is the same with the length
-  stated; when it is omitted the length is inferred. The length is known at
-  build time.</li>
-<li><strong>Declaring a variable:</strong> <code>identifier:Type = value</code>, where <code>:Type</code> and
-  <code>= value</code> are each optional. This is the same shape as a struct field. It
-  is how our own variables are declared in source (see "Variables, maps and
-  platforms").</li>
-<li><strong>A character not in the charset is an error:</strong> it cannot be resolved.</li>
-<li><code>goto</code> and proper conditionals: see "goto and conditionals" below.</li>
-<li>Repointing everything, variables included: not designed up front; it is
-  being worked out as the rest is resolved.</li>
-</ul>
+<p>The length is known when building. An array with no length and no value is an error.</p>
 <!--prov:4-->
 
-<p><strong>Decided (continued).</strong></p>
+<h2 id="values">Values</h2>
 <!--prov:5-->
 
-<ul>
-<li><strong>A declaration in the middle of code is nothing special.</strong> It is a variable
-  like any other, and a function is one of the scopes a variable can have.</li>
-<li><strong>Constants are marked, not guessed.</strong> <code>@constant()</code> (<a href="../types/">Types</a>) marks a
-  constant. So <code>x:UInt8 = 5</code> without it is a variable with a start value, and
-  there is nothing to settle about ROM against RAM here. A data table in a
-  routine is a constant array with that decorator.</li>
-<li>
-<p><strong>Static constants may not name a field offset.</strong> <code>VOLUME_AT =
-  Channel.volume</code> reads like the value of the field, and sugaring a pointer
-  is a trap. Offsets are wanted, so the way is a dedicated class, <code>Offset</code>,
-  later. Not designed. (This is about a <em>static constant</em>; the offset forms
-  already built, such as <code>Channel.duty</code> in an operand, were not discussed
-  today.)</p>
-</li>
-<li>
-<p><strong><code>data(...)</code> goes (the author, 2026-12-18)</strong>, since a declaration with a
-  type and a value says the same.</p>
-</li>
-<li><strong>A stated length must match the value.</strong> <code>Type[8]</code> with seven elements is
-  an error: there is no padding and no zero-fill (this is not C). Today's
-  <code>data("ascii", 8, "CREDITS", 0)</code> already works as a check, not padding.</li>
-<li><strong>The offset forms already built</strong> (<code>Channel.duty</code> in an operand) will be
-  converted to the <code>Offset</code> class when that is reached, like the other fixes
-  that come as they are reached.</li>
-<li>Both <code>goto</code> and repointing variables stay as said above: deferred, and
-  nearly all worked out.</li>
-</ul>
+<pre class="mermaid"><code>railroad-ebnf
+title "Array value"
+
+array_value = array_literal | expression ;
+array_literal = "[" array_value { "," array_value } [ "," ] "]" ;
+subscript = name "[" expression "]" { "[" expression "]" } ;</code></pre>
 <!--prov:6-->
 
-<p><strong>To be resolved by a class.</strong> A single character as an operand (<code>lda "A"</code>) is
-an immediate number, the character's code in a charset, and not a register.
-The charset belongs to a type, so a class gives the literal its meaning. Where
-a declared type is in context (<code>credits:Text[] = "CREDITS"</code>) that type's
-charset applies; with no type in context the class is named. Not designed.
-For the class to turn a character into a number at build time, its code has
-to run at build time, and a charset is a table, so it rests on arrays.</p>
+<p>A list names every element, in order. A single value fills every element, and needs the length known. A list of another length than the one stated is an error: nothing is padded and nothing is filled with zero.</p>
 <!--prov:7-->
 
-<p><strong>Charsets: built 2026-12-18</strong> (the author chose "a class with a table"; the
-spellings are mine, for the author to review). A charset is a struct or class
-with two <code>@static</code> members: <code>CHARS</code>, one text of its characters, and <code>CODES</code>,
-a list of numbers (<code>CODES:UInt8[5] = [0x80, ...]</code>, a list is now allowed in a
-static), one byte for each character in order. With no <code>CODES</code> each character's
-byte is its place in <code>CHARS</code>. Written plainly (text and a list of numbers):
-they are read when building, before anything is worked out. Used three ways,
-all looked up when building, never at run time: <code>data("Text", 5, "CAB", 0)</code>
-(a format that starts with a capital names a charset: its text becomes bytes,
-numbers stay as written); <code>imm8(Text("B"))</code>, or <code>Text("B")</code> in any operand
-or constant arithmetic of the machine level; and <code>Text("B")</code> in portable
-code, a <code>UInt8</code>. A character the charset lacks is an error ("cannot be
-resolved"), and so is text of more than one character where a number goes. A
-name found in more than one module is taken from the caller's own module, or
-is an error. What a charset call cannot do is in "What is left".</p>
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">table</span><span class="p">:</span><span class="kt">UInt8</span><span class="p">[</span><span class="mi">4</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">]</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">filled</span><span class="p">:</span><span class="kt">UInt8</span><span class="p">[</span><span class="mi">3</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">sized</span><span class="p">:</span><span class="kt">UInt8</span><span class="p">[]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">]</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="n">grid</span><span class="p">:</span><span class="kt">UInt8</span><span class="p">[</span><span class="mi">2</span><span class="p">][</span><span class="mi">3</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[[</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="mi">6</span><span class="p">]]</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="kd">def</span><span class="w"> </span><span class="nf">reset</span><span class="p">():</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span><span class="nf">start_variables</span><span class="p">()</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">    </span><span class="n">table</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">grid</span><span class="p">[</span><span class="mi">1</span><span class="p">][</span><span class="mi">2</span><span class="p">]</span>
+</code></pre></div>
 <!--prov:8-->
 
-<p><strong>Typed text: built 2026-12-19.</strong> Where an array of a charset is declared,
-quoted text is the list of its characters' bytes: <code>NAME:Text[] = "CREDITS"</code> (the
-length from the text), <code>NAME:Text[7] = "CREDITS"</code> (checked: no padding, no
-zero fill), rows as <code>Text[2][4] = ["ABCD", "EFGH"]</code>, a static, a struct field's
-start value, a local in portable code, and an assignment to a whole local,
-map array (<code>type: Text[3]</code>) or array field of a map instance. A parameter may be
-<code>Text[2]</code> or <code>&amp;Text[]</code>. After the constants pass the type is <code>UInt8</code> of the same
-lengths, so there is no run time cost and a charset's array and a byte array
-pass for each other.</p>
+<p>A local list with no type, as <code>c = [3, 4]</code>, takes one from its use. If the build cannot tell, it asks you to declare it.</p>
 <!--prov:9-->
 
-<p>Rules made while building, for the author to review:</p>
+<p>A subscript counts from 0. An index out of range fails the build where it can be proven, as with a constant. It is not checked when the program runs. <a href="../../../why/language-data/#why-is-an-index-not-checked-while-running">Why not?</a> A run time index on elements whose size is not a power of two has to be a plain variable.</p>
 <!--prov:10-->
 
-<ul>
-<li>A quoted string is always the characters written, never a fill: <code>Text[8] =
-  " "</code> is a length error. A fill is one character as a number, <code>Text[8] =
-  Text(" ")</code>.</li>
-<li>A terminator is not implied and cannot be written inside the quotes unless
-  the charset has it.</li>
-<li>A charset used this way is a class with <code>CHARS</code> and no fields. Text for any
-  other array is an error ("no charset").</li>
-</ul>
+<p>In a machine operand, <code>game.table[3]</code> is the variable's address plus three elements.</p>
 <!--prov:11-->
 
-<p>A text constant is like any array constant, so it reaches the image the same
-way (below). <code>data("Text", n, "...")</code> still works.</p>
+<p>A local array holds integers, <code>Bool</code>, <code>Char</code> or fixed point. An array of classes can be a variable or a field, not a local.</p>
 <!--prov:12-->
 
-<p><strong><code>@inline</code> on a method with a self (built 2026-12-19).</strong> The call's instance
-(<code>rig</code>, <code>voices[i]</code>, or a pointer) takes the place of <code>self</code> in the copy, so
-<code>self.n</code> is <code>rig.n</code>; an inline method may call another on the same self. A
-function marked <code>@inline</code> that has a result is refused, saying why.</p>
+<h2 id="values-and-references">Values and references</h2>
 <!--prov:13-->
 
-<p><strong>Bank of a placed array (built 2026-12-19).</strong> A module's <code>@constant()</code> array
-that code names is placed in free space; <code>NAME:Annotated(UInt8[4], "bank(0x82)")
-= [...]</code> holds it to that bank. A number is the high byte of an address (the
-array must lie wholly in it); a name is a bank of the map (an overlay or image)
-and takes free space of that bank. A bank with no room, or no such bank, is
-refused saying so. An array in a function's body is not placed (it is where it
-is written), so it has no bank to ask for.</p>
+<p>A parameter is a copy. A parameter written <code>&amp;Type</code> is a reference to the caller's own variable, and the call has to say <code>&amp;</code> too.</p>
 <!--prov:14-->
 
-<p><strong>Arrays of addresses (built 2026-12-19).</strong> An element of a <code>@constant()</code> array
-may be a part of a name the image gives an address: <code>VECTORS:UInt16[3]
-= [low(reset), low(nmi), 0]</code>. It is written in the array's width when the
-image is laid out, as <code>data</code> did. Nothing is worked out of it, so an element
-read when building (<code>VECTORS[0]</code> in a constant) is refused, saying why; a read
-when running is as any array's. Only a whole element may be an address, not
-arithmetic on one.</p>
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">def</span><span class="w"> </span><span class="nf">bump</span><span class="p">(</span><span class="n">values</span><span class="p">:</span><span class="o">&amp;</span><span class="kt">UInt8</span><span class="p">[</span><span class="mi">4</span><span class="p">]):</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="n">values</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">values</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="kd">def</span><span class="w"> </span><span class="nf">first</span><span class="p">(</span><span class="n">row</span><span class="p">:</span><span class="kt">UInt8</span><span class="p">[</span><span class="mi">3</span><span class="p">])</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="kt">UInt8</span><span class="p">:</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">row</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="kd">def</span><span class="w"> </span><span class="nf">use</span><span class="p">()</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="kt">UInt8</span><span class="p">:</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="n">values</span><span class="p">:</span><span class="kt">UInt8</span><span class="p">[</span><span class="mi">4</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">    </span><span class="nf">bump</span><span class="p">(</span><span class="o">&amp;</span><span class="n">values</span><span class="p">)</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">    </span><span class="n">grid</span><span class="p">:</span><span class="kt">UInt8</span><span class="p">[</span><span class="mi">2</span><span class="p">][</span><span class="mi">3</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
+<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a>
+<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nf">first</span><span class="p">(</span><span class="n">grid</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">values</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+</code></pre></div>
 <!--prov:15-->
 
-<p><strong>Charset calls, finished (built 2026-12-19).</strong> In a portable body
-<code>Text("AB")</code> is the list of the bytes of its characters wherever a value is
-(<code>v = Text("AB")</code>, <code>v:Text[2] = Text("AB")</code>), and one character is its byte.
-<code>c:Text = "B"</code> (or <code>Text("B")</code>) is a variable of the charset's type: one byte,
-held as a <code>UInt8</code>. A class with <code>CHARS</code> and no fields is never a value class,
-so it is not copied or given a space as other classes are.</p>
+<p>A missing <code>&amp;</code>, or an extra one, is an error. So is <code>&amp;</code> of a literal. A reference exists only as a parameter: a local, field or element cannot be one. <code>&amp;</code> on a reference passes it on.</p>
 <!--prov:16-->
 
-<p><strong>Arrays in the image: built 2026-12-19.</strong> A <code>@constant()</code> array is bytes in the
-built image, in the machine's byte order.</p>
+<p>The compiler skips a copy only where nothing could tell. <a href="../../../why/language-data/#why-does-a-call-say-ampersand">Why does the call say <code>&amp;</code>?</a></p>
 <!--prov:17-->
 
-<ul>
-<li><strong>In a function's body</strong>, <code>@constant()</code> on a line of its own and then the
-  declaration put the bytes exactly where they are written, and the name is a
-  label there. Code that would fall into them must jump past.</li>
-<li><strong>At a module's top level</strong>, the array is put in free space, and only when
-  something built names it. A bare name in an operand or in <code>data</code> is its
-  address. An element at an index known when building is still just its number;
-  at an index known only when running, portable code reads it from the image.</li>
-<li>An element is never assigned to or given by reference.</li>
-</ul>
+<p>A function cannot return an array. Pass a reference in.</p>
 <!--prov:18-->
 
-<p>Rules made while building, for the author to review:</p>
+<h2 id="pointers">Pointers</h2>
 <!--prov:19-->
 
-<ul>
-<li>An unmarked declaration in a body is a variable, so a table needs the
-  decorator, and an upper case name like any constant.</li>
-<li>One list of a charset may mix text and numbers, which run together:
-  <code>["MAIN MENU", 0]</code> is how a terminator is written.</li>
-<li>A module's array is placed in free space, never at a chosen address. One
-  that must be at an address is written in a body.</li>
-</ul>
+<p>A pointer, <code>Pointer[T]</code>, holds an address and knows what is there. <code>T</code> is an integer, <code>Bool</code>, <code>Char</code>, a class or another pointer. It costs what the address does.</p>
 <!--prov:20-->
 
-<h2 id="arrays-the-meaning-the-author-2026-12-18-written-down-before-building">Arrays: the meaning (the author, 2026-12-18; written down before building)</h2>
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">class</span><span class="w"> </span><span class="nc">Voice</span><span class="p">:</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="n">level</span><span class="p">:</span><span class="kt">UInt8</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="n">lead</span><span class="p">:</span><span class="nc">Voice</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="kd">def</span><span class="w"> </span><span class="nf">poke</span><span class="p">()</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="kt">UInt8</span><span class="p">:</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="n">value</span><span class="p">:</span><span class="kt">UInt8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="n">here</span><span class="p">:</span><span class="kt">Pointer</span><span class="p">[</span><span class="kt">UInt8</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">*</span><span class="n">value</span>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">    </span><span class="o">*</span><span class="n">here</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">3</span>
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">    </span><span class="n">address</span><span class="p">:</span><span class="kt">UInt32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kt">UInt32</span><span class="p">(</span><span class="n">here</span><span class="p">)</span>
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">    </span><span class="n">again</span><span class="p">:</span><span class="kt">Pointer</span><span class="p">[</span><span class="kt">UInt8</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kt">Pointer</span><span class="p">(</span><span class="kt">UInt8</span><span class="p">,</span><span class="w"> </span><span class="n">address</span><span class="p">)</span>
+<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>
+<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w">    </span><span class="n">voice</span><span class="p">:</span><span class="kt">Pointer</span><span class="p">[</span><span class="nc">Voice</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">*</span><span class="n">lead</span>
+<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">    </span><span class="n">voice</span><span class="p">.</span><span class="n">level</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">*</span><span class="n">again</span>
+<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a>
+<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">value</span>
+</code></pre></div>
 <!--prov:21-->
 
-<p><strong>Decided (the author).</strong></p>
+<table>
+<thead>
+<tr>
+<th>Written</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>*value</code></td>
+<td>makes a pointer to a variable</td>
+</tr>
+<tr>
+<td><code>*pointer</code></td>
+<td>the place pointed at, which can be assigned to</td>
+</tr>
+<tr>
+<td><code>pointer + n</code>, <code>pointer - n</code></td>
+<td>steps by the size of the integer pointed at</td>
+</tr>
+<tr>
+<td><code>==</code>, <code>!=</code></td>
+<td>compare two pointers</td>
+</tr>
+<tr>
+<td><code>voice.level</code></td>
+<td>a field through a pointer to a class</td>
+</tr>
+<tr>
+<td><code>&amp;*voice</code></td>
+<td>passes what is pointed at by reference</td>
+</tr>
+<tr>
+<td><code>Pointer(T, address)</code></td>
+<td>makes a pointer of an address</td>
+</tr>
+<tr>
+<td><code>UInt32(pointer)</code></td>
+<td>makes an address of a pointer</td>
+</tr>
+</tbody>
+</table>
 <!--prov:22-->
 
-<ul>
-<li><strong>An array is a type, not a place.</strong> <code>Type[length]</code> and <code>Type[]</code> are written
-  wherever a type is: a declaration, a struct field, a map variable's <code>type:</code>,
-  a constant, a parameter, a result. An array can be declared and assigned
-  anywhere anything else can. Anything may be an element, arrays included
-  (<code>UInt8[3][4]</code> is 3 elements each a <code>UInt8[4]</code>, so the first index is below 3,
-  as in C: <strong>ruled by the author, 2026-12-18</strong>, as the order these platforms
-  most likely show).</li>
-<li><strong>Size:</strong> an array takes length times its element's size, packed densely,
-  no padding. The length is a number known when building. <code>Type[]</code> has no
-  length until a value gives it one; an array with none at the end is an error.</li>
-<li><strong>Two ways to write a value.</strong> <code>foo = [0, 1, 2, 3]</code> (every element, in
-  order) and <code>foo = 0</code> (every element that value, which needs the length known
-  in advance; with none it is an error). A stated length must equal the number
-  of elements written; there is no padding and no zero fill, and the fill form
-  is a fill the author wrote, not padding. <code>foo = 0</code> on an <code>foo</code> that is
-  not an array is the ordinary assignment, so what <code>foo</code> is decides which.</li>
-<li><strong>The element type of a bare literal</strong> comes from its first use. When that
-  cannot be found the error is "the type of <code>foo</code> could not be inferred, please
-  declare it".</li>
-<li><strong>Subscript:</strong> <code>foo[i]</code>, from 0, in expressions and as a target, and in a
-  machine operand (<code>game.physics.max_left[3]</code>, which is the variable's address
-  plus 3 times the element's size). An index that is past the end is an error
-  when building (an index error) wherever it is provable: a constant, or one
-  whose range the analysis knows. One that cannot be proven is not checked and
-  costs nothing at run time. There is no guard the author did not write.</li>
-<li><strong>Passing is by value, and a reference is asked for (the author,
-  2026-12-18, replacing the same day's "everything passes by reference").</strong>
-  A parameter is a copy unless its type says otherwise. <code>&amp;Type</code> as a
-  parameter's type (<code>x:&amp;UInt8</code>, <code>a:&amp;UInt8[4]</code>) takes a <strong>reference</strong>: the caller's
-  own variable, so a write to it reaches the caller's. The call site says so
-  as well and <strong>must</strong>: <code>f(&amp;x)</code>. A missing <code>&amp;</code> where a reference is taken, or
-  one where it is not, is an error. A function is compiled once, so its
-  signature says which parameters are addresses; a plain parameter stays a
-  value, which keeps the ABI of what the map describes. A reference exists only
-  at an interface (a parameter), not in a loose variable, a field or an array:
-  an alias local (<code>r:&amp;UInt8 = &amp;x</code>) is refused, as inline use through the
-  reference does what is needed. A literal or any other value passed to a
-  reference is an error (there is nothing to refer to; declare where the value
-  is kept). Arrays follow the same rule: <code>a:UInt8[4]</code> is a copy and <code>a:&amp;UInt8[4]</code> the
-  array itself. <code>copy</code> is no longer needed to pass a value (the default is one),
-  and is deleted (below).</li>
-<li><strong>Four things, not one (the author, 2026-12-18).</strong> A <em>value</em> (any type), a
-  <em>reference</em> (above: a place bound to a name at an interface, an address
-  underneath with every use read through it), a <em>pointer</em> and an <em>address</em> (a
-  bare unsigned integer of the machine's width, which <code>address_of</code> gives
-  today). <strong>A pointer is a type of its own</strong>, <code>Pointer</code>, that stores an address
-  and the type it points at; it is mostly a compiler utility, with no
-  run time cost over the address. <code>*</code> <strong>changes by the type it is on</strong>: on a
-  value it makes a pointer to it, on a pointer it gives the value (a place, so
-  it may be written to). Pointer and address convert by an explicit step, the
-  pointer's type being said going back. <code>&amp;</code> is one way only: it makes a
-  reference, and on something that is already a reference it passes the same
-  one on (so a reference can be forwarded: <code>g(&amp;r)</code>). <strong>Left for when it is
-  needed:</strong> a pointer to a pointer, where <code>*</code> on a pointer variable could not
-  also give its address. <strong>Not decided:</strong> how a pointer steps (by the
-  element's size, as in C, is the likely answer). <strong>Built 2026-12-18</strong>, see
-  "Pointers: what is built" below; <code>load</code> and <code>store</code> stay for a bare address.</li>
-<li><strong><code>copy</code> is deleted (the author, 2026-12-18),</strong> and its name is released:
-  the default is a copy, so nothing is needed to ask for one. The compiler
-  keeps a copy only where it cannot show that nobody could tell (a callee that
-  never writes the parameter, nor passes it to one that does, and nothing else
-  changing the original during the call; for an array in the map that is only
-  where nothing that runs then writes it), so what is written is a copy and
-  what is compiled is the cheaper form.</li>
-<li><strong>An array declared at the top of a module</strong> with no <code>@constant()</code> is a
-  variable ("Variables declared in source").</li>
-</ul>
+<p>A number is not a pointer and a pointer is not a number. A bare <code>Pointer</code> points at something unsaid, and any typed pointer may be given where it is wanted. Two stars together, <code>**</code>, are refused: take them one at a time.</p>
 <!--prov:23-->
 
-<p><strong>What the printer writes (the implementer's call).</strong> One layout: <code>UInt8[7]</code>,
-<code>UInt8[]</code>, <code>UInt8[3][4]</code>; a list literal as <code>[0, 1, 2, 3]</code> on one line, with a
-trailing comma never written and one comma and space between elements; a fill as
-<code>foo = 0</code>; a subscript as <code>foo[i]</code>. Type and value are as the source gave them,
-so a file round trips.</p>
+<p>A pointer cannot be a field or a variable of a module, cannot be in an array, and cannot point at an array. <code>p[i]</code>, <code>p - q</code> and stepping a pointer to a class are not supported.</p>
 <!--prov:24-->
 
-<p><strong>What it lowers to (the implementer's call).</strong> At build time an array is
-a number of bytes and an element size, and a subscript with a constant index is
-an address plus a number, so a machine operand needs nothing at run time. A run
-time index lowers to the machine's indexed form (the 65816's <code>absolute_x</code> and
-<code>absolute_y</code>, MIPS I's add then load or store). A list literal assigned to a
-variable lowers to a store for each element; a fill to a loop or, for a few, to
-stores; a <code>@constant()</code> array is a table in the image, read with the same
-loads. A struct field of an array type takes its whole size in the layout and
-<code>Name.field</code> is where its first element is.</p>
+<p>For a bare address there are <code>load</code> and <code>store</code> (<a href="../types/">Types</a>).</p>
 <!--prov:25-->
 
-<p><strong>As built.</strong></p>
+<h2 id="charsets-and-text">Charsets and text</h2>
 <!--prov:26-->
 
-<ul>
-<li><strong>Types and layout.</strong> Lengths are written on a parameter, a result, a local,
-  a constant, a struct field (where they may name a constant) and a map
-  variable's <code>type:</code> (<code>UInt8[7]</code>, <code>UInt16[3][2]</code>, <code>UInt16[]</code>). A list is an expression,
-  nested for more dimensions, and a fill is the plain value. A list of the
-  wrong length or depth is an error. A list with no type takes its element
-  type from its first use, or is "could not be inferred, please declare it".</li>
-<li><strong>Subscripts and fields</strong> (<code>a[i]</code>, <code>g[row][column]</code>, <code>voices[i].volume</code>,
-  <code>voices[1].table[j]</code>) are read, written and given on by <code>&amp;</code>, in portable code
-  and, where known when building, in a machine operand. <strong>An index outside the
-  array is an <code>ArrayIndexError</code></strong>, both a <code>ValueError</code> and an <code>IndexError</code>.</li>
-<li><strong>Portable code</strong> loads and stores an element at the array's address plus
-  the scaled index, so the compilers add only the address. A local array lives
-  in the frame; a fill of more than 16 elements is a loop. A step that is not
-  a power of two needs a plain index ("write it in a local first"). <code>Bool</code>,
-  <code>Char</code> and fixed point arrays are held as the integers of their width. A
-  struct, or an array of structs, as a whole is no value. An odd place for a
-  word is the processor's to refuse.</li>
-<li><strong>Passing.</strong> <code>&amp;Type</code> takes a reference and the call says <code>&amp;</code> too; an array
-  given by value is copied by the caller. A row (<code>g[1]</code>) is given by value or
-  by <code>&amp;</code>. The copy is skipped only when the array is the body's own, the
-  callee's body is known and never writes it, and no <code>&amp;</code> of it is in the same
-  statement; what is allowed never depends on the skip. What is passed is an
-  address (two words on the 65816, one register on MIPS I).</li>
-</ul>
+<p>A charset is a class that says which byte each character is. <a href="../../../why/language-data/#why-is-a-charset-a-class">Why a class?</a></p>
 <!--prov:27-->
 
-<p><strong>Array results (the author, 2026-12-18): nothing to build.</strong> An array is not
-a result; where one can be, an address is what is handed back (the natural way
-on these machines), and the likelier use is a reference passed in. To be
-revisited when real use shows what is wanted.</p>
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">class</span><span class="w"> </span><span class="nc">Text</span><span class="p">:</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">    </span><span class="nd">@static</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="no">CHARS</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"AB"</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">    </span><span class="nd">@static</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span><span class="no">CODES</span><span class="p">:</span><span class="kt">UInt8</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mh">0x80</span><span class="p">,</span><span class="w"> </span><span class="mh">0x81</span><span class="p">]</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="nd">@constant</span><span class="p">()</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="no">MENU</span><span class="p">:</span><span class="nc">Text</span><span class="p">[]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"BA"</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">]</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="kd">def</span><span class="w"> </span><span class="nf">pick</span><span class="p">()</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="kt">UInt8</span><span class="p">:</span>
+<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="w">    </span><span class="n">name</span><span class="p">:</span><span class="nc">Text</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"AB"</span>
+<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="w">    </span><span class="n">letter</span><span class="p">:</span><span class="nc">Text</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"B"</span>
+<a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a>
+<a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="no">MENU</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">name</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">letter</span>
+</code></pre></div>
 <!--prov:28-->
 
-<p><strong>Pointers: what is built.</strong> Decided while building, for the author to
-review: the type is written <code>Pointer[T]</code> (T an integer, Bool, Char or a
-struct); an address becomes a pointer by <code>to_pointer(T, address)</code> (like
-<code>load(T, a)</code>; the word <code>pointer</code> was taken by existing code) and a pointer
-becomes an address by an integer conversion, <code>UInt32(p)</code>; <code>*x</code> on a value makes a
-pointer to it (the local is boxed, as for <code>&amp;</code>), on a pointer it is a place
-(<code>*p = v</code>); <code>p + n</code> and <code>p - n</code> step by the size of the integer pointee;
-<code>==</code> and <code>!=</code> compare pointers; a struct pointer is reached by <code>p.field</code>, and
-<code>&amp;*p</code> passes the pointee by reference. Checked: a number is no pointer, a
-pointer is no number, pointees must match at assignments, returns and calls.
-Written as the address type underneath (no run time cost). The pointee type is
-not checked past an entry that declares only integer arguments. The limits are
-in "What is left".</p>
+<p><code>CHARS</code> is the characters, in one text. <code>CODES</code> is one byte for each, in the same order. Without <code>CODES</code>, a character's byte is its place in <code>CHARS</code>. A charset has no fields.</p>
 <!--prov:29-->
 
-<p><strong>Pointer is a class, and has a long form (built 2026-12-19).</strong> <code>Pointer</code> is
-the class's name for the type and for its constructor: <code>Pointer[UInt8]</code> is the
-type and <code>Pointer(UInt8, address)</code> makes one of an address (the first
-spelling, <code>to_pointer</code>, is still read and printed as <code>Pointer</code>). A pointer
-to a pointer is <code>Pointer[Pointer[UInt8]]</code>, made of an address as
-<code>Pointer(Pointer[UInt8], address)</code>; a bare <code>Pointer</code> as what is pointed at
-(<code>Pointer(Pointer, address)</code>, <code>Pointer[Pointer]</code>) is a pointer that says no
-more, which any typed pointer may be given where it is wanted and may be
-given. <code>*pp</code> on a pointer to a pointer is the pointer it holds (a place: <code>*pp =
-q</code> stores an address), and a pointer to a pointer steps by the size of an
-address. <code>*</code> of a pointer variable is still its value, so a pointer variable's
-own address is made as <code>Pointer(Pointer[T], address_of(p))</code> of a variable in
-memory. Run on the trace on the 65816 and on MIPS I.</p>
+<table>
+<thead>
+<tr>
+<th>Written</th>
+<th>Is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name:Text[] = "CREDITS"</code></td>
+<td>the bytes of the text, the length taken from it</td>
+</tr>
+<tr>
+<td><code>name:Text[7] = "CREDITS"</code></td>
+<td>the same, the length checked</td>
+</tr>
+<tr>
+<td><code>rows:Text[2][4] = ["ABCD", "EFGH"]</code></td>
+<td>rows of text</td>
+</tr>
+<tr>
+<td><code>Text("B")</code></td>
+<td>one character's byte, in an operand, a constant or portable code</td>
+</tr>
+<tr>
+<td><code>data("Text", 5, "CAB", 0)</code></td>
+<td>text as <a href="../machine-level/">data</a>, numbers as written</td>
+</tr>
+</tbody>
+</table>
 <!--prov:30-->
 
-<p><strong>Order of building</strong> (done): the type, literal and subscript with struct
-fields and operands; parameters by value and by reference; arrays in portable
-code; inference and the map's <code>type:</code>.</p>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 23}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 15}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 66}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 23}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<p>The work is done when building, so text costs nothing when running. A character the charset lacks is an error. No terminator is added.</p>
+<!--prov:31-->
+
+<p>A quoted string is always the characters written, never a fill. To fill a constant or a local, use one character as a number, <code>Text(" ")</code>. A variable of a module is refused that fill.</p>
+<!--prov:32-->
+
+<p>In a constant, one list may mix text and numbers, which run together. That is how a terminator is written. A charset found in more than one module is taken from the caller's own, or is an error.</p>
+<!--prov:33-->
+
+<h2 id="tables-in-the-image">Tables in the image</h2>
+<!--prov:34-->
+
+<p>A <code>@constant()</code> array is bytes in the built image, in the machine's byte order. Its elements cannot be assigned to or passed by reference.</p>
+<!--prov:35-->
+
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nd">@constant</span><span class="p">()</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="no">LIMITS</span><span class="p">:</span><span class="kt">Annotated</span><span class="p">(</span><span class="kt">UInt8</span><span class="p">[</span><span class="mi">2</span><span class="p">],</span><span class="w"> </span><span class="s2">"bank(0xC0)"</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">]</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="kd">def</span><span class="w"> </span><span class="nf">limit</span><span class="p">(</span><span class="n">index</span><span class="p">:</span><span class="kt">UInt8</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="kt">UInt8</span><span class="p">:</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="no">LIMITS</span><span class="p">[</span><span class="n">index</span><span class="p">]</span>
+</code></pre></div>
+<!--prov:36-->
+
+<table>
+<thead>
+<tr>
+<th>Where it is written</th>
+<th>Where it goes</th>
+<th>Read by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>top of a module</td>
+<td>free space, only if something built names it</td>
+<td>portable code, and machine code by name</td>
+</tr>
+<tr>
+<td>in a function's body</td>
+<td>exactly where it is written, so code must jump past it</td>
+<td>machine code, by its name as a label</td>
+</tr>
+</tbody>
+</table>
+<!--prov:37-->
+
+<p>Portable code cannot index a table written in a function's body.</p>
+<!--prov:38-->
+
+<p>An element of a top level table may be part of an address, as <code>[low(reset), low(nmi), 0]</code>. It is filled in when the image is laid out, so it cannot be read while building, and no arithmetic can be done on it.</p>
+<!--prov:39-->
+
+<p><code>Annotated(..., "bank(0x82)")</code> holds a top level table to a bank. A number is the high byte of an address. A name is a bank of the map. A bank with no room is an error.</p>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 15}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -1062,12 +1037,27 @@ code; inference and the map's <code>type:</code>.</p>
     <ul>
         
             <li>
-                <a href="#arrays-declarations-literals-the-author-2026-12-18">Arrays, declarations, literals (the author, 2026-12-18)</a>
+                <a href="#values">Values</a>
                 
             </li>
         
             <li>
-                <a href="#arrays-the-meaning-the-author-2026-12-18-written-down-before-building">Arrays: the meaning (the author, 2026-12-18; written down before building)</a>
+                <a href="#values-and-references">Values and references</a>
+                
+            </li>
+        
+            <li>
+                <a href="#pointers">Pointers</a>
+                
+            </li>
+        
+            <li>
+                <a href="#charsets-and-text">Charsets and text</a>
+                
+            </li>
+        
+            <li>
+                <a href="#tables-in-the-image">Tables in the image</a>
                 
             </li>
         
@@ -1090,6 +1080,8 @@ code; inference and the map's <code>type:</code>.</p>
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../../colophon/" title="How this site is made.">/colophon</a></li>
             

@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -369,6 +371,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../limits/"
+                                           >
+                                            Limits and known bugs
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../python/"
                                            >
                                             Building from Python
@@ -412,6 +423,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../language/functions/"
+                                           >
+                                            Functions and decorators
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../language/classes/"
                                            >
                                             Classes
@@ -441,7 +461,7 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                     <li>
                                         <a href="../language/constants-modules/"
                                            >
-                                            Constants, modules and structs
+                                            Constants and modules
                                         </a>
                                     </li>
                                 
@@ -705,25 +725,10 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
     <h1 id="data-files">Data files</h1>
 <!--prov:1-->
 
-<p>What the data files hold and why. The reasons for the design are in
-<a href="../../why/purpose/">What glorp is for</a>; this page is about the files. <code>glorp.loader</code> and
-<code>glorp.project</code> read them. Of what is below, <code>workspaces</code>,
-<code>machine_specific</code> and the <code>register</code> and <code>timing</code> annotations are accepted and not yet used. <code>no_return</code> also stops the jump check following past a call. <code>entry_state</code>
-is used on the 65816, where it may say <code>m</code>, <code>x</code>, <code>e</code>, <code>db</code> and <code>dp</code>, at a
-function's start or inside one. <code>args</code>, <code>returns</code> and <code>convention</code> are used
-by portable bodies
-alone, so what is in an argument is checked when a body needs its type.
-The function action <code>copy</code> is accepted and not built: a copied function
-has no name in source.</p>
+<p>A project is one or more YAML files that say what is in a game and what to do
+to it. Function bodies are not in them. They are <code>.glorp</code> files, written in
+<a href="../language/">the language</a>.</p>
 <!--prov:2-->
-
-<p>Every file has the same shape, whichever layers are in it, and any of them
-can be a project.</p>
-<!--prov:3-->
-
-<p>There are three kinds of file content, and they are different layers of one
-thing:</p>
-<!--prov:4-->
 
 <table>
 <thead>
@@ -736,83 +741,237 @@ thing:</p>
 <tbody>
 <tr>
 <td>Map</td>
-<td>what exists, where, how to read it</td>
+<td>what exists, where, and how to read it</td>
 <td>a lives counter at an address</td>
 </tr>
 <tr>
 <td>Bodies</td>
 <td>what code does</td>
-<td>a function written in the Pythonic subset</td>
+<td>a function written in glorp</td>
 </tr>
 <tr>
-<td>Plan</td>
+<td>Plan (patches)</td>
 <td>what to do</td>
 <td>set this to that, when this holds</td>
 </tr>
 </tbody>
 </table>
+<!--prov:3-->
+
+<p>Every file has the same shape, whichever layers are in it, and any of them can
+be the <a href="projects/">project</a> that the command is given.</p>
+<!--prov:4-->
+
+<h2 id="what-a-file-may-hold">What a file may hold</h2>
 <!--prov:5-->
 
-<p>The map describes. The plan prescribes, by naming things in the map. Bodies
-are code and are never in either file.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Holds</th>
+<th>Page</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>meta</code></td>
+<td>the game, the machine and its memory</td>
+<td>below</td>
+</tr>
+<tr>
+<td><code>include</code></td>
+<td>other data files</td>
+<td><a href="projects/">Projects and images</a></td>
+</tr>
+<tr>
+<td><code>sources</code>, <code>bodies</code></td>
+<td>where modules are, and which to build</td>
+<td><a href="projects/">Projects and images</a></td>
+</tr>
+<tr>
+<td><code>imports</code></td>
+<td>plain files of names</td>
+<td><a href="projects/#names-from-another-tool">Projects and images</a></td>
+</tr>
+<tr>
+<td><code>variables</code></td>
+<td>named memory</td>
+<td><a href="variables/">Variables and guards</a></td>
+</tr>
+<tr>
+<td><code>functions</code></td>
+<td>code the game has</td>
+<td><a href="functions/">Functions and actions</a></td>
+</tr>
+<tr>
+<td><code>annotations</code></td>
+<td>other facts about the bytes</td>
+<td><a href="annotations/">Annotations</a></td>
+</tr>
+<tr>
+<td><code>patches</code></td>
+<td>what to do</td>
+<td><a href="patches/">Patches</a></td>
+</tr>
+<tr>
+<td><code>settings</code></td>
+<td>named numbers that a build may override</td>
+<td><a href="patches/#sites">Patches</a></td>
+</tr>
+</tbody>
+</table>
 <!--prov:6-->
 
-<h2 id="header">Header</h2>
+<p>Any other key is an error.</p>
 <!--prov:7-->
 
-<p>A file begins with a <code>meta</code> block saying which game and machine it is for.</p>
+<h2 id="header">Header</h2>
 <!--prov:8-->
 
+<p>The <code>meta</code> block says which game and machine the files are for. Across all the
+files, the platform and at least one release have to be said.</p>
+<!--prov:9-->
+
 <div class="language-yaml highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">meta</span><span class="p">:</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="nt">game</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;name&gt;</span>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="nt">platform</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;machine&gt;</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="nt">game</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="nt">platform</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">psx</span>
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="nt">versions</span><span class="p">:</span>
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">        </span><span class="nt">usa</span><span class="p">:</span>
 <a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">            </span><span class="nt">files</span><span class="p">:</span>
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">                </span><span class="nt">main</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;SHA-1 of the whole file, 40 hex digits&gt;</span>
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">                </span><span class="nt">OVERLAY.BIN</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;SHA-1 of that file&gt;</span>
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">    </span><span class="nt">load_extra</span><span class="p">:</span>
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;processor&gt;</span>
-<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;middleware or BIOS entries to load&gt;</span>
-<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">    </span><span class="nt">workspaces</span><span class="p">:</span>
-<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="w">        </span><span class="nt">ram</span><span class="p">:</span>
-<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="w">            </span><span class="nt">mainram</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="w">        </span><span class="nt">rom</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
-<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="w">    </span><span class="nt">regions</span><span class="p">:</span>
-<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="w">        </span><span class="nt">mainram</span><span class="p">:</span>
-<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="w">            </span><span class="nt">labeled</span><span class="p">:</span>
-<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="w">                </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;what is there&gt;</span>
-<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a><span class="w">                  </span><span class="nt">start</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0x00000</span>
-<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="w">                  </span><span class="nt">end</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0x10000</span>
-<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a><span class="w">            </span><span class="nt">free</span><span class="p">:</span>
-<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a><span class="w">                </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">start</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0x60000</span>
-<a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a><span class="w">                  </span><span class="nt">end</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0x70000</span>
-<a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a><span class="w">                  </span><span class="nt">grade</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">unreached</span>
-<a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a><span class="w">                  </span><span class="nt">evidence</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;how that is known&gt;</span>
-<a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a><span class="w">    </span><span class="nt">defaults</span><span class="p">:</span>
-<a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a><span class="w">        </span><span class="nt">byte_order</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">little</span>
-<a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a><span class="w">        </span><span class="nt">format</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">hex</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">                </span><span class="nt">main</span><span class="p">:</span><span class="w"> </span><span class="s">"0123456789abcdef0123456789abcdef01234567"</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">                </span><span class="nt">OVERLAY.BIN</span><span class="p">:</span><span class="w"> </span><span class="s">"89abcdef0123456789abcdef0123456789abcdef"</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">    </span><span class="nt">regions</span><span class="p">:</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">        </span><span class="nt">mainram</span><span class="p">:</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">            </span><span class="nt">labeled</span><span class="p">:</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">                </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">level table</span>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="w">                  </span><span class="nt">start</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0x80010000</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="w">                  </span><span class="nt">end</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0x80020000</span>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="w">            </span><span class="nt">free</span><span class="p">:</span>
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="w">                </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">start</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0x80060000</span>
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="w">                  </span><span class="nt">end</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0x80070000</span>
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="w">                  </span><span class="nt">grade</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">unreached</span>
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="w">                  </span><span class="nt">evidence</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">nothing refers to it</span>
+<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a><span class="w">    </span><span class="nt">defaults</span><span class="p">:</span>
+<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="w">        </span><span class="nt">byte_order</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">little</span>
+<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a><span class="w">        </span><span class="nt">format</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">uint</span>
 </code></pre></div>
-<!--prov:9-->
+<!--prov:10-->
+
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>game</code></td>
+<td>the game's name</td>
+</tr>
+<tr>
+<td><code>platform</code></td>
+<td>the machine the build is for: <code>psx</code>, <code>snes</code> or <code>snes_apu</code> (the Super NES's sound processor)</td>
+</tr>
+<tr>
+<td><code>versions</code></td>
+<td>the game's releases, and the SHA-1 of each file of each</td>
+</tr>
+<tr>
+<td><code>banks</code></td>
+<td>overlays and switched banks, see <a href="projects/#addresses-in-a-file">Addresses in a file</a></td>
+</tr>
+<tr>
+<td><code>images</code></td>
+<td><a href="projects/#images">images</a>, where there is more than one</td>
+</tr>
+<tr>
+<td><code>regions</code></td>
+<td>stretches of memory that are labeled or free</td>
+</tr>
+<tr>
+<td><code>defaults</code></td>
+<td><code>byte_order</code> and <code>format</code> for entries that say none</td>
+</tr>
+<tr>
+<td><code>load_extra</code></td>
+<td>further definitions. Only the machine's main processor can be named</td>
+</tr>
+<tr>
+<td><code>workspaces</code></td>
+<td>accepted and not read</td>
+</tr>
+</tbody>
+</table>
+<!--prov:11-->
+
+<p>A file's key under <code>versions</code> is what a bank's <code>loaded_from</code> calls it, and is
+not a file name. <code>glorp identify</code> prints the block to paste. See
+<a href="../../why/actions/#why-is-a-file-known-by-its-sha-1">Why is a file known by its SHA-1?</a></p>
+<!--prov:12-->
+
+<p>With more than one release, every entry that has an address says which
+releases it is for, under <code>versions</code>. What is written under the release's name
+is laid over the entry.</p>
+<!--prov:13-->
+
+<h2 id="regions-and-free-space">Regions and free space</h2>
+<!--prov:14-->
+
+<p><code>regions</code> holds named groups, each with <code>labeled</code> and <code>free</code> lists. The group's
+name is only a label. A stretch has a <code>start</code> and an <code>end</code>, where the end is
+one past the last address and has to come after the start. It may also say
+<code>name</code>, <code>evidence</code>, <code>space</code>, <code>bank</code> and <code>versions</code>.</p>
+<!--prov:15-->
 
 <ul>
-<li><code>versions</code> is the game's releases. A file's key is what a bank's
-  <code>loaded_from</code> calls it, and is not a file name. <code>glorp identify</code> prints
-  the line to paste.</li>
-<li><code>grade</code> is <code>doubtful</code>, <code>unobserved</code>, <code>unreached</code> or <code>certain</code> (see
-  <a href="../../why/actions/#how-sure-free-space-is">How sure free space is</a>). None is <code>doubtful</code>.</li>
-<li><code>load_extra</code> names further sets of definitions to bring in: a processor's
-  conventions, a middleware library's functions, a BIOS.</li>
-<li>A <code>free</code> stretch with <code>ram: true</code> is memory for the variables that source
+<li>A <strong>labeled</strong> stretch is known to hold something.</li>
+<li>A <strong>free</strong> stretch may be written over. Glorp puts things nowhere else,
+  apart from the room a replaced function already has.</li>
+<li>A free stretch with <code>ram: true</code> is memory for the variables that source
   declares. Code is not put there.</li>
-<li><code>workspaces</code> are the places memory lives in (RAM, ROM). <code>regions</code> split
-  one into stretches. <strong><code>labeled</code></strong> regions are known to hold something and
-  <strong><code>free</code></strong> regions may be written over. An <code>end</code> is exclusive, one past
-  the last address, and must come after its <code>start</code>.</li>
-<li>The map's own <code>domain</code> (for example <code>MainRAM</code>) is an older spelling of
-  <code>space</code>, and both are accepted.</li>
+<li>Free space that overlaps something the map knows is an error.</li>
 </ul>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 31}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 15}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<!--prov:16-->
+
+<p>A free stretch has a <code>grade</code> that says how sure the claim is. From weakest to
+strongest:</p>
+<!--prov:17-->
+
+<table>
+<thead>
+<tr>
+<th>Grade</th>
+<th>Means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>doubtful</code></td>
+<td>a candidate near code that runs rarely, or with nothing said</td>
+</tr>
+<tr>
+<td><code>unobserved</code></td>
+<td>never seen touched in recorded play</td>
+</tr>
+<tr>
+<td><code>unreached</code></td>
+<td>shown that nothing can reach it</td>
+</tr>
+<tr>
+<td><code>certain</code></td>
+<td>the machine never uses it, or what was there was moved out</td>
+</tr>
+</tbody>
+</table>
+<!--prov:18-->
+
+<p>A stretch with no grade is <code>doubtful</code>. Code asks for <code>unreached</code> or surer,
+unless its patch says <code>accept</code> with a weaker one. The receipt records the grade
+that was used. See
+<a href="../../why/memory/#why-is-free-space-graded">Why is free space graded?</a></p>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -835,7 +994,17 @@ are code and are never in either file.</p>
     <ul>
         
             <li>
+                <a href="#what-a-file-may-hold">What a file may hold</a>
+                
+            </li>
+        
+            <li>
                 <a href="#header">Header</a>
+                
+            </li>
+        
+            <li>
+                <a href="#regions-and-free-space">Regions and free space</a>
                 
             </li>
         
@@ -858,6 +1027,8 @@ are code and are never in either file.</p>
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../colophon/" title="How this site is made.">/colophon</a></li>
             

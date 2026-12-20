@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -369,6 +371,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../../limits/"
+                                           >
+                                            Limits and known bugs
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../../python/"
                                            >
                                             Building from Python
@@ -412,6 +423,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../../language/functions/"
+                                           >
+                                            Functions and decorators
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../../language/classes/"
                                            >
                                             Classes
@@ -441,7 +461,7 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                     <li>
                                         <a href="../../language/constants-modules/"
                                            >
-                                            Constants, modules and structs
+                                            Constants and modules
                                         </a>
                                     </li>
                                 
@@ -705,39 +725,130 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
     <h1 id="the-nes-runtime">The NES runtime</h1>
 <!--prov:1-->
 
-<h3 id="nes-runtime-the-sprites-and-the-interrupt-step-9">NES runtime: the sprites and the interrupt (step 9)</h3>
+<p>A translated NES program runs on the Super NES in the 65816's emulation mode,
+with each access to NES hardware turned into a call to a shim. The runtime is
+<code>glorp:nes_snes/map.yaml</code>, which a project includes. The rule that finds the
+accesses is in <code>glorp.nes.shims</code>, and is applied from Python (see
+<a href="../../../internals/translation/">Translating between processors</a>).</p>
 <!--prov:2-->
 
-<p>The SNES's sprite table (544 bytes, <code>nes_snes_oam</code> at 0x0C00 in work RAM) is
-sent to the SNES by DMA at the start of each vertical blank, because writing
-it a byte at a time outlasts the blank. An OAMDMA only notes its page and
-reads sprite 0's Y byte from it for the hit. The converting, of 64 sprites
-into the table (the SNES's Y is the NES's plus 1, or 0xF0 from 0xEF; the 64
-sprites the NES has not are below the picture, set at boot), is done at the
-end of the program's interrupt: <code>nes_nmi</code> pushes a frame that makes the
-program's <code>rti</code> return to <code>nes_nmi_tail</code>, which converts and returns to what
-was interrupted. So a page DMA'd in one interrupt is on the screen one
-frame later than on the NES. A program that writes sprites between its DMA
-and the end of its interrupt is read as it is at the end. The tail is at
-0xC1A000 and <code>nes_nmi</code> pushes its address as a constant (<code>NMI_TAIL</code>).
-The shims' scratch in work RAM is shared by the interrupt and the main
-program, as snesai's was.</p>
+<h2 id="layout">Layout</h2>
 <!--prov:3-->
 
-<h2 id="nes-runtime-the-sprite-conversion-is-table-driven-2026-12-17">NES runtime: the sprite conversion is table-driven (2026-12-17)</h2>
+<p>The project makes a HiROM image named <code>rom</code> of 128 KB.</p>
 <!--prov:4-->
 
-<p>The conversion at the end of the interrupt (<code>nes_oam_convert</code>) used to take
-about 60 lines of the SNES's 262, so on a busy frame it was still running when
-the next vertical blank came: the interrupt then sent a table of which the last
-sprites were stale, and ran the program's handler with the direct page at the
-conversion's. It now keeps one index for both the page and the table, takes the
-attribute byte through a 256-byte table (<code>nes_oam_attributes</code>, with the
-sprite-table bit or'd in), and for a sprite below the picture writes only its
-line (a sprite on the SNES at 0xF0 is not seen whatever else is in its four
-bytes). Excitebike's race frames, which had a few sprites wrong in the last
-rows of the table, are now equal sprite by sprite for 1,439 of 1,439 frames.</p>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<table>
+<thead>
+<tr>
+<th>Where</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bank 0xC0</td>
+<td>the boot, two interrupt stubs, the header and the vectors</td>
+</tr>
+<tr>
+<td>0xC02000</td>
+<td>the sound driver's blocks, if the program has one</td>
+</tr>
+<tr>
+<td>0xC10000, 0xC12000</td>
+<td>the pattern tables as the SNES draws them (<code>glorp.nes.tiles</code>): backgrounds 8 KB, sprites 16 KB</td>
+</tr>
+<tr>
+<td>Bank 0xC1, lower half</td>
+<td>the shims</td>
+</tr>
+<tr>
+<td>0xC1C000</td>
+<td>a 16 KB program, which bank 0x01 shows at the NES's own addresses</td>
+</tr>
+</tbody>
+</table>
+<!--prov:5-->
+
+<p>The program runs with the data bank 0x01. The boot copies the program's three
+vectors into work RAM and jumps through them. The shims keep their state from
+0x0800 of work RAM, where the NES only has mirrors.</p>
+<!--prov:6-->
+
+<h2 id="what-is-shimmed">What is shimmed</h2>
+<!--prov:7-->
+
+<table>
+<thead>
+<tr>
+<th>NES</th>
+<th>On the Super NES</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PPUCTRL, PPUMASK, PPUSCROLL, PPUADDR</td>
+<td>stores</td>
+</tr>
+<tr>
+<td>PPUSTATUS</td>
+<td><code>lda</code>, <code>ldx</code>, <code>ldy</code>, <code>bit</code></td>
+</tr>
+<tr>
+<td>PPUDATA</td>
+<td>stores</td>
+</tr>
+<tr>
+<td>OAMDMA, OAMADDR</td>
+<td>stores. OAMADDR is taken and not used</td>
+</tr>
+<tr>
+<td>Controllers</td>
+<td>read from the SNES's automatic read. A or X is A, B or Y is B</td>
+</tr>
+<tr>
+<td>Sound registers</td>
+<td>each store is queued and sent to a driver on the SPC700, one write when the chip has answered the last</td>
+</tr>
+</tbody>
+</table>
+<!--prov:8-->
+
+<p>An access that has no shim is refused by the translator. Only accesses that
+name a register's address outright are seen, not ones through a pointer or a
+register.</p>
+<!--prov:9-->
+
+<h2 id="the-picture">The picture</h2>
+<!--prov:10-->
+
+<ul>
+<li>BG1 is mode 0. The two pattern tables are at video RAM words 0 and 0x1000,
+  and the 64 by 32 tilemap is at 0x1800, with the two nametables side by side.</li>
+<li>Writes to pattern tables are ignored, as the program's graphics are ROM.</li>
+<li>The palette goes through a 64 color table into the SNES's color memory.</li>
+<li>Sprites are converted into a table that is sent by DMA at the start of each
+  vertical blank. The conversion runs at the end of the program's interrupt,
+  so a sprite page sent in one interrupt is on screen one frame later than on
+  the NES.</li>
+<li>The sprite 0 hit is worked out from the SNES's beam, at the sprite's first
+  row, and reported 3 lines early. After it, a horizontal scroll write takes
+  effect at the end of the line.</li>
+</ul>
+<!--prov:11-->
+
+<h2 id="limits">Limits</h2>
+<!--prov:12-->
+
+<ul>
+<li>Vertical mirroring only.</li>
+<li>8 by 8 sprites only.</li>
+<li>A 16 KB program only. A 32 KB one leaves no room for the shims.</li>
+<li>No reads of PPUDATA and no writes to OAMDATA.</li>
+<li>The sprite 0 hit ignores where the sprite's pixels meet the background's.</li>
+<li>The header's checksum is not filled in.</li>
+</ul>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -760,12 +871,22 @@ rows of the table, are now equal sprite by sprite for 1,439 of 1,439 frames.</p>
     <ul>
         
             <li>
-                <a href="#nes-runtime-the-sprites-and-the-interrupt-step-9">NES runtime: the sprites and the interrupt (step 9)</a>
+                <a href="#layout">Layout</a>
                 
             </li>
         
             <li>
-                <a href="#nes-runtime-the-sprite-conversion-is-table-driven-2026-12-17">NES runtime: the sprite conversion is table-driven (2026-12-17)</a>
+                <a href="#what-is-shimmed">What is shimmed</a>
+                
+            </li>
+        
+            <li>
+                <a href="#the-picture">The picture</a>
+                
+            </li>
+        
+            <li>
+                <a href="#limits">Limits</a>
                 
             </li>
         
@@ -788,6 +909,8 @@ rows of the table, are now equal sprite by sprite for 1,439 of 1,439 frames.</p>
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../../colophon/" title="How this site is made.">/colophon</a></li>
             

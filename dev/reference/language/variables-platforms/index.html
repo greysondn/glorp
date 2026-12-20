@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -369,6 +371,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../../limits/"
+                                           >
+                                            Limits and known bugs
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../../python/"
                                            >
                                             Building from Python
@@ -412,6 +423,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../functions/"
+                                           >
+                                            Functions and decorators
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../classes/"
                                            >
                                             Classes
@@ -441,7 +461,7 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                     <li>
                                         <a href="../constants-modules/"
                                            >
-                                            Constants, modules and structs
+                                            Constants and modules
                                         </a>
                                     </li>
                                 
@@ -705,315 +725,268 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
     <h1 id="variables-and-platforms">Variables and platforms</h1>
 <!--prov:1-->
 
-<p>Written down as they were agreed, a nibble at a time. Source variables are
-and annotations are built (below); the platform map is not.</p>
+<p>A variable of your own is declared in source, and glorp chooses its address. A variable of the game you are changing stays in the <a href="../../files/variables/">variable map</a>. <a href="../../../why/language-data/#why-do-my-variables-have-no-address">Why two places?</a></p>
 <!--prov:2-->
 
-<p><strong>Decided.</strong></p>
+<h2 id="declarations">Declarations</h2>
 <!--prov:3-->
 
-<ul>
-<li>A variable <strong>we own</strong> is declared in source and its address is chosen at
-  build time. It does not go in a map.</li>
-<li>A variable <strong>we do not own</strong> stays in a map: the map is where the original's
-  facts are kept.</li>
-<li><strong>A platform needs a map of its own</strong> (the SNES, for example): its
-  registers, RAM ranges, vectors and the like are facts about a machine we do
-  not own.</li>
-<li>Fixed addresses belong to the platform map and must be <strong>writable</strong>. The
-  author thinks today they are implied to be read-only and need an
-  <code>overwrite</code> flag. For platform vectors there should be a special set in the
-  map that permits injecting a hook address. <strong>Not checked:</strong> whether this
-  exists today; the author believes it does not.</li>
-<li>Distinct RAM ranges are needed (zero page and the like). The author and
-  the assistant may not agree on how they are structured; that is open.
-  <strong>Preferred way to hint a range:</strong> a decorator on the thing, like a tag on
-  a Python method. The same mechanism carries any metadata that matters in
-  some places and not others.</li>
-</ul>
+<pre class="mermaid"><code>railroad-ebnf
+title "Declaration"
+
+declaration = name ":" ( type | annotated_type ) [ "=" array_value ] ;</code></pre>
 <!--prov:4-->
 
-<p><strong>Own code needs no address: built 2026-12-19.</strong> Free space and a placer were
-already there; the last fixed address a program of its own had to name was
-where the processor enters it. A <code>vector:</code> patch (<a href="../../files/patches/#vectors">Vectors</a>)
-points an interrupt vector at a body, which is placed in free space the vector
-reaches, ends in <code>rti</code>, and cannot be called. A made image that owns its
-vectors needs the map for free space only, then, apart from the registers and
-RAM it names (the platform map, not built). Placed code is always called by
-<code>jsl</code>; calling by <code>jsr</code> where both are in one bank is not done.</p>
+<p>See <a href="../everything-is-a-class/#types">type</a> and <a href="../arrays/#values">array_value</a>.</p>
 <!--prov:5-->
 
-<p><strong>The SNES's registers are the platform's: built 2026-12-19.</strong> Every program
-for the SNES may name the picture chip's, the sound ports', the work RAM
-port's, the CPU's and each DMA channel's registers without a map: by the
-manual's name in lowercase (<code>inidisp</code>, <code>bg1hofs</code>, <code>mdmaen</code>, <code>dmap0</code>), one
-byte each, and the wider ones also by their stem as one word (<code>vmadd</code> is
-<code>vmaddl</code> and <code>vmaddh</code>, <code>joy1</code>, <code>a1t0</code>, <code>das0</code>; <code>wmadd</code> and <code>mpy</code> are three
-bytes). The map is surer than the platform: a register whose name or place a
-variable or function of the map uses is left out, so a map may give one
-another width (snesai's <code>dmap0</code> is the control byte and the register it goes
-to, as one word).</p>
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">score</span><span class="p">:</span><span class="kt">UInt16</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">lives</span><span class="p">:</span><span class="kt">UInt8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">3</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">table</span><span class="p">:</span><span class="kt">UInt8</span><span class="p">[</span><span class="mi">4</span><span class="p">]</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="kd">def</span><span class="w"> </span><span class="nf">reset</span><span class="p">():</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">    </span><span class="nf">start_variables</span><span class="p">()</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="kd">def</span><span class="w"> </span><span class="nf">add</span><span class="p">():</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">    </span><span class="n">bonus</span><span class="p">:</span><span class="kt">UInt16</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">100</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">    </span><span class="n">score</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">score</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">bonus</span>
+</code></pre></div>
 <!--prov:6-->
 
-<p><strong>The SNES's RAM ranges and register bits: built 2026-12-19.</strong> The machine's
-work RAM is of kinds, which a variable asks for by annotation, as before
-(<code>x:Annotated(UInt8, "zero_page")</code>): <code>zero_page</code> (the first 256 bytes, which the
-direct page at zero reaches by an 8 bit address), <code>stack_page</code> (0x0100 to
-0x01FF, where emulation mode keeps the stack), <code>low_ram</code> (the first 8 KB, which
-every system bank shows, so a 16 bit address reaches it whatever the data bank
-is) and <code>wram</code> (all 128 KB). A range gives every word of the kinds it is in, so
-a variable that asks for <code>low_ram</code> may land in the zero page. These are facts
-of the machine, and the map still says what is free: a variable is put in the
-part of a range that a <code>ram: true</code> stretch covers, and is refused when that is
-nothing. A map's own annotated array is still a range of its own, wholly. Where
-two kinds of range cover the same bytes no two variables share one. The bits of
-the registers are constants in a module of the library, <code>snes.bits</code>
-(<code>from snes.bits import NMITIMEN_NMI</code>), named for the register, an underscore
-and the bit; the joypad's buttons are <code>JOY_A</code> and the rest, and the DMA
-channels' bits <code>DMA_CHANNEL_0</code> to <code>_7</code>. A project includes
-<code>glorp:snes/map.yaml</code> to have them and <code>SnesEntry</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Where</th>
+<th>Means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>top of a module</td>
+<td>storage in free RAM, for every function</td>
+</tr>
+<tr>
+<td>portable function</td>
+<td>a local, which has to start with a value</td>
+</tr>
+<tr>
+<td>machine level function, no value</td>
+<td>storage that only that function's text names</td>
+</tr>
+</tbody>
+</table>
 <!--prov:7-->
 
-<p><strong>Battery RAM and the stack: built 2026-12-19.</strong> <code>sram</code> is a kind of range too:
-where the layout shows the cartridge's battery RAM, which is 8 KB at 0x6000 of
-each bank 0x20 to 0x3F on HiROM and 32 KB at 0x0000 of each bank 0x70 to 0x7D
-on LoROM. How much a cartridge has, and so how much is free, is the map's to
-say, as with all RAM; a variable is put in one window, so is at most 8 KB or
-32 KB. A program that has a <code>Main</code> has the stack: the top of the first 8 KB,
-<code>stack_size</code> bytes of it (a setting, 0x200 unless it says), is taken out of
-the free RAM, so no variable is put in it. The platform starts the machine:
-the reset vector of a <code>Main</code> enters <code>snes.entry.start_up</code>, which goes to native
-mode with the stack at <code>STACK_TOP</code> and the direct page and the data bank at
-zero, and A, X and Y 16-bit (<code>start_native()</code>, an inline for a hand written
-entry), then runs the
-<code>Main.emulation_reset</code> that is copied over <code>reset_game</code>; so that reset is
-portable code, and a machine level one is refused. If it returns, the processor
-stops. A vector may now enter a body written at the machine
-level, which is placed too; and a body that machine code names in an operand
-(<code>asm.jsl(long(game))</code>) is placed when a vector reaches it, as one that a
-portable body calls is.</p>
+<p>A variable of a module may be an integer, <code>Bool</code>, <code>Char</code>, fixed point, a class, or an array of these. Its type has to be written. Other modules import it like any name. A local of the same name hides it.</p>
 <!--prov:8-->
 
-<p><strong>The stack: built 2026-12-19.</strong> The processor's stack is reached by two
-words of the language, written like <code>load</code> and <code>store</code> with the type first:
-<code>stack_push(UInt16, value)</code> and <code>stack_pull(UInt16)</code>, which as a statement drops
-the top. The library class <code>Stack</code> (<code>from snes.stack import Stack</code>, in
-<code>glorp:snes/map.yaml</code>) is a static <code>@inline</code> method of each, laid out where it
-is called: <code>Stack.push_u16(x)</code>, <code>Stack.pop_u16(x)</code> (which is
-<code>x = stack_pull(UInt16)</code>) and <code>Stack.drop_u16()</code>, for <code>u8</code>, <code>u16</code> and <code>u32</code>.
-There is one for each width because a static method is not chosen by what it
-is given, and a pull is given what it is pulled into because an inline is
-laid out as statements, so has no value to give back; <code>stack_pull</code> itself is a
-value, <code>x = stack_pull(UInt16) + 1</code>. The 65816 lowers them as <code>pha</code> and <code>pla</code>
-(a byte with <code>m</code> set, a long as two words, the high one pushed first). The
-frame is read from the stack pointer, so what is pushed is added to every
-slot as it is (what lowering did already for its own pushes). <strong>A block pulls
-all that it pushes and only that:</strong> the push and its pull are in one block,
-and a <code>return</code> or <code>goto</code> after a push that is not pulled is refused, as what is
-left would be taken for the caller's address. The processors that have one
-raise <code>pha</code> and <code>pla</code> back (the 65816 at the width <code>m</code> says, the 6502 a byte)
-where the push and pull pair up in a block; a function that does not is left
-as the instructions. MIPS I has no stack instruction, and refuses it with
-that reason. The Game Boy's <code>push</code> and <code>pop</code> of register pairs, the SPC700's
-<code>push a</code>, and <code>phx</code>, <code>phy</code>, <code>phb</code> and <code>php</code> are not raised. A <code>Stack</code> of
-signed types, and a pull that is a value of an inline, are not built.</p>
+<h3 id="where-it-goes">Where it goes</h3>
 <!--prov:9-->
 
-<p><strong>The other platforms: built 2026-12-19.</strong> The same three things (registers
-named with no map, kinds of RAM to ask for by annotation, bits as constants in a
-library module) for each machine, by the machine's own manual:</p>
+<p>A variable goes in a free stretch of the map marked <code>ram: true</code>. Code is never put there, and variables go nowhere else. Only variables that built code names get a place.</p>
 <!--prov:10-->
+
+<h3 id="start-values">Start values</h3>
+<!--prov:11-->
+
+<p><code>start_variables()</code> sets every module's variables, in the order of the modules' names. Write it in portable code where your program starts. It writes the values out each time it is called.</p>
+<!--prov:12-->
+
+<p>If a used variable has a start value and no built code calls <code>start_variables()</code>, the build fails.</p>
+<!--prov:13-->
+
+<p>A class variable takes no value, and its fields' defaults are not applied. Assign its fields.</p>
+<!--prov:14-->
+
+<p>A patch can change a start value without touching the source:</p>
+<!--prov:15-->
+
+<div class="language-yaml highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">patches</span><span class="p">:</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w">   </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">more lives</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">        </span><span class="nt">what</span><span class="p">:</span><span class="w"> </span><span class="s">'main::lives'</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">        </span><span class="nt">to</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">9</span>
+</code></pre></div>
+<!--prov:16-->
+
+<p>It takes <code>name</code>, <code>what</code> and <code>to</code> only. A variable of source cannot be named in a patch's <code>when</code>.</p>
+<!--prov:17-->
+
+<h2 id="annotations">Annotations</h2>
+<!--prov:18-->
+
+<p>An annotation is a text recorded about something. Nothing reads them except where this page and <a href="../arrays/#tables-in-the-image">tables</a> say so. <a href="../../../why/language-data/#why-are-there-two-ways-to-annotate">Why two forms?</a></p>
+<!--prov:19-->
+
+<table>
+<thead>
+<tr>
+<th>Form</th>
+<th>Goes on</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Annotated(type, "...", ...)</code></td>
+<td>a parameter, a result, a field, a local, a constant with a type, a variable</td>
+</tr>
+<tr>
+<td><code>@annotate("...", ...)</code></td>
+<td>a function, a method, a class</td>
+</tr>
+</tbody>
+</table>
+<!--prov:20-->
+
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nd">@annotate</span><span class="p">(</span><span class="s2">"hot"</span><span class="p">)</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="kd">def</span><span class="w"> </span><span class="nf">twice</span><span class="p">(</span><span class="n">value</span><span class="p">:</span><span class="kt">Annotated</span><span class="p">(</span><span class="kt">UInt8</span><span class="p">,</span><span class="w"> </span><span class="s2">"left"</span><span class="p">))</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="kt">UInt8</span><span class="p">:</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">value</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="n">fast</span><span class="p">:</span><span class="kt">Annotated</span><span class="p">(</span><span class="kt">UInt8</span><span class="p">,</span><span class="w"> </span><span class="s2">"zero_page"</span><span class="p">)</span>
+</code></pre></div>
+<!--prov:21-->
+
+<p>On a variable, the words pick its memory. It is placed in a range that provides every word asked for, or the build fails. A range is a kind of the platform's RAM, or a variable map array typed <code>Annotated(UInt8[n], "...")</code>.</p>
+<!--prov:22-->
+
+<h2 id="platforms">Platforms</h2>
+<!--prov:23-->
+
+<p>A platform names its registers, its kinds of RAM and its register bits, so your map does not have to. Include <code>glorp:&lt;machine&gt;/map.yaml</code> for the bits.</p>
+<!--prov:24-->
 
 <table>
 <thead>
 <tr>
 <th>Machine</th>
-<th>Registers (lowercase)</th>
+<th>Include</th>
+<th>Registers, for example</th>
 <th>Kinds of RAM</th>
 <th>Bits</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>NES (read)</td>
-<td><code>ppuctrl</code>, <code>oamdma</code>, <code>joy1</code>, <code>sq1_vol</code></td>
-<td><code>zero_page</code>, <code>stack_page</code>, <code>cpu_ram</code>, <code>prg_ram</code></td>
-<td><code>nes.bits</code></td>
+<td>Super NES</td>
+<td><code>glorp:snes/map.yaml</code></td>
+<td><code>inidisp</code>, <code>nmitimen</code>, <code>dmap0</code></td>
+<td><code>zero_page</code>, <code>stack_page</code>, <code>low_ram</code>, <code>wram</code>, <code>sram</code></td>
+<td><code>snes.bits</code></td>
 </tr>
 <tr>
-<td>Game Boy (read)</td>
-<td><code>lcdc</code>, <code>ie</code>, <code>interrupt_flags</code> (for <code>IF</code>, a word of the language), <code>wave_ram</code></td>
-<td><code>sram</code>, <code>wram</code>, <code>high_ram</code></td>
-<td><code>gbc.bits</code></td>
+<td>Super NES sound</td>
+<td><code>glorp:snes_apu/map.yaml</code></td>
+<td><code>cpu_io0</code>, <code>dsp_address</code>, <code>timer0_target</code></td>
+<td><code>zero_page</code>, <code>stack_page</code>, <code>apu_ram</code></td>
+<td><code>snes_apu.bits</code></td>
 </tr>
 <tr>
 <td>PlayStation</td>
-<td><code>i_stat</code>, <code>gp0</code>, <code>dma_gpu_chcr</code>, <code>timer1_mode</code>, <code>voice3_rate</code>, <code>spu_control</code></td>
+<td><code>glorp:psx/map.yaml</code></td>
+<td><code>i_stat</code>, <code>gp0</code>, <code>spu_control</code></td>
 <td><code>kernel_ram</code>, <code>user_ram</code>, <code>main_ram</code>, <code>scratchpad</code></td>
 <td><code>psx.bits</code></td>
 </tr>
 <tr>
-<td>SNES sound</td>
-<td><code>cpu_io0</code>, <code>control</code>, <code>dsp_address</code>, <code>timer0_target</code></td>
-<td><code>zero_page</code>, <code>stack_page</code>, <code>apu_ram</code></td>
-<td><code>snes_apu.bits</code></td>
+<td>NES</td>
+<td><code>glorp:nes/map.yaml</code></td>
+<td><code>ppuctrl</code>, <code>oamdma</code>, <code>joy1</code></td>
+<td><code>zero_page</code>, <code>stack_page</code>, <code>cpu_ram</code>, <code>prg_ram</code></td>
+<td><code>nes.bits</code></td>
+</tr>
+<tr>
+<td>Game Boy</td>
+<td><code>glorp:gbc/map.yaml</code></td>
+<td><code>lcdc</code>, <code>ie</code>, <code>wave_ram</code></td>
+<td><code>sram</code>, <code>wram</code>, <code>high_ram</code></td>
+<td><code>gbc.bits</code></td>
 </tr>
 </tbody>
 </table>
-<!--prov:11-->
-
-<p>The NES and the Game Boy are machines that code is read from and nothing is
-built for, so their names are for reading and for the map; they have no <code>Main</code>.
-The PlayStation has no made image yet, so no <code>Main</code> either: a program for it is
-bodies over an executable's functions, and its variables are put in the RAM the
-map says is free, in the kind they ask for. The sound processor has no vectors:
-its entry is where the main processor starts it, so there is no <code>Main</code>. Its
-DSP registers are reached through <code>dsp_address</code> and <code>dsp_data</code>, so
-<code>snes_apu.bits</code> holds their numbers as constants and they are not variables. A
-machine that is an image of another build (the sound processor's RAM in a SNES
-build) has its registers in that image, and a project that is for the sound
-processor alone has them in its one image. A project includes
-<code>glorp:nes/map.yaml</code>, <code>glorp:gbc/map.yaml</code>, <code>glorp:psx/map.yaml</code> or
-<code>glorp:snes_apu/map.yaml</code> for the bits. The values are from each machine's
-documentation and were not checked against a cartridge or a disc.</p>
-<!--prov:12-->
-
-<p>Not built: a register's bits as names in the registers' own namespace (a bit is
-a constant, not a field of <code>nmitimen</code>), and a cartridge's battery RAM size from
-its header.</p>
-<!--prov:13-->
-
-<p><strong><code>Main</code> says it, in source (the author, 2026-12-19; built the same day).</strong> The
-<code>vector:</code> patch is the low form. A program says how it is entered by one class
-named <code>Main</code>, which inherits from the class its platform ships
-(<code>SnesEntry</code>, from <code>glorp:snes/map.yaml</code>): each of its static methods is named
-for a vector, takes nothing, gives nothing, and is the body that vector
-enters. A vector it does not name enters the platform's <code>idle</code>; the one the
-platform requires (<code>emulation_reset</code>) has to be named. <code>Main</code> has no fields and
-no methods of an instance, and a name that is no vector is an error, so a
-typo is not a helper no one enters. One <code>Main</code> to a build; its vectors are
-those of the only image with a layout (<code>glorp.main_class</code>). The class is named
-for the platform's entry, never the processor's: vectors are the cartridge's.
-Not built: <code>Main</code> for platforms but the SNES, a <code>Main</code> that names its image
-when there are several, and a real fault handler for <code>idle</code>.</p>
-<!--prov:14-->
-
-<p><strong>Variables declared in source: built 2026-12-19.</strong> <code>name:Type</code> or
-<code>name:Type = value</code> at a module's top level is a variable that glorp puts in
-free RAM. It is read and written like a variable of the map, from portable code
-and as an operand, and imported from other modules like any name. Integers,
-<code>Bool</code>, <code>Char</code>, fixed point, structs, and arrays of any of them (text of a
-charset included) may be declared. A function's local of the same name covers
-it.</p>
-<!--prov:15-->
-
-<ul>
-<li><strong>Free RAM</strong> is a stretch of the map's <code>regions: free:</code> with <code>ram: true</code>.
-  Code is never put there, and variables go nowhere else. Only those that built
-  code names get a place.</li>
-<li><strong>Start values</strong> are set where <code>start_variables()</code> is written, which sets
-  every module's, in the order of the modules' names. A variable with a value
-  that is used, with <code>start_variables()</code> written nowhere that is built, is an
-  error. It is a statement of portable code; machine code calls a portable
-  function that says it.</li>
-</ul>
-<!--prov:16-->
-
-<p>Rules made while building, for the author to review:</p>
-<!--prov:17-->
-
-<ul>
-<li><code>ram: true</code> is how free RAM is told from free space for code.</li>
-<li>The values are written out at each <code>start_variables()</code>, on every platform. A
-  PSX executable could hold them in the image instead, which is not done.</li>
-<li>Nothing hooks <code>start_variables()</code> in for you: where a game starts is yours to
-  choose and patch.</li>
-<li>A struct variable takes no value, and its fields' defaults are not applied.</li>
-<li>A type has to be said.</li>
-</ul>
-<!--prov:18-->
-
-<p><strong>Added the same day:</strong></p>
-<!--prov:19-->
-
-<ul>
-<li><strong><code>Char</code> and fixed point</strong> are held as integers of their width. A start value
-  is worked out to those bits when building, and code reads the bits.</li>
-<li><strong>In a machine level function</strong>, <code>name:Type</code> on its own line is storage that
-  only that function's text names. It takes no value. In portable code it is an
-  error: a local there says what it starts with.</li>
-<li><strong>A patch</strong> <code>{name: n, what: 'module::var', to: 3}</code> gives the variable's
-  start value in place of the declared one. It takes <code>name</code>, <code>what</code> and <code>to</code>
-  only, and is part of the build, not a change listed when applying.</li>
-<li><strong>Annotations.</strong> A map array of type <code>Annotated(UInt8[256], "zero_page")</code> is a
-  range, which nothing else of the map may be in. <code>x:Annotated(UInt8, "zero_page")</code>
-  is put in a range that provides every word it asks for, and only there.</li>
-<li><strong>An unbound helper on the 65816</strong> is placed and called by <code>jsl</code>.</li>
-</ul>
-<!--prov:20-->
-
-<p><strong>Annotations on the rest: built 2026-12-19.</strong> <code>@annotate("...", ...)</code> goes on
-a function, method, struct or class, and <code>Annotated(type, "...", ...)</code> on a
-parameter, a return type, a struct field, a local, a constant (a static one
-too) and a variable. Each annotation is a string literal, as <code>"align(4)"</code>, the
-author's ruling: it is only read when building. They are kept in the tree and
-printed back, and change nothing that is built; only a variable's are read, to
-pick its range. A constant with no type written cannot be annotated.</p>
-<!--prov:21-->
-
-<p>A variable declared in source cannot be named in a patch's <code>when</code>.</p>
-<!--prov:22-->
-
-<p><strong>Annotations (the author, 2026-12-18).</strong> Metadata can belong to a whole
-item or to a part of one, and a decorator cannot name a part (one parameter
-of a function, say). So there are two forms, one for each case:</p>
-<!--prov:23-->
-
-<ul>
-<li><code>Annotated(type, annotation, ...)</code> for a part: a parameter, a field, a
-  variable. The type is the first argument and the annotations follow. The
-  annotation changes nothing about the type; readers that do not know an
-  annotation ignore it.</li>
-<li><code>@annotate(annotation, ...)</code> for a whole unit: a function, a struct or a
-  class.</li>
-</ul>
-<!--prov:24-->
-
-<p>Written with brackets in Python (<code>Annotated[int, x]</code>); here it is written
-with parentheses, because glorp has <strong>no generics or templates</strong>, and
-brackets are what Python uses to give a type a parameter. The author thinks
-generics are not feasible ("down that way lies madness"), so there are none.
-What each annotation means
-(zero page, alignment and so on) is not decided. The existing decorators
-(<code>@static</code>, <code>@pack_into</code>, <code>@reserved</code>) are not changed by this.</p>
 <!--prov:25-->
 
-<p><strong>No templates, macros or compile-time marks (the author, 2026-12-18).</strong> There
-is no way to say "this is a job for the compiler", and none is wanted. The
-compiler is expected to do as much at build time as it can, and whatever it
-cannot is left to run on the game console. What templates and macros exist
-for is already a design constant here. "Clever redefinitions" are not done
-yet and will probably come.</p>
+<p>Glorp reads NES and Game Boy code but does not build programs written for them.</p>
 <!--prov:26-->
 
-<p><strong>Ranges and annotation words (the author, 2026-12-18).</strong></p>
+<ul>
+<li>Registers are the manual's names in lowercase. The Game Boy's <code>IF</code> is <code>interrupt_flags</code>, since <code>if</code> is taken.</li>
+<li>Wider Super NES registers also answer to a stem: <code>vmadd</code> is <code>vmaddl</code> and <code>vmaddh</code>.</li>
+<li>The map wins over the platform. A register whose name or place the map uses is left out.</li>
+<li>A bit is a constant named for its register, as <code>from snes.bits import NMITIMEN_NMI</code>.</li>
+<li>The map still says what RAM is free. A variable goes in the part of a kind that a <code>ram: true</code> stretch covers.</li>
+<li><code>sram</code> is battery RAM in the cartridge: 8 KB windows on HiROM, 32 KB on LoROM.</li>
+<li>The register and bit values come from each machine's documentation, and have not been checked against hardware.</li>
+</ul>
 <!--prov:27-->
 
-<ul>
-<li>The vocabulary is emergent. If an annotation can apply on every platform,
-  use cross-platform words; if it belongs to one platform, use that platform's
-  words. Nobody can list them in advance; they are named as they are hit.</li>
-<li>A range is declared in the map as an annotated array of a declared size,
-  which gives the range. A variable (or whatever needs a place) then says
-  by annotation what it needs there. (Built: see above.)</li>
-<li><strong>A string's charset goes on a type</strong> (a class that owns it), not in the
-  map.</li>
-</ul>
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">from</span><span class="w"> </span><span class="n">snes</span><span class="p">.</span><span class="n">bits</span><span class="w"> </span><span class="kn">import</span><span class="w"> </span><span class="no">NMITIMEN_NMI</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">counter</span><span class="p">:</span><span class="kt">Annotated</span><span class="p">(</span><span class="kt">UInt8</span><span class="p">,</span><span class="w"> </span><span class="s2">"zero_page"</span><span class="p">)</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="kd">def</span><span class="w"> </span><span class="nf">enable</span><span class="p">():</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span><span class="n">nmitimen</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">NMITIMEN_NMI</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">    </span><span class="n">inidisp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x0F</span>
+</code></pre></div>
 <!--prov:28-->
 
-<p><strong>To do (not started):</strong> look at what glorp already knows about each platform
-before designing the platform map.</p>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 23}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<h2 id="main">Main</h2>
+<!--prov:29-->
+
+<p>A program of its own for the Super NES is entered through one class named <code>Main</code>, which inherits from <code>SnesEntry</code>. The map needs to say only what is free.</p>
+<!--prov:30-->
+
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">from</span><span class="w"> </span><span class="n">snes</span><span class="p">.</span><span class="n">entry</span><span class="w"> </span><span class="kn">import</span><span class="w"> </span><span class="nc">SnesEntry</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">frames</span><span class="p">:</span><span class="kt">UInt16</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="kd">class</span><span class="w"> </span><span class="nc">Main</span><span class="p">(</span><span class="nc">SnesEntry</span><span class="p">):</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">    </span><span class="nd">@static</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">    </span><span class="kd">def</span><span class="w"> </span><span class="nf">emulation_reset</span><span class="p">():</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">        </span><span class="nf">start_variables</span><span class="p">()</span>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>
+<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">    </span><span class="nd">@static</span>
+<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">    </span><span class="kd">def</span><span class="w"> </span><span class="nf">native_nmi</span><span class="p">():</span>
+<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="w">        </span><span class="n">frames</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">frames</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span>
+</code></pre></div>
+<!--prov:31-->
+
+<p>Each static method is named for a vector (where the processor goes on an interrupt or reset), and takes and gives nothing. The vectors are <code>native_cop</code>, <code>native_brk</code>, <code>native_abort</code>, <code>native_nmi</code>, <code>native_irq</code>, <code>emulation_cop</code>, <code>emulation_abort</code>, <code>emulation_nmi</code>, <code>emulation_reset</code> and <code>emulation_irq</code>.</p>
+<!--prov:32-->
+
+<ul>
+<li><code>emulation_reset</code> is required. The others go to an idle handler if you leave them out.</li>
+<li><code>Main</code> has no fields and no instance methods. Any other name is an error. <a href="../../../why/language-data/#why-is-a-misspelled-vector-an-error">Why?</a></li>
+<li>There is one <code>Main</code> in a build.</li>
+<li>Before <code>emulation_reset</code> runs, the platform enters native mode, sets the stack to the top of the first 8 KB, and zeroes the direct page and data bank. A, X and Y are 16 bits wide. Write it in portable code. If it returns, the processor stops.</li>
+<li>The stack takes <code>stack_size</code> bytes there (a setting, <code>0x200</code> by default), and no variable is put in them.</li>
+</ul>
+<!--prov:33-->
+
+<p>A project with no <code>Main</code> can point a vector with a <a href="../../files/patches/#vectors"><code>vector:</code> patch</a>. A hand written reset calls <code>start_native()</code> to do the same setup.</p>
+<!--prov:34-->
+
+<p>The other machines have no <code>Main</code>.</p>
+<!--prov:35-->
+
+<h2 id="the-stack">The stack</h2>
+<!--prov:36-->
+
+<p><code>stack_push(type, value)</code> and <code>stack_pull(type)</code> reach the processor's stack. As a statement, <code>stack_pull</code> drops the top. MIPS I has no stack instruction and refuses both.</p>
+<!--prov:37-->
+
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kd">def</span><span class="w"> </span><span class="nf">keep</span><span class="p">()</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="kt">UInt16</span><span class="p">:</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">    </span><span class="n">value</span><span class="p">:</span><span class="kt">UInt16</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="nf">stack_push</span><span class="p">(</span><span class="kt">UInt16</span><span class="p">,</span><span class="w"> </span><span class="n">value</span><span class="p">)</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">    </span><span class="n">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">stack_pull</span><span class="p">(</span><span class="kt">UInt16</span><span class="p">)</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">value</span>
+</code></pre></div>
+<!--prov:38-->
+
+<p>A block pulls all that it pushes and no more. A <code>return</code> or <code>goto</code> with a push still on the stack is refused. <a href="../../../why/language-data/#why-must-a-block-pull-what-it-pushes">Why?</a></p>
+<!--prov:39-->
+
+<p>The class <code>Stack</code>, from <code>snes.stack</code>, has <code>push_u8</code>, <code>pop_u8</code>, <code>drop_u8</code> and the same for <code>u16</code> and <code>u32</code>, laid out where called.</p>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -1032,6 +1005,53 @@ before designing the platform map.</p>
             <li>
                 <a href="#variables-and-platforms">Variables and platforms</a>
                 
+                    
+    <ul>
+        
+            <li>
+                <a href="#declarations">Declarations</a>
+                
+                    
+    <ul>
+        
+            <li>
+                <a href="#where-it-goes">Where it goes</a>
+                
+            </li>
+        
+            <li>
+                <a href="#start-values">Start values</a>
+                
+            </li>
+        
+    </ul>
+
+                
+            </li>
+        
+            <li>
+                <a href="#annotations">Annotations</a>
+                
+            </li>
+        
+            <li>
+                <a href="#platforms">Platforms</a>
+                
+            </li>
+        
+            <li>
+                <a href="#main">Main</a>
+                
+            </li>
+        
+            <li>
+                <a href="#the-stack">The stack</a>
+                
+            </li>
+        
+    </ul>
+
+                
             </li>
         
     </ul>
@@ -1048,6 +1068,8 @@ before designing the platform map.</p>
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../../colophon/" title="How this site is made.">/colophon</a></li>
             

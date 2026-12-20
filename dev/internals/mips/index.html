@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -369,6 +371,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../../reference/limits/"
+                                           >
+                                            Limits and known bugs
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../../reference/python/"
                                            >
                                             Building from Python
@@ -412,6 +423,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../../reference/language/functions/"
+                                           >
+                                            Functions and decorators
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../../reference/language/classes/"
                                            >
                                             Classes
@@ -441,7 +461,7 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                     <li>
                                         <a href="../../reference/language/constants-modules/"
                                            >
-                                            Constants, modules and structs
+                                            Constants and modules
                                         </a>
                                     </li>
                                 
@@ -705,20 +725,27 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
     <h1 id="mips-i">MIPS I</h1>
 <!--prov:1-->
 
-<p><strong>Decided and built</strong> (<code>glorp.isa.mips_i</code>).</p>
+<p><code>glorp.isa.mips_i</code> encodes, decodes, checks and lowers to MIPS I, the PlayStation's processor.</p>
 <!--prov:2-->
 
-<ul>
-<li><strong>Operands differ by behaviour in three ways, and by nothing else.</strong> A
-  register operand emits a register number. A constant operand emits a
-  value under an extension rule (zero or sign). An address
-  operand needs the context to emit, because it needs its own address and
-  the address of what it names. Which register or which value is data held
-  by the operand, not another class.</li>
-<li><strong>The field vocabulary is closed</strong>, at eleven: <code>op</code>, <code>rs</code>, <code>rt</code>, <code>rd</code>,
-  <code>shamt</code>, <code>funct</code>, <code>imm</code>, <code>target</code>, <code>code</code>, <code>co</code> and <code>cofun</code>. Every word
-  is one of five shapes, and each shape covers all 32 bits:</li>
-</ul>
+<h2 id="what-an-instruction-is">What an instruction is</h2>
+<!--prov:3-->
+
+<p>A definition is shared and never changes: a mnemonic, a description and a list of fields. An instruction is one occurrence of a definition, and holds it, so what it is comes from its <code>mnemonic</code> and not from its type. Instructions that differ only in data share a class.</p>
+<!--prov:4-->
+
+<p>The definition lists every field of the word in encoding order, fixed ones included. The call a person writes is the open fields of that same list: <code>add</code> takes three registers and never a zero. Assembly order is not encoding order (<code>add rd, rs, rt</code> writes <code>rd</code> first, and the word puts it third), so each definition also keeps the order it is typed in.</p>
+<!--prov:5-->
+
+<h2 id="fields">Fields</h2>
+<!--prov:6-->
+
+<p>Operands differ in behaviour in three ways. A register operand emits a register number. A constant operand emits a value, zero or sign extended. An address operand also needs its own address and the address of what it names.</p>
+<!--prov:7-->
+
+<p>The field names are <code>op</code>, <code>rs</code>, <code>rt</code>, <code>rd</code>, <code>shamt</code>, <code>funct</code>, <code>imm</code>, <code>target</code>, <code>code</code>, <code>co</code> and <code>cofun</code>. Each field is a <code>functools.partial</code> over an operand class with its role and width bound. An operand emits a value and a width, and the instruction packs them in order, so a field's position is never stored.</p>
+<!--prov:8-->
+
 <table>
 <thead>
 <tr>
@@ -755,173 +782,64 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 </tr>
 </tbody>
 </table>
-<p>Coprocessor moves are R and coprocessor branches are I.
-  Pseudo-instructions are not fields. They are lowerings (see "First
-  target: MIPS").
-- <strong>A field is a <code>functools.partial</code> over an operand class</strong>, with role,
-  doc and width bound and the payload left open. The partial is only a
-  factory. What goes in the tree is the operand it builds, an ordinary
-  object whose attributes can be read. A separate dataclass per operand
-  class would copy that class's arguments into a second place that has to
-  be kept in step by hand; a partial works for any class and follows its
-  signature.
-- <strong>Width is the operand's, and position is never stored.</strong> An operand
-  emits <code>Bits</code>, a value and a width. The instruction asks each field to emit,
-  in order, and packs them, so a field's position is the sum of the widths
-  before it. This is the same fold that turns sizes into addresses (see
-  "Segments, layout and the assembler"), one level down. Byte order and
-  assembling the word belong to the encoder, never to an operand. <code>emit</code>
-  takes the context for every operand, so those that need it and those that
-  do not look the same to the instruction.
-- <strong>A fixed field is a constant operand whose payload is already bound.</strong>
-  The opcode and <code>funct</code> are that, and the code in <code>rs</code> or <code>rt</code> that picks
-  from a group. A field is an argument the caller may supply exactly when
-  its payload is still open. An unused field (the <code>shamt</code> of an instruction
-  that does not shift) is never absent: a fixed-width word has no absent
-  bits. A field the processor ignores is zero unless
-  said: one that is not zero becomes an operand on the end, named for the
-  field (<code>asm.lui(reg.t0, 0x8001, rs(3))</code>), so decoding loses nothing.
-- <strong>The definition holds the whole word; the call is a projection of it.</strong>
-  The caller of <code>add</code> passes three registers and never a zero. The
-  definition lists every field in encoding order, fixed ones included, so
-  that packing needs to know nothing about R-type. The call signature is the
-  open-payload fields of that same list, not a second list that could drift.</p>
-<!--prov:3-->
-
-<p><strong>Decided and built:</strong> assembly order is not encoding order (<code>add rd, rs,
-rt</code> writes <code>rd</code> first, the word puts it third), so each definition keeps the
-order the author types in, as roles out of its one field list. An open field
-that order leaves out is an ignored one, and a definition is refused if that
-would ignore a register.</p>
-<!--prov:4-->
-
-<h2 id="what-an-instruction-is">What an instruction is</h2>
-<!--prov:5-->
-
-<p><strong>Decided.</strong> An instruction has a definition, which is shared and never
-changes, and an instance, which is one occurrence in one place.</p>
-<!--prov:6-->
-
-<ul>
-<li>The definition is data: mnemonic, doc, and the field list above. Every
-  instance holds its definition, so <em>what is this?</em> is answered by asking
-  the instance (<code>mnemonic</code>) and never by checking its type. A partial does
-  not make a type of its own, and nothing needs it to.</li>
-<li>There is one base instruction class that every instruction inherits.
-  Code that handles instructions is annotated with it. A caller reaches for
-  a subclass only when it has a real reason to.</li>
-<li>Instructions that differ only in data (<code>add</code>, <code>sub</code> and <code>and</code> differ in
-  <code>funct</code> alone) share one class and are made by binding the fixed fields.
-  An instruction that really behaves differently is its own subclass. Most
-  are the first kind, a few are the second, and neither gets in the other's
-  way.</li>
-<li>The instance also holds the facts a trace found for its place (see "What
-  is known about memory"), so it encodes without analysing anything again.</li>
-</ul>
-<!--prov:7-->
-
-<p>For MIPS, then, most mnemonics are a definition and not a class of their
-own. Both kinds are added to the MIPS registry explicitly (see "Instruction
-classes").</p>
-<!--prov:8-->
-
-<h2 id="operation-codes">Operation codes</h2>
 <!--prov:9-->
 
-<p><code>OpCode</code>, <code>SpecialCode</code> and <code>RegimmCode</code> are one two-level decode written as
-three tables. <code>OpCode</code> fills the <code>op</code> field. <code>SpecialCode</code> fills <code>funct</code>
-when <code>op</code> is SPECIAL and <code>RegimmCode</code> fills <code>rt</code> when <code>op</code> is REGIMM.</p>
+<p>Coprocessor moves are R and coprocessor branches are I. An ignored field is zero unless said. One that is not zero becomes an extra operand named for the field (<code>rs(3)</code>), so decoding loses nothing.</p>
 <!--prov:10-->
 
-<p><strong>Decided (2026-12-15, the choice delegated) and built:</strong> the coprocessor
-group is a decode of its own, and the <code>MFCn</code> aliases leave <code>OpCode</code>. An
-alias does not appear when the enum is iterated and <code>OpCode(0x10)</code> answers
-<code>COP0</code>, so nothing can find a move by its value. The decode is:</p>
+<p><code>OpCode</code>, <code>SpecialCode</code> and <code>RegimmCode</code> are one two-level decode in three tables. <code>SpecialCode</code> fills <code>funct</code> when <code>op</code> is SPECIAL, and <code>RegimmCode</code> fills <code>rt</code> when <code>op</code> is REGIMM. The coprocessor group decodes apart:</p>
 <!--prov:11-->
 
 <ol>
-<li><code>co</code> set: a command. An exact <code>cofun</code> with a name of its own wins
-   (<code>rfe</code>), and any other is <code>asm.cop2(0x0180001)</code>, with all 25 bits.</li>
-<li>otherwise by <code>rs</code>: 0, 2, 4 and 6 are the moves <code>mfc</code>, <code>cfc</code>, <code>mtc</code> and
-   <code>ctc</code>, and 8 is a branch, which <code>rt</code> makes <code>f</code> (0) or <code>t</code> (1).</li>
+<li>with <code>co</code> set it is a command;</li>
+<li>otherwise <code>rs</code> picks: 0, 2, 4 and 6 are the moves <code>mfc</code>, <code>cfc</code>, <code>mtc</code> and <code>ctc</code>, and 8 is a branch.</li>
 </ol>
 <!--prov:12-->
 
-<h2 id="what-is-always-written">What is always written</h2>
+<p>Registered so far are the moves of the system control coprocessor (<code>mfc0</code>, <code>mtc0</code>), the moves, loads and stores of the GTE (the PlayStation's geometry coprocessor, coprocessor 2), and its commands, written <code>asm.cop2(0x0180001)</code> with all 25 bits. Coprocessor branches and <code>rfe</code> are <a href="../../why/back-ends/#why-is-an-instruction-added-only-when-it-is-needed">not registered</a>.</p>
 <!--prov:13-->
 
-<p><strong>Decided (2026-12-15, the choice delegated) and built.</strong> So that nothing
-has to be remembered to read or write an instruction:</p>
+<h2 id="what-is-always-written">What is always written</h2>
 <!--prov:14-->
 
-<ul>
-<li><code>syscall</code> and <code>break</code> always show their whole 20 bit code:
-  <code>asm.break_(0x1C00)</code>, <code>asm.syscall(0)</code>. Some tools show that <code>break</code> as
-  <code>break 7</code>, which is the top ten bits. Glorp never uses that form.</li>
-<li><code>jalr</code> always shows both registers: <code>asm.jalr(reg.ra, reg.t9)</code>.</li>
-<li>A coprocessor's registers are named with which set they are in:
-  <code>reg.cop2_data9</code>, <code>reg.cop2_control31</code>. Friendlier names (the GTE's) can
-  be added to the register index as other names for the same registers.</li>
-<li>An immediate the processor sign extends is written signed (<code>-24</code>), and
-  one it zero extends is written unsigned.</li>
-<li>A word that is no instruction is still an error, and the error gives the
-  <code>inline_data</code> annotation that would cover it.</li>
-</ul>
+<p>So that nothing has to be remembered:</p>
 <!--prov:15-->
 
-<p>These were checked with a throwaway codec: every shape at its extremes, and
-random words, through this text and back with no bit changed. A retail
-executable's code section rebuilt identical, apart from two words that are no
-instruction: those were refused and copied through as they were. That
-executable has over a hundred <code>break</code>s with a code that is not zero.</p>
+<ul>
+<li><code>syscall</code> and <code>break</code> show their whole 20 bit code: <code>asm.syscall(0)</code>, <code>asm.break_(0x1C00)</code>. Some tools show that <code>break</code> as <code>break 7</code>, its top ten bits, which glorp never does.</li>
+<li><code>jalr</code> shows both registers: <code>asm.jalr(reg.ra, reg.t9)</code>.</li>
+<li>A coprocessor register names its set: <code>reg.cop2_data9</code>, <code>reg.cop2_control31</code>.</li>
+<li>A sign-extended immediate is written signed, a zero-extended one unsigned.</li>
+<li>A word that is no instruction is an error that gives the <code>inline_data</code> annotation to cover it.</li>
+</ul>
 <!--prov:16-->
 
-<h2 id="registers">Registers</h2>
+<p>Glorp has no pseudo-instructions such as <code>li</code>, <code>move</code> and <code>la</code>.</p>
 <!--prov:17-->
 
-<p><strong>Decided.</strong> A register is an object and not an enum member, and is reached
-through an index of names. The MIPS registers are atomic, which is why an
-enum would seem to do, but the 65816 accumulator is sometimes one 16 bit
-register and sometimes two 8 bit halves by mode. A thing that can be made of
-smaller things cannot be a plain constant, and the design must not lean on
-MIPS being simple.</p>
+<h2 id="registers">Registers</h2>
 <!--prov:18-->
 
-<p>Several names reach one register (<code>$sp</code>, <code>$29</code>): the index maps each name to
-the object, and the object keeps its canonical name and the set of the rest.
-The operand and the register stay separate: an operand says what kind of
-thing is in a field, and a register is a value that operand holds.</p>
+<p>A register is an object reached through an index of names, and several names reach one register (<code>sp</code> and <code>29</code>). The operand and the register are separate things: an operand says what kind of thing is in a field, and a register is a value it holds.</p>
 <!--prov:19-->
 
 <h2 id="hazards">Hazards</h2>
 <!--prov:20-->
 
-<p><strong>Decided (2026-12-15, the choice delegated). The check is built</strong>
-(<code>glorp.isa.mips_i.hazards</code>, run by <code>glorp.layout</code>), <strong>and so is lowering's
-padding</strong> for load delays, the only one lowered code meets. <strong>Not built:</strong>
-looking at a splice's callers, which needs to know who they are. MIPS I
-does not wait for some results. Nobody using glorp has to remember which.</p>
+<p>MIPS I does not wait for some results. <code>glorp.isa.mips_i.hazards</code> checks, and <code>glorp.layout</code> runs the check.</p>
 <!--prov:21-->
 
-<p>Who keeps the rules:</p>
+<ul>
+<li><strong>Lowered code never breaks a rule.</strong> Lowering puts in the no-op (<code>sll zero, zero, 0</code>) itself.</li>
+<li><strong>Code written by hand is checked and never changed.</strong> A broken rule is an error that says where to put how many no-ops.</li>
+<li><strong>The game's own code is right as found.</strong> A finding is an error only if the function in your copy does not already have it, counted over the same run of mnemonics and registers. So decoding and rebuilding never fails on a hazard, and an edit is checked for what it added. With no original to compare with, every rule holds.</li>
+</ul>
 <!--prov:22-->
 
-<ul>
-<li><strong>Lowered and translated code never breaks one.</strong> Lowering puts in the
-  no-op (<code>sll zero, zero, 0</code>) itself.</li>
-<li><strong>Code written at the machine level is checked and never changed</strong>, as
-  nothing reorders for the author. A broken rule is an error that says
-  where to put how many no-ops.</li>
-<li><strong>The game's own code is right as found.</strong> A finding is an error only if
-  the function in the user's copy does not already have it: the same rule
-  over the same run of mnemonics and registers, counted. So decoding and
-  rebuilding never fails on a hazard, nor does moving, and an edit is
-  checked for just what it added. This needs no annotation, so it survives
-  print and parse. With no original to compare, every rule holds.</li>
-</ul>
+<p>A replaced function is also checked together with each of the game's own jumps and calls into it, delay slot included.</p>
 <!--prov:23-->
 
-<p>The rules, where "next" is the next instruction <em>run</em>:</p>
+<p>"Next" means the next instruction <em>run</em>.</p>
 <!--prov:24-->
 
 <table>
@@ -972,67 +890,19 @@ does not wait for some results. Nobody using glorp has to remember which.</p>
 </table>
 <!--prov:25-->
 
-<p>What "next" means:</p>
+<ul>
+<li>A branch has two nexts after its slot. A jump has one, and so does a branch that is always taken (<code>beq</code> of a register with itself).</li>
+<li>A delay slot that is also jumped to has the instruction below it as a next too.</li>
+<li>Where the next is out of sight (the slot of a return or of a call through a register, data, or unreadable memory), a load or a HI/LO read is taken to collide.</li>
+<li>The value written to the status register is not known, so any write to it counts as switching the GTE on.</li>
+</ul>
 <!--prov:26-->
 
-<ul>
-<li>A branch has two nexts after its slot, and a jump one, as has a branch
-  that is always taken (<code>beq</code> of a register with itself).</li>
-<li><strong>A delay slot that is also jumped to has the instruction below it as a
-  next as well.</strong> It is easy to miss, and testing found it.</li>
-<li>Where the next is out of sight (the slot of a return or of a call through
-  a register, data, or memory that cannot be read) a load or a HI/LO read is
-  taken to collide, so lowering does not put one there.</li>
-<li>The value written to the status register is not known, so any write to it
-  counts as the one that switches the GTE on.</li>
-<li>A splice is checked on both sides, against the instructions the game has
-  there and the delay slots of its known callers.</li>
-</ul>
+<p>Reading HI or LO early is not a hazard, as it only waits, and neither is a GTE read during a command.</p>
 <!--prov:27-->
 
-<p>Not hazards: reading HI or LO early only waits, and so does a GTE read
-during a command.</p>
-<!--prov:28-->
-
-<p>The sources are the MIPS IV Instruction Set manual, revision 3.2, which
-marks what applies to MIPS I, and
-<a href="https://psx-spx.consoledev.net/cpuspecifications/">psx-spx</a>. "Cautiously"
-means psx-spx itself is unsure and the longer wait was taken.</p>
-<!--prov:29-->
-
-<p>How far they were tested, beyond the unit tests:</p>
-<!--prov:30-->
-
-<ul>
-<li>Every row was run over one retail executable's code. The last had a single
-  place to look. The only findings were a few GTE writes one instruction
-  short of the cautious count, which is what "right as found" is for.</li>
-<li>The first three rows were also run on a model processor over random
-  programs, with an interrupt at every point. The model was built from the
-  manual, so it shows that the rules follow from the manual and no more.</li>
-<li>Lowered code was checked over random programs, on a trace with the load
-  delay. Splices were not tested, and nothing was run on a console or an
-  emulator.</li>
-</ul>
-<!--prov:31-->
-
-<h2 id="checking-an-encoder-without-hardware">Checking an encoder without hardware</h2>
-<!--prov:32-->
-
-<p><strong>Proposed.</strong> Two checks that need no console:</p>
-<!--prov:33-->
-
-<ol>
-<li><strong>Round trip.</strong> Encode an operation, decode the bytes, and expect the same
-   operation back. The registry holding both directions makes this one test
-   per entry.</li>
-<li><strong>Compare with an independent assembler</strong> (Keystone is the candidate) on
-   hand-written snippets, byte for byte. It is a development check only: the
-   package never imports it, it is not a runtime dependency, and the test
-   snippets are written by hand, never taken from a game (see "The legal
-   line").</li>
-</ol>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 49}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<p>The sources are the MIPS IV Instruction Set manual, revision 3.2, which marks what applies to MIPS I, and <a href="https://psx-spx.consoledev.net/cpuspecifications/">psx-spx</a>. "Cautiously" means psx-spx itself is unsure and the longer wait was taken. The rules are tested against a model processor and on traces, not on a console or an emulator.</p>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -1060,7 +930,7 @@ means psx-spx itself is unsure and the longer wait was taken.</p>
             </li>
         
             <li>
-                <a href="#operation-codes">Operation codes</a>
+                <a href="#fields">Fields</a>
                 
             </li>
         
@@ -1076,11 +946,6 @@ means psx-spx itself is unsure and the longer wait was taken.</p>
         
             <li>
                 <a href="#hazards">Hazards</a>
-                
-            </li>
-        
-            <li>
-                <a href="#checking-an-encoder-without-hardware">Checking an encoder without hardware</a>
                 
             </li>
         
@@ -1103,6 +968,8 @@ means psx-spx itself is unsure and the longer wait was taken.</p>
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../colophon/" title="How this site is made.">/colophon</a></li>
             

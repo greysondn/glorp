@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -369,6 +371,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../limits/"
+                                           >
+                                            Limits and known bugs
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../python/"
                                            >
                                             Building from Python
@@ -412,6 +423,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../language/functions/"
+                                           >
+                                            Functions and decorators
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../language/classes/"
                                            >
                                             Classes
@@ -441,7 +461,7 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                     <li>
                                         <a href="../language/constants-modules/"
                                            >
-                                            Constants, modules and structs
+                                            Constants and modules
                                         </a>
                                     </li>
                                 
@@ -705,7 +725,10 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
     <h1 id="machines">Machines</h1>
 <!--prov:1-->
 
-<p>Glorp knows the PlayStation, the NES, the Super NES and the Game Boy (with the Game Boy Color). This page says what is where on the three cartridge machines, what they have in common and what is not covered. The PlayStation is <code>glorp.psx</code>, with <a href="../../internals/mips/">MIPS I</a> as its processor.</p>
+<p>Glorp knows the PlayStation, the NES, the Super NES and the Game Boy (with the
+Game Boy Color). This page says what is where on the three cartridge machines,
+what they have in common and what is not covered. The PlayStation is
+<code>glorp.psx</code>, with <a href="../../internals/mips/">MIPS I</a> as its processor.</p>
 <!--prov:2-->
 
 <p>Everything here is about the <em>machines</em>. Facts about particular games live in
@@ -713,8 +736,44 @@ the <code>claude_game_notes</code> repo, laid out <code>CONSOLE/GAME/</code>; th
 in <code>CONSOLE/0 - Console/</code>.</p>
 <!--prov:3-->
 
-<h2 id="where-things-are">Where things are</h2>
+<table>
+<thead>
+<tr>
+<th>Machine</th>
+<th>Read from</th>
+<th>Built for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PlayStation</td>
+<td>yes</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>Super NES and its sound processor (SPC700)</td>
+<td>yes</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>NES</td>
+<td>yes</td>
+<td>no</td>
+</tr>
+<tr>
+<td>Game Boy</td>
+<td>yes</td>
+<td>no</td>
+</tr>
+</tbody>
+</table>
 <!--prov:4-->
+
+<p>A translated NES or Game Boy program is built for the Super NES.</p>
+<!--prov:5-->
+
+<h2 id="where-things-are">Where things are</h2>
+<!--prov:6-->
 
 <table>
 <thead>
@@ -763,56 +822,52 @@ in <code>CONSOLE/0 - Console/</code>.</p>
 <td><code>GB_2BPP</code></td>
 </tr>
 <tr>
-<td>Colour</td>
-<td>none (a fixed 64 colour set)</td>
+<td>Color</td>
+<td>none (a fixed set)</td>
 <td><code>machine.color</code></td>
 <td><code>machine.color</code></td>
 </tr>
 </tbody>
 </table>
-<!--prov:5-->
-
-<p>The shared pieces are in <code>glorp.machine</code>: <code>memory</code> (regions and mirrors, with
-exclusive ends),
-<code>tiles</code> (planar tile encode and decode) and <code>color</code> (15 bit colour).</p>
-<!--prov:6-->
-
-<p>Opcode tables are <code>glorp.isa.base.InstructionSet</code> objects: look an opcode up
-with <code>operation(opcode)</code>, or an instruction with
-<code>find(mnemonic, mode=...)</code> (6502 family) or <code>find(mnemonic, operands=...)</code>
-(SM83). Each operation records its length, and its cycles where they are one
-number.</p>
 <!--prov:7-->
 
-<h2 id="what-the-three-have-in-common">What the three have in common</h2>
+<p>The shared pieces are in <code>glorp.machine</code>: <code>memory</code> (regions and mirrors, with
+exclusive ends), <code>tiles</code> (planar tile encode and decode) and <code>color</code> (15 bit
+color).</p>
 <!--prov:8-->
+
+<p>Opcode tables are <code>glorp.isa.base.InstructionSet</code> objects: look an opcode up
+with <code>operation(opcode)</code>, or an instruction with <code>find(mnemonic, mode=...)</code>
+(6502 family) or <code>find(mnemonic, operands=...)</code> (SM83).</p>
+<!--prov:9-->
+
+<h2 id="what-the-three-have-in-common">What the three have in common</h2>
+<!--prov:10-->
 
 <ul>
 <li><strong>A store into ROM space is not a store.</strong> The NES and Game Boy cartridges
   switch banks when the CPU writes to addresses that look like ROM. Finding
   those writes is the first job of translating any banked game. A plain SNES
-  board avoids it: its cartridge layout is fixed by the header and the ROM
-  is just mapped, so there is nothing to find. (Boards with extra chips
-  bank again.)</li>
+  board avoids it: its cartridge layout is fixed by the header and the ROM is
+  just mapped. (Boards with extra chips bank again.)</li>
 <li><strong>Tiles are bit planes.</strong> All three keep 8 by 8 tiles as planes of bits,
-  leftmost pixel in the top bit. The NES stores each plane whole; the Game
-  Boy and SNES interleave a pair of planes row by row. That is the only
-  difference, and <code>machine.tiles</code> handles all of them.</li>
-<li><strong>15 bit colour, on two of them.</strong> The SNES and Game Boy Color store
-  <code>0bbbbbgggggrrrrr</code>, little-endian. The NES has no colour store at all: an
+  leftmost pixel in the top bit. The NES stores each plane whole. The Game Boy
+  and SNES interleave a pair of planes row by row. <code>machine.tiles</code> handles
+  both.</li>
+<li><strong>15 bit color, on two of them.</strong> The SNES and Game Boy Color store
+  <code>0bbbbbgggggrrrrr</code>, little-endian. The NES has no color store at all: an
   entry is an index into the television's fixed set.</li>
-<li><strong>Registers live at fixed addresses.</strong> Every picture, sound and DMA
-  operation is a read or write at a known address, which is why a translator
-  can recognise them. glorp keeps the names.</li>
-<li><strong>The processors are relatives.</strong> The 2A03 is a 6502; the 65816 is its
-  descendant, which is why 6502 code copies nearly one to one. The SM83 is
-  not related: translating it needs several 65816 instructions per original
-  one.</li>
+<li><strong>Registers live at fixed addresses.</strong> Every picture, sound and DMA operation
+  is a read or write at a known address, which is why a translator can
+  recognise them. Glorp keeps the names.</li>
+<li><strong>The processors are relatives.</strong> The 2A03 is a 6502, and the 65816 is its
+  descendant, so 6502 code copies nearly one to one. The SM83 is not related:
+  translating it needs several 65816 instructions per original one.</li>
 </ul>
-<!--prov:9-->
+<!--prov:11-->
 
 <h2 id="sizes-at-a-glance">Sizes at a glance</h2>
-<!--prov:10-->
+<!--prov:12-->
 
 <table>
 <thead>
@@ -847,7 +902,7 @@ number.</p>
 <td>40 (10 a line)</td>
 </tr>
 <tr>
-<td>Colour</td>
+<td>Color</td>
 <td>54 usable, fixed</td>
 <td>256 entries of 15 bits</td>
 <td>4 shades</td>
@@ -876,63 +931,142 @@ number.</p>
 </tr>
 </tbody>
 </table>
-<!--prov:11-->
+<!--prov:13-->
 
-<p>These are from the hardware documentation, not measured. Where this project
-has measured something on a real game (cycles per frame, which registers a
-game touches) it is in the game notes, not here.</p>
-<!--prov:12-->
+<p>These are from the hardware documentation, not measured.</p>
+<!--prov:14-->
+
+<h2 id="game-boy-on-the-super-nes">Game Boy on the Super NES</h2>
+<!--prov:15-->
+
+<p><code>glorp.gbc</code> translates SM83 code to the 65816 and makes a HiROM image that runs
+it. It is used from Python: <code>glorp.gbc.to_snes.rules()</code> gives the translation
+rules and <code>glorp.gbc.build.image</code> makes the image. See
+<a href="../../internals/translation/">Translating between processors</a>.</p>
+<!--prov:16-->
+
+<table>
+<thead>
+<tr>
+<th>Part of the Game Boy</th>
+<th>On the Super NES</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>a</code></td>
+<td>the accumulator, 8 bits</td>
+</tr>
+<tr>
+<td><code>b</code>, <code>c</code>, <code>d</code>, <code>e</code>, <code>h</code>, <code>l</code></td>
+<td>direct page bytes</td>
+</tr>
+<tr>
+<td>Z and C flags</td>
+<td>the 65816's own. N and H are not kept</td>
+</tr>
+<tr>
+<td>Work and high RAM, OAM</td>
+<td>bank 0x7E, at the same offsets</td>
+</tr>
+<tr>
+<td>Video RAM</td>
+<td>a copy in bank 0x7E, with changed pages sent by DMA each vertical blank</td>
+</tr>
+<tr>
+<td>The 160 by 144 picture</td>
+<td>centered and unscaled, with a border round it</td>
+</tr>
+<tr>
+<td>Background and window</td>
+<td>BG1 and BG2</td>
+</tr>
+<tr>
+<td>Sprites</td>
+<td>the SNES's sprites, one frame behind</td>
+</tr>
+<tr>
+<td>Sound registers</td>
+<td>queued and sent to a driver on the SPC700</td>
+</tr>
+<tr>
+<td>The cartridge</td>
+<td>the ROM file as it is, from bank 0xC2. Its RAM is in SNES bank 0x20 and up</td>
+</tr>
+<tr>
+<td><code>jp hl</code></td>
+<td>a jump through a routine that knows the places the program jumps to</td>
+</tr>
+</tbody>
+</table>
+<!--prov:17-->
+
+<p>What a program will run into:</p>
+<!--prov:18-->
+
+<ul>
+<li><code>sp</code> cannot be used as a value.</li>
+<li>The Game Boy's own interrupts are not delivered, and <code>ei</code>, <code>di</code>, <code>halt</code> and
+  <code>reti</code> are not translated.</li>
+<li>Nothing counts the timer or moves the serial link, so a wait for either does
+  not end.</li>
+<li>The Color's registers have no routines. Using one is a build error.</li>
+<li>A computed jump to a place nobody listed, or an access to an unlisted
+  address, stops the program.</li>
+<li>The translated program and its routines have to fit in one bank.</li>
+</ul>
+<!--prov:19-->
 
 <h2 id="not-covered">Not covered</h2>
-<!--prov:13-->
+<!--prov:20-->
 
 <ul>
 <li>NES: the undocumented 6502 opcodes some games use; the Famicom Disk System;
-  the mapper chips' own registers beyond the one-line summary in
-  <code>nes.mappers</code>; palette colours.</li>
-<li>SNES: extra chips in the cartridge (SA-1, Super FX, DSP-1 and the like), and ExHiROM address translation (the header is read, the addresses are not).</li>
-<li>Game Boy: the MBC6, MBC7, MMM01 and the other rare boards' registers
-  (their cartridge types are named, nothing more); the SM83's cycle counts
-  at double speed.</li>
-<li>The 65816 is built for on LoROM and HiROM (<code>snes.platform</code>). ExHiROM is refused, and a patched cartridge's checksum is not put right.</li>
-<li>The 6502 and the SM83 are read and translated from, never built for. The SPC700 is built for, as the sound chip of the Super NES.</li>
+  the mapper chips' own registers beyond the one-line summary in <code>nes.mappers</code>;
+  palette colors.</li>
+<li>SNES: extra chips in the cartridge (SA-1, Super FX, DSP-1 and the like), and
+  ExHiROM address translation (the header is read, the addresses are not).
+  A patched cartridge's checksum is not put right.</li>
+<li>Game Boy: the MBC6, MBC7, MMM01 and the other rare boards' registers (their
+  cartridge types are named, nothing more); the SM83's cycle counts at double
+  speed.</li>
 </ul>
-<!--prov:14-->
+<!--prov:21-->
 
 <h2 id="notes-on-the-data">Notes on the data</h2>
-<!--prov:15-->
+<!--prov:22-->
 
 <ul>
 <li><strong>The Game Boy logo is not stored.</strong> The 48 bytes at 0x0104 are Nintendo's
-  graphic, and the boot code compares them with its own copy. A header
-  builder takes them as an argument; take them from a cartridge you own.</li>
+  graphic, and the boot code compares them with its own copy. A header builder
+  takes them as an argument; take them from a cartridge you own.</li>
 <li><strong>6502 BRK is one byte in the table</strong> (as assemblers write it), though the
   processor skips the byte after it. The 65816's BRK, COP and WDM are two
   bytes: the second is a signature byte the handler can read.</li>
 <li><strong>The SM83 has 11 holes</strong>: D3, DB, DD, E3, E4, EB, EC, ED, F4, FC, FD. It
-  locks up on them. CB is a prefix, so the table has 244 first-page opcodes
-  and 256 on the CB page, listed as 0xCB00 plus the byte.</li>
-<li><strong>65816 immediates</strong> that follow a width flag (<code>LDA #</code>, <code>LDX #</code>) are one
-  byte longer when the flag is clear. The table gives the short length;
+  locks up on them. CB is a prefix, so the table has 244 first-page opcodes and
+  256 on the CB page, listed as 0xCB00 plus the byte.</li>
+<li><strong>65816 immediates</strong> that follow a width flag (<code>LDA #</code>, <code>LDX #</code>) are one byte
+  longer when the flag is clear. The table gives the short length;
   <code>InstructionSet.length_of(opcode, wide_operand=True)</code> gives the long one.</li>
 </ul>
-<!--prov:16-->
+<!--prov:23-->
 
 <h2 id="adding-a-machine">Adding a machine</h2>
-<!--prov:17-->
+<!--prov:24-->
 
 <ol>
 <li>Add an opcode table under <code>glorp.isa</code>, as an <code>InstructionSet</code>.</li>
 <li>Add a package for the machine with <code>header</code>, <code>memory</code> and (if it has bank
    switching) <code>mappers</code>, following the others' names.</li>
-<li>Express its address map as <code>machine.memory.MemoryRegion</code>s if it is flat,
-   or with translation functions if it has banks (like the SNES).</li>
+<li>Express its address map as <code>machine.memory.MemoryRegion</code>s if it is flat, or
+   with translation functions if it has banks (like the SNES).</li>
 <li>Put hardware names and addresses in dicts, one per chip, and test that no
    two names share an address.</li>
-<li>Check what you wrote against a real image you own, and put only built
-   data in the tests.</li>
+<li>Check what you wrote against a real image you own, and put only built data
+   in the tests.</li>
 </ol>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -970,6 +1104,11 @@ game touches) it is in the game notes, not here.</p>
             </li>
         
             <li>
+                <a href="#game-boy-on-the-super-nes">Game Boy on the Super NES</a>
+                
+            </li>
+        
+            <li>
                 <a href="#not-covered">Not covered</a>
                 
             </li>
@@ -1003,6 +1142,8 @@ game touches) it is in the game notes, not here.</p>
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../colophon/" title="How this site is made.">/colophon</a></li>
             

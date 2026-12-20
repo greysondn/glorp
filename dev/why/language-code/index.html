@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Known bugs and limits - Glorp</title>
+    <title>The language's code - Glorp</title>
     
     <link rel="stylesheet" href="../../lab-lattice/tokens.css">
     <link rel="stylesheet" href="../../lab-lattice/components/bundle.css">
@@ -231,11 +231,11 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
     <link rel="stylesheet" href="../../features/api/api.css">
     <link rel="stylesheet" href="../../features/anchors/anchors.css">
     
-<meta property="og:image" content="https://greysondn.github.io/glorp/dev/assets/social/project/known-bugs.png">
+<meta property="og:image" content="https://greysondn.github.io/glorp/dev/assets/social/why/language-code.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://greysondn.github.io/glorp/dev/assets/social/project/known-bugs.png">
+<meta name="twitter:image" content="https://greysondn.github.io/glorp/dev/assets/social/why/language-code.png">
 </head>
 <body class="kind-doc">
     
@@ -277,8 +277,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
-                        <a href="../../why/" 
+                        <a href="../" aria-current="true"
                            >Why</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../ideas/" 
+                           >Ideas</a>
                     </li>
                 
             
@@ -292,15 +299,10 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                 
                     <li class="has-menu">
                         <button class="menu-button" type="button" aria-expanded="false" aria-haspopup="true"
-                                data-active="true">
+                                >
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../" aria-current="true"
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -353,16 +355,88 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                     <li>
                                         <a href="../"
                                            >
-                                            Project
+                                            Why
                                         </a>
                                     </li>
                                 
                             
                                 
                                     <li>
-                                        <a href="../status/"
+                                        <a href="../purpose/"
                                            >
-                                            Status
+                                            What glorp is for
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../legal-line/"
+                                           >
+                                            The legal line
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../one-tree/"
+                                           >
+                                            One language for every machine
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../maps-and-bodies/"
+                                           >
+                                            Maps and bodies
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../actions/"
+                                           >
+                                            Actions and patches
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../back-ends/"
+                                           >
+                                            Back ends
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../addresses/"
+                                           >
+                                            Addresses
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../memory/"
+                                           >
+                                            What is known about memory
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../behaviour/"
+                                           >
+                                            Behaviour and timing
                                         </a>
                                     </li>
                                 
@@ -371,34 +445,16 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                     <li>
                                         <a href="./"
                                            aria-current="page">
-                                            Known bugs and limits
+                                            The language's code
                                         </a>
                                     </li>
                                 
                             
                                 
                                     <li>
-                                        <a href="../roadmap/"
+                                        <a href="../language-data/"
                                            >
-                                            Roadmap
-                                        </a>
-                                    </li>
-                                
-                            
-                                
-                                    <li>
-                                        <a href="../optimization/"
-                                           >
-                                            Optimization
-                                        </a>
-                                    </li>
-                                
-                            
-                                
-                                    <li>
-                                        <a href="../open-questions/"
-                                           >
-                                            Open questions
+                                            The language's data
                                         </a>
                                     </li>
                                 
@@ -419,104 +475,115 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                 
                 <li>
                     
-                        <a href="../">Project</a>
+                        <a href="../">Why</a>
                     
                 </li>
             
-            <li><span aria-current="page">Known bugs and limits</span></li>
+            <li><span aria-current="page">The language's code</span></li>
         </ol>
     </nav>
 
-    <h1 id="known-bugs-and-limits">Known bugs and limits</h1>
+    <h1 id="why-the-language-reads-as-it-does">Why the language reads as it does</h1>
 <!--prov:1-->
 
-<p>Each was found between 2026-12-15 and 2026-12-20. A limit that glorp refuses by name costs you an error message. A bug costs you an evening, so those come first.</p>
+<p>The rules themselves are in <a href="../../reference/language/">the language reference</a>.</p>
 <!--prov:2-->
 
-<h2 id="bugs">Bugs</h2>
+<h2 id="why-refuse-what-reads-differently-from-python">Why refuse what reads differently from Python?</h2>
 <!--prov:3-->
 
-<ul>
-<li><code>snes.ram</code> is wrong: the bytes of a segment are one shared byte, <code>SnesSystemRam()</code> raises <code>IndexError</code> and the mirrors are misplaced. Nothing else uses it. Do not build on it.</li>
-<li>A patched cartridge keeps the checksum it had, which is then wrong.</li>
-<li>A portable store to an address worked out at run time is not checked against guards, so it can write over code.</li>
-<li>A skipped patch can leave a caller giving the original function the new body's arguments. <code>args</code> in the map avoids it.</li>
-<li>On MIPS I, an address held as numbers (<code>lui</code> and <code>ori</code> or <code>addiu</code>, or a pointer in data) into the middle of a replaced function is not noticed.</li>
-<li>On HiROM, code run from a bank's mirror below <code>0xC0</code> is taken to run in the <code>0xC0</code> spelling, so a <code>jsr</code> to the lower half reads ROM where the processor reaches the system area.</li>
-<li><code>glorp identify</code> does not try the Game Boy or the NES, and reports their files as loading into the sound chip's memory.</li>
-<li>The decoder reads straight on past returns, so data there decodes as code. It rebuilds the same, but is not safe to edit.</li>
-</ul>
+<p>The text is how a person reads the tree, and the tree has to go into the text and back out unchanged. See <a href="../one-tree/">One language for every machine</a>.</p>
 <!--prov:4-->
 
-<h2 id="accepted-and-not-used">Accepted and not used</h2>
+<h2 id="why-do-type-names-start-with-a-capital">Why do type names start with a capital?</h2>
 <!--prov:5-->
 
-<ul>
-<li><code>action: copy</code> does nothing.</li>
-<li><code>equivalent_to</code> is not read, even when it names nothing.</li>
-<li>The <code>workspaces</code>, <code>machine_specific</code>, <code>register</code> and <code>timing</code> annotations.</li>
-</ul>
+<p>So that a type used raw reads as a type, as in a typed initializer, and not as a function with unusual powers.</p>
 <!--prov:6-->
 
-<h2 id="assumed">Assumed</h2>
+<h2 id="why-is-the-type-an-argument-to-load-and-store">Why is the type an argument to load and store?</h2>
 <!--prov:7-->
 
-<ul>
-<li>Calls keep the register widths, the data bank and the direct page. A wrong map, or a callee that breaks this, misleads both the decoder and the jump check.</li>
-<li>An interrupt handler must not assume the data bank, and can land between the halves of a 32 bit access.</li>
-<li>The PlayStation's geometry engine (GTE) has a cautious timing rule that reports some code that is presumed right.</li>
-</ul>
+<p>A call with the type in its name would be a second way to do the same task.</p>
 <!--prov:8-->
 
-<h2 id="refused">Refused</h2>
+<h2 id="why-mark-a-constant">Why mark a constant?</h2>
 <!--prov:9-->
 
-<ul>
-<li>ExHiROM, and LoROM past 4 MB.</li>
-<li>Jump tables of 2 byte entries, as <code>jmp (table,x)</code> uses.</li>
-<li>Lowering for code entered in emulation mode.</li>
-<li>Machine code among portable statements.</li>
-<li>More than three words of arguments.</li>
-<li>Moving on MIPS I, and moving what jumps through a register.</li>
-<li>A body that calls what it replaces.</li>
-<li>Recursion, which is only seen through one project's portable calls.</li>
-<li>Another byte order, and unaligned variables.</li>
-<li>Conditions and guards that look at memory, which need a running game.</li>
-</ul>
+<p>An upper-case name is a convention, and conventions are not checked. <code>@constant()</code> asks for the check.</p>
 <!--prov:10-->
 
-<h2 id="the-game-boy-read">The Game Boy, read</h2>
+<h2 id="why-can-a-constant-not-be-a-place">Why can a constant not be a place?</h2>
 <!--prov:11-->
 
-<ul>
-<li><code>glorp decode</code> cannot read an image that is only a source, which a Game Boy or NES image is. Use <code>Analysis</code> from Python, as the tests do.</li>
-<li>Nothing finds functions. The map names each and its length.</li>
-<li>Code is not told from data except by annotations, and a call into a switched bank has no static target.</li>
-</ul>
+<p>A place has an address space and a bank. A number has neither, so a place is a name in the map.</p>
 <!--prov:12-->
 
-<h2 id="the-game-boy-translated">The Game Boy, translated</h2>
+<h2 id="why-is-there-no-recursion">Why is there no recursion?</h2>
 <!--prov:13-->
 
-<ul>
-<li>A program has to fit in one bank, and the upload of the sound driver cannot cross one.</li>
-<li>MBC2 and MBC1's mode 1 are not made.</li>
-<li>No timer counts and no serial byte is sent.</li>
-<li>Some sound registers and the Color's registers are not made. An access to one is a build error.</li>
-<li>A first or busy frame with the screen on does not fit in the vertical blank.</li>
-<li>With no sound driver, the sound interrupt stays on and sends nothing.</li>
-</ul>
+<p>With no recursion and no re-entry from an interrupt, locals can have fixed slots on a processor whose stack is poor.</p>
 <!--prov:14-->
 
-<h2 id="nes-on-the-super-nes">NES on the Super NES</h2>
+<h2 id="why-is-every-read-and-write-kept">Why is every read and write kept?</h2>
 <!--prov:15-->
 
-<ul>
-<li>No 8 by 16 sprites, reads of <code>PPUDATA</code>, writes to <code>OAMDATA</code> or DMC playback.</li>
-<li>A 32 KB program and the header's checksum are not handled.</li>
-<li>A map that names registers, not numbers, is not matched by the site rules.</li>
-</ul>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<p>Any one of them may be hardware.</p>
+<!--prov:16-->
+
+<h2 id="why-are-and-operators-and-not-named-calls">Why are <code>*</code> and <code>/</code> operators and not named calls?</h2>
+<!--prov:17-->
+
+<p>So that they are real operators, and can be overloaded as the others are.</p>
+<!--prov:18-->
+
+<h2 id="why-not-use-the-snes-multiply-and-divide-registers">Why not use the SNES multiply and divide registers?</h2>
+<!--prov:19-->
+
+<p>They belong to the machine and not the processor, and an interrupt may be using them.</p>
+<!--prov:20-->
+
+<h2 id="why-is-a-compare-joined-only-to-the-branch-right-after-it">Why is a compare joined only to the branch right after it?</h2>
+<!--prov:21-->
+
+<p>With nothing between them, nothing can have changed the flag. A signed branch is left alone, as a compare by itself does not decide it.</p>
+<!--prov:22-->
+
+<h2 id="why-do-and-on-a-register-take-two-branches">Why do <code>&gt;</code> and <code>&lt;=</code> on a register take two branches?</h2>
+<!--prov:23-->
+
+<p>A compare has the register on its left only, so the two sides cannot be swapped. Loading the other side into a register first would clobber one. A constant can be made one bigger instead.</p>
+<!--prov:24-->
+
+<h2 id="why-must-a-label-be-at-the-top-of-a-portable-body">Why must a label be at the top of a portable body?</h2>
+<!--prov:25-->
+
+<p>What is surely assigned on a jump into a block is not worked out.</p>
+<!--prov:26-->
+
+<h2 id="why-is-the-addressing-mode-always-written">Why is the addressing mode always written?</h2>
+<!--prov:27-->
+
+<p>Direct page and absolute can name the same byte and differ in length and timing, so neither is guessed from a value.</p>
+<!--prov:28-->
+
+<h2 id="why-are-ignored-instruction-fields-printed">Why are ignored instruction fields printed?</h2>
+<!--prov:29-->
+
+<p>Otherwise decoding would lose bits.</p>
+<!--prov:30-->
+
+<h2 id="why-is-lifting-a-jump-separate-from-decoding">Why is lifting a jump separate from decoding?</h2>
+<!--prov:31-->
+
+<p>Translation wants the instructions as they are.</p>
+<!--prov:32-->
+
+<h2 id="why-can-a-build-not-override-a-setting-used-by-env_if">Why can a build not override a setting used by env_if?</h2>
+<!--prov:33-->
+
+<p>The condition was worked out when the project was read. An override would leave what was built out of step with what was chosen.</p>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -533,43 +600,88 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
     <ul>
         
             <li>
-                <a href="#known-bugs-and-limits">Known bugs and limits</a>
+                <a href="#why-the-language-reads-as-it-does">Why the language reads as it does</a>
                 
                     
     <ul>
         
             <li>
-                <a href="#bugs">Bugs</a>
+                <a href="#why-refuse-what-reads-differently-from-python">Why refuse what reads differently from Python?</a>
                 
             </li>
         
             <li>
-                <a href="#accepted-and-not-used">Accepted and not used</a>
+                <a href="#why-do-type-names-start-with-a-capital">Why do type names start with a capital?</a>
                 
             </li>
         
             <li>
-                <a href="#assumed">Assumed</a>
+                <a href="#why-is-the-type-an-argument-to-load-and-store">Why is the type an argument to load and store?</a>
                 
             </li>
         
             <li>
-                <a href="#refused">Refused</a>
+                <a href="#why-mark-a-constant">Why mark a constant?</a>
                 
             </li>
         
             <li>
-                <a href="#the-game-boy-read">The Game Boy, read</a>
+                <a href="#why-can-a-constant-not-be-a-place">Why can a constant not be a place?</a>
                 
             </li>
         
             <li>
-                <a href="#the-game-boy-translated">The Game Boy, translated</a>
+                <a href="#why-is-there-no-recursion">Why is there no recursion?</a>
                 
             </li>
         
             <li>
-                <a href="#nes-on-the-super-nes">NES on the Super NES</a>
+                <a href="#why-is-every-read-and-write-kept">Why is every read and write kept?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-are-and-operators-and-not-named-calls">Why are * and / operators and not named calls?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-not-use-the-snes-multiply-and-divide-registers">Why not use the SNES multiply and divide registers?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-is-a-compare-joined-only-to-the-branch-right-after-it">Why is a compare joined only to the branch right after it?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-do-and-on-a-register-take-two-branches">Why do &gt; and &lt;= on a register take two branches?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-must-a-label-be-at-the-top-of-a-portable-body">Why must a label be at the top of a portable body?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-is-the-addressing-mode-always-written">Why is the addressing mode always written?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-are-ignored-instruction-fields-printed">Why are ignored instruction fields printed?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-is-lifting-a-jump-separate-from-decoding">Why is lifting a jump separate from decoding?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-can-a-build-not-override-a-setting-used-by-env_if">Why can a build not override a setting used by env_if?</a>
                 
             </li>
         
@@ -592,6 +704,8 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../colophon/" title="How this site is made.">/colophon</a></li>
             

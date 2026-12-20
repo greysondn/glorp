@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -369,6 +371,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../limits/"
+                                           >
+                                            Limits and known bugs
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../python/"
                                            >
                                             Building from Python
@@ -412,6 +423,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="functions/"
+                                           >
+                                            Functions and decorators
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="classes/"
                                            >
                                             Classes
@@ -441,7 +461,7 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                     <li>
                                         <a href="constants-modules/"
                                            >
-                                            Constants, modules and structs
+                                            Constants and modules
                                         </a>
                                     </li>
                                 
@@ -705,17 +725,26 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
     <h1 id="the-language">The language</h1>
 <!--prov:1-->
 
-<p>Glorp is written as Python is, and means less: what would read differently from Python is refused. Layout is by indentation, with spaces. A tab outside a comment or a string is an error.</p>
+<p>Glorp is written as Python is written, and means less. What would read differently from Python is refused.</p>
 <!--prov:2-->
 
-<p>The one tree it reads into has a <strong>portable</strong> level, tied to no processor, and a <strong>machine</strong> level, one instruction at a time. This page is the short form. <a href="../../internals/tree-and-passes/">The tree and the passes</a> says how the two levels meet, and the pages beside this one have the full rules of each part.</p>
+<p>Source has two levels:</p>
 <!--prov:3-->
 
-<h2 id="a-module">A module</h2>
+<ul>
+<li><strong>Portable</strong> statements say what is wanted and are tied to no processor.</li>
+<li><strong>Machine</strong> statements are one processor's own: instructions, labels and data.</li>
+</ul>
 <!--prov:4-->
 
-<p>A file is a module. At the top level go a doc comment (first), imports, variables, constants, functions and classes.</p>
+<p><a href="../../internals/tree-and-passes/">The tree and the passes</a> says how the two meet.</p>
 <!--prov:5-->
+
+<h2 id="a-module">A module</h2>
+<!--prov:6-->
+
+<p>A file is a module.</p>
+<!--prov:7-->
 
 <div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">"""</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="sd">Keep score.</span>
@@ -735,190 +764,119 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 <a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>
 <a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="w">    </span><span class="n">score</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">total</span>
 </code></pre></div>
-<!--prov:6-->
-
-<p><code>import a.b</code>, <code>from a.b import c</code>, <code>as</code> and relative imports work as in Python. <code>import *</code> does not. A constant's name is in upper case.</p>
-<!--prov:7-->
-
-<h2 id="types">Types</h2>
 <!--prov:8-->
 
-<table>
-<thead>
-<tr>
-<th>Type</th>
-<th>Is</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>UInt8</code>, <code>Int8</code>, <code>UInt16</code>, <code>Int16</code>, <code>UInt32</code>, <code>Int32</code></td>
-<td>integers, which wrap</td>
-</tr>
-<tr>
-<td><code>Bool</code></td>
-<td><code>True</code> or <code>False</code>, one byte</td>
-</tr>
-<tr>
-<td><code>Char</code></td>
-<td>one character</td>
-</tr>
-<tr>
-<td><code>Str</code></td>
-<td>text, for constants</td>
-</tr>
-<tr>
-<td><code>UFixed16F8</code> and its like</td>
-<td>fixed point: unsigned, 16 bits, 8 of them fraction. Without the <code>U</code>, signed</td>
-</tr>
-<tr>
-<td><code>T[n]</code>, <code>T[n][m]</code>, <code>T[]</code></td>
-<td>arrays. <code>[]</code> takes its length from the value</td>
-</tr>
-<tr>
-<td><code>Pointer[T]</code></td>
-<td>a pointer</td>
-</tr>
-<tr>
-<td><code>Pad(n)</code></td>
-<td>bytes that hold nothing, in a class</td>
-</tr>
-</tbody>
-</table>
+<pre class="mermaid"><code>railroad-ebnf
+title "Module"
+
+module = [ doc_comment ] ( import | constant | declaration | function | class )* ;</code></pre>
 <!--prov:9-->
 
-<p>There is no implicit widening and no mixing of signed and unsigned. Convert by calling the type: <code>UInt16(x)</code>.</p>
+<p>Nothing else may be at the top level. A <a href="doc-comments/">doc comment</a> goes first.</p>
 <!--prov:10-->
 
-<h2 id="operators-and-conditions">Operators and conditions</h2>
+<h2 id="layout">Layout</h2>
 <!--prov:11-->
 
-<p><code>+ - * / % &amp; | ^ &lt;&lt; &gt;&gt; ~</code> and <code>== != &lt; &lt;= &gt; &gt;=</code>, bound as Python binds them. <code>/</code> rounds toward zero, and <code>%</code> takes the dividend's sign.</p>
+<p>Layout is by indentation, with spaces. A tab outside a comment or a string is an error. A comment runs from <code>#</code> to the end of its line. Inside brackets, line breaks and indentation mean nothing.</p>
 <!--prov:12-->
 
-<p><code>and</code>, <code>or</code> and <code>not</code> join conditions only. A condition is written in parentheses, each side of an <code>and</code> or <code>or</code> in its own.</p>
+<p>A <code>block</code> is the indented body of a statement or definition, after its colon.</p>
 <!--prov:13-->
 
-<p>There is no <code>+=</code> or its like, no <code>**</code> and no <code>//</code>.</p>
+<pre class="mermaid"><code>railroad-ebnf
+title "Block"
+
+block = newline indent statement+ dedent ;</code></pre>
 <!--prov:14-->
 
-<h2 id="statements">Statements</h2>
+<p>Here <code>indent</code> is a line that starts further right than the one before, and <code>dedent</code> is the return to an earlier margin. Blocks nest at most 64 deep, counting each <code>elif</code>.</p>
 <!--prov:15-->
 
-<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">def</span><span class="w"> </span><span class="nf">steer</span><span class="p">(</span><span class="n">a</span><span class="p">:</span><span class="kt">UInt8</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="kt">UInt8</span><span class="p">:</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="n">n</span><span class="p">:</span><span class="kt">UInt8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="p">:</span><span class="kt">UInt8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">4</span><span class="p">);</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">):</span>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">        </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">a</span>
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>
-<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">10</span><span class="p">):</span>
-<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">        </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">10</span>
-<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>
-<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="k">do</span><span class="w"> </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">3</span><span class="p">):</span>
-<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">        </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span>
-<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a>
-<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">    </span><span class="k">match</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="p">):</span>
-<a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">        </span><span class="k">case</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">:</span>
-<a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span>
-<a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="w">        </span><span class="k">case</span><span class="w"> </span><span class="n">_</span><span class="p">:</span>
-<a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="n">n</span>
-</code></pre></div>
+<h2 id="names-numbers-and-text">Names, numbers and text</h2>
 <!--prov:16-->
 
-<p>Also <code>if</code>, <code>elif</code>, <code>else</code>, <code>pass</code>, and <code>label name</code> with <code>goto name</code>. There is no <code>break</code> or <code>continue</code>, by design. There is no recursion.</p>
+<pre class="mermaid"><code>railroad-ebnf
+title "Name"
+
+name = ( letter | "_" ) ( letter | digit | "_" )* ;</code></pre>
 <!--prov:17-->
 
-<h2 id="classes">Classes</h2>
+<p>A name is a Python identifier in Unicode's NFKC normal form, and not a reserved word. The reserved words are Python's keywords (<code>and</code>, <code>if</code>, <code>None</code>, <code>True</code> and the rest) and <code>match</code>, <code>case</code>, <code>do</code>, <code>goto</code>, <code>label</code> and <code>struct</code>.</p>
 <!--prov:18-->
 
-<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">class</span><span class="w"> </span><span class="nc">Sprite</span><span class="p">:</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="sd">"""</span>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="sd">    Something on screen.</span>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="sd">    """</span>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="n">x</span><span class="p">:</span><span class="kt">UInt8</span>
-<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="sd">"""</span>
-<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="sd">    Its column.</span>
-<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="sd">    """</span>
-<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>
-<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">    </span><span class="n">y</span><span class="p">:</span><span class="kt">UInt8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
-<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>
-<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">    </span><span class="nd">@static</span>
-<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w">    </span><span class="kd">def</span><span class="w"> </span><span class="nf">limit</span><span class="p">()</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="kt">UInt8</span><span class="p">:</span>
-<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="mi">240</span>
-</code></pre></div>
+<pre class="mermaid"><code>railroad-ebnf
+title "Number"
+
+number = decimal [ "." digit+ ]
+       | "0x" hex_digit+
+       | "0b" binary_digit+
+       | "0o" octal_digit+ ;
+decimal = "0" | nonzero_digit digit* ;</code></pre>
 <!--prov:19-->
 
-<p>Fields go in the order written. A child class starts after its parent, and <code>@pack_into(pad)</code> puts a field in one of the parent's pads instead.</p>
+<p>An underscore may separate digits. The prefix letter may be a capital. A number with a fraction is for <a href="types/#fixed-point">fixed-point types</a>.</p>
 <!--prov:20-->
 
-<h2 id="doc-comments">Doc comments</h2>
+<pre class="mermaid"><code>railroad-ebnf
+title "Text"
+
+text = '"' character* '"' ;</code></pre>
 <!--prov:21-->
 
-<p>Three double quotes, in Google style. One goes first in a module, a class or a function, or right after a field. Nowhere else.</p>
+<p>A <code>character</code> is anything but <code>"</code>, a backslash or a line break. There are no escapes and no string prefixes, and single quotes are not strings.</p>
 <!--prov:22-->
 
-<h2 id="decorators">Decorators</h2>
+<h2 id="the-pages">The pages</h2>
 <!--prov:23-->
 
 <table>
 <thead>
 <tr>
-<th>Decorator</th>
-<th>On</th>
-<th>Means</th>
+<th>Page</th>
+<th>Covers</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>@constant()</code></td>
-<td>a declaration</td>
-<td>it is a constant</td>
+<td><a href="types/">Types</a></td>
+<td>integers, <code>Bool</code>, <code>Char</code>, <code>Str</code>, fixed point, conversion</td>
 </tr>
 <tr>
-<td><code>@inline</code></td>
-<td>a function</td>
-<td>laid out where it is called</td>
+<td><a href="statements/">Branches and loops</a></td>
+<td>statements, conditions, <code>goto</code></td>
 </tr>
 <tr>
-<td><code>@env_if(condition)</code></td>
-<td>a function</td>
-<td>kept only when the setting holds</td>
+<td><a href="portable/">Portable code</a></td>
+<td>expressions, operators, calls, locals</td>
 </tr>
 <tr>
-<td><code>@free_registers</code></td>
-<td>a function</td>
-<td>it need not keep its caller's registers</td>
+<td><a href="machine-level/">The written form</a></td>
+<td>instructions, operands, data</td>
 </tr>
 <tr>
-<td><code>@static</code></td>
-<td>in a class</td>
-<td>belongs to the class</td>
+<td><a href="constants-modules/">Constants, modules and structs</a></td>
+<td>constants, imports, <code>@inline</code>, <code>@env_if</code></td>
 </tr>
 <tr>
-<td><code>@pack_into</code>, <code>@reserved</code></td>
-<td>a field</td>
-<td>how a pad is used</td>
+<td><a href="classes/">Classes</a> and <a href="everything-is-a-class/">Everything is a class</a></td>
+<td>classes</td>
 </tr>
 <tr>
-<td><code>@size(bytes)</code></td>
-<td>a class</td>
-<td>the size it must come to</td>
+<td><a href="arrays/">Arrays, pointers and text</a></td>
+<td>arrays, pointers, charsets</td>
 </tr>
 <tr>
-<td><code>@annotate(...)</code></td>
-<td>several</td>
-<td>records words about it</td>
+<td><a href="variables-platforms/">Variables and platforms</a></td>
+<td>where variables live</td>
+</tr>
+<tr>
+<td><a href="doc-comments/">Doc comments</a></td>
+<td>doc comments</td>
 </tr>
 </tbody>
 </table>
-<!--prov:24-->
-
-<h2 id="the-machine-level">The machine level</h2>
-<!--prov:25-->
-
-<p>An instruction is <code>asm.</code> and its mnemonic, with operands that say their addressing: <code>asm.lda(absolute(score))</code>, <code>asm.rtl()</code>. Registers are <code>reg.a</code> and flags are <code>flags.zero</code>, in conditions such as <code>if flags.zero:</code> with <code>goto done</code> indented under it. <code>data(format, length, values...)</code> is bytes.</p>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -946,37 +904,17 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             </li>
         
             <li>
-                <a href="#types">Types</a>
+                <a href="#layout">Layout</a>
                 
             </li>
         
             <li>
-                <a href="#operators-and-conditions">Operators and conditions</a>
+                <a href="#names-numbers-and-text">Names, numbers and text</a>
                 
             </li>
         
             <li>
-                <a href="#statements">Statements</a>
-                
-            </li>
-        
-            <li>
-                <a href="#classes">Classes</a>
-                
-            </li>
-        
-            <li>
-                <a href="#doc-comments">Doc comments</a>
-                
-            </li>
-        
-            <li>
-                <a href="#decorators">Decorators</a>
-                
-            </li>
-        
-            <li>
-                <a href="#the-machine-level">The machine level</a>
+                <a href="#the-pages">The pages</a>
                 
             </li>
         
@@ -999,6 +937,8 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../colophon/" title="How this site is made.">/colophon</a></li>
             

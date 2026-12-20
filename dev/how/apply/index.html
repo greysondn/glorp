@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -430,179 +432,189 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
     <h1 id="use-the-command">Use the command</h1>
 <!--prov:1-->
 
-<p>How to use it. Why it works this way is in
-<a href="../../why/actions/#putting-code-into-a-game">Actions and patches</a>, and what goes in the files
-is in <a href="../../reference/files/">Data files</a>.</p>
+<p>You need glorp <a href="../install/">installed</a>, your own copy of the game's files, and
+a project that describes them. <a href="../../reference/files/">Data files</a> says
+what goes in a project, and <a href="../../reference/command/">The command</a> lists every
+option.</p>
 <!--prov:2-->
 
-<p>It needs <code>ruamel.yaml</code> (<code>pipenv install</code>). From a checkout it is
-<code>python -m glorp</code> with <code>src</code> on the path. Installed, it is <code>glorp</code>.</p>
+<p>Glorp writes patched <strong>copies</strong> into a folder of their own. It never writes to
+an original. It does not put the files back on a disc, put a cartridge's
+checksum right or talk to a running game.
+<a href="../../why/actions/#why-is-there-no-binary-patch-format">Why copies?</a></p>
 <!--prov:3-->
 
-<p>It builds patched <strong>copies of the files taken off a disc, or of a LoROM or HiROM cartridge's image</strong>. It does not put them back on a disc, it does not put a
-cartridge's checksum right, and it does not talk to a running game.</p>
+<h2 id="apply-a-project">Apply a project</h2>
 <!--prov:4-->
+
+<ol>
+<li>
+<p>Get the checksum of each of the game's files, and paste the output into the
+   project's <code>versions</code>.</p>
+<div class="language-powershell highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">glorp</span> <span class="n">identify</span> <span class="n">GAME</span><span class="p">.</span><span class="n">EXE</span>
+</code></pre></div>
+</li>
+<li>
+<p>Build. <code>-g</code> is given again for each file of the game.</p>
+<div class="language-powershell highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">glorp</span> <span class="n">apply</span> <span class="n">project</span><span class="p">.</span><span class="n">yaml</span> <span class="n">-g</span> <span class="n">GAME</span><span class="p">.</span><span class="n">EXE</span> <span class="n">-o</span> <span class="n">out</span>
+</code></pre></div>
+</li>
+</ol>
+<!--prov:5-->
+
+<p>This applies every function whose action is <code>replace</code>, then every patch, in
+order. One bad patch and nothing is written.</p>
+<!--prov:6-->
+
+<ol>
+<li>
+<p>See what was done.</p>
+<div class="language-powershell highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">glorp</span> <span class="n">status</span> <span class="n">out</span>
+</code></pre></div>
+</li>
+</ol>
+<!--prov:7-->
+
+<h2 id="one-patch-at-a-time">One patch at a time</h2>
+<!--prov:8-->
+
+<div class="language-powershell highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">glorp</span> <span class="n">apply</span> <span class="n">first</span><span class="p">.</span><span class="n">yaml</span> <span class="n">-g</span> <span class="n">GAME</span><span class="p">.</span><span class="n">EXE</span> <span class="n">-o</span> <span class="n">out</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="n">glorp</span> <span class="n">apply</span> <span class="n">second</span><span class="p">.</span><span class="n">yaml</span> <span class="n">-o</span> <span class="n">out</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">glorp</span> <span class="n">apply</span> <span class="n">third</span><span class="p">.</span><span class="n">yaml</span> <span class="n">-o</span> <span class="n">out</span>
+</code></pre></div>
+<!--prov:9-->
+
+<p>The first names the game's files. The others carry on from the receipt in
+<code>out</code>. The result is byte for byte the same as</p>
+<!--prov:10-->
+
+<div class="language-powershell highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">glorp</span> <span class="n">apply</span> <span class="n">first</span><span class="p">.</span><span class="n">yaml</span> <span class="n">second</span><span class="p">.</span><span class="n">yaml</span> <span class="n">third</span><span class="p">.</span><span class="n">yaml</span> <span class="n">-g</span> <span class="n">GAME</span><span class="p">.</span><span class="n">EXE</span> <span class="n">-o</span> <span class="n">out</span>
+</code></pre></div>
+<!--prov:11-->
+
+<p>A patch in a file of its own includes the map it talks about:</p>
+<!--prov:12-->
+
+<div class="language-yaml highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nt">include</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">game.yaml</span><span class="p p-Indicator">]</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="nt">patches</span><span class="p">:</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w">   </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">pause</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">        </span><span class="nt">what</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">game state</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">        </span><span class="nt">to</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">paused</span>
+</code></pre></div>
+<!--prov:13-->
+
+<p>To pick patches out of a bigger project, use <code>-p NAME</code>, again for each in the
+order wanted. <code>--dry-run</code> does everything but write.</p>
+<!--prov:14-->
+
+<h2 id="a-new-image">A new image</h2>
+<!--prov:15-->
+
+<p>An image the project <a href="../../reference/files/projects/#images">makes</a> is written
+into the folder beside the copies, named for the image with the machine's
+ending: <code>target.sfc</code> for the Super NES, <code>ram.bin</code> for its sound RAM. A project
+whose release has no files is all made, and needs no <code>-g</code>:</p>
+<!--prov:16-->
+
+<div class="language-powershell highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="n">glorp</span> <span class="n">apply</span> <span class="n">examples</span><span class="p">/</span><span class="n">snesai</span><span class="p">/</span><span class="n">bootstrap</span><span class="p">/</span><span class="n">project</span><span class="p">.</span><span class="n">yaml</span> <span class="n">-o</span> <span class="n">out</span>
+</code></pre></div>
+<!--prov:17-->
+
+<p>The receipt records each made image's size and fill, not its bytes, so a later
+<code>apply</code> into the same folder makes it again and checks it.</p>
+<!--prov:18-->
+
+<h2 id="change-a-function">Change a function</h2>
+<!--prov:19-->
+
+<p>See <a href="../edit-a-function/">Turn a game's function into text</a>.</p>
+<!--prov:20-->
+
+<h2 id="write-a-body-without-assembly">Write a body without assembly</h2>
+<!--prov:21-->
+
+<p>A body can be <a href="../../reference/language/portable/">portable</a>, and <code>glorp apply</code>
+lowers it to the machine's code.</p>
+<!--prov:22-->
+
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kd">def</span><span class="w"> </span><span class="nf">add_gems</span><span class="p">(</span><span class="n">amount</span><span class="p">:</span><span class="kt">UInt8</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="kt">UInt32</span><span class="p">:</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">    </span><span class="n">total</span><span class="p">:</span><span class="kt">UInt32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gems</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="kt">UInt32</span><span class="p">(</span><span class="n">amount</span><span class="p">)</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">total</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">9999</span><span class="p">):</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">        </span><span class="n">total</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">9999</span>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">    </span><span class="n">gems</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">total</span>
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">total</span>
+</code></pre></div>
+<!--prov:23-->
+
+<p><code>gems</code> is a variable in the map. To call a function of the game and give it
+something, or use what it gives back, its entry needs <code>args</code> and <code>returns</code>.
+Lowered code is plainer than a person's, so it may need more room than the
+assembly would.</p>
+<!--prov:24-->
+
+<h2 id="when-it-says-no">When it says no</h2>
+<!--prov:25-->
 
 <table>
 <thead>
 <tr>
-<th>Command</th>
-<th>Does</th>
+<th>The message says</th>
+<th>Do this</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>glorp identify FILE...</code></td>
-<td>prints each file's SHA-1, as a map takes it</td>
+<td>not for these files</td>
+<td>it is another revision. The message has the SHA-1</td>
 </tr>
 <tr>
-<td><code>glorp list PROJECT</code></td>
-<td>prints each name, its name in source, and the patches</td>
+<td>bytes short</td>
+<td>shorten the body, or claim free space after the function. If weaker free space would do, the message names the <code>accept</code> to write</td>
 </tr>
 <tr>
-<td><code>glorp decode PROJECT FUNCTION -g FILE</code></td>
-<td>turns a function of the game into a body to edit</td>
+<td>entered in the middle</td>
+<td>something jumps into what would be replaced. If that "jump" is data, <a href="../../reference/files/annotations/">annotate</a> it <code>inline_data</code>. If it is real, the function's bounds are wrong or it shares code with its neighbour</td>
 </tr>
 <tr>
-<td><code>glorp apply PROJECT... -g FILE -o FOLDER</code></td>
-<td>applies projects in order, all or nothing</td>
+<td>already written by</td>
+<td>build again from the originals without that patch. There is no undo in a built folder</td>
 </tr>
 <tr>
-<td><code>glorp status FOLDER</code></td>
-<td>checks a built folder and prints what was done to it</td>
+<td>what may be jumps (Super NES)</td>
+<td>see below</td>
+</tr>
+<tr>
+<td>a width is not known</td>
+<td>say <code>m</code> or <code>x</code> in an <code>entry_state</code> at the function's start, or where two ways in meet</td>
+</tr>
+<tr>
+<td>a line of a body</td>
+<td>the message has the body, the line and the rule</td>
+</tr>
+<tr>
+<td>come back round</td>
+<td>the body recurses, which portable bodies cannot do. A call to the function being replaced counts</td>
+</tr>
+<tr>
+<td>needs a running game</td>
+<td>a condition or guard looks at memory</td>
 </tr>
 </tbody>
 </table>
-<!--prov:5-->
-
-<p><code>-g</code> is given again for each file of the game.</p>
-<!--prov:6-->
-
-<h2 id="one-patch-at-a-time">One patch at a time</h2>
-<!--prov:7-->
-
-<div class="language-text highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>glorp apply first.yaml -g GAME.EXE -o out
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>glorp apply second.yaml -o out
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>glorp apply third.yaml -o out
-</code></pre></div>
-<!--prov:8-->
-
-<p>The first names the game's files. The others carry on from the receipt in
-<code>out</code>. The result is the same, byte for byte, as</p>
-<!--prov:9-->
-
-<div class="language-text highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>glorp apply first.yaml second.yaml third.yaml -g GAME.EXE -o out
-</code></pre></div>
-<!--prov:10-->
-
-<p>A patch in a file by itself includes the map it talks about:</p>
-<!--prov:11-->
-
-<div class="language-yaml highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">include</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">game.yaml</span><span class="p p-Indicator">]</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="nt">patches</span><span class="p">:</span>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w">   </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">pause</span>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">        </span><span class="nt">what</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">game state</span>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">        </span><span class="nt">to</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">paused</span>
-</code></pre></div>
-<!--prov:12-->
-
-<p><code>-p NAME</code> picks one patch out of a bigger project, and again for each other
-in the order wanted. <code>--dry-run</code> does everything but write.</p>
-<!--prov:13-->
-
-<h2 id="a-whole-project">A whole project</h2>
-<!--prov:14-->
-
-<p>A project is the same kind of file, with more in it. <code>glorp apply</code> does
-every function whose action is <code>replace</code>, then every patch, in order.</p>
-<!--prov:15-->
-
-<h2 id="a-new-image">A new image</h2>
-<!--prov:16-->
-
-<p>An image the project makes (<code>made:</code> in meta's images) is built at run time
-and written into the folder beside the copies, named for the image with the
-machine's ending: <code>target.sfc</code> for the SNES, <code>ram.bin</code> for sound RAM. What
-goes into it, such as a range copied from the game, is read from the files
-given then. A project whose release has no files is all made, and needs no
-<code>-g</code>:</p>
-<!--prov:17-->
-
-<div class="language-text highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>glorp apply examples/snesai/bootstrap/project.yaml -o out
-</code></pre></div>
-<!--prov:18-->
-
-<p>The receipt says each made image's size and fill, never its bytes, so a
-later <code>apply</code> into the same folder makes it again and checks it.</p>
-<!--prov:19-->
-
-<h2 id="changing-a-function">Changing a function</h2>
-<!--prov:20-->
-
-<div class="language-text highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>glorp decode game.yaml main::do_stuff -g GAME.EXE -o do_stuff.glorp
-</code></pre></div>
-<!--prov:21-->
-
-<p>Edit that, name it under <code>bodies</code>, and make a patch <code>to</code> it. Use <code>-o</code> and
-not <code>&gt;</code>: Windows PowerShell 5's <code>&gt;</code> does not write UTF-8.</p>
-<!--prov:22-->
-
-<h2 id="writing-one-without-assembly">Writing one without assembly</h2>
-<!--prov:23-->
-
-<p>A body can be portable, and <code>glorp apply</code> lowers it. Nothing else is typed.</p>
-<!--prov:24-->
-
-<div class="language-python highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">add_gems</span><span class="p">(</span><span class="n">amount</span><span class="p">:</span><span class="n">UInt8</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">UInt32</span><span class="p">:</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>    <span class="n">total</span><span class="p">:</span><span class="n">UInt32</span> <span class="o">=</span> <span class="n">gems</span> <span class="o">+</span> <span class="n">UInt32</span><span class="p">(</span><span class="n">amount</span><span class="p">)</span>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>    <span class="k">if</span> <span class="p">(</span><span class="n">total</span> <span class="o">&gt;</span> <span class="mi">9999</span><span class="p">):</span>
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>        <span class="n">total</span> <span class="o">=</span> <span class="mi">9999</span>
-<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>    <span class="n">gems</span> <span class="o">=</span> <span class="n">total</span>
-<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>    <span class="k">return</span> <span class="n">total</span>
-</code></pre></div>
-<!--prov:25-->
-
-<p>Names are the map's. Types may be left to the function's <code>args</code> and
-<code>returns</code>. To call a function of the game and give it something, or use
-what it gives back, its entry needs those. The rules are in
-<a href="../../internals/tree-and-passes/">The tree and the passes</a>, "The portable level,
-first version". Lowered code is plainer than a person's, so it may need
-more room than the assembly would.</p>
 <!--prov:26-->
 
-<h2 id="when-it-says-no">When it says no</h2>
+<p>"What may be jumps" means bytes that would be jumps if they are code.
+Annotate data as <code>inline_data</code>, or map the function they are in with an
+<code>entry_state</code> for its <code>m</code> and <code>x</code>. That shows which are jumps and which are
+operands, where every way through can be followed. After a call an operand is
+never sure, as what is called may read what follows as a table. For the rest,
+<code>accept_possible_jumps: true</code> on the patch takes the risk: if one was code, the
+game will crash when it runs. A known jump is refused all the same.</p>
 <!--prov:27-->
 
-<ul>
-<li><strong>Not for these files:</strong> another revision. The message has the SHA-1.</li>
-<li><strong>Bytes short:</strong> shorten the body, or claim free space after it. If
-  weaker free space would do, the message says the <code>accept</code> to write.</li>
-<li><strong>Entered in the middle:</strong> something jumps into what would be replaced.
-  If that "jump" is data, annotate it <code>inline_data</code>. If it is real, the
-  function's bounds are wrong or it shares code with its neighbour.</li>
-<li><strong>Already written by:</strong> build again from the originals without that
-  patch. There is no undo in a built folder.</li>
-<li><strong>What may be jumps,</strong> on the SNES: bytes that would be jumps if they
-  are code. Annotate data <code>inline_data</code>, or map the function they are in
-  with an <code>entry_state</code> for its <code>m</code> and <code>x</code>. That shows which are jumps,
-  and which are operands where every way through can be followed. After a
-  call an operand is never sure, as what is called may read what follows
-  as a table. For the rest, <code>accept_possible_jumps: true</code> on that patch
-  takes the risk: if one was code, the game will crash when it runs. A
-  known jump is refused all the same.</li>
-<li><strong>A width is not known:</strong> say <code>m</code> or <code>x</code> in an <code>entry_state</code> at the
-  function's start, or where two ways in meet.</li>
-<li><strong>A line of a body:</strong> the message has the body, the line and the rule.
-  Nothing has been written.</li>
-<li><strong>Come back round:</strong> recursion, which portable bodies cannot have. To
-  call the function being replaced is that too.</li>
-<li><strong>Needs a running game:</strong> the condition or guard looks at memory.</li>
-</ul>
-<!--prov:28-->
-
-<p>What comes out, the receipt's folder and anything from <code>decode</code> stay on your
-machine. The project is what is shared.</p>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 23}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<p>What comes out, the receipt's folder and anything from <code>decode</code> hold the game's
+code, so they stay on your machine. The project is what you share.</p>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -625,12 +637,12 @@ machine. The project is what is shared.</p>
     <ul>
         
             <li>
-                <a href="#one-patch-at-a-time">One patch at a time</a>
+                <a href="#apply-a-project">Apply a project</a>
                 
             </li>
         
             <li>
-                <a href="#a-whole-project">A whole project</a>
+                <a href="#one-patch-at-a-time">One patch at a time</a>
                 
             </li>
         
@@ -640,12 +652,12 @@ machine. The project is what is shared.</p>
             </li>
         
             <li>
-                <a href="#changing-a-function">Changing a function</a>
+                <a href="#change-a-function">Change a function</a>
                 
             </li>
         
             <li>
-                <a href="#writing-one-without-assembly">Writing one without assembly</a>
+                <a href="#write-a-body-without-assembly">Write a body without assembly</a>
                 
             </li>
         
@@ -673,6 +685,8 @@ machine. The project is what is shared.</p>
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../colophon/" title="How this site is made.">/colophon</a></li>
             

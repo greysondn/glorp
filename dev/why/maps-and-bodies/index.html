@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -441,9 +443,18 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
-                                        <a href="../snesai/"
+                                        <a href="../language-code/"
                                            >
-                                            The larger project
+                                            The language's code
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../language-data/"
+                                           >
+                                            The language's data
                                         </a>
                                     </li>
                                 
@@ -475,255 +486,42 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
     <h1 id="maps-and-bodies">Maps and bodies</h1>
 <!--prov:1-->
 
-<h2 id="where-code-lives">Where code lives</h2>
+<h2 id="why-is-a-function-body-not-in-the-data-file">Why is a function body not in the data file?</h2>
 <!--prov:2-->
 
-<p><strong>Decided.</strong> Three kinds of thing, kept in three places:</p>
+<p>Data describes and locates. Code implements. A "value" in the data that is
+instruction bytes is a function body, and belongs in code. See
+<a href="../../reference/files/functions/#variables-and-functions-are-different-kinds">Variables and functions</a>.</p>
 <!--prov:3-->
 
-<table>
-<thead>
-<tr>
-<th>Kind</th>
-<th>Holds</th>
-<th>Written as</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Variables</td>
-<td>what is where in memory, how to read it</td>
-<td>data (YAML)</td>
-</tr>
-<tr>
-<td>Functions</td>
-<td>where a function is, how to call it, what to do with it</td>
-<td>data (YAML)</td>
-</tr>
-<tr>
-<td>Bodies</td>
-<td>what a function does</td>
-<td>the Pythonic subset</td>
-</tr>
-</tbody>
-</table>
+<h2 id="why-are-processor-and-calling-convention-two-facts">Why are processor and calling convention two facts?</h2>
 <!--prov:4-->
 
-<p>Data <em>describes and locates</em>. Code <em>implements</em>. A function's entry in the
-data names its body by <code>namespace::name</code>; it never contains one. If a
-"value" in the data would be instruction bytes, it is in the wrong place: it
-is a function body and belongs in code. See
-<a href="../../reference/files/functions/#variables-and-functions-are-different-kinds">Functions and actions</a>.</p>
+<p>They vary independently: one says which processor the code is for, the other
+how it passes values. Two functions for the same processor can pass their
+arguments differently.</p>
 <!--prov:5-->
 
-<h2 id="what-a-function-entry-says">What a function entry says</h2>
+<h2 id="why-do-arguments-not-say-where-they-go">Why do arguments not say where they go?</h2>
 <!--prov:6-->
 
-<p><strong>Decided.</strong> The entry for a function describes it and nothing inside it:</p>
+<p>The convention already says, from the processor and the argument's position. A
+register written by hand would drift out of step with it.</p>
 <!--prov:7-->
 
-<ul>
-<li>its name and namespace, for example <code>main::do_stuff</code> or <code>PSX_BIOS::...</code>.
-  The namespace says where a function belongs (a BIOS, a middleware library,
-  the game);</li>
-<li>where it is, and how long it is;</li>
-<li>its processor, only when it is not the machine's main one (see below);</li>
-<li>its calling convention, only when it is not the processor's usual one;</li>
-<li>its arguments and what it returns;</li>
-<li>what to do with it (the actions below);</li>
-<li>anything it may stand in for, and anything it must not be moved from.</li>
-</ul>
+<h2 id="why-is-an-unknown-key-in-a-function-entry-an-error">Why is an unknown key in a function entry an error?</h2>
 <!--prov:8-->
 
-<h3 id="processor-and-convention-are-two-facts">Processor and convention are two facts</h3>
+<p>A misspelt key would otherwise be a fact silently lost.</p>
 <!--prov:9-->
 
-<p>An early sketch had one field, <code>caller_type: mips_standard</code>, which says two
-things at once: <em>which processor</em> the code is for, and <em>which calling
-convention</em> it follows. They vary independently, so they are two fields:</p>
+<h2 id="why-is-the-games-own-value-written-original">Why is the game's own value written <code>original</code>?</h2>
 <!--prov:10-->
 
-<ul>
-<li><strong>isa</strong>: the instruction set the code runs on. Left out, it means the main
-  processor of the machine. It is given for coprocessor code, such as the
-  SNES's SPC700. Saying so is also how coprocessor code is identified.</li>
-<li><strong>convention</strong>: how arguments and results are passed. A convention only
-  means something for one processor, so it is read <em>under</em> the isa: the
-  default is that isa's usual convention, and a function that does something
-  unusual says so.</li>
-</ul>
-<!--prov:11-->
-
-<p>Keeping convention separate is what makes the "equivalent function" feature
-safe (below): two functions for the same processor can still pass their
-arguments differently.</p>
-<!--prov:12-->
-
-<h3 id="arguments-say-what-never-where">Arguments say what, never where</h3>
-<!--prov:13-->
-
-<p>An argument carries only how to read its value: its length, format, byte
-order and a description. Its place in the list is its position. <em>Where</em> it
-physically sits (which register, or the stack) is worked out from
-isa, convention and position, by the code for that processor. Nobody writes
-"this one is in <code>$a0</code>" by hand, because that is what the convention is for
-and it would drift out of step.</p>
-<!--prov:14-->
-
-<p>What a function returns is its own key beside <code>args</code>, shaped the same.
-Which registers a function leaves changed is taken from the convention, and
-only written down for a function that breaks its convention.</p>
-<!--prov:15-->
-
-<h2 id="looking-functions-up">Looking functions up</h2>
-<!--prov:16-->
-
-<p><strong>Decided.</strong> Two collections, which are not the same thing:</p>
-<!--prov:17-->
-
-<ul>
-<li>the <strong>registry</strong> is what exists: functions known for this game and
-  machine, filled in from data, with a game's entries and the user's own
-  able to override the general ones;</li>
-<li>the <strong>expected set</strong> is what should exist: the names the code is allowed
-  to use, with the signature each must have.</li>
-</ul>
-<!--prov:18-->
-
-<p>The same name means the same thing on every machine (<code>init</code> is <code>init</code>), and
-binds to a different entry on each. That is what lets one body mean the same
-on a 65816 and an R3000.</p>
-<!--prov:19-->
-
-<p>A namespace is a statement of what <em>ought</em> to be in it. A namespaced function
-does not need an implementation: it is reported as missing, rather than the
-program refusing to start.</p>
-<!--prov:20-->
-
-<h3 id="when-a-missing-function-is-a-problem">When a missing function is a problem</h3>
-<!--prov:21-->
-
-<p><strong>Decided.</strong> Report early, fail late:</p>
-<!--prov:22-->
-
-<ol>
-<li><strong>At start-up</strong>, compare the registry with the expected set and <em>warn</em> about
-   every gap. Never fail. A toolkit that will not start until it is complete
-   is of no use while it is being built.</li>
-<li><strong>When resolving</strong>, bind every name that can be bound and mark the rest.
-   Marked names are not an error: code with holes in it can still be read,
-   printed and reasoned about.</li>
-<li><strong>At the point of use</strong>, fail, and only there: when code generation or a
-   live connection reaches a name that is not bound. The error says which
-   name, what was expected, and that the start-up warning had it already.</li>
-</ol>
-<!--prov:23-->
-
-<p><strong>Decided.</strong> A <strong>compilation unit</strong>, which is one function's body, is <strong>all
-or nothing</strong>. It is emittable when every reference in it is bound, either to
-a declared segment or to another unit that is itself emittable. This is
-worked out before layout:</p>
-<!--prov:24-->
-
-<ol>
-<li>take every unit whose names are all bound;</li>
-<li>take out each one that refers to a unit not in the set;</li>
-<li>repeat until nothing is taken out.</li>
-</ol>
-<!--prov:25-->
-
-<p>It starts from everything and removes, so that two functions that call each
-other can both be emitted. Being bound is not enough by itself: without step
-2 a caller could be emitted with nothing at the other end of its call. A unit
-left out is reported with the chain down to the name that was missing.</p>
-<!--prov:26-->
-
-<h3 id="standing-in-for-a-function">Standing in for a function</h3>
-<!--prov:27-->
-
-<p><strong>Decided.</strong> An entry may say "this other function is pretty much the same
-as me, if it is there". Different games on one machine use different
-middleware or compilers, and each has its own copy of, say, a block copy.</p>
-<!--prov:28-->
-
-<p>A name is given an ordered list of candidates. It binds to the first one that
-is in the registry <strong>and whose signature matches</strong> the one expected: same
-processor, same convention, same shape of arguments and result. The check is
-what stops "pretty much the same" turning into a quiet mismatch between two
-functions that take their arguments differently.</p>
-<!--prov:29-->
-
-<h3 id="machine-specific-code">Machine-specific code</h3>
-<!--prov:30-->
-
-<p><strong>Decided.</strong> Code is a mix of high and low level. A low-level function is tied
-to the processor it was written for; a high-level one is not. An entry can
-say that a function has processor-specific code ("watch out: this is MIPS")
-so that this is written down rather than remembered.</p>
-<!--prov:31-->
-
-<p>The statement can be checked: a function marked portable that calls
-something marked machine-specific is not portable. That check is an analysis
-to run when asked. It does not stop code being emitted.</p>
-<!--prov:32-->
-
-<h2 id="finding-functions-that-are-already-known">Finding functions that are already known</h2>
-<!--prov:33-->
-
-<p><strong>Decided.</strong> A tool that, given a file or a region of memory, finds the
-functions that were identified earlier and says where it thinks they are.</p>
-<!--prov:34-->
-
-<p>A checksum of a function's bytes only matches it at the address it was first
-seen at, because the bytes that hold addresses (a jump target, the halves of
-a constant address) change when the function is somewhere else. So the
-checksum is taken <em>through a mask</em>: the bytes that hold addresses are left
-out and only the rest is summed. It is like sliding a stencil over the
-data and looking only through the slits. A function's stencil is its own,
-since where its addresses fall depends on its instructions.</p>
-<!--prov:35-->
-
-<p>A fingerprint is therefore: the masked checksum, the mask, the length and the
-signature. Looking for a match goes in stages, cheapest first:</p>
-<!--prov:36-->
-
-<ol>
-<li>take only the offsets the processor can start an instruction at;</li>
-<li>throw out any that cannot be the right length;</li>
-<li>take a cheap checksum through the mask;</li>
-<li>
-<p>check what is left against the signature and the return.</p>
-</li>
-<li>
-<p><strong>Checksums</strong> can be small and simple (a CRC or a sum); they are the
-  quick test, not the safeguard. The safeguard is length plus signature, which
-  looks at something else.</p>
-</li>
-<li><strong>Several short checksums</strong> are worth having for speed, not for fewer
-  false matches: one over the start of a function rejects most offsets.
-  "The legal line" limits them. Each is narrow beside the bytes it covers,
-  together they stay far short of them, and one over only an instruction or
-  two is worked out locally and never shared.</li>
-<li><strong>Where to look</strong> is the processor's to say. MIPS instructions are four
-  bytes and aligned, so a quarter of the offsets are enough. The 8086 has no
-  such rule and must be searched at every byte, and its mask cannot be laid
-  down until instructions are decoded. The search code must know none of
-  this: it asks the processor for the offsets, the mask and (optionally) a
-  quick "could not start an instruction here" check.</li>
-<li>Length is known because <em>you</em> record it when you identify a function. Finding
-  where an unknown function ends is a harder problem and not part of this.</li>
-</ol>
-<!--prov:37-->
-
-<p>A match produces a function entry, the same kind the registry already
-takes, so the finder feeds the rest of the program with nothing new to join
-it up. Checksums are kept in the entries for the game's functions, where
-"The legal line" allows one. A function too small for one is found from its
-callers or given by address.</p>
-<!--prov:38-->
-
-<p><strong>Not built.</strong></p>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<p>So that what is shared never holds the game's bytes. The value is read from your
+copy when it is needed. Lifted original code stays on your machine for the same
+reason: see <a href="../legal-line/">The legal line</a>.</p>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -746,59 +544,27 @@ callers or given by address.</p>
     <ul>
         
             <li>
-                <a href="#where-code-lives">Where code lives</a>
+                <a href="#why-is-a-function-body-not-in-the-data-file">Why is a function body not in the data file?</a>
                 
             </li>
         
             <li>
-                <a href="#what-a-function-entry-says">What a function entry says</a>
-                
-                    
-    <ul>
-        
-            <li>
-                <a href="#processor-and-convention-are-two-facts">Processor and convention are two facts</a>
+                <a href="#why-are-processor-and-calling-convention-two-facts">Why are processor and calling convention two facts?</a>
                 
             </li>
         
             <li>
-                <a href="#arguments-say-what-never-where">Arguments say what, never where</a>
-                
-            </li>
-        
-    </ul>
-
+                <a href="#why-do-arguments-not-say-where-they-go">Why do arguments not say where they go?</a>
                 
             </li>
         
             <li>
-                <a href="#looking-functions-up">Looking functions up</a>
-                
-                    
-    <ul>
-        
-            <li>
-                <a href="#when-a-missing-function-is-a-problem">When a missing function is a problem</a>
+                <a href="#why-is-an-unknown-key-in-a-function-entry-an-error">Why is an unknown key in a function entry an error?</a>
                 
             </li>
         
             <li>
-                <a href="#standing-in-for-a-function">Standing in for a function</a>
-                
-            </li>
-        
-            <li>
-                <a href="#machine-specific-code">Machine-specific code</a>
-                
-            </li>
-        
-    </ul>
-
-                
-            </li>
-        
-            <li>
-                <a href="#finding-functions-that-are-already-known">Finding functions that are already known</a>
+                <a href="#why-is-the-games-own-value-written-original">Why is the game's own value written original?</a>
                 
             </li>
         
@@ -821,6 +587,8 @@ callers or given by address.</p>
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../colophon/" title="How this site is made.">/colophon</a></li>
             

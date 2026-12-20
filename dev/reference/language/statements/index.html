@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -369,6 +371,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../../limits/"
+                                           >
+                                            Limits and known bugs
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../../python/"
                                            >
                                             Building from Python
@@ -412,6 +423,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../functions/"
+                                           >
+                                            Functions and decorators
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../classes/"
                                            >
                                             Classes
@@ -441,7 +461,7 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                     <li>
                                         <a href="../constants-modules/"
                                            >
-                                            Constants, modules and structs
+                                            Constants and modules
                                         </a>
                                     </li>
                                 
@@ -705,129 +725,293 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
     <h1 id="branches-and-loops">Branches and loops</h1>
 <!--prov:1-->
 
-<p><strong>Decided.</strong></p>
+<h2 id="statements">Statements</h2>
 <!--prov:2-->
 
-<ul>
-<li><strong><code>goto</code> is an unconditional jump, and it jumps to a label.</strong> No other
-  target, no alternative. The condition of a conditional jump sits above it,
-  not in it. So <code>goto</code> is not blocked by the analysis below, and is built
-  (2026-12-18); it is only useful where the jump is unconditional. The platforms'
-  own words for the same thing (<code>jmp</code>, <code>bra</code>, <code>jp</code>, <code>jr</code>) are what it lowers
-  to, short or long form as the distance allows.</li>
-<li><strong>Proper conditionals come next, by themselves.</strong> They are lifted from and
-  lowered to the machine's branches. They differ by machine: a comparison is
-  sometimes several instructions, and a branch is often one instruction that
-  reads flags an earlier instruction set. So lifting needs an analysis (which
-  instruction set the flag the branch reads, and whether anything between could
-  change it), a piece to be bitten off alone. (The flow engine proposed in
-  <a href="../../../why/purpose/">What glorp is for</a> may host it; not looked at.)</li>
-<li><strong>Loop structures follow it:</strong> inferring them and defining the basic ones.
-  A loop is a branch back to an earlier label, so it needs conditionals first.</li>
-</ul>
+<pre class="mermaid"><code>railroad-ebnf
+title "Statement"
+
+statement = simple_statement newline
+          | if_statement | while_statement | do_while_statement
+          | for_statement | match_statement | constant ;
+simple_statement = "pass" | "return" [ expression | text ] | "label" name | "goto" name
+          | assignment | declaration | call
+          | instruction | register_operation | data ;</code></pre>
 <!--prov:3-->
 
-<p><strong>Built since (2026-12-18): <code>label</code> and <code>goto</code> among portable statements.</strong>
-The author asked why they were refused and said to allow them. Both lower to
-each compiler's own jump (<code>brl</code> on the 65816, <code>beq zero,zero</code> and a filled
-slot on MIPS I); a label the body names itself is kept from the names the
-lowering makes (<code>else_1</code>). <strong>A label is at the top of the body, not inside an
-<code>if</code> or <code>while</code></strong>, because what is surely assigned on a jump into a block is
-not worked out (refused, with that said). A <code>goto</code> may be anywhere, so it can
-leave a block. What is surely assigned at a label is what holds on every way
-in, the fall into it and each goto to it, found by going round until a goto
-back changes nothing more. Not done: a label inside a block (needs the
-assigned-state to be worked out for a jump into it); the short <code>bra</code> for a
-portable goto (it uses the long form).</p>
+<p>A statement takes one line, or opens a block. There is no <code>;</code> between two statements, and no <code>if x: y</code> on one line. A <code>constant</code> in a function body is a <a href="../machine-level/#data">table of data</a>.</p>
 <!--prov:4-->
 
-<p><strong>Conditionals: the first step (built 2026-12-18).</strong> The author chose "a
-machine-level if, all branches", with no analysis. A branch is its own node,
-<code>ASTBranch(condition, target)</code>, written <code>if flags.zero: goto done</code>, and it is
-one instruction: layout gives the processor's branch for the condition,
-and <code>decoder.lift_jumps</code> writes one for every branch to a label of the
-function, so a decoded function reads and rebuilds the same bytes. A condition
-is what the instruction tests and nothing about what set it: a flag
-(<code>flags.carry</code>, <code>flags.zero</code>, <code>flags.negative</code>, <code>flags.overflow</code>, written
-<code>not flags.zero</code> when clear) on the 65816, 6502, SPC700 and Game Boy (<code>jr</code> on
-Z or C), or two registers (<code>reg.t1 == reg.zero</code>, <code>!=</code>) on MIPS I, whose slot is
-the next statement, as for <code>goto</code>. An <code>if</code> whose condition is one of these
-and which holds only a <code>goto</code> and no <code>else</code> is a branch; registers are no
-portable values, so <code>if reg.a == reg.b:</code> that holds more is refused. The
-processors take it through <code>branch(condition, label)</code> and <code>branch_of(node)</code>
-(contract.py). <strong>Limits:</strong> a branch out of reach is made long (below); a condition
-a processor has no branch for (<code>flags.overflow</code> on the Game Boy, a flag on MIPS)
-is refused when laying out; the 6502 and Game Boy readers only decode, so
-their round trip is tested as text; the SPC700's <code>cbne</code>, <code>dbnz</code> and bit
-branches, the 65816's <code>bra</code>, and the Game Boy's conditional <code>jp</code>, <code>call</code> and
-<code>ret</code> are left as instructions. Lifting a comparison and long branches
-followed the same day: see "Conditionals: compare and long" below.</p>
+<pre class="mermaid"><code>railroad-ebnf
+title "Assignment"
+
+assignment = target [ ":" type ] "=" ( expression | text ) ;
+target = dotted_name ( "[" expression "]" ( "." name )* )* | "*" primary ;</code></pre>
 <!--prov:5-->
 
-<p><strong>Conditionals: compare and long (built 2026-12-18).</strong> <em>Compare and
-branch.</em> <code>ASTCompareBranch(register, operator, operand, target)</code> is written
-<code>if reg.a &gt;= imm8(5): goto top</code> and is two instructions: the processor's
-compare, then the branch on what it set. The relations are the four a
-compare decides alone, and <strong>unsigned</strong>: <code>==</code>, <code>!=</code>, <code>&lt;</code>, <code>&gt;=</code>; <code>&gt;</code> and <code>&lt;=</code>
-are written too and made of those, with nothing for the programmer to do (next
-paragraph but one). The 65816 and 6502 compare a, x or y
-(<code>cmp</code>, <code>cpx</code>, <code>cpy</code>), the SPC700 <code>cmp</code> of a, x or y with an operand, the Game
-Boy <code>cp</code> of a; on the Game Boy the carry after a compare says <em>smaller</em>, so
-<code>&lt;</code> is <code>jr c</code> there (<code>COMPARE_BORROWS</code>). MIPS I has no compare of this kind
-(its branch compares two registers). The decoder joins a compare to the branch
-<strong>directly after it</strong> that reads one of those flags. That is the whole
-analysis, on purpose: with nothing between them nothing could change the flag,
-and a label between them (something jumping into the branch alone) keeps
-them apart; a signed branch (<code>bmi</code>, <code>bpl</code>, <code>bvs</code>, <code>bvc</code>) is not joined, as
-a compare alone does not decide it. The two are joined only where layout would
-give both back exactly. <em>Long branches.</em> A branch that does not reach is made
-as its opposite stepping over a long jump (<code>beq +3</code> then <code>brl</code>), the way a
-<code>goto</code> is made long, so layout settles both together; the lifting does not
-rejoin that form, so a decoded long branch stays two instructions. MIPS I
-has none (<code>LONG_BRANCHES</code> is false). <em><code>&gt;</code> and <code>&lt;=</code>.</em> A compare has the register on
-its left only, so swapping the sides (<code>a &gt; x</code> as <code>x &lt; a</code>) is not possible: the
-other side is an operand, a constant or a place in memory, and would have to be
-loaded into a register first, clobbering one. What is done instead: with a
-constant one more, <code>reg.a &gt; 5</code> is <code>reg.a &gt;= 6</code> and <code>reg.a &lt;= 5</code> is <code>reg.a &lt; 6</code>
-(one branch, when the constant is under 0xFF, so one more fits whichever
-width); otherwise <code>&gt;</code> is the compare, <code>beq</code> over a <code>bcs</code> to the label, and <code>&lt;=</code>
-is the compare, then the branch on smaller and the branch on equal, each to the
-label. The decoder does not rejoin these into <code>&gt;</code> or <code>&lt;=</code> (it lifts the single
-branch it sees). <strong>Not done:</strong> a compare that is not
-directly before its branch (with other instructions between, which means
-knowing each one's flag effects and that it does not move the register or the
-operand); signed relations (a signed <code>&gt;</code> is a different compare of the overflow and
-negative flags).</p>
+<p>There is no <code>+=</code> or its like, and no <code>a = b = c</code> or <code>a, b = c, d</code>.</p>
 <!--prov:6-->
 
-<p><strong>Conditionals: while (built 2026-12-18).</strong> A loop at the machine level is
-<code>while &lt;test&gt;: &lt;block&gt;</code>, the test being what a branch or compare and branch
-takes (<code>while reg.a &lt; imm8(5):</code>, <code>while not flags.zero:</code>, <code>while reg.t1 !=
-reg.zero:</code>), with machine statements in the block, and nesting. It is
-<code>ASTLoop</code>, a kind of <code>ASTWhile</code> that holds a test where the portable while
-holds an expression. <strong>Lowered</strong> as the shape a top-tested loop has: a label,
-the test's opposite as a branch out (<code>bcs</code> for <code>&lt;</code>), the block, a <code>goto</code> back
-and the label that is out, so the branches and the jump are made long where
-they have to be. <strong>Lifted</strong> by the decoder, after its branches and compares,
-from exactly that shape: a label, then a branch or compare and branch to a
-later label, then a block ending in a <code>goto</code> to the first label directly
-before the label the test goes to. It is not lifted if anything else names the
-loop's two labels (a <code>continue</code> or a <code>break</code> to them), or anything outside
-goes to a label inside the block, as the loop would then have more than one
-way in; a loop that the other shapes make (a test at the bottom, which jumps
-in at the test; a <code>jmp</code> that is long though short would reach, which is not
-what a goto gives back) stays as instructions. The smallest loop is found
-first, so loops nest. <strong>Limits:</strong> the way out is a label, so a loop that ends
-the function (its test going to the address past the end) is not seen; a
-bottom-tested loop (<code>do ... while</code>), which is the form compilers of this
-machine's code likeliest write, is the next shape, and it needs its own
-statement; a loop gets no counter or for-form.</p>
+<p><code>break</code> and <code>continue</code> are refused. <code>goto</code> is accepted.</p>
 <!--prov:7-->
 
-<p>The author said (2026-12-18) that building out the whole conditional graph is
-not wanted yet. Open: how decoded code gets locals, so a lifted condition for
-now would name registers and addresses.</p>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 15}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 34}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<h2 id="conditions">Conditions</h2>
+<!--prov:8-->
+
+<pre class="mermaid"><code>railroad-ebnf
+title "Condition"
+
+condition = "(" test ")" | call | dotted_name ( "[" expression "]" )* ;
+test = comparison | "not" term
+     | term ( "and" term )+ | term ( "or" term )+
+     | machine_test ;
+term = "(" test ")" ;
+comparison = expression ( "==" | "!=" | "&lt;" | "&lt;=" | "&gt;" | "&gt;=" ) ( expression | text ) ;</code></pre>
+<!--prov:9-->
+
+<ul>
+<li>A condition is in parentheses. A name, an element, a field or a call may go without, as <code>if flags.zero:</code> does.</li>
+<li>Each side of an <code>and</code> or an <code>or</code> has its own parentheses, and so does what <code>not</code> is on, unless that is a name or a call. <code>and</code> and <code>or</code> do not mix without them.</li>
+<li>Comparisons do not chain.</li>
+<li>In portable code a condition is a comparison, or <code>and</code>, <code>or</code>, <code>not</code> of comparisons. A number is not one: write <code>!= 0</code>. <code>and</code> and <code>or</code> stop early, as in Python.</li>
+<li>A comparison is only a condition. It is not a value that can be assigned.</li>
+</ul>
+<!--prov:10-->
+
+<p><code>machine_test</code> is under <a href="#machine-branches">Machine branches</a>.</p>
+<!--prov:11-->
+
+<h2 id="if">if</h2>
+<!--prov:12-->
+
+<pre class="mermaid"><code>railroad-ebnf
+title "If"
+
+if_statement = "if" condition ":" block
+               ( "elif" condition ":" block )*
+               [ "else" ":" block ] ;</code></pre>
+<!--prov:13-->
+
+<h2 id="loops">Loops</h2>
+<!--prov:14-->
+
+<pre class="mermaid"><code>railroad-ebnf
+title "Loops"
+
+while_statement = "while" condition ":" block ;
+do_while_statement = "do" "while" condition ":" block ;
+for_statement = "for" "(" [ step ] ";" condition ";" [ step ] ")" ":" block ;
+step = assignment | call ;</code></pre>
+<!--prov:15-->
+
+<p>A <code>do while</code> runs its block once before it tests.</p>
+<!--prov:16-->
+
+<h2 id="match">match</h2>
+<!--prov:17-->
+
+<pre class="mermaid"><code>railroad-ebnf
+title "Match"
+
+match_statement = "match" subject ":" newline indent case+ dedent ;
+subject = "(" expression ")" | dotted_name ( "[" expression "]" )* ;
+case = "case" ( "_" | expression ( "," expression )* ) ":" block ;</code></pre>
+<!--prov:18-->
+
+<p>Cases are tried in order, and only the first that holds runs. There is no fall-through. <code>case _</code> is last, and needs a case before it. The subject cannot be a call, as it is tested again for each case.</p>
+<!--prov:19-->
+
+<h2 id="all-of-them">All of them</h2>
+<!--prov:20-->
+
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">def</span><span class="w"> </span><span class="nf">steer</span><span class="p">(</span><span class="n">a</span><span class="p">:</span><span class="kt">UInt8</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="kt">UInt8</span><span class="p">:</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="n">n</span><span class="p">:</span><span class="kt">UInt8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="p">:</span><span class="kt">UInt8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">4</span><span class="p">);</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">):</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">        </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">a</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">10</span><span class="p">):</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">        </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">10</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">    </span><span class="k">do</span><span class="w"> </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">3</span><span class="p">):</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">        </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="w">    </span><span class="k">match</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="p">):</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="w">        </span><span class="k">case</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">:</span>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span>
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="w">        </span><span class="k">case</span><span class="w"> </span><span class="n">_</span><span class="p">:</span>
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="n">n</span>
+</code></pre></div>
+<!--prov:21-->
+
+<p>A <code>for</code> is read as its start, then a <code>while</code> whose block ends in the step. A <code>match</code> is read as <code>if</code> and <code>elif</code>. Both print back that way.</p>
+<!--prov:22-->
+
+<h2 id="label-and-goto">label and goto</h2>
+<!--prov:23-->
+
+<p><code>label name</code> marks a place in a function. <code>goto name</code> jumps to it, always. It goes to a label of its own function and nowhere else. A condition goes around it.</p>
+<!--prov:24-->
+
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">def</span><span class="w"> </span><span class="nf">count_to_five</span><span class="p">()</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="kt">UInt32</span><span class="p">:</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="n">n</span><span class="p">:</span><span class="kt">UInt32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="k">label</span><span class="w"> </span><span class="nl">again</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">5</span><span class="p">):</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">        </span><span class="k">goto</span><span class="w"> </span><span class="nl">again</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">n</span>
+</code></pre></div>
+<!--prov:25-->
+
+<p>In portable code:</p>
+<!--prov:26-->
+
+<ul>
+<li>A label is at the top of the body, not inside an <code>if</code> or a loop. A <code>goto</code> may be anywhere, so it can leave a block.</li>
+<li>A local must have a value on every way to a label where it is read.</li>
+<li>A <code>goto</code> is built as the processor's long jump.</li>
+</ul>
+<!--prov:27-->
+
+<p>In a function of instructions, a <code>goto</code> becomes the short jump where the label is in reach and the long one where it is not.</p>
+<!--prov:28-->
+
+<table>
+<thead>
+<tr>
+<th>Processor</th>
+<th>Short</th>
+<th>Long</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>65816</td>
+<td><code>bra</code></td>
+<td><code>brl</code></td>
+</tr>
+<tr>
+<td>SPC700</td>
+<td><code>bra</code></td>
+<td><code>jmp</code></td>
+</tr>
+<tr>
+<td>SM83 (Game Boy)</td>
+<td><code>jr</code></td>
+<td><code>jp</code></td>
+</tr>
+<tr>
+<td>6502</td>
+<td></td>
+<td><code>jmp</code></td>
+</tr>
+<tr>
+<td>MIPS I</td>
+<td></td>
+<td><code>j</code>, with the next statement in its delay slot</td>
+</tr>
+</tbody>
+</table>
+<!--prov:29-->
+
+<p>The 6502 and SM83 are only read, so their gotos can be decoded but not built.</p>
+<!--prov:30-->
+
+<h2 id="machine-branches">Machine branches</h2>
+<!--prov:31-->
+
+<p>A branch on the processor's flags or registers is written as an <code>if</code> that holds only a <code>goto</code>, with no <code>else</code>.</p>
+<!--prov:32-->
+
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">def</span><span class="w"> </span><span class="nf">wait_and_count</span><span class="p">():</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="k">label</span><span class="w"> </span><span class="nl">top</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="bp">reg</span><span class="p">.</span><span class="nv">a</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="nf">imm8</span><span class="p">(</span><span class="mi">5</span><span class="p">)):</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">        </span><span class="k">goto</span><span class="w"> </span><span class="nl">top</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="ow">not</span><span class="w"> </span><span class="bp">flags</span><span class="p">.</span><span class="nv">carry</span><span class="p">):</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">        </span><span class="k">goto</span><span class="w"> </span><span class="nl">top</span>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="bp">reg</span><span class="p">.</span><span class="nv">a</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nf">imm8</span><span class="p">(</span><span class="mi">5</span><span class="p">)):</span>
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">        </span><span class="bp">asm</span><span class="p">.</span><span class="nb">inc</span><span class="p">(</span><span class="bp">reg</span><span class="p">.</span><span class="nv">a</span><span class="p">)</span>
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>
+<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="bp">flags</span><span class="p">.</span><span class="nv">zero</span><span class="p">:</span>
+<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w">        </span><span class="k">goto</span><span class="w"> </span><span class="nl">top</span>
+</code></pre></div>
+<!--prov:33-->
+
+<pre class="mermaid"><code>railroad-ebnf
+title "Machine test"
+
+machine_test = [ "not" ] "flags" "." name
+             | "reg" "." name ( "==" | "!=" ) "reg" "." name
+             | "reg" "." name ( "==" | "!=" | "&lt;" | "&lt;=" | "&gt;" | "&gt;=" ) operand ;</code></pre>
+<!--prov:34-->
+
+<table>
+<thead>
+<tr>
+<th>Test</th>
+<th>Is</th>
+<th>Processors</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>flags.carry</code>, <code>flags.zero</code>, <code>flags.negative</code>, <code>flags.overflow</code></td>
+<td>one branch</td>
+<td>65816, 6502, SPC700. The Game Boy has <code>carry</code> and <code>zero</code></td>
+</tr>
+<tr>
+<td><code>reg.t1 == reg.zero</code>, <code>!=</code></td>
+<td>one branch, with the next statement in its delay slot</td>
+<td>MIPS I</td>
+</tr>
+<tr>
+<td><code>reg.a &gt;= imm8(5)</code></td>
+<td>a compare, then a branch</td>
+<td>65816 and 6502 (<code>a</code>, <code>x</code>, <code>y</code>), SPC700, Game Boy (<code>a</code>)</td>
+</tr>
+</tbody>
+</table>
+<!--prov:35-->
+
+<ul>
+<li>A compare is <strong>unsigned</strong>.</li>
+<li><code>&gt;</code> and <code>&lt;=</code> cost a second branch, unless the other side is a number under <code>0xFF</code>: then <code>reg.a &gt; 5</code> is built as <code>reg.a &gt;= 6</code>, and <code>reg.a &lt;= 5</code> as <code>reg.a &lt; 6</code>. <a href="../../../why/language-code/#why-do-and-on-a-register-take-two-branches">Why two branches?</a></li>
+<li>A condition that a processor has no branch for is an error when the function is laid out.</li>
+<li>A branch that does not reach is built as its opposite over a long jump. MIPS I has no long branch.</li>
+</ul>
+<!--prov:36-->
+
+<p>A <code>while</code> with a machine test is a loop with the test at the top, around machine statements. Loops nest.</p>
+<!--prov:37-->
+
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Do not give a <code>do while</code> a register comparison, as <code>do while (reg.a &lt; imm8(5)):</code>. The parser accepts it and drops the comparison, leaving <code>do while 1</code>. The loop is then obeyed exactly.</p>
+</div>
+<!--prov:38-->
+
+<h2 id="what-decoding-gives-back">What decoding gives back</h2>
+<!--prov:39-->
+
+<p><code>glorp decode</code> writes these forms where building them gives the same bytes back.</p>
+<!--prov:40-->
+
+<ul>
+<li>A <code>bra</code> that reaches, and a <code>brl</code> that has to be long, become <code>goto</code>. A long jump that could have been short stays an instruction. So does a conditional branch in that position.</li>
+<li>A compare joins the branch <strong>directly after it</strong>. Anything between them, a label included, keeps them apart. Signed branches (<code>bmi</code>, <code>bpl</code>, <code>bvs</code>, <code>bvc</code>) are not joined. <a href="../../../why/language-code/#why-is-a-compare-joined-only-to-the-branch-right-after-it">Why only directly after?</a></li>
+<li><code>&gt;</code> and <code>&lt;=</code> come back as their two branches, and a long branch as its two instructions.</li>
+<li>A top-tested loop becomes <code>while</code>. A loop with another way into it or another use of its labels, a bottom-tested loop, and a loop that ends the function stay as instructions.</li>
+<li>The SPC700's <code>cbne</code>, <code>dbnz</code> and bit branches and the Game Boy's conditional <code>jp</code>, <code>call</code> and <code>ret</code> stay as instructions.</li>
+</ul>
+<!--prov:41-->
+
+<p>A function whose long jumps are long only because other long jumps push them out can build shorter than its original once decoded.</p>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -846,6 +1030,57 @@ now would name registers and addresses.</p>
             <li>
                 <a href="#branches-and-loops">Branches and loops</a>
                 
+                    
+    <ul>
+        
+            <li>
+                <a href="#statements">Statements</a>
+                
+            </li>
+        
+            <li>
+                <a href="#conditions">Conditions</a>
+                
+            </li>
+        
+            <li>
+                <a href="#if">if</a>
+                
+            </li>
+        
+            <li>
+                <a href="#loops">Loops</a>
+                
+            </li>
+        
+            <li>
+                <a href="#match">match</a>
+                
+            </li>
+        
+            <li>
+                <a href="#all-of-them">All of them</a>
+                
+            </li>
+        
+            <li>
+                <a href="#label-and-goto">label and goto</a>
+                
+            </li>
+        
+            <li>
+                <a href="#machine-branches">Machine branches</a>
+                
+            </li>
+        
+            <li>
+                <a href="#what-decoding-gives-back">What decoding gives back</a>
+                
+            </li>
+        
+    </ul>
+
+                
             </li>
         
     </ul>
@@ -862,6 +1097,8 @@ now would name registers and addresses.</p>
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../../colophon/" title="How this site is made.">/colophon</a></li>
             

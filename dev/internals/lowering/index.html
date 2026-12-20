@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -369,6 +371,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../../reference/limits/"
+                                           >
+                                            Limits and known bugs
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../../reference/python/"
                                            >
                                             Building from Python
@@ -412,6 +423,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../../reference/language/functions/"
+                                           >
+                                            Functions and decorators
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../../reference/language/classes/"
                                            >
                                             Classes
@@ -441,7 +461,7 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                     <li>
                                         <a href="../../reference/language/constants-modules/"
                                            >
-                                            Constants, modules and structs
+                                            Constants and modules
                                         </a>
                                     </li>
                                 
@@ -705,83 +725,53 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
     <h1 id="lowering">Lowering</h1>
 <!--prov:1-->
 
-<h2 id="lowering-to-mips-i">Lowering to MIPS I</h2>
+<p>Lowering takes a checked portable body and makes a new machine-level tree, for layout to place and encode. It prints, with each statement's source as a comment, and parses back to the same bytes. MIPS I and the 65816 have compilers. No other processor does.</p>
 <!--prov:2-->
 
-<p><strong>Decided (2026-12-15, the choice delegated) and built.</strong></p>
+<h2 id="before-either-compiler">Before either compiler</h2>
 <!--prov:3-->
 
-<ul>
-<li>o32. A caller extends narrow values, and neither the callee nor, for a
-  result, the caller trusts that the other did.</li>
-<li>A local has one home for the whole body, a register while there are any
-  and then the stack. There is no liveness, so lowered code is longer and
-  slower than a person's would be.</li>
-<li>Delay slots get a no-op, and so does a load that what follows would read
-  too soon.</li>
-<li>The result is an ordinary tree at the machine level. It prints, with each
-  statement's source as a comment, and parses back to the same bytes.</li>
-</ul>
+<p><code>glorp.portable.folding</code> works out what is already known. A number given to a local is put where the local is read, an <code>if</code> that is then settled is only the block that runs, and a local nothing reads is not given its number. It follows only locals: not memory, not what a call gives back, and not what a loop changes.</p>
 <!--prov:4-->
 
-<h2 id="lowering-to-the-65816">Lowering to the 65816</h2>
+<h2 id="mips-i">MIPS I</h2>
 <!--prov:5-->
 
-<p><strong>Decided (2026-12-15, the choice delegated) and built.</strong></p>
+<ul>
+<li>The convention is o32: four arguments in <code>a0</code> to <code>a3</code> and the rest on the stack, the result in <code>v0</code>, and <code>s0</code> to <code>s7</code>, <code>gp</code>, <code>sp</code>, <code>fp</code> and <code>ra</code> left as they were found.</li>
+<li>A caller extends narrow values, and neither side trusts that the other did.</li>
+<li>A local has one home for the whole body, a register while there are any and then the stack. There is no liveness, so lowered code is longer and slower than a person's.</li>
+<li>Delay slots get a no-op, and so does a load whose result would be read too soon.</li>
+<li><code>asm</code> may be mixed with portable statements if it runs straight on and leaves <code>sp</code> and <code>ra</code> alone. A call in <code>asm</code> has its delay slot written straight after it.</li>
+</ul>
 <!--prov:6-->
 
+<h2 id="65816">65816</h2>
+<!--prov:7-->
+
 <ul>
-<li><strong>The convention has to be said,</strong> for the body and for each thing it
-  calls: <code>jsr</code> where it returns by <code>rts</code>, <code>jsl</code> where by <code>rtl</code>. There is no
-  usual one, and a wrong guess loses the stack.</li>
-<li><strong>Arguments are words in A, X and Y,</strong> a 32 bit one as two with the low
-  first. More than three words is not built and is refused. A result is in
-  A, its high word in X. A narrow value is extended to its word, and neither
-  a caller nor a callee is trusted to have done it.</li>
-<li><strong>Everything else is as it was found:</strong> A, X, Y, the flags, the data bank,
-  the direct page and the stack pointer, whichever widths it is entered in.</li>
-<li><strong>A function may be free with its registers (2026-12-20, <code>@free_registers</code>,
-  the author's choice of an opt-in per function).</strong> It does not keep A, X and
-  Y for its caller: it takes its arguments straight from them, and leaves its
-  result in A and, for a 32 bit one, X. It still keeps the flags, the data
-  bank and the direct page. A function that replaces one in a game is not
-  free, as the game's callers may count on the registers; a body that is new
-  may be, which saves about six bytes of pushes and pulls and some of the
-  moves of the arguments. A frame over ten bytes that is made through A still
-  keeps them, for a function that is given arguments.</li>
-<li><strong>A callee's widths have to be said,</strong> by an <code>entry_state</code> at its address
-  with <code>m</code> and <code>x</code>, unless it is lowered as well. Where that says <code>db</code> or
-  <code>dp</code>, lowering sets them for the call. A word is never passed through X or
-  Y to or from what is entered with <code>x: 1</code>: that is an error.</li>
-<li><strong>What is known when building is worked out then (the author, 2026-12-19),</strong>
-  as far as it reasonably can be. A checked body's locals are followed: a
-  number given to one is put where it is read and worked out, an <code>if</code> that is
-  then settled is only the block that runs, and a local nothing reads is not
-  given its number (<code>glorp.portable.folding</code>, for every processor). Not yet
-  followed: what is in memory (a class local's fields, an array's elements),
-  what a call gives back, and what a loop changes.</li>
-<li><strong>A value is one or two words on the stack.</strong> There is no register
-  allocation. Lowering gives each value it works out a slot of its own, and
-  the body is then tidied (<code>glorp.isa.w65816.tidy</code>): a value is read from
-  where it first was rather than from a copy, what writes only what nothing
-  reads is left out, and needless width switches are joined. Only registers,
-  flags and the body's own frame are touched, never other memory. A frame past what stack-relative reaches, 255 bytes, is
-  an error.</li>
-<li><strong>Variables are reached long,</strong> so no bank need be known. A computed
-  address is reached by setting the data bank for that one access, so <strong>an
-  interrupt handler must not assume the data bank</strong>. Nothing live is ever
-  below the stack pointer.</li>
-<li><strong>What is on the stack at a known place is reached from the stack pointer,</strong>
-  with no address worked out: a local array at a constant index, or a field of
-  a local class. A constant offset from an address that is worked out goes in
-  the instruction, and is not added first.</li>
-<li><strong>32 bits are two accesses,</strong> low first, as the processor has no wider.
-  An interrupt can fall between them.</li>
-<li><strong><code>address_of(name)</code></strong> is a <code>UInt32</code>, as no portable type is three bytes.</li>
-<li><strong><code>stack_push(T, v)</code> and <code>stack_pull(T)</code></strong> are <code>pha</code> and <code>pla</code>, a long as two
-  words with the high one first; a push is pulled in the block it is in.</li>
+<li><strong>The convention has to be said,</strong> for the body and for everything it calls: <code>jsr</code> where it returns by <code>rts</code>, <code>jsl</code> where by <code>rtl</code>, and <code>rti</code> for what a vector enters. There is no usual one.</li>
+<li><strong>Arguments are words in A, X and Y,</strong> a 32 bit one as two with the low word first. More than three words is refused. A result is in A, its high word in X.</li>
+<li><strong>Everything else is as it was found:</strong> A, X, Y, the flags, the data bank, the direct page and the stack pointer, whatever widths the code is entered in.</li>
+<li><strong><code>@free_registers</code></strong> on a function lets it clobber A, X and Y. It takes its arguments straight from them, which saves about six bytes of pushes and pulls. It still keeps the flags, the data bank and the direct page. A function with arguments and a frame over ten bytes keeps the registers anyway.</li>
+<li><strong>A callee's widths have to be said</strong> by an <code>entry_state</code> with <code>m</code> and <code>x</code>, unless it is lowered too. Where that says <code>db</code> or <code>dp</code>, lowering sets them for the call. A word is never passed through X or Y where <code>x</code> is 1.</li>
+<li><strong>Values live on the stack,</strong> one or two words each, with no register allocation. A frame past the reach of stack-relative addressing (255 bytes) is an error. Nothing live is ever below the stack pointer.</li>
+<li><strong>Variables are reached by long address,</strong> so no bank need be known. A computed address is reached by setting the data bank for that one access, so <strong>an interrupt handler must not assume the data bank</strong>.</li>
+<li><strong>32 bits are two accesses,</strong> low first. An interrupt can fall between them.</li>
+<li><code>address_of(name)</code> is a <code>UInt32</code>, as no portable type is three bytes.</li>
+<li><code>stack_push(T, v)</code> and <code>stack_pull(T)</code> are <code>pha</code> and <code>pla</code>. A push is pulled in the block it is in.</li>
+<li><code>asm</code> among portable statements is refused.</li>
 </ul>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 49}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<!--prov:8-->
+
+<h3 id="what-the-65816-compiler-tidies">What the 65816 compiler tidies</h3>
+<!--prov:9-->
+
+<p>After lowering, <code>glorp.isa.w65816.tidy</code> reads a value from where it first was and not from a copy, drops what writes only what nothing reads, and joins needless width switches. It touches only registers, flags and the body's own frame, as other memory may be hardware.</p>
+<!--prov:10-->
+
+<p>Where two forms mean the same, <code>glorp.isa.w65816.forms</code> takes the one with the fewest bytes and then the fewest cycles. <code>x = x + y</code> on a byte or word variable, with <code>y</code> a number or a variable as wide, works directly in the width of <code>x</code>. A small step is <code>inc</code> or <code>dec</code>, so <code>x - 3</code> on a word is three <code>dec a</code>. A 32 bit value or a longer expression takes the general form.</p>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -804,12 +794,28 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
     <ul>
         
             <li>
-                <a href="#lowering-to-mips-i">Lowering to MIPS I</a>
+                <a href="#before-either-compiler">Before either compiler</a>
                 
             </li>
         
             <li>
-                <a href="#lowering-to-the-65816">Lowering to the 65816</a>
+                <a href="#mips-i">MIPS I</a>
+                
+            </li>
+        
+            <li>
+                <a href="#65816">65816</a>
+                
+                    
+    <ul>
+        
+            <li>
+                <a href="#what-the-65816-compiler-tidies">What the 65816 compiler tidies</a>
+                
+            </li>
+        
+    </ul>
+
                 
             </li>
         
@@ -832,6 +838,8 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../colophon/" title="How this site is made.">/colophon</a></li>
             

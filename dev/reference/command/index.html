@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -369,6 +371,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../limits/"
+                                           >
+                                            Limits and known bugs
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../python/"
                                            >
                                             Building from Python
@@ -412,6 +423,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../language/functions/"
+                                           >
+                                            Functions and decorators
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../language/classes/"
                                            >
                                             Classes
@@ -441,7 +461,7 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                     <li>
                                         <a href="../language/constants-modules/"
                                            >
-                                            Constants, modules and structs
+                                            Constants and modules
                                         </a>
                                     </li>
                                 
@@ -702,7 +722,8 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 </code></pre></div>
 <!--prov:2-->
 
-<p>From a checkout without installing, it is <code>python -m glorp</code> with <code>src</code> on the path.</p>
+<p>From a checkout that is not installed, it is <code>python -m glorp</code> with <code>src</code> on
+the path.</p>
 <!--prov:3-->
 
 <table>
@@ -719,11 +740,11 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 </tr>
 <tr>
 <td><code>glorp identify FILE...</code></td>
-<td>prints each file's SHA-1, as a map takes it</td>
+<td>prints each file's SHA-1, in the form <code>versions</code> takes</td>
 </tr>
 <tr>
 <td><code>glorp list PROJECT [-g FILE]</code></td>
-<td>prints each name, its name in source, and the patches. Hardware registers are names too, so it is long</td>
+<td>prints each name, its name in source, and the patches</td>
 </tr>
 <tr>
 <td><code>glorp status FOLDER [-g FILE]</code></td>
@@ -737,7 +758,8 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 </table>
 <!--prov:4-->
 
-<p><code>list</code> and <code>decode</code> also take <code>--release</code> and <code>-W</code>. <code>decode</code> takes <code>--portable</code>, to print portable statements where it can.</p>
+<p><code>-g</code>, <code>--game</code> names one of the game's files. Give it again for each other.
+A command that fails says why and exits with status 1.</p>
 <!--prov:5-->
 
 <h2 id="options-of-apply">Options of <code>apply</code></h2>
@@ -752,16 +774,12 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 </thead>
 <tbody>
 <tr>
-<td><code>-g</code>, <code>--game FILE</code></td>
-<td>one of the game's files. Give it again for each other</td>
-</tr>
-<tr>
 <td><code>-o</code>, <code>--output FOLDER</code></td>
-<td>where the patched copies go</td>
+<td>where the patched copies go. Required unless <code>--dry-run</code></td>
 </tr>
 <tr>
 <td><code>-p</code>, <code>--patch NAME</code></td>
-<td>apply only this patch. Give it again for each other</td>
+<td>applies only this patch. Give it again for each other, in the order wanted. Takes one project</td>
 </tr>
 <tr>
 <td><code>--release NAME</code></td>
@@ -769,24 +787,56 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 </tr>
 <tr>
 <td><code>--dry-run</code></td>
-<td>do everything but write</td>
+<td>does everything but write</td>
 </tr>
 <tr>
 <td><code>-W {all,extra,error,pedantic}</code></td>
-<td>more warnings, or make them errors</td>
+<td><a href="#warnings">warnings</a></td>
 </tr>
 </tbody>
 </table>
 <!--prov:7-->
 
-<h2 id="warnings">Warnings</h2>
+<h2 id="options-of-list-and-decode">Options of <code>list</code> and <code>decode</code></h2>
 <!--prov:8-->
 
-<p><strong>Decided (2026-12-16, by the author). Built, but for <code>pedantic</code>.</strong> A
-warning is said and the build goes on. Which are said, and whether they stop the build, is set
-by levels, after GCC's <code>-W</code> (the command line's <code>-W all</code> and so on, and the
-same for <code>Analysis</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--release NAME</code></td>
+<td>which release of the game</td>
+</tr>
+<tr>
+<td><code>-W</code></td>
+<td><a href="#warnings">warnings</a></td>
+</tr>
+<tr>
+<td><code>--portable</code></td>
+<td><code>decode</code> only: writes portable statements, when the whole function is sums and copies of variables. The bytes it builds to are then the compiler's and may differ</td>
+</tr>
+<tr>
+<td><code>-o</code>, <code>--output FILE</code></td>
+<td><code>decode</code> only: the file to create. It does not overwrite one. Left out, the text is printed</td>
+</tr>
+</tbody>
+</table>
 <!--prov:9-->
+
+<p><code>list</code> includes the hardware registers, which are names too, so it is long.</p>
+<!--prov:10-->
+
+<h2 id="warnings">Warnings</h2>
+<!--prov:11-->
+
+<p>A warning is printed and the build goes on. <code>-W</code> chooses which are given, and
+whether they stop it. Give it once for each level.</p>
+<!--prov:12-->
 
 <table>
 <thead>
@@ -798,52 +848,59 @@ same for <code>Analysis</code>):</p>
 <tbody>
 <tr>
 <td>(none)</td>
-<td>the warnings glorp always gives, such as a constant where a place is wanted</td>
+<td>the warnings glorp always gives</td>
 </tr>
 <tr>
 <td><code>all</code></td>
-<td>adds warnings that catch bad practice</td>
+<td>adds warnings on bad practice</td>
 </tr>
 <tr>
 <td><code>extra</code></td>
-<td><code>all</code>, and every other warning glorp has</td>
+<td><code>all</code>, and every other warning there is</td>
 </tr>
 <tr>
 <td><code>error</code></td>
-<td>turns every warning given into an error, so the build is refused until it is fixed</td>
+<td>makes every warning given an error, so the project is refused</td>
 </tr>
 <tr>
 <td><code>pedantic</code></td>
-<td>adds warnings on following the coding standard in source. A stretch goal: it is taken, and says it has no warnings yet</td>
+<td>accepted. It has no warnings, and says so</td>
 </tr>
 </tbody>
 </table>
-<!--prov:10-->
-
-<p>The warnings there are so far, in <code>glorp/diagnostic.py</code>'s terms:</p>
-<!--prov:11-->
+<!--prov:13-->
 
 <table>
 <thead>
 <tr>
 <th>Warning</th>
-<th>From</th>
+<th>Given from</th>
 <th>An error from</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>a key the map does not know, code read as values</td>
+<td>a variable has a key glorp does not read</td>
+<td>always</td>
+<td><code>error</code></td>
+</tr>
+<tr>
+<td>a variable with named values lies inside a function</td>
+<td>always</td>
+<td><code>error</code></td>
+</tr>
+<tr>
+<td>a label hides another name</td>
 <td>always</td>
 <td><code>error</code></td>
 </tr>
 <tr>
 <td>a constant where a place is wanted</td>
 <td>always</td>
-<td><code>all</code> (the author's ruling: an error in any "wall" mode)</td>
+<td><code>all</code></td>
 </tr>
 <tr>
-<td>a constant nothing uses, an import nothing uses, an inline function nothing calls</td>
+<td>a constant or an import that nothing uses, an inline function that nothing calls</td>
 <td><code>all</code></td>
 <td><code>error</code></td>
 </tr>
@@ -854,12 +911,7 @@ same for <code>Analysis</code>):</p>
 </tr>
 </tbody>
 </table>
-<!--prov:12-->
-
-<p><code>apply</code>, <code>list</code> and <code>decode</code> take <code>-W</code>, once for each level; <code>Analysis</code>
-takes <code>warning_levels</code>. A project with an error at the levels chosen is
-refused when it is read.</p>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -887,6 +939,11 @@ refused when it is read.</p>
             </li>
         
             <li>
+                <a href="#options-of-list-and-decode">Options of list and decode</a>
+                
+            </li>
+        
+            <li>
                 <a href="#warnings">Warnings</a>
                 
             </li>
@@ -910,6 +967,8 @@ refused when it is read.</p>
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../colophon/" title="How this site is made.">/colophon</a></li>
             

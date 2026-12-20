@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -369,6 +371,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../../limits/"
+                                           >
+                                            Limits and known bugs
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../../python/"
                                            >
                                             Building from Python
@@ -412,6 +423,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../functions/"
+                                           >
+                                            Functions and decorators
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../classes/"
                                            >
                                             Classes
@@ -441,7 +461,7 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                     <li>
                                         <a href="../constants-modules/"
                                            >
-                                            Constants, modules and structs
+                                            Constants and modules
                                         </a>
                                     </li>
                                 
@@ -705,39 +725,69 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
     <h1 id="the-written-form">The written form</h1>
 <!--prov:1-->
 
-<p>Machine level, on MIPS I:</p>
+<p>A machine statement is exactly one instruction, label or run of data for one processor.</p>
 <!--prov:2-->
 
-<div class="language-python highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">count_up</span><span class="p">():</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="n">asm</span><span class="o">.</span><span class="n">lui</span><span class="p">(</span><span class="n">reg</span><span class="o">.</span><span class="n">t0</span><span class="p">,</span> <span class="n">carried_high</span><span class="p">(</span><span class="n">game</span><span class="o">.</span><span class="n">counter</span><span class="p">))</span>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    <span class="n">asm</span><span class="o">.</span><span class="n">lw</span><span class="p">(</span><span class="n">reg</span><span class="o">.</span><span class="n">t1</span><span class="p">,</span> <span class="n">offset</span><span class="p">(</span><span class="n">low</span><span class="p">(</span><span class="n">game</span><span class="o">.</span><span class="n">counter</span><span class="p">),</span> <span class="n">reg</span><span class="o">.</span><span class="n">t0</span><span class="p">))</span>
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="n">asm</span><span class="o">.</span><span class="n">sll</span><span class="p">(</span><span class="n">reg</span><span class="o">.</span><span class="n">zero</span><span class="p">,</span> <span class="n">reg</span><span class="o">.</span><span class="n">zero</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="n">asm</span><span class="o">.</span><span class="n">addiu</span><span class="p">(</span><span class="n">reg</span><span class="o">.</span><span class="n">t1</span><span class="p">,</span> <span class="n">reg</span><span class="o">.</span><span class="n">t1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n">asm</span><span class="o">.</span><span class="n">jr</span><span class="p">(</span><span class="n">reg</span><span class="o">.</span><span class="n">ra</span><span class="p">)</span>
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    <span class="n">asm</span><span class="o">.</span><span class="n">sw</span><span class="p">(</span><span class="n">reg</span><span class="o">.</span><span class="n">t1</span><span class="p">,</span> <span class="n">offset</span><span class="p">(</span><span class="n">low</span><span class="p">(</span><span class="n">game</span><span class="o">.</span><span class="n">counter</span><span class="p">),</span> <span class="n">reg</span><span class="o">.</span><span class="n">t0</span><span class="p">))</span>
-</code></pre></div>
+<p>The text does not say which processor <code>asm</code> is, or what namespace a file is in. The function's entry in the map does. A missing <code>isa</code> there means the machine's main processor.</p>
 <!--prov:3-->
 
-<p>The <code>sll</code> is the load delay, and the last <code>sw</code> is in the delay slot of the
-<code>jr</code>. Both are written where they execute, because nothing reorders for the
-author and decoding never prints a pseudo-instruction.</p>
+<h2 id="instructions">Instructions</h2>
 <!--prov:4-->
 
-<p>On the 65816:</p>
+<pre class="mermaid"><code>railroad-ebnf
+title "Instruction"
+
+instruction = "asm" "." name "(" [ operand ( "," operand )* [ "," ] ] ")" ;</code></pre>
 <!--prov:5-->
 
-<div class="language-python highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">wait_for_pad</span><span class="p">():</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>    <span class="n">asm</span><span class="o">.</span><span class="n">sep</span><span class="p">(</span><span class="n">imm8</span><span class="p">(</span><span class="mh">0x20</span><span class="p">))</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>    <span class="n">label</span> <span class="n">wait</span>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>    <span class="n">asm</span><span class="o">.</span><span class="n">lda</span><span class="p">(</span><span class="n">absolute</span><span class="p">(</span><span class="n">hardware</span><span class="o">.</span><span class="n">hvbjoy</span><span class="p">))</span>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>    <span class="n">asm</span><span class="o">.</span><span class="n">and_</span><span class="p">(</span><span class="n">imm8</span><span class="p">(</span><span class="mh">0x01</span><span class="p">))</span>
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>    <span class="n">asm</span><span class="o">.</span><span class="n">bne</span><span class="p">(</span><span class="n">relative</span><span class="p">(</span><span class="n">wait</span><span class="p">))</span>
-<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>    <span class="n">asm</span><span class="o">.</span><span class="n">rts</span><span class="p">()</span>
-</code></pre></div>
+<p>The name is the mnemonic. One that is a Python keyword takes a trailing underscore: <code>asm.and_(...)</code>.</p>
 <!--prov:6-->
 
-<p><strong>Built:</strong> every one of the 65816's operands is a kind that names its mode:</p>
+<p>On MIPS I:</p>
 <!--prov:7-->
+
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">def</span><span class="w"> </span><span class="nf">count_up</span><span class="p">():</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="bp">asm</span><span class="p">.</span><span class="nb">lui</span><span class="p">(</span><span class="bp">reg</span><span class="p">.</span><span class="nv">t0</span><span class="p">,</span><span class="w"> </span><span class="nf">carried_high</span><span class="p">(</span><span class="n">game</span><span class="p">.</span><span class="n">counter</span><span class="p">))</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="bp">asm</span><span class="p">.</span><span class="nb">lw</span><span class="p">(</span><span class="bp">reg</span><span class="p">.</span><span class="nv">t1</span><span class="p">,</span><span class="w"> </span><span class="nf">offset</span><span class="p">(</span><span class="nf">low</span><span class="p">(</span><span class="n">game</span><span class="p">.</span><span class="n">counter</span><span class="p">),</span><span class="w"> </span><span class="bp">reg</span><span class="p">.</span><span class="nv">t0</span><span class="p">))</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="bp">asm</span><span class="p">.</span><span class="nb">sll</span><span class="p">(</span><span class="bp">reg</span><span class="p">.</span><span class="nv">zero</span><span class="p">,</span><span class="w"> </span><span class="bp">reg</span><span class="p">.</span><span class="nv">zero</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">    </span><span class="bp">asm</span><span class="p">.</span><span class="nb">addiu</span><span class="p">(</span><span class="bp">reg</span><span class="p">.</span><span class="nv">t1</span><span class="p">,</span><span class="w"> </span><span class="bp">reg</span><span class="p">.</span><span class="nv">t1</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">    </span><span class="bp">asm</span><span class="p">.</span><span class="nb">jr</span><span class="p">(</span><span class="bp">reg</span><span class="p">.</span><span class="nv">ra</span><span class="p">)</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span><span class="bp">asm</span><span class="p">.</span><span class="nb">sw</span><span class="p">(</span><span class="bp">reg</span><span class="p">.</span><span class="nv">t1</span><span class="p">,</span><span class="w"> </span><span class="nf">offset</span><span class="p">(</span><span class="nf">low</span><span class="p">(</span><span class="n">game</span><span class="p">.</span><span class="n">counter</span><span class="p">),</span><span class="w"> </span><span class="bp">reg</span><span class="p">.</span><span class="nv">t0</span><span class="p">))</span>
+</code></pre></div>
+<!--prov:8-->
+
+<p>The <code>sll</code> fills the load delay, and the last <code>sw</code> is in the delay slot of the <code>jr</code>. Both are written where they run. Nothing is reordered, and decoding prints no pseudo-instructions.</p>
+<!--prov:9-->
+
+<h2 id="operands">Operands</h2>
+<!--prov:10-->
+
+<pre class="mermaid"><code>railroad-ebnf
+title "Operand"
+
+operand = term ( operator term )* ;
+term = [ "~" | "-" ] ( "(" operand ")" | value ) ;
+value = number | "reg" "." name
+      | name "(" [ operand ( "," operand )* [ "," ] ] ")"
+      | dotted_name ( "[" operand "]" ( "." name )* )* ;
+operator = "+" | "-" | "*" | "/" | "%" | "|" | "^" | "&amp;" | "&lt;&lt;" | "&gt;&gt;" ;</code></pre>
+<!--prov:11-->
+
+<p>Arithmetic in an operand is worked out <a href="../constants-modules/#constant-arithmetic">when building</a>. Registers are written <code>reg.sp</code>, as <code>$sp</code> is not Python. A name of another namespace is <code>main.do_stuff</code>; data files write <code>main::do_stuff</code>.</p>
+<!--prov:12-->
+
+<p>A word with brackets after it is one of three things:</p>
+<!--prov:13-->
+
+<ul>
+<li>a <strong>part</strong> of a name: <code>low</code>, <code>high</code>, <code>carried_high</code> or <code>bank</code>, as in <code>low(game.table + 4)</code>. A part goes around the whole sum.</li>
+<li>a <strong>mirror</strong>, the same place seen through another bank: <code>long(mirror(mailbox.pointer, 0x00))</code>. A processor with no banks refuses it.</li>
+<li>a <strong>kind</strong>, which says the addressing mode. A width in bits goes on the end, as in <code>imm16</code>.</li>
+</ul>
+<!--prov:14-->
+
+<h3 id="the-65816s-kinds">The 65816's kinds</h3>
+<!--prov:15-->
 
 <table>
 <thead>
@@ -761,7 +811,7 @@ author and decoding never prints a pseudo-instruction.</p>
 </tr>
 <tr>
 <td><code>absolute</code>, <code>absolute_x</code>, <code>absolute_y</code></td>
-<td>in the data bank, or the program's for <code>jmp</code> and <code>jsr</code></td>
+<td>in the data bank, or the program bank for <code>jmp</code> and <code>jsr</code></td>
 </tr>
 <tr>
 <td><code>long</code>, <code>long_x</code></td>
@@ -777,7 +827,7 @@ author and decoding never prints a pseudo-instruction.</p>
 </tr>
 <tr>
 <td><code>direct_indirect_long</code>, <code>direct_indirect_long_y</code></td>
-<td>through a three-byte one</td>
+<td>through a three-byte pointer</td>
 </tr>
 <tr>
 <td><code>stack</code>, <code>stack_indirect_y</code></td>
@@ -785,7 +835,7 @@ author and decoding never prints a pseudo-instruction.</p>
 </tr>
 <tr>
 <td><code>relative</code></td>
-<td>a branch, <code>brl</code> and <code>per</code> too</td>
+<td>a branch, <code>brl</code> and <code>per</code></td>
 </tr>
 <tr>
 <td><code>block</code></td>
@@ -793,118 +843,109 @@ author and decoding never prints a pseudo-instruction.</p>
 </tr>
 </tbody>
 </table>
-<!--prov:8-->
+<!--prov:16-->
 
-<p>A written width is checked against <code>m</code> and <code>x</code> as they reach it and is never
-picked. Where they are not known it is an error. A name under <code>absolute</code>
-needs a known <code>db</code> that reaches it, and one under <code>direct</code> a known <code>dp</code>:
-<code>low(name)</code> is how to say that you know. <code>asm.assume(m(1), x(0))</code> is no
-bytes: it is how an <code>entry_state</code> inside a function looks in the text. One
-that nothing above it reaches says where the code is entered, so what it
-leads to, branches included, knows its facts. (Built.)</p>
-<!--prov:9-->
+<p>The mode is always written, and a written width is checked, never picked. <a href="../../../why/language-code/#why-is-the-addressing-mode-always-written">Why?</a></p>
+<!--prov:17-->
 
 <ul>
-<li><strong>What the text does not say, the parser is given.</strong> <code>asm</code> means the
-  function's isa and a file's functions have a namespace. Both come from the
-  function's entry in the data (where a missing isa means the machine's main
-  processor), so parsing takes them as inputs. Printing and parsing round
-  trip given the same entry.</li>
-<li><strong>Registers</strong> are written <code>reg.sp</code>, as <code>$sp</code> is not Python.</li>
-<li><strong>Fields the processor ignores</strong> are kept, and printed when they are not
-  zero, as operands on the end named for the field: <code>rs(3)</code>. Otherwise
-  decoding would lose bits.</li>
-<li><strong>Keywords.</strong> <code>and</code>, <code>or</code> and <code>break</code> are mnemonics, and <code>asm.and(...)</code> is
-  not Python. A mnemonic that is a keyword takes a trailing underscore.</li>
-<li><strong>Namespaces.</strong> <code>main::do_stuff</code> is not Python either. Data keeps <code>::</code> and
-  source writes <code>main.do_stuff</code>.</li>
-<li><strong>A decoded function</strong> has its origin as one comment over it, and not one
-  for each line. Its labels are named for where they were found
-  (<code>at_80100014</code>), which is where a line can be found in a disassembler.</li>
-<li><strong>Labels</strong> are statements, so unstructured flow can be written before
-  blocks and loops are recovered. Recovery is never needed to rebuild.</li>
-<li><strong>The mode is always written.</strong> Direct page and absolute can name the same
-  byte and differ in length and timing, so it is never inferred from a value.</li>
-<li><strong>Widths</strong> are in bits, on the end of the kind: <code>imm16(0x20)</code> is the kind
-  <code>imm</code>, 16 bits. So a kind never ends in a digit.</li>
-<li><strong>An addend</strong> is one number after the name: <code>game.table + 4</code>,
-  <code>wait - 2</code>. Part words go round that and nothing else:
-  <code>low(game.table + 4)</code>. They are never operand kinds.</li>
-<li><strong>A mirror</strong> is the same place seen through another bank:
-  <code>long(mirror(mailbox.pointer, 0x00))</code> writes <code>$7E1E30</code> as <code>$001E30</code>, as
-  asar's <code>sta.l $001E30</code> does. It is of one name and its addend, a part
-  goes round it, and the machine refuses a bank that does not show that
-  place. A processor with no banks refuses it. (Decided 2026-12-16; the
-  author left the spelling to the implementer. Built for the 65816.)</li>
-<li><strong>A label</strong> is declared by the keyword <code>label</code> and a bare name, <code>label wait</code>,
-  and is an identifier in its function: a bare name used anywhere in the
-  function, before or after its <code>label</code>, is that label. (Decided
-  2026-12-18.) A label that has the name of a global, an import, a
-  parameter or a local hides it, which is a language warning. A string is
-  only text, so one where a value is wanted is an error that says to
-  write the name. An inlined function may use a label of the function it
-  is inlined into, by its bare name, as long as nothing global is named
-  the same.</li>
-<li><strong><code>goto</code></strong> is a keyword and a statement, <code>goto wait</code>: an unconditional jump
-  to a label of its own function, and to nothing else. (Decided and built
-  2026-12-18.) Layout turns it into the processor's jump: the short relative
-  one where the label is within reach, else the one that reaches anywhere in
-  the function. Each goto starts short, one that cannot reach is made long,
-  and the rest are looked at again, as that moved things; a long one never
-  goes back. The 65816 gives <code>bra</code> or <code>brl</code>, the SPC700 <code>bra</code> or <code>jmp</code>, the
-  SM83 <code>jr</code> or <code>jp</code>, the 6502 <code>jmp</code> (it has no relative jump) and MIPS I <code>j</code>,
-  whose delay slot is the statement after it. The 6502 and SM83 are only read,
-  so for them it is lifted but cannot be laid out.</li>
-<li><strong>Label and goto among portable statements</strong> (built 2026-12-18). Both
-  lower to each compiler's own jump, which reaches anywhere and is the same
-  wherever the body is (<code>brl</code> on the 65816, a <code>beq</code> of zero with its slot
-  filled on MIPS I), and a label the body names itself is kept from the
-  names the lowering makes (<code>else_1</code>). A label is at the top of the body, not
-  inside an <code>if</code> or <code>while</code>, because what is surely assigned on a jump into
-  a block is not worked out: that is refused with a message saying so. A goto
-  may be anywhere, so it can leave a block or a loop. What is surely
-  assigned at a label is what is sure on every way in: falling into it and
-  each goto to it. A goto back changes that, so the checker goes round until
-  nothing changes. Data among portable statements is still refused.</li>
-<li><strong>Lifting a jump.</strong> A step on a decoded function (<code>decoder.lift_jumps</code>, which
-  the <code>decode</code> command runs), not part of decoding, as what translates a
-  function wants its instructions as they are. It writes a <code>goto</code> in place of
-  an instruction only where layout would give back exactly that instruction: so <code>bra</code> that
-  reaches, and <code>brl</code> that must be long, are gotos; a <code>jmp</code> the 65816 could
-  have done with <code>bra</code>, a <code>brl</code> that did not need to be long, and any
-  conditional branch stay as they are. A function whose long jumps are long
-  only because other long jumps push them out can build shorter than its
-  original; that is the one case where a lifted function does not rebuild
-  the same bytes.</li>
-<li><strong>A statement</strong> that is not an instruction, <code>label</code>, <code>goto</code> or <code>data</code> is a
-  call.
-  A body with nothing in it is a lone <code>pass</code>.</li>
-<li><strong>Data</strong> is <code>data("uint", 4, game.table + 8)</code> for what a lifted function
-  prints (a person writes an array: see below) and
-  <code>data("bytes", 0x10, source(0x100, 0x110))</code> for a range of their copy,
-  its end exclusive. The length is bytes in the whole run. Whether values
-  fit that format and length is the encoder's check. A part of an address
-  is data too, meaning what it means in the function's processor's
-  operands, for a value that wide: on the 65816 <code>data("uint", 2,
-  low(reset))</code> is the address in its bank, as asar's <code>dw reset&amp;$FFFF</code>.
-  (Built.)</li>
-<li><strong>Text data</strong> is a format named by its encoding: <code>data("ascii", 7,
-  "SNESAI", 0)</code>. Each string is its characters' bytes and each number one
-  byte. A terminator is written, never added. <code>ascii</code> is the only encoding
-  so far.</li>
-<li><strong>A declared array is data too.</strong> <code>@constant()</code> and then <code>NAME:UInt16[2] =
-  [1, 2]</code> in a body are its bytes there, and <code>NAME</code> is a label. At a module's
-  top level it is placed in free space when built code names it. (Built
-  2026-12-19; see <a href="../../../project/roadmap/">Roadmap</a>.)</li>
-<li><strong>A source range is in its function's own space and bank.</strong> One that is
-  not says where, after the numbers: <code>source(0x100, 0x110, "gb", "5")</code>.
-  (Decided. The parser takes only the two numbers so far.)</li>
-<li><strong>Bytes from a game are never printed into anything shared.</strong> A data node
-  from a game prints as a source range.</li>
-<li><strong>Numbers</strong> print as they were written. One that never was written prints
-  in decimal below ten either side of zero, and otherwise in hex.</li>
+<li>A width must match the <code>m</code> and <code>x</code> flags as they reach it. Where they are not known, it is an error.</li>
+<li>A name under <code>absolute</code> needs a known data bank (<code>db</code>) that reaches it, and one under <code>direct</code> a known direct page (<code>dp</code>). <code>low(name)</code> says that you know.</li>
+<li><code>asm.assume(m(1), x(0))</code> is no bytes. It states the flags from that point, like an <code>entry_state</code> in the map, and code that nothing above reaches knows what it says.</li>
 </ul>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 98}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<!--prov:18-->
+
+<p>Fields a processor ignores are kept, and printed when not zero as extra operands named for the field, as <code>rs(3)</code>. <a href="../../../why/language-code/#why-are-ignored-instruction-fields-printed">Why?</a></p>
+<!--prov:19-->
+
+<h2 id="register-operations">Register operations</h2>
+<!--prov:20-->
+
+<p>The processor's add, subtract, and, or, exclusive or and shift may be written as a sum.</p>
+<!--prov:21-->
+
+<pre class="mermaid"><code>railroad-ebnf
+title "Register operation"
+
+register_operation = "reg" "." name "=" "reg" "." name
+                     ( "+" | "-" | "&amp;" | "|" | "^" | "&lt;&lt;" | "&gt;&gt;" ) operand ;</code></pre>
+<!--prov:22-->
+
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">def</span><span class="w"> </span><span class="nf">bump</span><span class="p">():</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="bp">reg</span><span class="p">.</span><span class="nv">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="bp">reg</span><span class="p">.</span><span class="nv">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">5</span>
+</code></pre></div>
+<!--prov:23-->
+
+<p>An add is built with the carry cleared first, and a subtract with it set.</p>
+<!--prov:24-->
+
+<h2 id="labels-goto-and-branches">Labels, goto and branches</h2>
+<!--prov:25-->
+
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">def</span><span class="w"> </span><span class="nf">wait_for_pad</span><span class="p">():</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="bp">asm</span><span class="p">.</span><span class="nb">sep</span><span class="p">(</span><span class="nf">imm8</span><span class="p">(</span><span class="mh">0x20</span><span class="p">))</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="k">label</span><span class="w"> </span><span class="nl">wait</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">    </span><span class="bp">asm</span><span class="p">.</span><span class="nb">lda</span><span class="p">(</span><span class="nf">absolute</span><span class="p">(</span><span class="n">hardware</span><span class="p">.</span><span class="n">hvbjoy</span><span class="p">))</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">    </span><span class="bp">asm</span><span class="p">.</span><span class="nb">and_</span><span class="p">(</span><span class="nf">imm8</span><span class="p">(</span><span class="mh">0x01</span><span class="p">))</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="bp">asm</span><span class="p">.</span><span class="nb">bne</span><span class="p">(</span><span class="nf">relative</span><span class="p">(</span><span class="n">wait</span><span class="p">))</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="bp">asm</span><span class="p">.</span><span class="nb">rts</span><span class="p">()</span>
+</code></pre></div>
+<!--prov:26-->
+
+<p>A label is a bare name, and may be used before or after its <code>label</code> line. A label with the name of a global, an import, a parameter or a local hides it, with a warning. A string is not a label: write the name with no quotes. An inlined function may use a label of the function it is laid into, if nothing global has that name.</p>
+<!--prov:27-->
+
+<p><code>goto</code>, <code>if</code> and <code>while</code> at this level are on <a href="../statements/#machine-branches">Branches and loops</a>.</p>
+<!--prov:28-->
+
+<h2 id="data">Data</h2>
+<!--prov:29-->
+
+<pre class="mermaid"><code>railroad-ebnf
+title "Data"
+
+data = "data" "(" text "," number "," [ operand ( "," operand )* [ "," ] ] ")" ;</code></pre>
+<!--prov:30-->
+
+<p>The text names the format, and the number is the length in bytes of the whole run.</p>
+<!--prov:31-->
+
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">def</span><span class="w"> </span><span class="nf">blobs</span><span class="p">():</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">    </span><span class="nf">data</span><span class="p">(</span><span class="s2">"uint"</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="n">game</span><span class="p">.</span><span class="n">table</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">8</span><span class="p">)</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="nf">data</span><span class="p">(</span><span class="s2">"ascii"</span><span class="p">,</span><span class="w"> </span><span class="mi">7</span><span class="p">,</span><span class="w"> </span><span class="s2">"SNESAI"</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span><span class="nf">data</span><span class="p">(</span><span class="s2">"bytes"</span><span class="p">,</span><span class="w"> </span><span class="mh">0x10</span><span class="p">,</span><span class="w"> </span><span class="nf">source</span><span class="p">(</span><span class="mh">0x100</span><span class="p">,</span><span class="w"> </span><span class="mh">0x110</span><span class="p">))</span>
+</code></pre></div>
+<!--prov:32-->
+
+<ul>
+<li>In <code>ascii</code>, each string is its characters' bytes and each number one byte. A terminator is written, never added.</li>
+<li><code>source(start, end)</code> is a range of the reader's own copy of the game, end excluded. Game data prints this way, never as its bytes. <a href="../../../why/legal-line/">Why?</a></li>
+<li>A part of an address may be data: on the 65816, <code>data("uint", 2, low(reset))</code> is the address within its bank.</li>
+<li>Whether the values fit the format and length is checked when encoding.</li>
+</ul>
+<!--prov:33-->
+
+<p>Data a person writes is usually an <a href="../arrays/">array</a>: <code>@constant()</code>, then the array, puts its bytes in the body, and its name is a label.</p>
+<!--prov:34-->
+
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kd">def</span><span class="w"> </span><span class="nf">table_here</span><span class="p">():</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">    </span><span class="nd">@constant</span><span class="p">()</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="no">STEPS</span><span class="p">:</span><span class="kt">UInt16</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">]</span>
+</code></pre></div>
+<!--prov:35-->
+
+<h2 id="printing">Printing</h2>
+<!--prov:36-->
+
+<p>What decoding prints reads back as the same tree, given the same entry in the map.</p>
+<!--prov:37-->
+
+<ul>
+<li>Numbers print as written. One that never was written prints in decimal below ten either side of zero, and in hexadecimal otherwise.</li>
+<li>A decoded function has one comment over it saying where it came from.</li>
+<li>Its labels are named for where they were found, as <code>at_80100014</code>, so they can be found in a disassembler.</li>
+</ul>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -923,6 +964,53 @@ leads to, branches included, knows its facts. (Built.)</p>
             <li>
                 <a href="#the-written-form">The written form</a>
                 
+                    
+    <ul>
+        
+            <li>
+                <a href="#instructions">Instructions</a>
+                
+            </li>
+        
+            <li>
+                <a href="#operands">Operands</a>
+                
+                    
+    <ul>
+        
+            <li>
+                <a href="#the-65816s-kinds">The 65816's kinds</a>
+                
+            </li>
+        
+    </ul>
+
+                
+            </li>
+        
+            <li>
+                <a href="#register-operations">Register operations</a>
+                
+            </li>
+        
+            <li>
+                <a href="#labels-goto-and-branches">Labels, goto and branches</a>
+                
+            </li>
+        
+            <li>
+                <a href="#data">Data</a>
+                
+            </li>
+        
+            <li>
+                <a href="#printing">Printing</a>
+                
+            </li>
+        
+    </ul>
+
+                
             </li>
         
     </ul>
@@ -939,6 +1027,8 @@ leads to, branches included, knows its facts. (Built.)</p>
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../../colophon/" title="How this site is made.">/colophon</a></li>
             

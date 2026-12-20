@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -369,6 +371,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../../limits/"
+                                           >
+                                            Limits and known bugs
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../../python/"
                                            >
                                             Building from Python
@@ -412,6 +423,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../functions/"
+                                           >
+                                            Functions and decorators
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../classes/"
                                            >
                                             Classes
@@ -441,7 +461,7 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                     <li>
                                         <a href="../constants-modules/"
                                            >
-                                            Constants, modules and structs
+                                            Constants and modules
                                         </a>
                                     </li>
                                 
@@ -705,205 +725,204 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
     <h1 id="portable-code">Portable code</h1>
 <!--prov:1-->
 
-<p><strong>Decided, and built for MIPS I.</strong> Only enough to write a replacement body,
-and to prove the toolchain on MIPS I and then the 65816:</p>
+<p>Portable code is tied to no processor. It builds for MIPS I and the 65816.</p>
 <!--prov:2-->
 
-<ul>
-<li>integers of stated width: <code>UInt8</code>, <code>Int8</code>, <code>UInt16</code>, <code>Int16</code>, <code>UInt32</code>, <code>Int32</code>. They
-  wrap. A processor with no lowering for a width refuses it, by name;</li>
-<li>locals state their type when first assigned (<code>count:UInt16 = 0</code>), and a bare
-  literal takes the type of what it is used with, or is an error;</li>
-<li>no implicit widening, and no mixing of signed and unsigned. A conversion
-  is a call named for the type (<code>UInt16(x)</code>);</li>
-<li>named variables from the map, read and written with their stated width;</li>
-<li>memory at a computed address only through named calls that state the
-  width (<code>load(UInt16, address)</code>, <code>store(UInt16, address, value)</code>);</li>
-<li>arguments and one result, placed by the convention;</li>
-<li>calls, assignment, add, subtract, <code>%</code>, bitwise, shifts, compare, <code>if</code>,
-  <code>elif</code>, <code>else</code>, <code>while</code>, <code>for</code>, <code>do while</code>, <code>match</code>/<code>case</code>, <code>return</code>
-  and <code>pass</code>;</li>
-<li>a comparison is only a condition, and <code>and</code>, <code>or</code> and <code>not</code> join only
-  conditions, short-circuiting as in Python;</li>
-<li>no recursion and no re-entry from an interrupt, so locals can have fixed
-  slots where the stack is poor;</li>
-<li>no <code>+=</code> or its like, and no <code>break</code> or <code>continue</code>: <strong>by design</strong> (the
-  author, 2026-12-19), not only for now;</li>
-<li>no heap, floats, closures, and no <code>for</code>. Strings
-  are only the bytes of a charset (<code>Text("A")</code>, a byte, or
-  <code>name:Text[] = "CAB"</code>, an array of them); classes, structs, arrays and
-  pointers (<code>Pointer[T]</code>) are in, as <a href="../../../project/roadmap/">Roadmap</a> says;</li>
-<li><code>*</code> and <code>/</code> are operators, as in Python, though a quotient rounds toward
-  zero (below). They were the named calls <code>multiply</code> and <code>divide</code> until
-  2026-12-19, so that their cost showed; the author ruled they are to be
-  real operators, to be overloaded as the others are, and the calls are gone.</li>
-</ul>
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">def</span><span class="w"> </span><span class="nf">add_gems</span><span class="p">(</span><span class="n">amount</span><span class="p">:</span><span class="kt">UInt8</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="kt">UInt32</span><span class="p">:</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="n">total</span><span class="p">:</span><span class="kt">UInt32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gems</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="kt">UInt32</span><span class="p">(</span><span class="n">amount</span><span class="p">)</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">total</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">9999</span><span class="p">):</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">        </span><span class="n">total</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">9999</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span><span class="n">gems</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">total</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">total</span>
+</code></pre></div>
 <!--prov:3-->
 
-<p><strong><code>%</code></strong> (built 2026-12-19, at the author's word) is what is left of a
-division, in portable code and in the arithmetic of constants and operands.
-It is what <code>/</code> leaves over, so it has the dividend's sign: -7 % 2 is -1,
-where Python says 1. It binds as tightly as <code>*</code> and <code>/</code>, tighter than <code>+</code>, as
-in Python. Both values are of one type, and a divisor of 0 is as for <code>/</code>. It
-costs what a division does.</p>
+<p>Here <code>gems</code> is a variable of the map. The statements are on <a href="../statements/">Branches and loops</a>, and the types on <a href="../types/">Types</a>.</p>
 <!--prov:4-->
 
-<p><strong><code>*</code> and <code>/</code></strong> (built 2026-12-19, replacing the calls <code>multiply(a, b)</code> and
-<code>divide(a, b)</code>). Each takes two values of one integer type and gives that
-type. A bare number takes the other's type, and two bare numbers are worked
-out where the type they meet is known (<code>x = 3 * 4</code>), where the calls refused
-them. A product keeps what fits the type, as a sum does. A quotient is rounded toward zero, as the processors do and Python does
-not, and the one with no room (<code>Int8</code> -128 by -1) wraps. A divisor written as 0
-is refused; one that turns out to be 0 is not checked, and what comes back is
-whatever the processor or the loop gives, which is not to be relied on. MIPS I
-uses <code>multu</code>, <code>div</code> or <code>divu</code> and <code>mflo</code>, with no-ops where the next one would
-come too soon. The 65816 has no such instruction, so a loop is written where
-the call stands, a turn for each bit (16, or 32 for a 32-bit type): it is
-long, and slow. The SNES's multiplier and divider registers are not used, as
-they are the machine's and not the processor's, and an interrupt may be using
-them. In a constant or an operand they are worked out when building, the
-quotient rounding toward zero. On a class, <code>*</code> and <code>/</code> call <code>mult</code> and <code>div</code>,
-which is how an overload of them is written.</p>
+<h2 id="expressions">Expressions</h2>
 <!--prov:5-->
 
-<p><strong>Scalar locals, parameters and results of <code>Bool</code>, <code>Char</code> and fixed point</strong>
-(built 2026-12-19). Each is held as the integer of its width, as a variable or
-an array element of that type is (<code>glorp/held_values.py</code>). What is written
-where it meets one, in a local's value, on the other side of a comparison, as
-an argument or after <code>return</code>, is a value of its type:</p>
+<pre class="mermaid"><code>railroad-ebnf
+title "Expression"
+
+expression = unary ( binary_operator unary )* ;
+unary = ( "-" | "~" | "not" )* primary | ( "&amp;" | "*" ) primary ;
+primary = number | "True" | "False" | call
+        | dotted_name ( "[" expression "]" ( "." name )* )*
+        | "(" expression ")" | value_list ;</code></pre>
 <!--prov:6-->
 
-<div class="language-python highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">step</span><span class="p">():</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="n">speed</span><span class="p">:</span><span class="n">Fixed16F8</span> <span class="o">=</span> <span class="o">-</span><span class="mf">1.5</span>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    <span class="n">speed</span> <span class="o">=</span> <span class="n">speed</span> <span class="o">+</span> <span class="mf">0.25</span>
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="n">letter</span><span class="p">:</span><span class="n">Char</span> <span class="o">=</span> <span class="s2">"A"</span>
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="n">done</span><span class="p">:</span><span class="n">Bool</span> <span class="o">=</span> <span class="kc">False</span>
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="k">if</span> <span class="p">(</span><span class="n">letter</span> <span class="o">==</span> <span class="s2">"A"</span><span class="p">):</span>
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>        <span class="n">done</span> <span class="o">=</span> <span class="kc">True</span>
-</code></pre></div>
+<pre class="mermaid"><code>railroad-ebnf
+title "Call"
+
+call = dotted_name "(" [ argument ( "," argument )* [ "," ] ] ")" ;
+argument = expression | text | type ;</code></pre>
 <!--prov:7-->
 
-<ul>
-<li><code>speed + 1</code> on a fixed point number adds one, not one of its smallest
-  steps. A number it cannot hold exactly is an error.</li>
-<li>A <code>Char</code> takes one ASCII character, and no number. In a comparison, text is
-  written on the right. A <code>Bool</code> takes <code>True</code>, <code>False</code>, 0 or 1. It is not a
-  condition by itself: write <code>done == True</code>.</li>
-<li>Two of these types are not mixed. A plain integer is not told from them, as
-  both are integers once held, so mixing with one is not refused.</li>
-<li>Bitwise operators and shifts act on the bits, and a number there is bits.</li>
-<li><code>*</code> takes at most one fixed point number (the other a count), and <code>/</code>
-  divides one by a count only.</li>
-<li>A constant is bits already, so give it the local's type.</li>
-<li>An entry of the map gives a function integers, which agree with these types
-  of the same width. A call by the name of a function that a body replaces
-  converts as that body says, and is refused when the bodies that replace it
-  say differently.</li>
-<li>An <code>@inline</code> function cannot take or give them yet, and no reference
-  (<code>&amp;Bool</code>) is made to one.</li>
-<li>An array element or a variable is still given its integer in portable
-  code.</li>
-</ul>
+<p>A <code>type</code> is an argument only of the calls that take one first, such as <code>load</code> and <code>store</code>. <code>&amp;</code> and <code>*</code> are for <a href="../arrays/">references and pointers</a>. Text may be the whole of an argument or of a returned or assigned value, or the right side of a comparison.</p>
 <!--prov:8-->
 
-<p>Classes (each method a function of its own, placed in free space where no
-patch binds it), arrays, pointers and charsets are described in
-<a href="../../../project/roadmap/">Roadmap</a>, sections 3 and 4 and "Arrays: the meaning".</p>
+<p>Operators bind as in Python. From loosest to tightest:</p>
 <!--prov:9-->
 
-<p><strong>Classes by value</strong> (built 2026-12-19). A local, a parameter and a result may
-be a class (<code>glorp/class_values.py</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Operators</th>
+<th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>or</code></td>
+<td>conditions only</td>
+</tr>
+<tr>
+<td><code>and</code></td>
+<td>conditions only</td>
+</tr>
+<tr>
+<td><code>not</code></td>
+<td>conditions only</td>
+</tr>
+<tr>
+<td><code>==</code> <code>!=</code> <code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code></td>
+<td>conditions only, no chains</td>
+</tr>
+<tr>
+<td><code>\|</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>^</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>&amp;</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>&lt;&lt;</code> <code>&gt;&gt;</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>+</code> <code>-</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>*</code> <code>/</code> <code>%</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>-</code> <code>~</code> before a value</td>
+<td></td>
+</tr>
+</tbody>
+</table>
 <!--prov:10-->
 
-<div class="language-python highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">made</span><span class="p">(</span><span class="n">low</span><span class="p">:</span><span class="n">UInt8</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Pair</span><span class="p">:</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>    <span class="n">p</span><span class="p">:</span><span class="n">Pair</span> <span class="o">=</span> <span class="n">Pair</span><span class="p">()</span>       <span class="c1"># zero, but where a field says otherwise</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>    <span class="n">p</span><span class="o">.</span><span class="n">low</span> <span class="o">=</span> <span class="n">low</span>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>    <span class="k">return</span> <span class="n">p</span>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="k">def</span><span class="w"> </span><span class="nf">use</span><span class="p">():</span>
-<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>    <span class="n">q</span><span class="p">:</span><span class="n">Pair</span> <span class="o">=</span> <span class="n">made</span><span class="p">(</span><span class="mi">5</span><span class="p">)</span>
-<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>    <span class="n">r</span><span class="p">:</span><span class="n">Pair</span> <span class="o">=</span> <span class="n">q</span>            <span class="c1"># a copy of its own</span>
-</code></pre></div>
+<p>There is no <code>**</code> and no <code>//</code>. An expression may be 64 operations deep or in a row.</p>
 <!--prov:11-->
 
-<ul>
-<li>A local takes <code>Name()</code>, another of its class by name (a local, a parameter
-  or a variable), or what a function gives back.</li>
-<li>A parameter is a copy: the function is given the address and copies from
-  it. A result is written into space the caller names. A call that gives a
-  class back stands only as a local's whole value.</li>
-<li><code>self</code> is still passed by reference.</li>
-<li>A local is stack space in whole words. Fields are where the class puts
-  them, so on MIPS I a field off its width's alignment cannot be reached,
-  as for any class.</li>
-<li>Copying is field by field. An array of classes inside one cannot be copied
-  yet, and a class is not yet held by value in a field or a local array.</li>
-<li>The code is long on the 65816: making one of two fields, giving it back and
-  adding them came to more than 256 bytes.</li>
-</ul>
+<h3 id="arithmetic">Arithmetic</h3>
 <!--prov:12-->
 
-<p><strong>Branches and loops at the machine level</strong> (built 2026-12-18) are written
-<code>if flags.zero: goto done</code>, <code>if reg.a &gt;= imm8(5): goto done</code> and <code>while
-reg.a &lt; imm8(5):</code>. They are lowered by layout (<code>layout.expand_gotos</code>: loops
-first, then compares, then the jumps, a branch out of reach becoming its
-opposite over a long jump) and lifted by the decoder (<code>decoder.lift_jumps</code>: a
-branch, a compare and the branch directly after it, then a loop of exactly the
-lowered shape). Each processor says its branches through <code>branch</code> and
-<code>branch_of</code>, and its compares through <code>compare</code> and <code>compared</code>
-(contract.py). <a href="../statements/">goto and conditionals (the author, 2026-12-18)</a>, has the rules and
-the limits.</p>
+<p>Both sides of an operator have one integer type, and so does the result. A sum or product keeps what fits the type.</p>
 <!--prov:13-->
 
-<div class="language-python highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">add_gems</span><span class="p">(</span><span class="n">amount</span><span class="p">:</span><span class="n">UInt8</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">UInt32</span><span class="p">:</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>    <span class="n">total</span><span class="p">:</span><span class="n">UInt32</span> <span class="o">=</span> <span class="n">gems</span> <span class="o">+</span> <span class="n">UInt32</span><span class="p">(</span><span class="n">amount</span><span class="p">)</span>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>    <span class="k">if</span> <span class="p">(</span><span class="n">total</span> <span class="o">&gt;</span> <span class="mi">9999</span><span class="p">):</span>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>        <span class="n">total</span> <span class="o">=</span> <span class="mi">9999</span>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>    <span class="n">gems</span> <span class="o">=</span> <span class="n">total</span>
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>    <span class="k">return</span> <span class="n">total</span>
-</code></pre></div>
+<ul>
+<li><code>/</code> rounds toward zero. <code>Int8</code> -128 divided by -1 wraps.</li>
+<li><code>%</code> is what <code>/</code> leaves over, so it has the dividend's sign: <code>-7 % 2</code> is -1.</li>
+<li>A divisor written as 0 is refused. A divisor that turns out to be 0 is not checked, and the result is not to be relied on.</li>
+<li>On a class, <code>*</code> and <code>/</code> call its <code>mult</code> and <code>div</code>.</li>
+</ul>
 <!--prov:14-->
 
-<h2 id="what-the-list-above-left-open">What the list above left open</h2>
+<p>On the 65816, which has no multiply or divide instruction, <code>*</code>, <code>/</code> and <code>%</code> are a loop written where they stand, with a turn for each bit. It is long and slow. <a href="../../../why/language-code/#why-not-use-the-snes-multiply-and-divide-registers">Why not the SNES's multiplier?</a></p>
 <!--prov:15-->
 
-<p><strong>Decided (2026-12-15, the choice delegated) and built.</strong></p>
+<h3 id="shifts">Shifts</h3>
 <!--prov:16-->
 
+<p>A shift's count is unsigned. A written count is less than the width. A computed count of the width or more gives what shifting one bit at a time would: 0, or all sign bits.</p>
+<!--prov:17-->
+
+<h2 id="locals">Locals</h2>
+<!--prov:18-->
+
+<p>A local states its type where it is first given a value, as <code>count:UInt16 = 0</code>, and always starts with one. It is a local for the whole body, and hides a map variable of the same name. It has to have a value on every way to each use.</p>
+<!--prov:19-->
+
+<p>A local array written as a bare list takes its type from the first use that says it. A local may also be <a href="../classes/">a class</a>, a copy of its own:</p>
+<!--prov:20-->
+
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">class</span><span class="w"> </span><span class="nc">Pair</span><span class="p">:</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="n">low</span><span class="p">:</span><span class="kt">UInt8</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="n">high</span><span class="p">:</span><span class="kt">UInt8</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="kd">def</span><span class="w"> </span><span class="nf">made</span><span class="p">(</span><span class="n">low</span><span class="p">:</span><span class="kt">UInt8</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="nc">Pair</span><span class="p">:</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="n">pair</span><span class="p">:</span><span class="nc">Pair</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Pair</span><span class="p">()</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="n">pair</span><span class="p">.</span><span class="n">low</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">low</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">pair</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="kd">def</span><span class="w"> </span><span class="nf">use</span><span class="p">():</span>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">    </span><span class="n">first</span><span class="p">:</span><span class="nc">Pair</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">made</span><span class="p">(</span><span class="mi">5</span><span class="p">)</span>
+<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">    </span><span class="n">second</span><span class="p">:</span><span class="nc">Pair</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">first</span>
+</code></pre></div>
+<!--prov:21-->
+
 <ul>
-<li><strong>Signatures.</strong> A type is in the text, in the function's entry (<code>args</code>,
-  <code>returns</code>) or in both, which then agree. Where a callee's entry is silent
-  and one body in the project replaces it, that body's text speaks. A callee
-  whose arguments nobody says can be called with none. One whose result
-  nobody says is no value.</li>
-<li><strong>A declared name is a local for the whole body</strong> and covers the map's.
-  It has a value on every way to each use, or is an error.</li>
-<li><strong>A shift's count</strong> has no sign. A written one is less than the width. A
-  computed one of the width or more gives what shifting one bit at a time
-  would (0, or all sign), whatever the processor does.</li>
-<li><strong><code>address_of(name)</code></strong> gives an address, in the processor's pointer type
-  (<code>UInt32</code> on MIPS I).</li>
-<li><strong>The level's own words</strong> (the types, <code>address_of</code>, <code>load</code> and <code>store</code>) cannot also be names in the map that a body sees. Give the
-  map's a <code>symbol</code>.</li>
-<li><strong>Every read or write that is written is one access</strong>, left to right,
-  never folded, dropped or reordered, as any may be hardware.</li>
-<li><strong>Guards.</strong> Writing a variable whose guard says never is an error, and one
-  whose guard looks at memory is not built. A store at a computed address is
-  <em>not</em> checked against guards, as where it lands is not known.</li>
-<li><strong><code>pass</code> alone</strong> is a function that does nothing and returns. A body at
-  the machine level that comes out as no code is refused.</li>
-<li><strong>Recursion</strong> is found through the portable calls of one project. A body
-  calling the function it replaces is recursion, as the original is gone.
-  Assembly's calls, another project's and interrupts are not looked through.</li>
-<li><strong>Assembly may be mixed in</strong> if it runs straight on: no labels, data,
-  branches, jumps or <code>sp</code>, and a call has its slot written after it. A
-  register it names never holds a local or a temporary. Between statements
-  lowering may use <code>at</code>, <code>v0</code> and the argument registers.</li>
-<li><strong>Not built, and refused by name:</strong> variables in the other byte order,
-  variables not aligned for their width (on MIPS I), assembly mixed in (on
-  the 65816), and conventions other than o32, <code>jsr</code> and <code>jsl</code>.</li>
+<li>A class local takes <code>Name()</code>, another of its class by name, or what a function gives back.</li>
+<li>A class parameter is a copy. A call that gives a class back stands only as a local's whole value. <code>self</code> is passed by reference.</li>
+<li>A class local is stack space in whole words. On MIPS I a field that is not aligned for its width cannot be reached.</li>
+<li>A class that holds an array of classes cannot be copied, and a class is not held by value in a field or a local array.</li>
+<li>The code for this is long on the 65816.</li>
 </ul>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 31}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<!--prov:22-->
+
+<h2 id="functions">Functions</h2>
+<!--prov:23-->
+
+<ul>
+<li>A parameter or result type is written in the text, in the map's entry for the function (<code>args</code>, <code>returns</code>), or both, which then agree. Where the entry says nothing and one body in the project replaces the function, the body speaks for it.</li>
+<li>A function whose arguments nobody states can be called with none. One whose result nobody states is no value.</li>
+<li>A function with a result cannot end without a <code>return</code>.</li>
+<li>There is no recursion. It is found through the portable calls of one project, not through assembly, other projects or interrupts. A body that calls the function it replaces counts, as the original is gone. <a href="../../../why/language-code/#why-is-there-no-recursion">Why no recursion?</a></li>
+<li><code>pass</code> alone is a function that does nothing and returns.</li>
+</ul>
+<!--prov:24-->
+
+<h2 id="memory">Memory</h2>
+<!--prov:25-->
+
+<ul>
+<li>Every read or write that is written is one access, left to right, never folded, dropped or reordered. <a href="../../../why/language-code/#why-is-every-read-and-write-kept">Why?</a></li>
+<li><code>address_of(name)</code> gives an address, in the processor's pointer type (<code>UInt32</code> on MIPS I).</li>
+<li><code>load</code> and <code>store</code> reach <a href="../types/#load-and-store">a computed address</a>.</li>
+<li>Writing a variable whose guard says never is an error. A guard that looks at memory is refused.</li>
+</ul>
+<!--prov:26-->
+
+<p>The words of the level (the types, <code>address_of</code>, <code>load</code>, <code>store</code> and the rest) cannot also be names in the map that a body sees. Give the map's name a <code>symbol</code>.</p>
+<!--prov:27-->
+
+<h2 id="assembly-among-portable-statements">Assembly among portable statements</h2>
+<!--prov:28-->
+
+<p>On MIPS I, instructions may be mixed in if they run straight on: no labels, data, branches, jumps or <code>sp</code>, and a call has its delay slot written after it. A register they name never holds a local or a temporary. Between statements, the code glorp writes may use <code>at</code>, <code>v0</code> and the argument registers. An instruction cannot name a local.</p>
+<!--prov:29-->
+
+<p>On the 65816, mixing is refused. Put the instructions in a function that is all <code>asm</code>, and call it.</p>
+<!--prov:30-->
+
+<h2 id="not-supported">Not supported</h2>
+<!--prov:31-->
+
+<p>Floating point, a heap, closures, variables in the other byte order, variables not aligned for their width (on MIPS I), and calling conventions other than o32, <code>jsr</code> and <code>jsl</code>.</p>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -926,7 +945,48 @@ the limits.</p>
     <ul>
         
             <li>
-                <a href="#what-the-list-above-left-open">What the list above left open</a>
+                <a href="#expressions">Expressions</a>
+                
+                    
+    <ul>
+        
+            <li>
+                <a href="#arithmetic">Arithmetic</a>
+                
+            </li>
+        
+            <li>
+                <a href="#shifts">Shifts</a>
+                
+            </li>
+        
+    </ul>
+
+                
+            </li>
+        
+            <li>
+                <a href="#locals">Locals</a>
+                
+            </li>
+        
+            <li>
+                <a href="#functions">Functions</a>
+                
+            </li>
+        
+            <li>
+                <a href="#memory">Memory</a>
+                
+            </li>
+        
+            <li>
+                <a href="#assembly-among-portable-statements">Assembly among portable statements</a>
+                
+            </li>
+        
+            <li>
+                <a href="#not-supported">Not supported</a>
                 
             </li>
         
@@ -949,6 +1009,8 @@ the limits.</p>
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../../colophon/" title="How this site is made.">/colophon</a></li>
             

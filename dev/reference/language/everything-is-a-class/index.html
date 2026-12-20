@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -369,6 +371,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../../limits/"
+                                           >
+                                            Limits and known bugs
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../../python/"
                                            >
                                             Building from Python
@@ -412,6 +423,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../functions/"
+                                           >
+                                            Functions and decorators
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../classes/"
                                            >
                                             Classes
@@ -441,7 +461,7 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                     <li>
                                         <a href="../constants-modules/"
                                            >
-                                            Constants, modules and structs
+                                            Constants and modules
                                         </a>
                                     </li>
                                 
@@ -705,183 +725,87 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
     <h1 id="everything-is-a-class">Everything is a class</h1>
 <!--prov:1-->
 
-<p>Little of this is built yet: <code>class</code> is the one kind of type with fields, and
-classes are held by value. Other types are still names the compiler knows, and
-there is no overloading.</p>
+<p>Every type is a class, the integers included. A primitive class is one whose size and methods the compiler supplies. An operator is a call of a method, chosen when building.</p>
 <!--prov:2-->
 
-<p><strong>Built (2026-12-19): the registry.</strong> <code>glorp.primitives</code> holds the primitive
-classes as classes: <code>UInt</code> and <code>Int</code> as parents with no size, <code>UInt8</code> to
-<code>Int32</code> as their children with one, and <code>Bool</code>, <code>Char</code>, <code>Str</code>, <code>Pointer</code>,
-<code>Array</code>, <code>Function</code> and <code>Float</code>. A class has a bases list, a size and the
-methods the compiler supplies, and <code>order</code> and <code>method_of</code> find a method in the
-child and then the parent. <code>portable.integers</code> reads a width and a sign from it,
-so the spelling of a name is no longer how a width is known. The binary and
-unary operators are tied to their method names there (<code>OPERATOR_METHODS</code>,
-<code>UNARY_METHODS</code>). <strong>The checker calls them (2026-12-19):</strong> each operator on a
-primitive class is resolved to the method of its left operand's class
-(<code>primitives.resolve_operator</code>), the answer is kept as <code>Checked.methods</code>, as
-<code>UInt.add</code>, and an operator the class has no method for is refused by name.
-That refuses what went through as integers before: <code>+</code> or <code>-</code> on a <code>Bool</code>, <code>&lt;</code>
-on a <code>Bool</code>, <code>&amp;</code> on a <code>Char</code>. A class that is not a primitive is not decided
-here yet, so a class with its own methods is untouched and is what overloading
-is built on next. Lowering does not read <code>Checked.methods</code>, and does not need to: the backends'
-operator matching is how the primitive methods are built.</p>
+<h2 id="types">Types</h2>
 <!--prov:3-->
 
-<p><strong>Operators on a class are built (2026-12-19), in the class expansion</strong>
-(<code>classes.py</code>, before checking, where method calls are already made calls). An
-operator whose left operand is a name or an array element of the map that is an
-instance of a class becomes a call of the method in the table: <code>a + b</code> is
-<code>a.add(b)</code>, <code>-a</code> is <code>a.neg()</code>, found in the class's order as any method is. The
-comparisons are asked of the left operand's class through <code>is_eq</code> and <code>less</code>:
-<code>==</code> and <code>&lt;</code> are those, <code>!=</code> and <code>&gt;=</code> their answers negated, <code>&gt;</code> is neither
-<code>less</code> nor equal and <code>&lt;=</code> is either, so a class writes two methods and <code>a &gt; 3</code>
-works with a number on the right. (This replaces the swapped form, which needed
-an instance on the right.) A method that compares has to give back a <code>Bool</code>,
-and the call is tested against 0, as a condition. A class with no such method
-is a build error that names it. The right operand of <code>&gt;</code> and <code>&lt;=</code> is written
-twice, so it should have no effect of its own. Not built: a field as the
-operand (<code>one.x + 1</code> is not looked at); an operand that is an expression; and
-the method taking a class by value.</p>
+<pre class="mermaid"><code>railroad-ebnf
+title "Type"
+
+type = named_type { "[" [ number ] "]" } ;
+named_type = "Pointer" "[" named_type "]" | name { "." name } ;
+annotated_type = "Annotated" "(" type "," text { "," text } ")" ;</code></pre>
 <!--prov:4-->
 
-<p><strong>Overloads of a method are built (2026-12-19).</strong> A class may hold several
-methods of one name that take different parameter types after <code>self</code>; a second
-of the same types is an error. A child's method that takes the parent's types
-overrides it, and one that takes others adds an overload; an override must give
-back the same type. Which one runs is told from the arguments' types, known
-here when the argument is a written number, a conversion (<code>UInt16(x)</code>), a
-parameter or a local with its type written, a class instance, or an operation
-of those. <strong>A written number is the portable type that holds it</strong> (3 is
-<code>UInt8</code>, 300 is <code>UInt16</code>, -3 is <code>Int8</code>): an overload that takes that type wins,
-and failing that, one integer type it fits is taken only if it is the only one.
-Where more than one fits equally, or the type of an argument is not known (a
-map variable, a call), the build says which and asks for a conversion; no
-overload fitting is an error; nothing converts by itself. One method of a name
-is chosen as before, whatever the arguments, and the checker then judges them.
-Built for methods and so for operators.</p>
+<p><code>type</code> is a name, then any <a href="../arrays/">array</a> lengths. A name from another module has the module in front. A class field's length may be an expression of constants; elsewhere it is a number. A parameter's type may also start with <code>&amp;</code>. For <code>Annotated</code>, see <a href="../variables-platforms/#annotations">Annotations</a>. The spellings are listed in <a href="../types/">Types</a>.</p>
 <!--prov:5-->
 
-<p><strong>Plain functions are overloaded the same way (2026-12-19)</strong> (<code>glorp/overloads.py</code>,
-run after names are written in full and before the class expansion, which uses
-the same choice for methods). A module may hold several functions of one name
-that take different parameter types or a different number of arguments; two
-alike are an error. Each is made a function of its own, named by its name and
-its parameter types (<code>f_UInt8</code>), and each call is written with the name of the
-one it runs, chosen as for a method: by type, a written number being the
-narrowest type that holds it. A call inside a method of a class is chosen too.
-<strong>A map entry or a patch that names an overloaded function or body by its name
-alone is refused</strong>, as the name does not say which; naming one by its types in
-YAML is not built (so an overloaded function cannot be bound or replaced, only
-called). The result's type never picks. Static functions of a class are still
-one to a name.</p>
+<h2 id="primitive-classes">Primitive classes</h2>
 <!--prov:6-->
-
-<p><strong>Built (2026-12-19): the floating and fixed point classes.</strong> <code>Float32</code> and
-<code>Float64</code> are children of <code>Float</code> (4 and 8 bytes), and <code>Float</code> holds the
-arithmetic and the comparisons (<code>add</code>, <code>sub</code>, <code>mult</code>, <code>div</code>, <code>neg</code>, <code>less</code>,
-<code>is_eq</code>) and no bit operation or <code>%</code>. Fixed point classes are made as they are
-asked for, one for each width and fraction (<code>UFixed16F8</code>, <code>Fixed8F3</code>), as the
-names are too many to list: <code>UFixed</code> and <code>Fixed</code> are the parents, children of
-<code>UInt</code> and <code>Int</code>, so a fixed point class finds the methods of the integer it
-is held in, and a class has its size and its <code>fraction</code> bits. This settles
-the open question below as "a class built on the integers", which the author
-should confirm. The registry knows them; the type check in the tree still
-refuses <code>Float32</code> and <code>Float64</code> as a type of a variable, as there is no float
-code to build.</p>
-<!--prov:7-->
-
-<p><strong>Not in the registry (from the first paragraph of this section):</strong> <code>pow</code>, as
-<code>**</code> is not an operator yet. <strong>Proposed, and built that way:</strong> the
-four comparisons with no method in the table (<code>!=</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&gt;=</code>) are made
-of <code>is_eq</code> and <code>less</code>, by swapping the operands, negating the answer, or both,
-so a class writes two methods and not six.</p>
-<!--prov:8-->
-
-<h2 id="the-model">The model</h2>
-<!--prov:9-->
-
-<p><strong>Decided.</strong></p>
-<!--prov:10-->
-
-<ul>
-<li>The compiler's internal model is class based. Everything is a class: a type
-  has to be a class to exist. That includes the integers and functions.</li>
-<li>A method is a function that takes its instance first. A function over a
-  struct is the usual form of that and not the only one: a <code>UInt8</code>'s instance is
-  its raw value, not a struct holding one.</li>
-<li>Only what is used is compiled: values, functions and methods. A class with a
-  hundred methods of which eight are used puts eight in the build.</li>
-<li><strong><code>Function</code> is a primitive</strong>, with its own rules. There is no <code>Callable</code>
-  above it: that would be an abstract class, and abstracts are not supported
-  yet.</li>
-</ul>
-<!--prov:11-->
-
-<p><strong>Proposed</strong>, the rules of <code>Function</code>:</p>
-<!--prov:12-->
-
-<ul>
-<li>It can be called, and what that means is the compiler's: a call cannot be
-  written as a method call, which would be a call again, without end.</li>
-<li>It is known at build time, so a call names its target. A function chosen at
-  run time stays out, as virtual calls do.</li>
-<li>It carries no data, so a method of an instance that is known only at run
-  time cannot be held as a value.</li>
-<li>It cannot be inherited from. A class of one's own may be callable, with
-  <code>__call__</code>, which is an ordinary function.</li>
-<li>It costs nothing unless used.</li>
-</ul>
-<!--prov:13-->
-
-<h2 id="overloading">Overloading</h2>
-<!--prov:14-->
-
-<p><strong>Decided.</strong> Operators are overloaded as C++ does it, not found at run time as
-Python does: the dunder methods are overloaded, and the compiler picks by the
-types when building. Any function may be overloaded, not only a dunder. Unlike
-C++:</p>
-<!--prov:15-->
-
-<ul>
-<li>Nothing converts by itself, so candidates are not ranked: one fits, or it is
-  an error.</li>
-<li>A child class's method does not hide the parent's others of that name.</li>
-<li>Nothing is searched for by the arguments' types beyond what is in scope and,
-  for an operator, the two operands' classes.</li>
-</ul>
-<!--prov:16-->
-
-<p><strong>Proposed:</strong></p>
-<!--prov:17-->
-
-<ul>
-<li>A written number takes the other operand's type where an overload allows
-  it, and otherwise exactly one overload has to fit. <code>speed * 2</code> on a fixed
-  point number is times 2.0.</li>
-<li>There is no <code>__radd__</code>. A dunder taking both operands may stand in either
-  operand's class, as in C#.</li>
-<li>The result's type never picks the overload.</li>
-<li>A patch names a body by its name, so an overloaded one needs the types
-  said, or is refused.</li>
-<li>A child class's method with the parent's parameter types overrides it;
-  other types add an overload.</li>
-</ul>
-<!--prov:18-->
-
-<h2 id="operator-names">Operator names</h2>
-<!--prov:19-->
-
-<p><strong>Decided (the author, 2026-12-19).</strong> Short standard names, not Python's
-dunders. All but <code>**</code>, <code>give</code> and <code>assign</code> are built (2026-12-19).</p>
-<!--prov:20-->
 
 <table>
 <thead>
 <tr>
-<th>Written</th>
-<th>Method</th>
+<th>Class</th>
+<th>Children</th>
+<th>Is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>UInt</code></td>
+<td><code>UInt8</code>, <code>UInt16</code>, <code>UInt32</code></td>
+<td>unsigned integers</td>
+</tr>
+<tr>
+<td><code>Int</code></td>
+<td><code>Int8</code>, <code>Int16</code>, <code>Int32</code></td>
+<td>signed integers</td>
+</tr>
+<tr>
+<td><code>Bool</code></td>
+<td></td>
+<td>true or false</td>
+</tr>
+<tr>
+<td><code>Char</code></td>
+<td></td>
+<td>one character</td>
+</tr>
+<tr>
+<td><code>Float</code></td>
+<td><code>Float32</code>, <code>Float64</code></td>
+<td>floating point</td>
+</tr>
+<tr>
+<td><code>UFixed</code>, <code>Fixed</code></td>
+<td><code>UFixed16F8</code> and its like</td>
+<td>fixed point, children of <code>UInt</code> and <code>Int</code></td>
+</tr>
+</tbody>
+</table>
+<!--prov:7-->
+
+<p><code>Str</code>, <code>Pointer</code>, <code>Array</code> and <code>Function</code> are primitives too. <code>Float32</code> and <code>Float64</code> are not yet types a variable can have.</p>
+<!--prov:8-->
+
+<p><code>UInt</code> and <code>Int</code> have no size of their own. <a href="../../../why/language-data/#why-is-each-width-its-own-class">Why is a width a child class?</a></p>
+<!--prov:9-->
+
+<p><code>Bool</code>, <code>Char</code> and fixed point are held as integers of their width. A build does not refuse arithmetic on a <code>Bool</code> or a <code>Char</code>, though neither class has the methods for it.</p>
+<!--prov:10-->
+
+<h2 id="operator-methods">Operator methods</h2>
+<!--prov:11-->
+
+<p>A class of your own defines an operator by defining its method.</p>
+<!--prov:12-->
+
+<table>
+<thead>
+<tr>
 <th>Written</th>
 <th>Method</th>
 </tr>
@@ -890,205 +814,155 @@ dunders. All but <code>**</code>, <code>give</code> and <code>assign</code> are 
 <tr>
 <td><code>a + b</code></td>
 <td><code>add(self, other)</code></td>
-<td><code>a &amp; b</code></td>
-<td><code>bit_and(self, other)</code></td>
 </tr>
 <tr>
 <td><code>a - b</code></td>
 <td><code>sub(self, other)</code></td>
-<td><code>a \| b</code></td>
-<td><code>bit_or(self, other)</code></td>
 </tr>
 <tr>
 <td><code>a * b</code></td>
 <td><code>mult(self, other)</code></td>
-<td><code>a ^ b</code></td>
-<td><code>bit_xor(self, other)</code></td>
 </tr>
 <tr>
 <td><code>a / b</code></td>
 <td><code>div(self, other)</code></td>
-<td><code>~a</code></td>
-<td><code>invert(self)</code></td>
 </tr>
 <tr>
 <td><code>a % b</code></td>
 <td><code>mod(self, other)</code></td>
-<td><code>a &lt;&lt; b</code></td>
-<td><code>bit_lshift(self, other)</code></td>
-</tr>
-<tr>
-<td><code>a ** b</code></td>
-<td><code>pow(self, other)</code></td>
-<td><code>a &gt;&gt; b</code></td>
-<td><code>bit_rshift(self, other)</code></td>
 </tr>
 <tr>
 <td><code>-a</code></td>
 <td><code>neg(self)</code></td>
-<td><code>a &lt; b</code></td>
-<td><code>less(self, other)</code></td>
+</tr>
+<tr>
+<td><code>~a</code></td>
+<td><code>invert(self)</code></td>
+</tr>
+<tr>
+<td><code>a &amp; b</code></td>
+<td><code>bit_and(self, other)</code></td>
+</tr>
+<tr>
+<td><code>a \| b</code></td>
+<td><code>bit_or(self, other)</code></td>
+</tr>
+<tr>
+<td><code>a ^ b</code></td>
+<td><code>bit_xor(self, other)</code></td>
+</tr>
+<tr>
+<td><code>a &lt;&lt; b</code></td>
+<td><code>bit_lshift(self, other)</code></td>
+</tr>
+<tr>
+<td><code>a &gt;&gt; b</code></td>
+<td><code>bit_rshift(self, other)</code></td>
 </tr>
 <tr>
 <td><code>a == b</code></td>
 <td><code>is_eq(self, other)</code></td>
-<td><code>x = a</code>, a's side</td>
-<td><code>give(self)</code></td>
 </tr>
 <tr>
-<td><code>x = b</code>, x's side</td>
-<td><code>assign(self, other)</code></td>
-<td></td>
-<td></td>
+<td><code>a &lt; b</code></td>
+<td><code>less(self, other)</code></td>
 </tr>
 </tbody>
 </table>
-<!--prov:21-->
+<!--prov:13-->
 
-<p><code>a ** b</code> is a raised to the b-th power; <code>**</code> is not an operator yet. <code>*</code> and
-<code>/</code> are (2026-12-19): the calls <code>multiply</code> and <code>divide</code> are gone, a quotient
-rounds toward zero, and <code>mult</code> and <code>div</code> are the methods a class writes for
-them.</p>
-<!--prov:22-->
-
-<p><strong>Open:</strong></p>
-<!--prov:23-->
-
-<ul>
-<li><code>and</code>, <code>or</code> and <code>not</code> would take each side as a <code>Bool</code> and work on that;
-  how a value becomes a <code>Bool</code> is not settled.</li>
-<li>Casting as a whole is not solved (the author, 2026-12-19). What is needed
-  is a truthiness index: what each type's values are as a <code>Bool</code>.</li>
-</ul>
-<!--prov:24-->
-
-<h2 id="order-of-operations-and-conditions">Order of operations and conditions</h2>
-<!--prov:25-->
-
-<p><strong>Decided (the author, 2026-12-19).</strong> Precedence is Python's, and parentheses
-are needed only to change it. A condition of <code>if</code>, <code>elif</code> or <code>while</code> is in
-parentheses, as each term of an <code>and</code> or an <code>or</code> is, and what a <code>not</code> is on
-unless it is a name or a call; one name or call alone may go bare. The parser
-refuses the rest, and the printer writes them so. (Built.)</p>
-<!--prov:26-->
-
-<h2 id="generics">Generics</h2>
-<!--prov:27-->
-
-<p><strong>Decided.</strong> Generics are internal: glorp's own types, <code>Array</code> among them, may
-take parameters, and a user's declarations may not. A kind of collection is
-added when one is met in real use. Run-time dynamic behaviour, as Python's
-lists and dicts have, costs too much for these machines.</p>
-<!--prov:28-->
-
-<h2 id="types-and-operators-the-author-2026-12-19">Types and operators (the author, 2026-12-19)</h2>
-<!--prov:29-->
-
-<p><strong>Decided.</strong></p>
-<!--prov:30-->
-
-<ul>
-<li><code>struct</code> is folded into <code>class</code>. Fields are written as before, with the
-  static and constant notations. (Built.)</li>
-<li>Classes are held by value. (Built.)</li>
-<li>The existing types become classes.</li>
-<li>Operations become methods with reserved names, called by their operators
-  by preference. The names are under "Operator names" below.</li>
-<li>The primitives, none of which is of one platform; an annotation, or
-  optimization when compiling, chooses what each platform does:</li>
-</ul>
-<!--prov:31-->
+<p><code>is_eq</code> and <code>less</code> give a <code>Bool</code>, and the other comparisons are made of them. <a href="../../../why/language-data/#why-does-a-class-write-only-two-comparisons">Why only two?</a></p>
+<!--prov:14-->
 
 <table>
 <thead>
 <tr>
-<th>Primitive</th>
+<th>Written</th>
 <th>Is</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>Int</code></td>
-<td>a signed integer</td>
+<td><code>a != b</code></td>
+<td>not <code>is_eq</code></td>
 </tr>
 <tr>
-<td><code>UInt</code></td>
-<td>an unsigned integer</td>
+<td><code>a &gt;= b</code></td>
+<td>not <code>less</code></td>
 </tr>
 <tr>
-<td><code>Bool</code></td>
-<td>true or false</td>
+<td><code>a &gt; b</code></td>
+<td>neither <code>less</code> nor <code>is_eq</code></td>
 </tr>
 <tr>
-<td><code>Pointer</code></td>
-<td>a pointer, a generic</td>
-</tr>
-<tr>
-<td><code>Array</code></td>
-<td>an array, a generic</td>
-</tr>
-<tr>
-<td><code>Function</code></td>
-<td>a function</td>
-</tr>
-<tr>
-<td><code>Float</code></td>
-<td>a floating point number of any precision</td>
-</tr>
-<tr>
-<td><code>Char</code></td>
-<td>one character, of any kind</td>
-</tr>
-<tr>
-<td><code>Str</code></td>
-<td>an array of chars, with functions of both arrays and strings</td>
+<td><code>a &lt;= b</code></td>
+<td><code>less</code> or <code>is_eq</code></td>
 </tr>
 </tbody>
 </table>
-<!--prov:32-->
+<!--prov:15-->
 
-<p><strong>A width belongs to a child class (the author, 2026-12-19).</strong> <code>UInt8</code>,
-<code>UInt16</code> and <code>UInt32</code> are direct children of <code>UInt</code>, and <code>Int8</code>, <code>Int16</code> and
-<code>Int32</code> of <code>Int</code>. The common code is the parent's, and the child carries the
-size for the compiler to read. An annotation such as <code>bits(8)</code> stays possible,
-should it ever be needed, but is not how a width is normally said.</p>
-<!--prov:33-->
+<p><code>&gt;</code> and <code>&lt;=</code> write <code>b</code> twice, so give them a <code>b</code> with no effect of its own. A comparison is a condition and not a value, so a method that compares returns <code>True</code> or <code>False</code> from an <code>if</code>.</p>
+<!--prov:16-->
 
-<p><strong>Proposed:</strong> the size is said as a class already says it, <code>@size(1)</code> on
-<code>class UInt8(UInt)</code>.</p>
-<!--prov:34-->
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">class</span><span class="w"> </span><span class="nc">Money</span><span class="p">:</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="n">amount</span><span class="p">:</span><span class="kt">UInt8</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="kd">def</span><span class="w"> </span><span class="nf">add</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">other</span><span class="p">:</span><span class="kt">UInt8</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="kt">UInt8</span><span class="p">:</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">amount</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">other</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span><span class="kd">def</span><span class="w"> </span><span class="nf">less</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">other</span><span class="p">:</span><span class="kt">UInt8</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="kt">Bool</span><span class="p">:</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="bp">self</span><span class="p">.</span><span class="n">amount</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">other</span><span class="p">):</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="kc">True</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="kc">False</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="n">bank</span><span class="p">:</span><span class="nc">Money</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="kd">def</span><span class="w"> </span><span class="nf">spend</span><span class="p">()</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="kt">UInt8</span><span class="p">:</span>
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="w">    </span><span class="n">total</span><span class="p">:</span><span class="kt">UInt8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">bank</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">3</span>
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">bank</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">10</span><span class="p">):</span>
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="w">        </span><span class="n">total</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
+<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>
+<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">total</span>
+</code></pre></div>
+<!--prov:17-->
 
-<p><strong>An instance is one packed block (the author, 2026-12-19),</strong> its fields in
-declared order, wherever it is. A compiler may reach a field however is
-cheapest, but may not move fields apart or reorder them, so that structured
-data can be both built and read.</p>
-<!--prov:35-->
+<p>The left operand's class is the one asked. It has to be a name or an array element that is known to be an instance. A field or an expression as the left operand is not looked at.</p>
+<!--prov:18-->
 
-<p><strong>The long names are built</strong>: <code>U8</code> to <code>S32</code> are now <code>UInt8</code> to <code>Int32</code>, and a
-short name is refused with the long one. They are still names the compiler
-knows, not yet classes.</p>
-<!--prov:36-->
+<h2 id="overloading">Overloading</h2>
+<!--prov:19-->
 
-<p><strong>Fixed point and floating point names (the author, 2026-12-19).</strong> Fixed point
-is <code>UFixed16F8</code> and <code>Fixed16F8</code>: the parent's name, the width, <code>F</code> and the
-bits of fraction. The floating point widths are <code>Float32</code> and <code>Float64</code>.</p>
-<!--prov:37-->
+<p>A function or a method may be written more than once with different parameter types, or a different number of them. The compiler picks one when building. <a href="../../../why/language-data/#why-does-nothing-convert-by-itself">Why does nothing convert?</a></p>
+<!--prov:20-->
 
-<p><strong>The fixed point names are built</strong>: <code>U16F8</code> and <code>S16F8</code> are refused with
-<code>UFixed16F8</code> and <code>Fixed16F8</code>. <code>Float32</code> and <code>Float64</code> are in the registry
-and not yet types of a variable.</p>
-<!--prov:38-->
-
-<p><strong>Open:</strong></p>
-<!--prov:39-->
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">def</span><span class="w"> </span><span class="nf">show</span><span class="p">(</span><span class="n">value</span><span class="p">:</span><span class="kt">UInt8</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="kt">UInt8</span><span class="p">:</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">value</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="kd">def</span><span class="w"> </span><span class="nf">show</span><span class="p">(</span><span class="n">value</span><span class="p">:</span><span class="kt">UInt16</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="kt">UInt8</span><span class="p">:</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">2</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="kd">def</span><span class="w"> </span><span class="nf">both</span><span class="p">()</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="kt">UInt8</span><span class="p">:</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nf">show</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nf">show</span><span class="p">(</span><span class="mi">300</span><span class="p">)</span>
+</code></pre></div>
+<!--prov:21-->
 
 <ul>
-<li>What <code>Int</code> itself holds, and whether it wraps.</li>
-<li>Whether <code>=</code> is assignment that a class may define, or <code>==</code>.</li>
-<li>What <code>Float</code> is on a machine with no floating point.</li>
-<li>Where fixed point is: a class built on these, or a form of <code>Float</code>.</li>
+<li>Nothing converts by itself. One candidate fits, or it is an error.</li>
+<li>A written number is the narrowest type that holds it: 3 is <code>UInt8</code>, 300 is <code>UInt16</code>, -3 is <code>Int8</code>. An overload taking that type wins. Failing that, one other integer type it fits is taken, if only one does.</li>
+<li>Where the type of an argument is not known, such as a variable of the map or a call, the build asks for a conversion, as <code>UInt16(x)</code>.</li>
+<li>The result's type never picks.</li>
+<li>A name with only one definition is chosen without any of this, and then type checked as usual.</li>
+<li>A child's method with new parameter types adds an overload, and does not hide the parent's.</li>
+<li>Static functions cannot be overloaded.</li>
+<li>An overloaded function cannot be bound or patched: the map names a body by name alone, and the name no longer says which.</li>
 </ul>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 15}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 15}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<!--prov:22-->
+
+<p>Only what is used is compiled. A class with a hundred methods of which eight are called puts eight in the build.</p>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 23}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -1111,32 +985,22 @@ and not yet types of a variable.</p>
     <ul>
         
             <li>
-                <a href="#the-model">The model</a>
+                <a href="#types">Types</a>
+                
+            </li>
+        
+            <li>
+                <a href="#primitive-classes">Primitive classes</a>
+                
+            </li>
+        
+            <li>
+                <a href="#operator-methods">Operator methods</a>
                 
             </li>
         
             <li>
                 <a href="#overloading">Overloading</a>
-                
-            </li>
-        
-            <li>
-                <a href="#operator-names">Operator names</a>
-                
-            </li>
-        
-            <li>
-                <a href="#order-of-operations-and-conditions">Order of operations and conditions</a>
-                
-            </li>
-        
-            <li>
-                <a href="#generics">Generics</a>
-                
-            </li>
-        
-            <li>
-                <a href="#types-and-operators-the-author-2026-12-19">Types and operators (the author, 2026-12-19)</a>
                 
             </li>
         
@@ -1159,6 +1023,8 @@ and not yet types of a variable.</p>
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../../colophon/" title="How this site is made.">/colophon</a></li>
             

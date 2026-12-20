@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -369,6 +371,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../../reference/limits/"
+                                           >
+                                            Limits and known bugs
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../../reference/python/"
                                            >
                                             Building from Python
@@ -412,6 +423,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../../reference/language/functions/"
+                                           >
+                                            Functions and decorators
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../../reference/language/classes/"
                                            >
                                             Classes
@@ -441,7 +461,7 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                     <li>
                                         <a href="../../reference/language/constants-modules/"
                                            >
-                                            Constants, modules and structs
+                                            Constants and modules
                                         </a>
                                     </li>
                                 
@@ -705,6 +725,56 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
     <h1 id="what-a-processor-says">What a processor says</h1>
 <!--prov:1-->
 
+<p>The middle of glorp knows a processor only through <code>glorp.contract</code>. A package satisfies the protocols there without inheriting from anything. <a href="../../why/back-ends/#why-is-there-no-shared-base-class-for-processors">Why no base class?</a></p>
+<!--prov:2-->
+
+<h2 id="reading-and-writing">Reading and writing</h2>
+<!--prov:3-->
+
+<p><code>Reader</code> is what reading code needs. A processor that is only translated from implements this and nothing more. <code>InstructionSet</code> is a <code>Reader</code> that is also written to: lowering, encoding, filling and taking parts of addresses.</p>
+<!--prov:4-->
+
+<table>
+<thead>
+<tr>
+<th>Processor</th>
+<th>Package</th>
+<th>Is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MIPS I</td>
+<td><code>glorp.isa.mips_i</code></td>
+<td><code>InstructionSet</code></td>
+</tr>
+<tr>
+<td>65816</td>
+<td><code>glorp.isa.w65816</code></td>
+<td><code>InstructionSet</code></td>
+</tr>
+<tr>
+<td>SPC700</td>
+<td><code>glorp.isa.spc700</code></td>
+<td><code>InstructionSet</code>, with no portable lowering</td>
+</tr>
+<tr>
+<td>6502</td>
+<td><code>glorp.isa.mos6502</code></td>
+<td><code>Reader</code></td>
+</tr>
+<tr>
+<td>SM83 (Game Boy)</td>
+<td><code>glorp.isa.sm83</code></td>
+<td><code>Reader</code></td>
+</tr>
+</tbody>
+</table>
+<!--prov:5-->
+
+<p>What a processor is asked for:</p>
+<!--prov:6-->
+
 <table>
 <thead>
 <tr>
@@ -714,65 +784,75 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 </thead>
 <tbody>
 <tr>
-<td>encode, decode, length</td>
-<td>layout, encode, decode</td>
+<td>decode, length, encode</td>
+<td>decoding, layout</td>
 </tr>
 <tr>
-<td>registers and flags read, written, clobbered</td>
-<td>liveness, lowering, tracing</td>
+<td>flow: next, branch, jump, call, return, indirect</td>
+<td>the graph of known code</td>
 </tr>
 <tr>
-<td>flow: next, branch, jump, call, return, unknown</td>
-<td>the graph, reachability</td>
+<td>the decoding state, how it starts, changes and joins</td>
+<td>decoding, layout</td>
 </tr>
 <tr>
-<td>memory read or written, and through what</td>
-<td>hardware sites, repointing</td>
-</tr>
-<tr>
-<td>change to decoding state</td>
-<td>decode, layout</td>
-</tr>
-<tr>
-<td>change to the stack</td>
-<td>finding pushed-address jumps</td>
+<td>registers and flags read and written, memory, stack</td>
+<td>liveness, translation</td>
 </tr>
 <tr>
 <td>cycles, as a range when they vary</td>
-<td>timing contracts</td>
+<td>translation reports</td>
 </tr>
 <tr>
-<td>hazards: delay slot, load delay, HI/LO, coprocessor (see <a href="../mips/#hazards">Hazards</a>)</td>
-<td>lowering, the verifier</td>
+<td>broken rules in a run of code, such as <a href="../mips/#hazards">hazards</a></td>
+<td>layout</td>
 </tr>
 </tbody>
 </table>
-<!--prov:2-->
+<!--prov:7-->
 
-<p>This is enough for analysis to be written once, without describing what an
-instruction computes.</p>
-<!--prov:3-->
+<p>It also states plain facts about itself: its name, byte order, alignment and longest instruction. Machine facts (address mirrors, header entry points, where files load) come from a <code>Platform</code>, and writing to a running machine goes through a <code>Transport</code> (<a href="../live-writes/">Writing to a running game</a>).</p>
+<!--prov:8-->
 
-<p><strong>Built (M7a, step 1):</strong> <code>glorp.contract</code> is split. <code>Reader</code> is what reading
-code needs: decode, flow, the decoding state, <code>assumed</code>, and <code>effects</code>. A
-processor that is only translated from implements that alone.
-<code>InstructionSet</code> is a <code>Reader</code> that is written to as well: lowering,
-encoding, fill and parts of addresses, as layout needs all of reading.
-<code>effects</code> gives the registers and flags read and written, whether memory is
-read or written (the stack aside), and the bytes pushed or pulled, <code>None</code>
-where the state does not say. The 65816's are data
-(<code>glorp.isa.w65816.effects</code>). The SPC700's are worked out from its opcode
-table, each operand saying what it touches and each mnemonic which operands
-it reads and writes (<code>glorp.isa.spc700.effects</code>), and its cycles are the
-manual's, by opcode, with two more for a branch taken
-(<code>glorp.isa.spc700.cycles</code>). MIPS I says its are not built yet. <code>cycles</code> gives the processor's cycles as a range, the fewest and the
-most (<code>None</code> for no bound, as a block move or <code>wai</code>), from the state: on
-the 65816 the manual's extras for 16 bit registers, a direct page off a
-page's start, an indexed read across a page, a branch taken and native mode
-are taken where the state says and are the range where it does not
-(<code>glorp.isa.w65816.cycles</code>). What a cycle costs in time by the memory it
-touches is the platform's, and is not built.</p>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<h3 id="effects-and-cycles">Effects and cycles</h3>
+<!--prov:9-->
+
+<p><code>effects</code> gives the registers and flags an instruction reads and writes, whether it reads or writes memory other than the stack, and the bytes it pushes or pulls (<code>None</code> where the state does not say). <code>cycles</code> gives the fewest and the most, with <code>None</code> for no bound, as for a block move or <code>wai</code>.</p>
+<!--prov:10-->
+
+<ul>
+<li>The 65816's are data (<code>glorp.isa.w65816.effects</code>). The manual's extra cycles are counted where the state says they apply and widen the range where it does not (<code>glorp.isa.w65816.cycles</code>).</li>
+<li>The SPC700's are worked out from its opcode table, with two more cycles for a branch taken.</li>
+<li>MIPS I gives neither, and raises <code>NotImplementedError</code>.</li>
+</ul>
+<!--prov:11-->
+
+<p>Cycles are the processor's own. What a cycle costs in time depends on the memory it touches, which glorp does not model.</p>
+<!--prov:12-->
+
+<h2 id="one-registry-for-each-processor">One registry for each processor</h2>
+<!--prov:13-->
+
+<p>Each processor's package owns its registry of instructions, and nothing outside the package looks inside it. A definition is data. The package adds it explicitly, and nothing registers itself by being defined or imported. Adding one twice is an error.</p>
+<!--prov:14-->
+
+<p>A definition serves both directions, encode and decode. Asking for one that is not registered is an error that names the mnemonic, or the opcode and the address it was found at. There is no "unknown" instruction and no placeholder. <a href="../../why/back-ends/#why-is-an-unknown-instruction-a-hard-error">Why?</a></p>
+<!--prov:15-->
+
+<p>So decoding a stretch of data as if it were code stops at the first pattern nothing matches, or decodes it to something plausible. The map's <code>inline_data</code> <a href="../../reference/files/annotations/">annotation</a> says which bytes are data.</p>
+<!--prov:16-->
+
+<p>An instruction that differs from another only in data (<code>add</code> and <code>sub</code> differ in <code>funct</code>) shares its class. One that behaves differently is a subclass, registered the same way. A context object carries what an instruction needs to know about the processor and does not leave its package.</p>
+<!--prov:17-->
+
+<p>Three kinds of thing look alike and are kept apart: the functions a map names, the instruction definitions each processor adds, and the machines themselves.</p>
+<!--prov:18-->
+
+<h2 id="shared-and-not-shared">Shared and not shared</h2>
+<!--prov:19-->
+
+<p>The layout fold, the flow engine that follows and joins state, liveness and the translator are written once. Field layouts, lengths, the register set, decoding state and what each instruction touches belong to the processor. MIPS I's decoding state is empty.</p>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -791,6 +871,38 @@ touches is the platform's, and is not built.</p>
             <li>
                 <a href="#what-a-processor-says">What a processor says</a>
                 
+                    
+    <ul>
+        
+            <li>
+                <a href="#reading-and-writing">Reading and writing</a>
+                
+                    
+    <ul>
+        
+            <li>
+                <a href="#effects-and-cycles">Effects and cycles</a>
+                
+            </li>
+        
+    </ul>
+
+                
+            </li>
+        
+            <li>
+                <a href="#one-registry-for-each-processor">One registry for each processor</a>
+                
+            </li>
+        
+            <li>
+                <a href="#shared-and-not-shared">Shared and not shared</a>
+                
+            </li>
+        
+    </ul>
+
+                
             </li>
         
     </ul>
@@ -807,6 +919,8 @@ touches is the platform's, and is not built.</p>
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../colophon/" title="How this site is made.">/colophon</a></li>
             

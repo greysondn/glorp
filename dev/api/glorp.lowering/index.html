@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -2240,8 +2242,7 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 <p class="api-kind">module &middot; <span class="api-source">src/glorp/lowering.py:1</span></p>
 
 <p>A project's portable bodies, each checked and lowered for where it goes.</p>
-<p>It knows a processor only by glorp.contract. See "The portable level,
-first version" in docs/reference/language/portable.md.</p>
+<p>It knows a processor only by glorp.contract. See docs/internals/lowering.md.</p>
 <p><strong>Classes</strong></p>
 <table>
 <thead>
@@ -2278,7 +2279,7 @@ first version" in docs/reference/language/portable.md.</p>
 </table>
 <h2 id="classes">Classes</h2>
 <h3 id="glorp.lowering.Replacement">Replacement</h3>
-<p class="api-kind">class &middot; <span class="api-source">src/glorp/lowering.py:33</span></p>
+<p class="api-kind">class &middot; <span class="api-source">src/glorp/lowering.py:32</span></p>
 
 <pre class="api-sig"><code>class Replacement(TypedDict)</code></pre>
 
@@ -2289,28 +2290,28 @@ first version" in docs/reference/language/portable.md.</p>
 function: the function it replaces
 where: where that was asked</p>
 <h4 id="glorp.lowering.Replacement.body">body</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/lowering.py:43</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/lowering.py:42</span></p>
 
 <pre class="api-sig"><code>body: str</code></pre>
 
 <h4 id="glorp.lowering.Replacement.function">function</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/lowering.py:44</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/lowering.py:43</span></p>
 
 <pre class="api-sig"><code>function: entries.Function</code></pre>
 
 <h4 id="glorp.lowering.Replacement.where">where</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/lowering.py:45</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/lowering.py:44</span></p>
 
 <pre class="api-sig"><code>where: str</code></pre>
 
 <h3 id="glorp.lowering.Lowering">Lowering</h3>
-<p class="api-kind">class &middot; <span class="api-source">src/glorp/lowering.py:48</span></p>
+<p class="api-kind">class &middot; <span class="api-source">src/glorp/lowering.py:47</span></p>
 
 <pre class="api-sig"><code>class Lowering</code></pre>
 
 <p>Lowers all of one project's replacements, as soon as it is made.</p>
 <h4 id="glorp.lowering.Lowering.__init__">__init__</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/lowering.py:53</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/lowering.py:52</span></p>
 
 <pre class="api-sig"><code>def __init__(
     self,
@@ -2374,7 +2375,7 @@ where: where that was asked</p>
 <p>when one breaks a rule, or they recurse</p>
 </div>
 <h4 id="glorp.lowering.Lowering.machine_body">machine_body</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/lowering.py:118</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/lowering.py:117</span></p>
 
 <pre class="api-sig"><code>def machine_body(
     self,
@@ -2400,7 +2401,7 @@ where: where that was asked</p>
 <p>the lowered body, or the body itself where it is all asm</p>
 </div>
 <h4 id="glorp.lowering.Lowering._declarations">_declarations</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/lowering.py:141</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/lowering.py:140</span></p>
 
 <pre class="api-sig"><code>def _declarations(
     self,
@@ -2421,7 +2422,7 @@ where: where that was asked</p>
 <p>it, by the function's name in source</p>
 </div>
 <h4 id="glorp.lowering.Lowering._callable_names">_callable_names</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/lowering.py:182</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/lowering.py:181</span></p>
 
 <pre class="api-sig"><code>def _callable_names(
     self,
@@ -2442,7 +2443,7 @@ where: where that was asked</p>
 <p>functions by their names, and by their bodies' where bound</p>
 </div>
 <h4 id="glorp.lowering.Lowering._lower">_lower</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/lowering.py:210</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/lowering.py:209</span></p>
 
 <pre class="api-sig"><code>def _lower(self, replacement: Replacement) -&gt; None</code></pre>
 
@@ -2468,7 +2469,7 @@ where: where that was asked</p>
 <p>when it breaks a rule</p>
 </div>
 <h4 id="glorp.lowering.Lowering._check_recursion">_check_recursion</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/lowering.py:248</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/lowering.py:247</span></p>
 
 <pre class="api-sig"><code>def _check_recursion(self) -&gt; None</code></pre>
 
@@ -2482,7 +2483,7 @@ where: where that was asked</p>
 </div>
 <h2 id="functions">Functions</h2>
 <h3 id="glorp.lowering._reached">_reached</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/lowering.py:282</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/lowering.py:281</span></p>
 
 <pre class="api-sig"><code>def _reached(
     start: Address,
@@ -2506,7 +2507,7 @@ where: where that was asked</p>
 <p><code>set[Address]</code></p>
 <p>all of it, which has the place itself only if it comes back</p>
 </div>
-<script type="application/json" class="api-provenance">{"entries": {"glorp.lowering": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 304}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude"}, "glorp.lowering.Replacement": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.lowering.Replacement.body": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.lowering.Replacement.function": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.lowering.Replacement.where": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.lowering.Lowering": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 232}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.lowering.Lowering.__init__": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 63}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.lowering.Lowering.machine_body": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude"}, "glorp.lowering.Lowering._declarations": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 40}], "kind": "model", "person": "claude"}, "glorp.lowering.Lowering._callable_names": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}], "kind": "model", "person": "claude"}, "glorp.lowering.Lowering._lower": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 37}], "kind": "model", "person": "claude"}, "glorp.lowering.Lowering._check_recursion": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 33}], "kind": "model", "person": "claude"}, "glorp.lowering._reached": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 25}], "kind": "model", "person": "claude"}}, "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<script type="application/json" class="api-provenance">{"entries": {"glorp.lowering": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 303}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude"}, "glorp.lowering.Replacement": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.lowering.Replacement.body": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.lowering.Replacement.function": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.lowering.Replacement.where": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.lowering.Lowering": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 232}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.lowering.Lowering.__init__": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 63}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.lowering.Lowering.machine_body": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude"}, "glorp.lowering.Lowering._declarations": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 40}], "kind": "model", "person": "claude"}, "glorp.lowering.Lowering._callable_names": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}], "kind": "model", "person": "claude"}, "glorp.lowering.Lowering._lower": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 37}], "kind": "model", "person": "claude"}, "glorp.lowering.Lowering._check_recursion": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 33}], "kind": "model", "person": "claude"}, "glorp.lowering._reached": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 25}], "kind": "model", "person": "claude"}}, "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
     
 
         </main>
@@ -2640,6 +2641,8 @@ where: where that was asked</p>
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../colophon/" title="How this site is made.">/colophon</a></li>
             

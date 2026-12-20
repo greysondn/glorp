@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>The larger project - Glorp</title>
+    <title>The language's data - Glorp</title>
     
     <link rel="stylesheet" href="../../lab-lattice/tokens.css">
     <link rel="stylesheet" href="../../lab-lattice/components/bundle.css">
@@ -231,11 +231,11 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
     <link rel="stylesheet" href="../../features/api/api.css">
     <link rel="stylesheet" href="../../features/anchors/anchors.css">
     
-<meta property="og:image" content="https://greysondn.github.io/glorp/dev/assets/social/why/snesai.png">
+<meta property="og:image" content="https://greysondn.github.io/glorp/dev/assets/social/why/language-data.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://greysondn.github.io/glorp/dev/assets/social/why/snesai.png">
+<meta name="twitter:image" content="https://greysondn.github.io/glorp/dev/assets/social/why/language-data.png">
 </head>
 <body class="kind-doc">
     
@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -441,9 +443,18 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../language-code/"
+                                           >
+                                            The language's code
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="./"
                                            aria-current="page">
-                                            The larger project
+                                            The language's data
                                         </a>
                                     </li>
                                 
@@ -468,129 +479,144 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                     
                 </li>
             
-            <li><span aria-current="page">The larger project</span></li>
+            <li><span aria-current="page">The language's data</span></li>
         </ol>
     </nav>
 
-    <h1 id="the-larger-project">The larger project</h1>
+    <h1 id="why-classes-types-and-data-work-as-they-do">Why classes, types and data work as they do</h1>
 <!--prov:1-->
 
-<p><strong>Decided, as intent.</strong> Glorp is the toolchain for one large personal
-project: bringing a chosen set of older games onto the SNES (NES, Game Boy
-and Game Boy Color first, other machines later), with custom stages and other
-new content, plus hacks of games that are already on the SNES. The list of
-games and how hard each one is are planning notes, not design, and are not
-kept here. Facts about a game go in <code>claude_game_notes</code>.</p>
+<h2 id="why-is-everything-a-class">Why is everything a class?</h2>
 <!--prov:2-->
 
-<p>There are two kinds of work and they cost very different amounts:</p>
+<p>So that there is one model for a type, integers and functions included: to be a type, it has to be a class. See <a href="../../reference/language/everything-is-a-class/">Everything is a class</a>.</p>
 <!--prov:3-->
 
-<ul>
-<li><strong>SNES to SNES.</strong> No change of processor, picture hardware or sound
-  hardware. How hard it is depends almost entirely on how well the game's
-  data is understood. Of the two kinds this is done first, once the 65816
-  back end exists.</li>
-<li><strong>Another machine to SNES.</strong> Translating the code gets the game's <em>logic</em>
-  and nothing else. Pictures and sound are rewritten whatever the processor,
-  because every machine has its own tile format, palette depth, sprite limits
-  and sound chip.</li>
-</ul>
+<h2 id="why-is-each-width-its-own-class">Why is each width its own class?</h2>
 <!--prov:4-->
 
-<p><strong>Why recompile rather than interpret.</strong> Translated code that runs natively
-on the 65816 can outrun the original, where an interpreter cannot. That
-only holds when the source machine is no wider than 16 bits. <strong>Open:</strong> where
-that line falls for processors with 32-bit registers on a 16-bit bus (the
-68000, and probably the TLCS-900H of the Neo Geo Pocket). The question is
-whether the translator is limited by register width or by bus width, and a
-small trial on a real routine will answer it better than argument.</p>
+<p>Because the code is common and the size is not. <code>UInt</code> holds what every unsigned integer does, and <code>UInt8</code> carries the size for the compiler to read.</p>
 <!--prov:5-->
 
-<p><strong>Sound is the main limit,</strong> more than graphics. The SNES sound system is
-a sequencer-style sample player, so another machine's sound chip has to be
-imitated by code running on the SPC700.</p>
+<h2 id="why-are-type-names-capitalised">Why are type names capitalised?</h2>
 <!--prov:6-->
 
-<p><strong>Decided:</strong> use <code>snesai</code>'s drivers, as a cross-platform porting tool for
-NES and Game Boy / Game Boy Color games. They are generated from first
-principles and hold no game's code or data. As they stand:</p>
+<p>So that a type written raw reads as a type, and not as a magic function. See <a href="../../reference/language/types/">Types</a>.</p>
 <!--prov:7-->
 
-<ul>
-<li>there are two SPC700 programs, one per source console, over one design.
-  The transport, upload, sample encoder, table writer and main loop shape
-  are shared. Register decoding, the sequencer and the Game Boy's wave
-  channel are each console's own;</li>
-<li>each has been proved on one game (Excitebike, Frogger);</li>
-<li>NES sample playback (DMC) is not built, channel status cannot be read
-  back on either, and the mixers are approximations;</li>
-<li>they are assembled with asar, and the builders import <code>snesai</code>'s NES image
-  builder, which has to be cut away when they are ported.</li>
-</ul>
+<h2 id="why-does-nothing-convert-by-itself">Why does nothing convert by itself?</h2>
 <!--prov:8-->
 
-<p><strong>Decided (2026-12-16, by the author): asar is not acceptable.</strong> Glorp
-does not call an outside assembler. It is to mature until, with some
-rewriting, it assembles <code>snesai</code>'s own code (the loader stub, the sound
-drivers and what goes with them) from the intermediate form. The long-term
-plan is to translate that code of <code>snesai</code>'s into the intermediate form so
-that this can be done. It needs an SPC700 back end for the drivers.
-asar may be run on the author's machine only to make a reference build to
-test glorp's output against. Glorp itself never calls it.</p>
+<p>So that overloads need no ranking: one candidate fits, or it is an error. See <a href="../../reference/language/everything-is-a-class/#overloading">Overloading</a>.</p>
 <!--prov:9-->
 
-<h2 id="what-comes-from-snesai">What comes from snesai</h2>
+<h2 id="why-does-a-class-write-only-two-comparisons">Why does a class write only two comparisons?</h2>
 <!--prov:10-->
 
-<p><strong>Decided.</strong> <code>snesai</code> has working translators and the tools around them. A
-piece is brought into glorp <strong>when it generalizes</strong>. Otherwise it stays
-where it is and is used as a reference. Nothing is ported ahead of need.</p>
+<p>So that it writes two methods and not six. <code>is_eq</code> and <code>less</code> are enough to make the rest.</p>
 <!--prov:11-->
 
-<table>
-<thead>
-<tr>
-<th>Piece</th>
-<th>Standing</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Sound drivers, their transport and comparison tools</td>
-<td>keep, rewritten in the intermediate form and assembled by glorp</td>
-</tr>
-<tr>
-<td>Loader stub</td>
-<td>keep, rewritten in the intermediate form and assembled by glorp</td>
-</tr>
-<tr>
-<td>65816 cycle-counting interpreter</td>
-<td>likely keep, as a test oracle</td>
-</tr>
-<tr>
-<td>65816 assembler's branch relaxation</td>
-<td>reference: it is one bank, with fixed widths</td>
-</tr>
-<tr>
-<td>SM83 flag liveness, register mapping, differential tests</td>
-<td>likely keep, behind the translation rules</td>
-</tr>
-<tr>
-<td>NES patch-the-sites method</td>
-<td>reference, as translation's identity rule</td>
-</tr>
-<tr>
-<td>Per-game site tables and shims</td>
-<td>reference</td>
-</tr>
-</tbody>
-</table>
+<h2 id="why-are-there-no-virtual-calls">Why are there no virtual calls?</h2>
 <!--prov:12-->
 
-<p>Everything but the first row is a first reading, to be checked against "does
-it generalize" when the piece is needed.</p>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<p>Glorp is written like Python and does not run like it: run time dynamic behaviour costs too much on these machines. A class that cannot be told is a build error, never a silent jump table. A choice made while running would have to be a separate, visible feature that costs what it costs. See <a href="../../reference/language/classes/#which-method-runs">Which method runs</a>.</p>
+<!--prov:13-->
+
+<h2 id="why-are-there-no-generics-or-templates">Why are there no generics or templates?</h2>
+<!--prov:14-->
+
+<p>Run time dynamic behaviour, as Python's lists and dictionaries have, costs too much here. What templates and macros are for is already the normal thing: the compiler does as much at build time as it can. Arrays and pointers take a type, and your classes do not.</p>
+<!--prov:15-->
+
+<h2 id="why-do-a-parents-fields-come-first">Why do a parent's fields come first?</h2>
+<!--prov:16-->
+
+<p>So that a child can stand wherever its parent is wanted. A child cannot delete a parent's field, and the parent's offsets hold in the child. See <a href="../../reference/language/classes/#inheritance">Inheritance</a>.</p>
+<!--prov:17-->
+
+<h2 id="why-are-fields-never-moved">Why are fields never moved?</h2>
+<!--prov:18-->
+
+<p>So that structured data can be both built and read. See <a href="../../reference/language/classes/#fields-and-layout">Fields and layout</a>.</p>
+<!--prov:19-->
+
+<h2 id="why-does-a-static-member-need-a-mark">Why does a static member need a mark?</h2>
+<!--prov:20-->
+
+<p>So that there is exactly one way to say what belongs to the class itself. Upper case alone is a convention, and does not say it. See <a href="../../reference/language/classes/#static-members">Static members</a>.</p>
+<!--prov:21-->
+
+<h2 id="why-is-there-no-static-storage">Why is there no static storage?</h2>
+<!--prov:22-->
+
+<p>Storage belongs in one place, with the other variables.</p>
+<!--prov:23-->
+
+<h2 id="why-can-a-static-constant-not-name-a-field-offset">Why can a static constant not name a field offset?</h2>
+<!--prov:24-->
+
+<p><code>VOLUME_AT = Channel.volume</code> reads like the field's value, and sugaring a pointer is a trap.</p>
+<!--prov:25-->
+
+<h2 id="why-is-the-first-index-the-outer-one">Why is the first index the outer one?</h2>
+<!--prov:26-->
+
+<p><code>UInt8[3][4]</code> is three of <code>UInt8[4]</code>, as in C, which is the order these platforms most likely show. See <a href="../../reference/language/arrays/">Arrays</a>.</p>
+<!--prov:27-->
+
+<h2 id="why-is-an-index-not-checked-while-running">Why is an index not checked while running?</h2>
+<!--prov:28-->
+
+<p>A check costs time and space, and there is no guard you did not write. What can be proven is checked when building, for free.</p>
+<!--prov:29-->
+
+<h2 id="why-does-a-call-say-ampersand">Why does a call say ampersand?</h2>
+<!--prov:30-->
+
+<p>A function is compiled once, so its signature has to say which parameters are addresses. A plain parameter stays a value, which keeps the calling convention of what the map describes. The call has to say <code>&amp;</code> to match. See <a href="../../reference/language/arrays/#values-and-references">Values and references</a>.</p>
+<!--prov:31-->
+
+<h2 id="why-is-a-charset-a-class">Why is a charset a class?</h2>
+<!--prov:32-->
+
+<p>A character's code depends on which charset it is in, so the charset belongs to a type, and the type gives the text its meaning. It goes on a type that owns it, not in the map. See <a href="../../reference/language/arrays/#charsets-and-text">Charsets and text</a>.</p>
+<!--prov:33-->
+
+<h2 id="why-does-a-constant-need-a-mark">Why does a constant need a mark?</h2>
+<!--prov:34-->
+
+<p>Names are convention, and hard checks are opt in. <code>@constant()</code> asks for the check. It also settles ROM against RAM: a declaration without it is a variable.</p>
+<!--prov:35-->
+
+<h2 id="why-do-my-variables-have-no-address">Why do my variables have no address?</h2>
+<!--prov:36-->
+
+<p>The map is where the original game's facts are kept. A variable you invented is not a fact about the original, so glorp places it. Registers are facts about the machine, so the platform names them once for everyone. The map is surer than the platform, and wins. See <a href="../../reference/language/variables-platforms/">Variables and platforms</a>.</p>
+<!--prov:37-->
+
+<h2 id="why-are-there-two-ways-to-annotate">Why are there two ways to annotate?</h2>
+<!--prov:38-->
+
+<p>A decorator sits above a whole function or class, and cannot name one parameter. <code>Annotated(type, ...)</code> marks a part, and <code>@annotate</code> marks the whole. The annotations are text because they are only read when building.</p>
+<!--prov:39-->
+
+<h2 id="why-is-a-misspelled-vector-an-error">Why is a misspelled vector an error?</h2>
+<!--prov:40-->
+
+<p>In <code>Main</code>, a name that is no vector would otherwise be a helper that nothing ever enters. See <a href="../../reference/language/variables-platforms/#main">Main</a>.</p>
+<!--prov:41-->
+
+<h2 id="why-must-a-block-pull-what-it-pushes">Why must a block pull what it pushes?</h2>
+<!--prov:42-->
+
+<p>The processor's stack also holds where to return to. Whatever is left on it would be taken for the caller's address. See <a href="../../reference/language/variables-platforms/#the-stack">The stack</a>.</p>
+<!--prov:43-->
+
+<h2 id="why-are-doc-comments-laid-out-like-pythons">Why are doc comments laid out like Python's?</h2>
+<!--prov:44-->
+
+<p>So that one habit serves both.</p>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -607,13 +633,118 @@ it generalize" when the piece is needed.</p>
     <ul>
         
             <li>
-                <a href="#the-larger-project">The larger project</a>
+                <a href="#why-classes-types-and-data-work-as-they-do">Why classes, types and data work as they do</a>
                 
                     
     <ul>
         
             <li>
-                <a href="#what-comes-from-snesai">What comes from snesai</a>
+                <a href="#why-is-everything-a-class">Why is everything a class?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-is-each-width-its-own-class">Why is each width its own class?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-are-type-names-capitalised">Why are type names capitalised?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-does-nothing-convert-by-itself">Why does nothing convert by itself?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-does-a-class-write-only-two-comparisons">Why does a class write only two comparisons?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-are-there-no-virtual-calls">Why are there no virtual calls?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-are-there-no-generics-or-templates">Why are there no generics or templates?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-do-a-parents-fields-come-first">Why do a parent's fields come first?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-are-fields-never-moved">Why are fields never moved?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-does-a-static-member-need-a-mark">Why does a static member need a mark?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-is-there-no-static-storage">Why is there no static storage?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-can-a-static-constant-not-name-a-field-offset">Why can a static constant not name a field offset?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-is-the-first-index-the-outer-one">Why is the first index the outer one?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-is-an-index-not-checked-while-running">Why is an index not checked while running?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-does-a-call-say-ampersand">Why does a call say ampersand?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-is-a-charset-a-class">Why is a charset a class?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-does-a-constant-need-a-mark">Why does a constant need a mark?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-do-my-variables-have-no-address">Why do my variables have no address?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-are-there-two-ways-to-annotate">Why are there two ways to annotate?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-is-a-misspelled-vector-an-error">Why is a misspelled vector an error?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-must-a-block-pull-what-it-pushes">Why must a block pull what it pushes?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-are-doc-comments-laid-out-like-pythons">Why are doc comments laid out like Python's?</a>
                 
             </li>
         
@@ -636,6 +767,8 @@ it generalize" when the piece is needed.</p>
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../colophon/" title="How this site is made.">/colophon</a></li>
             

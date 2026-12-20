@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -369,6 +371,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../../limits/"
+                                           >
+                                            Limits and known bugs
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../../python/"
                                            >
                                             Building from Python
@@ -412,6 +423,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../../language/functions/"
+                                           >
+                                            Functions and decorators
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../../language/classes/"
                                            >
                                             Classes
@@ -441,7 +461,7 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                     <li>
                                         <a href="../../language/constants-modules/"
                                            >
-                                            Constants, modules and structs
+                                            Constants and modules
                                         </a>
                                     </li>
                                 
@@ -711,57 +731,90 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 <div class="language-yaml highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">patches</span><span class="p">:</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w">   </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">unlock first world</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">        </span><span class="nt">what</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">first world</span>
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">        </span><span class="nt">to</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">unlocked</span><span class="w">               </span><span class="c1"># one of that variable's named values</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">        </span><span class="nt">to</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">unlocked</span>
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">        </span><span class="nt">when</span><span class="p">:</span>
 <a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">            </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">always</span>
 <a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w">   </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">better stuff</span>
 <a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">        </span><span class="nt">what</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">main::do_stuff</span>
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">        </span><span class="nt">to</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">main::do_stuff_better</span><span class="w">  </span><span class="c1"># a body</span>
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">        </span><span class="nt">accept</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">unobserved</span><span class="w">         </span><span class="c1"># weaker free space than code asks for</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">        </span><span class="nt">to</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">main::do_stuff_better</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">        </span><span class="nt">accept</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">unobserved</span>
 </code></pre></div>
 <!--prov:3-->
 
-<ul>
-<li><code>what</code> is the map's name or the name in source.</li>
-<li><code>to</code> for a variable is a named value, <code>original</code>, a number or a list of
-  bytes. For a function it is a body, and may be left out when the
-  function's action already names one.</li>
-<li><code>when</code> left out is <code>always</code>.</li>
-<li>A function whose action is <code>replace</code> is a patch named by its full name,
-  unless a patch here is about that function. Those go first, in the
-  functions' order, then the patches in theirs.</li>
-<li><code>accept_possible_jumps: true</code>, for a processor like the 65816, accepts
-  bytes that only may be jumps into what is replaced. Left out is <code>false</code>. It
-  is for that patch only, of a function or a variable: the later of two
-  patches is the one that answers. It never covers a known jump, and is an
-  error on a processor where every jump found is known, as on MIPS.</li>
-<li><code>overwrite: true</code> lets a patch write over what an earlier patch in the
-  same build wrote, as a site in a copied bank does. Left out, writing
-  twice to a byte is refused, so that two patches never quietly fight.
-  It answers only that: the checks on known code and jumps still apply.</li>
-<li>The older shape (<code>value</code>, and a <code>guard</code> on a patch) is an error that says
-  what to write: it named no variable, and called its condition a guard.</li>
-</ul>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>the patch's name, which <code>glorp apply -p</code> takes. Required, and unique</td>
+</tr>
+<tr>
+<td><code>description</code></td>
+<td>what it is for</td>
+</tr>
+<tr>
+<td><code>what</code></td>
+<td>a variable or function, by its map name or its name in source</td>
+</tr>
+<tr>
+<td><code>to</code></td>
+<td>for a variable: a named value, <code>original</code>, a number or a list of bytes. For a function: a body, which may be left out when the function's action names one</td>
+</tr>
+<tr>
+<td><code>when</code></td>
+<td>a <a href="../variables/#guards-and-conditions">condition</a>. Left out, <code>always</code></td>
+</tr>
+<tr>
+<td><code>accept</code></td>
+<td>the weakest <a href="../#regions-and-free-space">free space</a> that will do, for a patch that places code or data. Left out, <code>unreached</code></td>
+</tr>
+<tr>
+<td><code>overwrite</code></td>
+<td><code>true</code> lets it write over what an earlier patch in the same build wrote. Left out, that is refused</td>
+</tr>
+<tr>
+<td><code>accept_possible_jumps</code></td>
+<td><code>true</code> accepts bytes that only may be jumps into what is replaced. 65816 only, and for this patch only</td>
+</tr>
+</tbody>
+</table>
 <!--prov:4-->
 
-<p>A patch that puts no-ops over instructions in a function glorp owns should
-in time be a function change: say what behaviour is wanted, and let a
-replacement achieve it. In one it does not own, it is a site.</p>
+<p>A patch has either <code>what</code> and <code>to</code>, or one of <code>site</code>, <code>copy</code>, <code>write</code>, <code>vector</code>
+and <code>move</code>, each described below.</p>
 <!--prov:5-->
 
-<h2 id="sites">Sites</h2>
+<ul>
+<li>A function whose action is <code>replace</code> is a patch named by its full name,
+  unless a patch here is about that function. Those come first, then the
+  patches listed, in order.</li>
+<li>A known jump into what is replaced is refused, whatever a patch accepts.</li>
+<li><code>overwrite</code> answers only the clash between patches. The checks on known code
+  and jumps still apply.</li>
+<li><code>value</code> and <code>guard</code> are not patch keys, and the error says what to write
+  instead.</li>
+</ul>
 <!--prov:6-->
 
-<p>A patch may say <code>site</code> in place of <code>what</code> and <code>to</code> (built for the 65816):</p>
+<h2 id="sites">Sites</h2>
 <!--prov:7-->
+
+<p>A patch with <code>site</code> changes one instruction, or a few, in code that glorp does
+not own. Super NES only.</p>
+<!--prov:8-->
 
 <div class="language-yaml highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">patches</span><span class="p">:</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w">   </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">skip the check</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">        </span><span class="nt">site</span><span class="p">:</span>
 <a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">            </span><span class="nt">address</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0x808123</span>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">            </span><span class="nt">state</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">m</span><span class="p">:</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="nt"> x</span><span class="p">:</span><span class="w"> </span><span class="nv">0</span><span class="p p-Indicator">}</span><span class="w">       </span><span class="c1"># what the instructions decode in</span>
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">            </span><span class="nt">expect</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">lda</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">beq</span><span class="p p-Indicator">]</span><span class="w">        </span><span class="c1"># each instruction's mnemonic</span>
-<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">            </span><span class="nt">goes_to</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0x808140</span><span class="w">         </span><span class="c1"># where the jump, call or branch goes</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">            </span><span class="nt">state</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">m</span><span class="p">:</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="nt"> x</span><span class="p">:</span><span class="w"> </span><span class="nv">0</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">            </span><span class="nt">expect</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">lda</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">beq</span><span class="p p-Indicator">]</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">            </span><span class="nt">goes_to</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0x808140</span>
 <a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">            </span><span class="nt">change</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">no_op</span>
 <a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w">   </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">start where the build says</span>
 <a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">        </span><span class="nt">site</span><span class="p">:</span>
@@ -769,52 +822,142 @@ replacement achieve it. In one it does not own, it is a site.</p>
 <a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">            </span><span class="nt">state</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">m</span><span class="p">:</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">}</span>
 <a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">            </span><span class="nt">expect</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">lda</span>
 <a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">            </span><span class="nt">change</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">load</span>
-<a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">            </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">start_level</span><span class="w">        </span><span class="c1"># a number, or a setting's name</span>
+<a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">            </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">start_level</span>
 <a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w">   </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">hook the reader</span>
 <a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="w">        </span><span class="nt">site</span><span class="p">:</span>
 <a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="w">            </span><span class="nt">address</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0x808300</span>
 <a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="w">            </span><span class="nt">state</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">m</span><span class="p">:</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">}</span>
 <a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a><span class="w">            </span><span class="nt">expect</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">lda</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">sta</span><span class="p p-Indicator">]</span>
 <a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a><span class="w">            </span><span class="nt">change</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">hook</span>
-<a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a><span class="w">            </span><span class="nt">to</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">shims::reader</span><span class="w">         </span><span class="c1"># a name or an address</span>
-<a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a><span class="w">            </span><span class="nt">label</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">main::reader_hook</span><span class="w">  </span><span class="c1"># names reader_hook.next and .target</span>
+<a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a><span class="w">            </span><span class="nt">to</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">shims::reader</span>
+<a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a><span class="w">            </span><span class="nt">label</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">main::reader_hook</span>
 <a id="__codelineno-1-24" name="__codelineno-1-24" href="#__codelineno-1-24"></a><span class="nt">settings</span><span class="p">:</span>
-<a id="__codelineno-1-25" name="__codelineno-1-25" href="#__codelineno-1-25"></a><span class="w">    </span><span class="nt">start_level</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span><span class="w">                    </span><span class="c1"># a build may be given others</span>
+<a id="__codelineno-1-25" name="__codelineno-1-25" href="#__codelineno-1-25"></a><span class="w">    </span><span class="nt">start_level</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
 </code></pre></div>
-<!--prov:8-->
-
-<ul>
-<li><code>change</code> is one of <code>no_op</code>, <code>return</code> (with <code>returns: rts</code> or <code>rtl</code>
-  where no function's <code>convention</code> says), <code>retarget</code> (a <code>jmp</code> in its own
-  bank goes to <code>to</code>, or a <code>jsr</code> becomes a <code>jmp</code> there, same length), <code>always</code> (a conditional branch becomes <code>bra</code>), <code>load</code>
-  (<code>lda</code>, <code>ldx</code>, <code>ldy</code>, <code>adc</code>, <code>and</code>, <code>cmp</code>, <code>eor</code>, <code>ora</code> or <code>sbc</code> from an
-  address becomes the same of the number <code>value</code>; the same of a number gets
-  the new number, in the width it had), <code>hook</code>
-  (a <code>jml</code> to <code>to</code>), <code>call</code> (a <code>jsr</code> or <code>jsl</code> to <code>to</code>), <code>operand</code> (an
-  absolute or long address becomes <code>to</code>, which the data bank in <code>state</code>
-  must reach), <code>byte</code> (<code>byte</code> is the byte expected, <code>value</code> the new one,
-  and there is no <code>expect</code>), and <code>track</code> (checked, nothing changed).</li>
-<li>What is left after a shorter change is <code>nop</code>. A longer one is an error.</li>
-<li><code>goes_to</code> is needed exactly when one of the instructions jumps, calls or
-  branches, and is an error otherwise. A site over several of them gives a
-  list, one target for each, in order.</li>
-<li><code>label</code> names the address after what the site covers (<code>label.next</code>) and
-  where a branch in it went (<code>label.target</code>), for a body to use.</li>
-<li>A site accounts, in the coverage gate, for an access at its address.</li>
-<li><code>bank</code> names the image the site is in, and the image a number in <code>to</code> or
-  <code>goes_to</code> is in.</li>
-<li>A site in a copy is checked against the bytes copied there, and in the
-  coverage gate it accounts for the access in the range it was copied
-  from as well. A site there says <code>overwrite: true</code>, as it changes what
-  the copy wrote.</li>
-</ul>
 <!--prov:9-->
 
-<h2 id="copies">Copies</h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>address</code>, <code>bank</code></td>
+<td>where the first instruction is</td>
+</tr>
+<tr>
+<td><code>state</code></td>
+<td>what the instructions are decoded in: <code>m</code>, <code>x</code> and so on</td>
+</tr>
+<tr>
+<td><code>expect</code></td>
+<td>each instruction's mnemonic, in order</td>
+</tr>
+<tr>
+<td><code>goes_to</code></td>
+<td>where each jump, call or branch among them goes, in order. Needed when there is one, and an error when there is none</td>
+</tr>
+<tr>
+<td><code>change</code></td>
+<td>what to do</td>
+</tr>
+<tr>
+<td><code>to</code></td>
+<td>where a <code>hook</code>, <code>call</code>, <code>retarget</code> or <code>operand</code> points: a name or an address</td>
+</tr>
+<tr>
+<td><code>value</code></td>
+<td>a <code>load</code>'s number or the name of a setting, or a <code>byte</code>'s new value</td>
+</tr>
+<tr>
+<td><code>byte</code></td>
+<td>the byte a <code>byte</code> change expects</td>
+</tr>
+<tr>
+<td><code>returns</code></td>
+<td><code>rts</code> or <code>rtl</code> for a <code>return</code>, where no function's <code>convention</code> says</td>
+</tr>
+<tr>
+<td><code>label</code></td>
+<td>names the address after the site (<code>label.next</code>) and where a branch in it went (<code>label.target</code>), for a body to use</td>
+</tr>
+</tbody>
+</table>
 <!--prov:10-->
 
-<p>A patch may copy a range of one image into another, or into itself:</p>
+<table>
+<thead>
+<tr>
+<th><code>change</code></th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>no_op</code></td>
+<td>nothing but <code>nop</code></td>
+</tr>
+<tr>
+<td><code>return</code></td>
+<td>puts a return</td>
+</tr>
+<tr>
+<td><code>retarget</code></td>
+<td>sends a <code>jmp</code> in its own bank to <code>to</code>, or makes a <code>jsr</code> a <code>jmp</code> there</td>
+</tr>
+<tr>
+<td><code>always</code></td>
+<td>makes a conditional branch a <code>bra</code></td>
+</tr>
+<tr>
+<td><code>load</code></td>
+<td>makes a read (<code>lda</code>, <code>ldx</code>, <code>ldy</code>, <code>adc</code>, <code>and</code>, <code>cmp</code>, <code>eor</code>, <code>ora</code>, <code>sbc</code>) use the number <code>value</code>. A read of a number gets the new number</td>
+</tr>
+<tr>
+<td><code>hook</code></td>
+<td>puts a <code>jml</code> to <code>to</code></td>
+</tr>
+<tr>
+<td><code>call</code></td>
+<td>puts a <code>jsr</code> or <code>jsl</code> to <code>to</code></td>
+</tr>
+<tr>
+<td><code>operand</code></td>
+<td>names <code>to</code> in place of an absolute or long address. The data bank in <code>state</code> must reach it</td>
+</tr>
+<tr>
+<td><code>byte</code></td>
+<td>changes one data byte. There is no <code>expect</code></td>
+</tr>
+<tr>
+<td><code>track</code></td>
+<td>checks what is there and changes nothing</td>
+</tr>
+</tbody>
+</table>
 <!--prov:11-->
+
+<ul>
+<li>The instructions are decoded under <code>state</code> and compared by mnemonic, never
+  as bytes. <a href="../../../why/actions/#why-does-a-site-name-instructions-and-not-bytes">Why?</a></li>
+<li>A site is strictly in place. What a shorter change leaves is <code>nop</code>, and a
+  longer one is an error that says how many bytes short.</li>
+<li>A site accounts, for a <a href="../annotations/">watched range</a>, for the access at its
+  address.</li>
+<li>A site in a <a href="#copies">copy</a> is checked against the bytes copied there. It
+  says <code>overwrite: true</code>, as it changes what the copy wrote.</li>
+<li><code>accept</code> is not a key of a site patch.</li>
+</ul>
+<!--prov:12-->
+
+<h2 id="copies">Copies</h2>
+<!--prov:13-->
+
+<p>A patch may copy a range of one image into another, or into itself.</p>
+<!--prov:14-->
 
 <div class="language-yaml highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">patches</span><span class="p">:</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w">   </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">the engine's bank</span>
@@ -822,25 +965,26 @@ replacement achieve it. In one it does not own, it is a site.</p>
 <a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">            </span><span class="nt">from</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">address</span><span class="p">:</span><span class="w"> </span><span class="nv">0x818000</span><span class="p p-Indicator">,</span><span class="nt"> bank</span><span class="p">:</span><span class="w"> </span><span class="nv">source</span><span class="p p-Indicator">}</span>
 <a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">            </span><span class="nt">length</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0x8000</span>
 <a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">            </span><span class="nt">to</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">address</span><span class="p">:</span><span class="w"> </span><span class="nv">0xC18000</span><span class="p p-Indicator">,</span><span class="nt"> bank</span><span class="p">:</span><span class="w"> </span><span class="nv">target</span><span class="p p-Indicator">}</span>
-<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">            </span><span class="nt">checksum</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;SHA-1 of the range&gt;</span><span class="w">   </span><span class="c1"># only for 0x1000 bytes or more</span>
-<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">        </span><span class="nt">accept</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">unreached</span><span class="w">                     </span><span class="c1"># the weakest free space</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">            </span><span class="nt">checksum</span><span class="p">:</span><span class="w"> </span><span class="s">"0123456789abcdef0123456789abcdef01234567"</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">        </span><span class="nt">accept</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">unreached</span>
 </code></pre></div>
-<!--prov:12-->
+<!--prov:15-->
 
-<p>It is checked before anything is written: the range is all loaded, it has
-the checksum said, and where it goes is all free space of the grade the
-patch accepts (<code>unreached</code> or surer when not said). A checksum of fewer than
-0x1000 bytes is refused, as a checksum of something short is a copy of it.
-Copying a function, as an action, is not this: see "Moves" below.</p>
-<!--prov:13-->
+<p>The range has to be all loaded and have the checksum, if one is given. Where it
+goes has to be free space of the grade accepted. A <code>checksum</code> of fewer than
+0x1000 bytes is refused. <a href="../../../why/legal-line/">Why?</a></p>
+<!--prov:16-->
+
+<p>To copy a function and have it run at its new place, use a
+<a href="../functions/#actions">copy action</a>.</p>
+<!--prov:17-->
 
 <h2 id="writes">Writes</h2>
-<!--prov:14-->
+<!--prov:18-->
 
-<p>A patch may write bytes that are not in any image, given to the build by
-name when it is run from Python (see
-<a href="../../python/">Building from Python</a>):</p>
-<!--prov:15-->
+<p>A patch may write bytes that are in no image. They are given by name to a
+<a href="../../python/">build run from Python</a>. The command line gives none.</p>
+<!--prov:19-->
 
 <div class="language-yaml highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">patches</span><span class="p">:</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w">   </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">the stage</span>
@@ -848,59 +992,53 @@ name when it is run from Python (see
 <a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">            </span><span class="nt">to</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">address</span><span class="p">:</span><span class="w"> </span><span class="nv">0xC60000</span><span class="p p-Indicator">,</span><span class="nt"> bank</span><span class="p">:</span><span class="w"> </span><span class="nv">target</span><span class="p p-Indicator">}</span>
 <a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">            </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">stage</span><span class="w">           </span><span class="c1"># the name the build is given it by</span>
 <a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">            </span><span class="nt">length</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0x10000</span><span class="w">        </span><span class="c1"># left out: as long as what is given</span>
-<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">            </span><span class="nt">fill</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0xFF</span><span class="w">             </span><span class="c1"># what follows it to the length; 0 if not said</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">            </span><span class="nt">fill</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0xFF</span><span class="w">             </span><span class="c1"># follows it up to the length; 0 if not said</span>
 <a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">        </span><span class="nt">accept</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">unreached</span>
-</code></pre></div>
-<!--prov:16-->
-
-<p>The bytes go in as they are, then the fill to <code>length</code>. Where they go has
-to be all free space of the grade the patch accepts. A build not given the
-name, or given more bytes than <code>length</code>, is refused. Each build of one
-analysis may be given different bytes.</p>
-<!--prov:17-->
-
-<h2 id="vectors">Vectors</h2>
-<!--prov:18-->
-
-<p>A program of its own says this with a <code>Main</code> class instead (see
-<a href="../../language/variables-platforms/">Variables, maps and platforms (the author, 2026-12-18)</a>); this is the patch it is
-made into, for a project that has no <code>Main</code>. A patch may point an interrupt
-vector at a body of source (built for the SNES):</p>
-<!--prov:19-->
-
-<div class="language-yaml highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">patches</span><span class="p">:</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w">   </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">own the frame interrupt</span>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">        </span><span class="nt">vector</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">native_nmi</span><span class="w">        </span><span class="c1"># as the header names it</span>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">        </span><span class="nt">bank</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">rom</span><span class="w">                 </span><span class="c1"># the image; left out for the only one</span>
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">        </span><span class="nt">to</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">engine::on_frame</span><span class="w">      </span><span class="c1"># a body</span>
 </code></pre></div>
 <!--prov:20-->
 
-<p>The body is put in free space like any body no function binds (and what it
-calls with it), and the two bytes of the vector are written to where it
-went. No address is written anywhere. The names are the header's:
-<code>native_cop</code>, <code>native_brk</code>, <code>native_abort</code>, <code>native_nmi</code>, <code>native_irq</code>,
-<code>emulation_cop</code>, <code>emulation_abort</code>, <code>emulation_nmi</code>, <code>emulation_reset</code> and
-<code>emulation_irq</code>.</p>
+<p>A build that is not given the name, or is given more bytes than <code>length</code>, is
+refused.</p>
 <!--prov:21-->
 
-<ul>
-<li>A vector holds two bytes, so the body is put only in free space in the
-  first bank, from 0x8000. A map with none there is refused, as one with no
-  room is.</li>
-<li>The body ends in <code>rti</code>, and saves what it uses. Nothing may call it: a
-  call to it is a build error. A body that several vectors name is one body.</li>
-<li>The patch writes the vector, so it is refused over bytes an earlier patch
-  wrote, unless it says <code>overwrite: true</code>.</li>
-<li><code>accept</code> says the weakest free space that will do, as for any body.</li>
-</ul>
+<h2 id="vectors">Vectors</h2>
 <!--prov:22-->
 
-<h2 id="moves">Moves</h2>
+<p>A patch may point an interrupt vector of the Super NES at a body of source.</p>
 <!--prov:23-->
 
-<p>A patch may move a function (built for the 65816):</p>
+<div class="language-yaml highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">patches</span><span class="p">:</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w">   </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">own the frame interrupt</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">        </span><span class="nt">vector</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">native_nmi</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">        </span><span class="nt">bank</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">rom</span><span class="w">                  </span><span class="c1"># the image; left out if there is one</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">        </span><span class="nt">to</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">engine::on_frame</span>
+</code></pre></div>
 <!--prov:24-->
+
+<p>The names are <code>native_cop</code>, <code>native_brk</code>, <code>native_abort</code>, <code>native_nmi</code>,
+<code>native_irq</code>, <code>emulation_cop</code>, <code>emulation_abort</code>, <code>emulation_nmi</code>,
+<code>emulation_reset</code> and <code>emulation_irq</code>.</p>
+<!--prov:25-->
+
+<ul>
+<li>The body goes into free space, with what it calls, and its address is written
+  to the vector.</li>
+<li>A vector holds two bytes, so the free space has to be in the first bank, from
+  0x8000.</li>
+<li>The body ends in <code>rti</code> and saves what it uses. Nothing may call it. Several
+  vectors may name one body.</li>
+</ul>
+<!--prov:26-->
+
+<p>A program that has a <code>Main</code> class names its vectors there instead. See
+<a href="../../language/variables-platforms/">Variables and platforms</a>.</p>
+<!--prov:27-->
+
+<h2 id="moves">Moves</h2>
+<!--prov:28-->
+
+<p>A patch may move a function. Super NES only.</p>
+<!--prov:29-->
 
 <div class="language-yaml highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nt">patches</span><span class="p">:</span>
 <a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w">   </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">make room</span>
@@ -910,37 +1048,25 @@ went. No address is written anywhere. The names are the header's:
 <a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w">   </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">and its callers</span>
 <a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">        </span><span class="nt">move</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">main::far</span>
 <a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="w">        </span><span class="nt">entry</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">                    </span><span class="c1"># the map says fixed_entry: false</span>
-<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">        </span><span class="nt">accept_possible_pointers</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w"> </span><span class="c1"># a number in it is not an address</span>
-<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="nt">functions</span><span class="p">:</span>
-<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w">   </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">helper</span>
-<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="w">        </span><span class="nt">address</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0x808300</span>
-<a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="w">        </span><span class="nt">length</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0x20</span>
-<a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="w">        </span><span class="nt">action</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="nv">copy</span><span class="p p-Indicator">,</span><span class="nt"> to</span><span class="p">:</span><span class="w"> </span><span class="nv">0x818000</span><span class="p p-Indicator">}</span><span class="w">   </span><span class="c1"># a function of our own</span>
+<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">        </span><span class="nt">accept_possible_pointers</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 </code></pre></div>
-<!--prov:25-->
+<!--prov:30-->
 
 <ul>
-<li>The body goes to <code>to</code>, or else to the first free space of the grade the
-  patch accepts, in its own image and its own bank first. Each instruction
-  is written again for its new place, and a <code>jmp</code> (or <code>jml</code> across banks)
-  to it is left at the old entry, then fill.</li>
-<li>With <code>entry: true</code> nothing is left but fill, and every known jump and
-  call to the entry, and every jump table and <code>pointer</code> that names it, is
-  written again. The entry has to be one the map frees with
-  <code>fixed_entry: false</code>.</li>
-<li>A function moves whole: each of its bytes has to be a known instruction
-  or data the map says (<code>inline_data</code>, <code>jump_table</code>, <code>pointer</code>), and
-  nothing may enter it anywhere but its entry.</li>
-<li>A number in it that may be an address inside it (a word immediate, or an
-  address read through a data bank nobody said) stops the move, unless the
+<li>The body goes to <code>to</code>, or else to the first free space of the grade accepted,
+  in its own image and bank first. Each instruction is written again for its
+  new place, and a jump to it is left at the old entry.</li>
+<li>With <code>entry: true</code> nothing is left behind, and every known jump and call to
+  the entry, and every jump table and <code>pointer</code> that names it, is written
+  again. The function has to say <code>fixed_entry: false</code>.
+  <a href="../../../why/actions/#why-is-an-entry-fixed-unless-it-says-otherwise">Why is an entry fixed by default?</a></li>
+<li>A function moves whole. Each byte of it has to be a known instruction or data
+  the map declares, and nothing may enter it except at its entry.</li>
+<li>A number in it that may be an address inside it stops the move, unless the
   patch says <code>accept_possible_pointers: true</code>. The receipt counts them.</li>
-<li><code>rts</code> and <code>phk</code> tie code to its bank, so a body with either moves only
-  inside its bank.</li>
-<li>A function whose action is <code>copy</code> with <code>to</code> is copied there, written
-  again for that place, and its name in source is the copy. The original
-  is left as it was.</li>
+<li>A body with <code>rts</code> or <code>phk</code> moves only inside its bank.</li>
 </ul>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 23}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -1006,6 +1132,8 @@ went. No address is written anywhere. The names are the header's:
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../../colophon/" title="How this site is made.">/colophon</a></li>
             

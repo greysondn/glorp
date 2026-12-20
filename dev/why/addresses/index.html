@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -441,9 +443,18 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
-                                        <a href="../snesai/"
+                                        <a href="../language-code/"
                                            >
-                                            The larger project
+                                            The language's code
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../language-data/"
+                                           >
+                                            The language's data
                                         </a>
                                     </li>
                                 
@@ -475,151 +486,38 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
     <h1 id="addresses">Addresses</h1>
 <!--prov:1-->
 
-<h2 id="ranges-end-one-past-the-end">Ranges end one past the end</h2>
+<p>The type and its rules are in <a href="../../internals/layout/#the-one-address-type">The one address type</a>.</p>
 <!--prov:2-->
 
-<p><strong>Decided and built.</strong> Every range, in code and in files, has an exclusive
-end: one past the last address. Its length is <code>end - start</code>, two that meet
-share a number, and one that reaches the top of a 16 bit space ends at
-0x10000. Prose and notes may still say "0x2000 to 0x3FFF", as the hardware
-manuals do. A field or parameter named <code>end</code> never means that.</p>
+<h2 id="why-is-code-named-by-address-and-not-by-file-offset">Why is code named by address and not by file offset?</h2>
 <!--prov:3-->
 
-<h2 id="addresses-are-logical-not-file-offsets">Addresses are logical, not file offsets</h2>
+<p>A cartridge is banked, so the number in an instruction is an address on the bus and not a position in the file. Where the bytes landed in one image is an accident of that image. Moving a function means choosing a new address, working out where its bytes go, and rewriting each reference, which is one conversion used three ways.</p>
 <!--prov:4-->
 
-<p><strong>Decided, and built</strong> (<code>glorp.address</code> and the platforms). A cartridge is banked, so the number in
-an instruction is a bus address and not a position in the file. A function's
-identity is therefore its <strong>logical address</strong> (space, bank and offset, see
-"The one address type"), never its
-offset in one particular file. The offset is an accident of where the bytes
-landed in this image.</p>
+<h2 id="why-does-a-range-end-one-past-the-last-address">Why does a range end one past the last address?</h2>
 <!--prov:5-->
 
-<ul>
-<li>A small, separate <strong>address space</strong> object converts both ways: logical
-  address to file offset (nothing when the address is RAM or a register), and
-  file offset to logical address. One exists per cartridge layout (LoROM and
-  HiROM first). It knows nothing about opcodes.</li>
-<li>The 65816 has long forms of jump and call that carry the bank, and short
-  forms that use the current <em>program bank</em>. So the program bank is one of
-  the facts carried by the decoding state above, and the data bank is the same
-  for absolute data accesses. With them a direct jump or call is resolved by
-  plain arithmetic.</li>
-<li><strong>Repointing is a rewrite of logical addresses.</strong> Choose a new logical
-  address for a function; the address space says where its bytes physically go;
-  every direct reference to the old address is found and rewritten through
-  encode. The same pair of conversions serves extracting a function, copying
-  it and moving it, which is why they are one object and not three.</li>
-<li>RAM is another space of the same kind (work RAM and its mirrors).
-  Knowing which RAM address a store hits is arithmetic. Knowing <em>what value</em>
-  ends up there is not needed for repointing and is not attempted.</li>
-<li>On the Game Boy the current ROM bank is runtime state, set by a store to a
-  register and not by an opcode. When that machine is done, finding those
-  stores is the same job as the "store into ROM space" note in
-  <a href="../../reference/machines/#what-the-three-have-in-common">Machines</a>.</li>
-</ul>
+<p>Its length is then <code>end - start</code>, two ranges that meet share a number, and one that reaches the top of a 16 bit space ends at <code>0x10000</code>.</p>
 <!--prov:6-->
 
-<p><strong>Repointing is the next thing to design.</strong> Moving functions is under "Left
-out on purpose" only because it was expensive and nothing needed it; it is
-now the main intended feature of the recompile step, and the in-place rule for
-<code>replace</code> stays as the first level only. Nothing about it is built: no
-repoint architecture exists yet, and the earlier work spent its effort on the
-instruction set. Design it from the logical-address model above.</p>
+<h2 id="why-is-the-number-kept-as-a-disassembler-shows-it">Why is the number kept as a disassembler shows it?</h2>
 <!--prov:7-->
 
-<h3 id="the-one-address-type">The one address type</h3>
+<p>That is the number a person has to hand. In code it also carries meaning: the part of a PlayStation address that picks a mirror says whether the access is cached and whether a jump reaches. So two addresses can reach the same place without being equal.</p>
 <!--prov:8-->
 
-<p><strong>Decided (2026-12-15, the choice delegated). The type and its range are
-built</strong> (<code>glorp.address</code>), and on the PlayStation so are same place,
-pasted numbers and file conversion (<code>glorp.psx.platform</code>, <code>glorp.image</code>).
-<strong>Not built:</strong> which bank a bare number in code means. An address is three
-facts and nothing else:</p>
+<h2 id="why-is-an-overlay-a-bank">Why is an overlay a bank?</h2>
 <!--prov:9-->
 
-<table>
-<thead>
-<tr>
-<th>Fact</th>
-<th>Is</th>
-<th>Examples</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>space</td>
-<td>whose numbering the number is in</td>
-<td><code>psx</code>, <code>psx.vram</code>, <code>snes</code>, <code>GAME.EXE</code></td>
-</tr>
-<tr>
-<td>bank</td>
-<td>what is switched or loaded in there, if the number does not say</td>
-<td>an overlay's name, a Game Boy ROM bank. Usually none</td>
-</tr>
-<tr>
-<td>offset</td>
-<td>the number as that space writes it</td>
-<td><code>0x80012340</code>, <code>0x808000</code></td>
-</tr>
-</tbody>
-</table>
+<p>PlayStation games load different code at one address. It is the same problem as a switched ROM bank and gets the same answer.</p>
 <!--prov:10-->
 
-<ul>
-<li><strong>The number is the one a person sees</strong> in a disassembler. A bank that is
-  already in the number (the SNES's) is not taken out of it. A machine's
-  main bus is named for the machine, and a file is a space of its own, so a
-  position in a file is an address too.</li>
-<li><strong>An overlay is a bank.</strong> PS1 games load different code at one address,
-  which is the same problem as a switched ROM bank and gets the same answer.</li>
-<li><strong>An image is a bank. Built (M5c, 2026-12-16; the design delegated, for
-  <code>snesai</code>).</strong> Two cartridges in one project (a source and a target) have
-  the same bus addresses and different bytes, so each image a project names
-  in <code>meta.images</code> is a bank, and its name is in every address in it. The
-  layout is the image's: the machine is told it when the image is loaded,
-  and its place rule asks for the bank, so <code>0x008000</code> is <code>0x808000</code> in a
-  LoROM image and <code>0xC08000</code> in a HiROM one. A jump's target keeps the bank
-  of the instruction, so code in an image stays in it. An address where an
-  image loads has to name it, as an overlay's does. What code in an image
-  reaches is in the image where the image loads it, and in no bank
-  elsewhere (RAM). <strong>Not built:</strong> code that runs from a HiROM bank's mirror
-  below 0xC0 is taken to run in the bank's 0xC0 spelling, so a <code>jsr</code> from
-  there to the bank's lower half is read as ROM, where the processor would
-  reach the system area. A made image is bytes of one fill, with no header,
-  so it says its layout. <strong>Built (M5c): HiROM</strong>, in <code>loaded</code> and the place
-  rule. ExHiROM and anything past 4 MB are still refused.</li>
-<li><strong>Equal and same place are two questions.</strong> Addresses are equal when all
-  three facts are. Whether two reach the same place is asked of the
-  machine's address space object, which knows the mirrors: <code>0x80012340</code>,
-  <code>0xA0012340</code> and <code>0x00012340</code> are one place on the PS1. Map lookup,
-  overlap and "is this free" ask about the place. Encoding and printing keep
-  the number as written, because the segment means something (cached or
-  not, and whether a jump reaches).</li>
-<li><strong>A bare number in a file is accepted as pasted.</strong> It is on the main bus
-  unless its entry says otherwise. On the PS1 one below 2 MB is taken to be
-  an emulator's RAM offset and becomes its usual <code>0x80...</code> address. This is
-  for numbers in files only. A number in code is never changed.</li>
-<li><strong>Files and memory convert through what is loaded.</strong> The executable's
-  header gives its mapping and an overlay's declaration gives that
-  overlay's. An address with no place in any file (<code>.bss</code>) says so.</li>
-<li><strong>A bare number in code is bound from where it is used.</strong> Inside an
-  overlay's own range it is that overlay. Outside every declared overlay it
-  is what is always loaded. Anything else is left unbound and reported,
-  even if only one overlay is known there, as others may not be known yet.
-  It still encodes to the same number. Only moving it needs the answer.</li>
-<li><strong>Operands hold whole addresses.</strong> A branch or jump is written with its
-  target (a label, a name, or the full number), never with the offset or
-  the 26 bits in the word.</li>
-<li><strong>A range</strong> has one space and one bank, a start and an exclusive end, and
-  does not cross a segment.</li>
-</ul>
+<h2 id="why-does-glorp-refuse-an-address-where-overlays-load">Why does glorp refuse an address where overlays load?</h2>
 <!--prov:11-->
 
-<p>The middle passes addresses along without looking inside them. Each
-processor's and machine's package supplies the questions above.</p>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 46}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<p>Only one overlay may be known there so far, and others may not be known yet. Glorp will not guess which was meant.</p>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -642,23 +540,27 @@ processor's and machine's package supplies the questions above.</p>
     <ul>
         
             <li>
-                <a href="#ranges-end-one-past-the-end">Ranges end one past the end</a>
+                <a href="#why-is-code-named-by-address-and-not-by-file-offset">Why is code named by address and not by file offset?</a>
                 
             </li>
         
             <li>
-                <a href="#addresses-are-logical-not-file-offsets">Addresses are logical, not file offsets</a>
-                
-                    
-    <ul>
-        
-            <li>
-                <a href="#the-one-address-type">The one address type</a>
+                <a href="#why-does-a-range-end-one-past-the-last-address">Why does a range end one past the last address?</a>
                 
             </li>
         
-    </ul>
-
+            <li>
+                <a href="#why-is-the-number-kept-as-a-disassembler-shows-it">Why is the number kept as a disassembler shows it?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-is-an-overlay-a-bank">Why is an overlay a bank?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-does-glorp-refuse-an-address-where-overlays-load">Why does glorp refuse an address where overlays load?</a>
                 
             </li>
         
@@ -681,6 +583,8 @@ processor's and machine's package supplies the questions above.</p>
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../colophon/" title="How this site is made.">/colophon</a></li>
             

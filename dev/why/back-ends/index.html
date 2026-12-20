@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -441,9 +443,18 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
-                                        <a href="../snesai/"
+                                        <a href="../language-code/"
                                            >
-                                            The larger project
+                                            The language's code
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../language-data/"
+                                           >
+                                            The language's data
                                         </a>
                                     </li>
                                 
@@ -475,237 +486,32 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
     <h1 id="back-ends">Back ends</h1>
 <!--prov:1-->
 
-<h2 id="instruction-classes">Instruction classes</h2>
+<p>The interface a processor's package fills is in <a href="../../internals/processor-contract/">What a processor says</a>.</p>
 <!--prov:2-->
 
-<p><strong>Decided.</strong> An instruction's encoding and its behaviour live together, as
-long as the instruction itself stays the same. A set of plain "pure"
-instructions (an opcode and how its operand is laid out) is the definition.
-One instruction class reads a definition and deals with state.</p>
+<h2 id="why-is-an-instruction-added-only-when-it-is-needed">Why is an instruction added only when it is needed?</h2>
 <!--prov:3-->
 
-<ul>
-<li>An instruction's definition is data, and is added to its processor's
-  registry <strong>explicitly</strong>, by that processor's package. Nothing registers
-  itself by being defined or imported. A definition added twice is an error.</li>
-<li>A subclass is written only for an instruction that behaves differently,
-  and it is added to the registry the same way.</li>
-<li>A <strong>context</strong> (<code>ctx</code>) carries what an instruction needs to know about the
-  processor, such as the flags that make an immediate one byte or two on the</li>
-<li>It belongs to the back end for that processor and does not cross into
-  the middle.</li>
-<li>What an instruction does that is specific to a mode is left undefined. Nobody
-  can foresee what every console will want, so for now definitions hold opcodes
-  and the structure is kept loose enough that mode-specific behaviour can be
-  added later.</li>
-</ul>
+<p>So that what to implement next is never a mystery. Most patch work touches a small part of an instruction set, each entry is one more thing that can be subtly wrong, and a small set that has been read and checked is worth more than a large one nobody has looked at.</p>
 <!--prov:4-->
 
-<p>The instruction set tables in <code>glorp.isa</code> are the opcode data the
-definitions will be built on. <strong>Built:</strong> the tables, MIPS I's definitions,
-registry and instruction class, and the 65816's definitions and registry,
-made from its table. The SPC700 and the 6502 were built after this.</p>
+<h2 id="why-is-an-unknown-instruction-a-hard-error">Why is an unknown instruction a hard error?</h2>
 <!--prov:5-->
 
-<p>Keep the three populations apart: functions known to the registry (data),
-instruction definitions (added by each processor's package) and the machines
-themselves (brought in by <code>load_extra</code> in the file's <code>meta</code>). They look alike
-and are not the same thing.</p>
+<p>A quiet stand-in is a wrong answer that looks like a right one. The error names what was missing, which makes it the to-do list.</p>
 <!--prov:6-->
 
-<h2 id="building-a-back-end-on-demand-and-loudly">Building a back end: on demand, and loudly</h2>
+<h2 id="why-does-each-processor-keep-its-own-registry">Why does each processor keep its own registry?</h2>
 <!--prov:7-->
 
-<p><strong>Decided.</strong> Two rules for every processor's back end. They come from one
-wish: that what to implement next is never a mystery.</p>
+<p>So that no processor shares a table with another by accident, and a new one is a copy of an existing package's layout with its own entries. Each registry serves encode and decode from one table, so the two cannot drift apart.</p>
 <!--prov:8-->
 
-<ul>
-<li><strong>Build on demand.</strong> An instruction, a decoder or a lowering is written
-  when real work first needs it, and not before. Nobody sets out to cover an
-  instruction set. Most patch work touches a small fraction of one, each
-  entry added is one more thing that can be subtly wrong (a function code, a
-  field width), and a small set that has been read and checked is worth more
-  than a large one nobody has looked at. The tables in <code>glorp.isa</code> are the
-  reference to copy from; what is <em>registered</em> grows with need.</li>
-<li><strong>An unregistered entry is a hard error, in both directions.</strong> Encoding an
-  operation that has no entry, and decoding bytes that have none, both raise.
-  The error names what was missing: the mnemonic, or the opcode (with its
-  prefix or sub-opcode) and the address it was found at. There is no
-  "unknown" operation, and no placeholder that lets the run carry on, because
-  a quiet stand-in is a wrong answer that looks like a right one. The error
-  is the to-do list: it says which entry to write next.</li>
-</ul>
+<h2 id="why-is-there-no-shared-base-class-for-processors">Why is there no shared base class for processors?</h2>
 <!--prov:9-->
 
-<p>This is the same stance as the start-up report above, applied to code and not
-to names: gaps are allowed to exist, and they fail at the point of use, saying
-exactly what is missing. A consequence worth knowing: decoding a stretch of
-<em>data</em> as if it were code stops at the first byte pattern nobody registered,
-or worse, decodes it to something plausible. The remedy is the <code>inline_data</code>
-annotation (see below), not a fallback in the decoder.</p>
-<!--prov:10-->
-
-<h2 id="one-processor-one-package-one-registry">One processor, one package, one registry</h2>
-<!--prov:11-->
-
-<p><strong>Decided as direction. Built for MIPS I</strong>, behind the interface in
-<code>glorp.contract</code>. Each processor's package owns its own
-registry of operations and shows the rest of the program the same small face:
-encode an operation at an address, decode the bytes at an address, add an
-entry. Nothing outside the package looks inside the registry. How it is keyed
-and searched is the processor's business, and it differs a good deal:</p>
-<!--prov:12-->
-
-<ul>
-<li>MIPS: the primary opcode, then whatever tells its group apart (see
-  "Operation codes"). Every instruction is four bytes.</li>
-<li>6502 and 65816: one byte, with the mode part of what the byte means.</li>
-<li>Z80 and SM83: one byte, or a prefix byte first (<code>CB</code>, and on the Z80 the
-  <code>DD</code>, <code>ED</code> and <code>FD</code> prefixes too).</li>
-<li>x86: prefixes, then opcode, then mode bytes. Decoding is a small state
-  machine and not a lookup. (x86 and the Z80 are named as wished-for
-  processors. Nothing here plans them.)</li>
-</ul>
-<!--prov:13-->
-
-<p>The aim is that <strong>a new processor is a copy of an existing package's layout</strong>
-with its own entries written in. The middle does not change, and no processor
-shares a table with another by accident. Each registry holds <em>both</em>
-directions from one table, so that encode and decode cannot drift apart.</p>
-<!--prov:14-->
-
-<ul>
-<li>An entry is a definition: data, read by the processor's instruction class,
-  or by a subclass for the few that behave differently. The contract the
-  registry depends on is small (encode, and decode back from bytes).</li>
-<li>The registry is <strong>per processor, never one global</strong>.</li>
-</ul>
-<!--prov:15-->
-
-<p>Which registry a definition joins is never inferred: the package that owns
-the registry adds it.</p>
-<!--prov:16-->
-
-<h2 id="what-processors-share-and-what-they-do-not">What processors share, and what they do not</h2>
-<!--prov:17-->
-
-<p><strong>Decided.</strong> One back end is built, completely and concretely, before
-anything is lifted out of it. A shared base written from one example has the
-wrong shape, and the second processor is what shows where the seam is.
-MIPS answers the general questions with the plain answer (every length is
-four, there is no mode state, nothing needs relaxing in RAM), so it proves
-the interfaces without stretching them. The 65816 and the rest turn on
-what MIPS leaves dark.</p>
-<!--prov:18-->
-
-<p>What is shared is machinery. What is not shared is every answer it asks
-for.</p>
-<!--prov:19-->
-
-<ul>
-<li><strong>Shared, written once:</strong> the layout fold and its fixed point, the
-  resolver, the tracer's flow and join logic, the memory map, the
-  composite segment.</li>
-<li><strong>Per processor:</strong> field layouts, lengths, the register set, mode state,
-  what each instruction reads, writes and clobbers.</li>
-</ul>
-<!--prov:20-->
-
-<p>The processor meets the rest through a small contract, and no common
-ancestor class is needed for that:</p>
-<!--prov:21-->
-
-<ul>
-<li>what a processor produces satisfies a few small interfaces: how long it is
-  given the context, how it emits given the context, and what it reads,
-  writes and clobbers. These are Python <code>Protocol</code>s.</li>
-<li>a processor also states plain facts about itself: byte order, word size,
-  alignment, its registers and regions, whether it has mode state and whether
-  anything in it relaxes.</li>
-</ul>
-<!--prov:22-->
-
-<p>Consistency lives at that seam. Inside, MIPS's three formats and x86's byte
-soup have nothing in common and are not made to.</p>
-<!--prov:23-->
-
-<p><strong>The question that decides where a difference goes:</strong> does this processor
-need different <em>behaviour</em> here, or only different <em>data</em>? Different data is
-a parameter, not a subclass. The tracer is the example. Its flow, join and
-"unknown" logic is the same for every processor, and the register file and
-each instruction's effects are the data it is given, so it stays one generic
-tool. Mode state is the same: the mechanism that threads a state through
-layout is shared, what the state is belongs to the processor, and MIPS's is
-empty. Specialise only when a processor really needs a different behaviour,
-and let that processor argue for it. A shared base class is for duplication
-that has actually turned up between two real back ends.</p>
-<!--prov:24-->
-
-<p><strong>Choosing a container.</strong> The operation chosen decides the structure, not the
-noun. Objects nest for what contains what: a segment holds instructions, a
-struct holds fields. A separate index reaches into them for lookup: address to
-object, name to object. The hierarchy owns the objects and the index finds
-them, and neither stands in for the other. Anything that must be reached by
-address needs an index; anything reached by name needs a map.</p>
-<!--prov:25-->
-
-<h2 id="first-target-mips">First target: MIPS</h2>
-<!--prov:26-->
-
-<p><strong>Decided:</strong> MIPS I is first (see "How the plan got here"). <strong>Proposed:</strong>
-the scoping below, which was worked out for modding a MIPS game.</p>
-<!--prov:27-->
-
-<p>If MIPS is the only target at first, most of the machinery is not needed yet:</p>
-<!--prov:28-->
-
-<ul>
-<li><strong>Lifting is nearly absent.</strong> There is nothing to lift until existing code
-  is being read, which is a later step of the ladder. Bodies are written by
-  hand in the Pythonic subset.</li>
-<li><strong>Compiling is real, and built.</strong> A body is lowered to MIPS operations
-  and encoded (<a href="../../internals/lowering/#lowering-to-mips-i">Lowering to MIPS I</a>).
-  One tree node may become more than one instruction: a call to a known
-  function is a jump-and-link plus its delay slot.</li>
-<li><strong>Known functions are what make it useful.</strong> A call names a function. The
-  name is bound from the registry when the body is lowered, not when it is
-  written, so a body written once stays correct as more of the game is
-  identified. An unbound name is an error at that point and nowhere before.</li>
-<li><strong>A patch is a body and an injection address.</strong> The address is passed in
-  when the body is assembled, so every offset inside it comes out right for
-  where it will actually sit. Turning that address into a position in the
-  file is the address space's job (see below). A body that does not fit is an
-  error, as with <code>replace</code>.</li>
-</ul>
-<!--prov:29-->
-
-<p>The MIPS facts the back end has to get right, and where each belongs:</p>
-<!--prov:30-->
-
-<ul>
-<li><strong>Delay slots.</strong> The instruction after a branch or jump runs before the
-  branch takes effect. The assembler does not reorder for the author. <em>Lowering</em>
-  owns the policy for what goes in the slot, and the default is a no-op. A
-  patch written over an existing branch must also not land on its slot (see
-  "Other things on the list").</li>
-<li><strong>Load delays and the other hazards</strong> are glorp's to keep. See "Hazards"
-  below.</li>
-<li><strong>Branch offsets</strong> are signed 16 bit counts of <em>words</em>, taken from the
-  address of the delay slot: <code>(target - (pc + 4)) / 4</code>. A target that is out
-  of range, or not word aligned, is an error and is never truncated.</li>
-<li><strong>Jump targets</strong> are 26 bit word addresses whose top four bits come from the
-  address of the delay slot, not from the target. A target in another 256 MB
-  region cannot be encoded and is an error.</li>
-<li><strong>Length</strong> is four bytes per instruction, always. The rule that length is
-  asked of the operation still holds; on MIPS the answer is only trivial for
-  one <em>operation</em>. The number of operations a tree node lowers to is the
-  lowering's to say.</li>
-<li><strong>No pseudo-instructions at first.</strong> <code>li</code>, <code>move</code>, <code>la</code> and the like are
-  not instructions; they are lowerings. Each is written when a body needs one,
-  by the same rule as everything else above.</li>
-</ul>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<p>A base written from one example has the wrong shape. What is shared is machinery (the layout fold, flow analysis), and what differs is every answer the machinery asks for. The question for any difference is whether a processor needs different behaviour or only different data. Data is a parameter, not a subclass.</p>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -728,27 +534,22 @@ the scoping below, which was worked out for modding a MIPS game.</p>
     <ul>
         
             <li>
-                <a href="#instruction-classes">Instruction classes</a>
+                <a href="#why-is-an-instruction-added-only-when-it-is-needed">Why is an instruction added only when it is needed?</a>
                 
             </li>
         
             <li>
-                <a href="#building-a-back-end-on-demand-and-loudly">Building a back end: on demand, and loudly</a>
+                <a href="#why-is-an-unknown-instruction-a-hard-error">Why is an unknown instruction a hard error?</a>
                 
             </li>
         
             <li>
-                <a href="#one-processor-one-package-one-registry">One processor, one package, one registry</a>
+                <a href="#why-does-each-processor-keep-its-own-registry">Why does each processor keep its own registry?</a>
                 
             </li>
         
             <li>
-                <a href="#what-processors-share-and-what-they-do-not">What processors share, and what they do not</a>
-                
-            </li>
-        
-            <li>
-                <a href="#first-target-mips">First target: MIPS</a>
+                <a href="#why-is-there-no-shared-base-class-for-processors">Why is there no shared base class for processors?</a>
                 
             </li>
         
@@ -771,6 +572,8 @@ the scoping below, which was worked out for modding a MIPS game.</p>
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../colophon/" title="How this site is made.">/colophon</a></li>
             

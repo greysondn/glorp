@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -430,19 +432,23 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
     <h1 id="turn-a-games-function-into-text">Turn a game's function into text</h1>
 <!--prov:1-->
 
-<p>You need your own copy of the game's files and a project whose map names the function. See <a href="../../reference/files/">Data formats</a> for the map, and <code>glorp identify</code> for the checksums it wants.</p>
+<p>You need your own copy of the game's files and a project whose map names the
+function. See <a href="../../reference/files/">Data files</a> for the map, and
+<code>glorp identify</code> for the checksums it wants.</p>
 <!--prov:2-->
 
 <ol>
 <li>
-<p>Decode the function into a file. Use <code>-o</code> and not <code>&gt;</code>, as Windows PowerShell 5's <code>&gt;</code> does not write UTF-8.</p>
+<p>Decode the function into a new file. Use <code>-o</code> and not <code>&gt;</code>, as Windows
+   PowerShell 5's <code>&gt;</code> does not write UTF-8. <code>-o</code> does not overwrite a file.</p>
 <div class="language-powershell highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">glorp</span> <span class="n">decode</span> <span class="n">game</span><span class="p">.</span><span class="n">yaml</span> <span class="n">main</span><span class="p">::</span><span class="n">do_stuff</span> <span class="n">-g</span> <span class="n">GAME</span><span class="p">.</span><span class="n">EXE</span> <span class="n">-o</span> <span class="n">do_stuff</span><span class="p">.</span><span class="n">glorp</span>
 </code></pre></div>
 </li>
 <li>
 <p>Edit <code>do_stuff.glorp</code>.</p>
 </li>
-<li>In the project, list the file under <code>bodies</code> and make a patch <code>to</code> it.</li>
+<li>In the project, list the file under <code>bodies</code> and make a
+   <a href="../../reference/files/patches/">patch</a> <code>to</code> it.</li>
 <li>
 <p>Build into a new folder.</p>
 <div class="language-powershell highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">glorp</span> <span class="n">apply</span> <span class="n">game</span><span class="p">.</span><span class="n">yaml</span> <span class="n">-g</span> <span class="n">GAME</span><span class="p">.</span><span class="n">EXE</span> <span class="n">-o</span> <span class="n">out</span>
@@ -451,8 +457,10 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 </ol>
 <!--prov:3-->
 
-<p>If glorp refuses, <a href="../apply/#when-it-says-no">When it says no</a> lists the usual reasons. The decoded text is made of the game's code, so it stays on your machine. The project is what you share.</p>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<p>If glorp refuses, <a href="../apply/#when-it-says-no">When it says no</a> lists the usual
+reasons. The decoded text is made of the game's code, so it stays on your
+machine. The project is what you share.</p>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 15}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -487,6 +495,8 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../colophon/" title="How this site is made.">/colophon</a></li>
             

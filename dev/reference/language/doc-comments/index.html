@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -369,6 +371,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../../limits/"
+                                           >
+                                            Limits and known bugs
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../../python/"
                                            >
                                             Building from Python
@@ -412,6 +423,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../functions/"
+                                           >
+                                            Functions and decorators
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../classes/"
                                            >
                                             Classes
@@ -441,7 +461,7 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                     <li>
                                         <a href="../constants-modules/"
                                            >
-                                            Constants, modules and structs
+                                            Constants and modules
                                         </a>
                                     </li>
                                 
@@ -705,54 +725,89 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
     <h1 id="doc-comments">Doc comments</h1>
 <!--prov:1-->
 
-<p><strong>Built for <code>.glorp</code> files</strong>, on a module, a function, a struct, a field and a
-class. Map entries (YAML) and the generator are deferred by the author. What
-is built:</p>
+<p>A doc comment is text in triple quotes that documents the thing it is in. A <code>#</code> comment is dropped; a doc comment is kept.</p>
 <!--prov:2-->
 
-<ul>
-<li>The lexer reads <code>"""..."""</code> as one <code>DOC</code> token, over lines, raw: no
-  escapes, so a backslash is an error, and it closes at the first three
-  quotes. A single quoted string is still one line.</li>
-<li>The parser takes it as the module's doc if it is the first thing in the
-  file (once, before imports), or as a function's if it is the first thing
-  in the body, and refuses it anywhere else, in an <code>if</code> or <code>while</code> too.
-  A function of only a doc comment has an empty body.</li>
-<li>The tree keeps it in <code>doc</code> on <code>AST</code> and <code>ASTFunctionDef</code> (<code>set_doc</code>),
-  cleaned: dedented as Python's <code>inspect.cleandoc</code> does, blank lines at
-  the ends dropped, no space at a line's end, nothing left is an error,
-  and it may not hold three quotes together, a backslash or a character the
-  lexer refuses. <strong>It is not part of <code>meaning()</code></strong>: a change to a doc
-  comment changes no code.</li>
-<li>The printer writes one layout, whatever the source had: the quotes each
-  on a line of their own, the text between, indented as the body is, blank
-  lines empty. A module's is followed by a blank line.</li>
-<li>Lowering (MIPS I and 65816) and translation carry a function's doc to the
-  function they make. Inlining changes a function in place, so it keeps its
-  own; an inline function's doc is dropped with it.</li>
-</ul>
+<pre class="mermaid"><code>railroad-ebnf
+title "Doc comment"
+
+doc_comment = '"""' { character } '"""' ;</code></pre>
 <!--prov:3-->
 
-<p>The wanted text:</p>
+<p>It goes in one of four places:</p>
 <!--prov:4-->
 
-<p><strong>Wanted.</strong> Triple quoted doc comments, as in Python, with one right way.</p>
+<table>
+<thead>
+<tr>
+<th>Documents</th>
+<th>Goes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a module</td>
+<td>first in the file, before imports</td>
+</tr>
+<tr>
+<td>a function or method</td>
+<td>first in the body</td>
+</tr>
+<tr>
+<td>a class</td>
+<td>first in the body</td>
+</tr>
+<tr>
+<td>a field</td>
+<td>on the line after the field</td>
+</tr>
+</tbody>
+</table>
 <!--prov:5-->
 
+<p>Anywhere else is an error, including inside an <code>if</code> or a loop, and after a variable, a constant or a static.</p>
+<!--prov:6-->
+
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">"""</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="sd">Sound.</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="sd">"""</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="kd">class</span><span class="w"> </span><span class="nc">Channel</span><span class="p">:</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">    </span><span class="sd">"""</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="sd">    One sound channel.</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="sd">    """</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">    </span><span class="n">duty</span><span class="p">:</span><span class="kt">UInt8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">    </span><span class="sd">"""</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="sd">    Pulse width.</span>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="sd">    """</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="kd">def</span><span class="w"> </span><span class="nf">quiet</span><span class="p">():</span>
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="w">    </span><span class="sd">"""</span>
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="sd">    Stop every channel.</span>
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="sd">    """</span>
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="w">    </span><span class="k">pass</span>
+</code></pre></div>
+<!--prov:7-->
+
+<p>The text is raw. A backslash is an error, it cannot hold three quotes together, and it cannot be empty.</p>
+<!--prov:8-->
+
+<p>Write a summary line, a blank line, a description, then <code>Args:</code>, <code>Returns:</code> and <code>Raises:</code> in that order. The parser does not check the layout. <a href="../../../why/language-data/#why-are-doc-comments-laid-out-like-pythons">Why this one?</a></p>
+<!--prov:9-->
+
+<h2 id="what-happens-to-it">What happens to it</h2>
+<!--prov:10-->
+
 <ul>
-<li>A doc comment is a <code>"""..."""</code> string that is the first statement of a
-  module, function, struct or class. <code>#</code> stays for ordinary comments, which
-  are dropped.</li>
-<li>The parser keeps the string on the node, instead of throwing it away.
-  The printer writes it back where it was, so a file round trips.</li>
-<li>One layout inside it: a summary line, a blank line, a description, then
-  <code>Args:</code>, <code>Returns:</code>, <code>Raises:</code> in that order. The coding standard
-  (<code>claude_standards/coding-standards</code>) uses the same layout for Python, so
-  one habit serves both.</li>
-<li><strong>Open:</strong> what a doc comment on a map entry (a variable, a <code>site</code>) looks
-  like, since those are in YAML and not in the language.</li>
+<li>The printer writes the quotes on lines of their own and indents the text with the body, whatever the source did. Indentation common to the lines and blank lines at the ends are dropped.</li>
+<li>It is not part of what the code means. Changing one changes no built byte.</li>
+<li>Lowering and translation carry a function's doc comment to the function they make. An inline function's is dropped with it.</li>
 </ul>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<!--prov:11-->
+
+<p>A variable map entry, being YAML, has no doc comment.</p>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -771,6 +826,17 @@ is built:</p>
             <li>
                 <a href="#doc-comments">Doc comments</a>
                 
+                    
+    <ul>
+        
+            <li>
+                <a href="#what-happens-to-it">What happens to it</a>
+                
+            </li>
+        
+    </ul>
+
+                
             </li>
         
     </ul>
@@ -787,6 +853,8 @@ is built:</p>
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../../colophon/" title="How this site is made.">/colophon</a></li>
             

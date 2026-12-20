@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -441,9 +443,18 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
-                                        <a href="../snesai/"
+                                        <a href="../language-code/"
                                            >
-                                            The larger project
+                                            The language's code
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../language-data/"
+                                           >
+                                            The language's data
                                         </a>
                                     </li>
                                 
@@ -475,117 +486,50 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
     <h1 id="one-language-for-every-machine">One language for every machine</h1>
 <!--prov:1-->
 
-<p><strong>Decided.</strong> The Pythonic subset in <code>glorp.lexparse</code> is the common language
-for every machine. The tree it parses into is the intermediate form: there
-is no second, lower language beneath it. The tree maps cleanly in and out of
-the text.</p>
+<p>The nodes and passes are in <a href="../../internals/tree-and-passes/">The tree and the passes</a>.</p>
 <!--prov:2-->
 
-<p><strong>Decided.</strong> The one tree has two levels. A <strong>portable</strong> node states an
-intent and is tied to no processor. A <strong>machine</strong> node is exactly one
-instruction, label or run of data for one processor. Their nodes and passes
-are in <a href="../../internals/tree-and-passes/">The tree and the passes</a>.</p>
+<h2 id="why-is-there-no-lower-language-under-the-tree">Why is there no lower language under the tree?</h2>
 <!--prov:3-->
 
-<p>The tree was chosen because it is pleasant to have, and it is not claimed to
-be the best possible design. If a pass cannot be written well on it, that is
-a reason to come back to this section, and not to add a second form quietly.</p>
+<p>One tree that maps cleanly in and out of the text is pleasant to have. It is not claimed to be the best possible design. Binding a name only annotates it, so a call to <code>init</code> still prints as <code>init</code>. Lowering and translating build a new tree in the same language and leave the input as it was.</p>
 <!--prov:4-->
 
-<p>The tree has two faces:</p>
+<h2 id="why-does-the-tree-have-two-levels">Why does the tree have two levels?</h2>
 <!--prov:5-->
 
-<ul>
-<li>a <em>human</em> face, printed back out as Python, for the times a person has to
-  read it. Most of the time nobody will, and when someone does it has to be
-  friendly;</li>
-<li>a <em>machine</em> face: the same nodes, carrying what a back end needs.</li>
-</ul>
+<p>One language has to hold <code>a + b</code>, which means the same on every processor, and <code>asm.lda(...)</code>, which means one exact instruction on one. It also has to hold lowering, where one node becomes several instructions. That fits only if the language has levels and each pass says which it takes and gives.</p>
 <!--prov:6-->
 
-<p>Resolving a name is <strong>annotation, not translation.</strong> A call to <code>init</code> begins
-as a bare name. Once looked up it also knows which function it means, where it
-lives and how to call it, and it still prints as <code>init</code>. Nothing is rewritten
-into a lower language. Lowering a portable node does not break this: it
-builds a new tree, in the same language, at the machine level.</p>
+<h2 id="why-is-there-no-add">Why is there no <code>add()</code>?</h2>
 <!--prov:7-->
 
-<p>For this to work a reference to a function is a node of its own rather than a
-string. Tree nodes are defined in one place; the front end builds them, the
-resolver annotates them and the back ends read them.</p>
+<p>The operators are already the names. <code>+</code>, <code>-</code>, the bitwise operators and the shifts mean the same on every machine, and each is a method of its class. See <a href="../../reference/language/everything-is-a-class/">Everything is a class</a>.</p>
 <!--prov:8-->
 
-<p><strong>Built:</strong> both levels' nodes, with a lexer, parser and printer that
-take step 2 text to a tree and back. The text follows Python's layout rules,
-and what would read differently from Python is refused (tabs outside
-comments and strings, escapes, floats and names not in NFKC among them).
-The portable level's first version is checked and lowered to MIPS I.
-<strong>Not built:</strong> the resolver as a pass of its own.</p>
+<h2 id="why-is-an-instruction-node-only-data">Why is an instruction node only data?</h2>
 <!--prov:9-->
 
-<h2 id="the-gap">The gap</h2>
+<p>So that the middle of glorp can hold an <code>lda</code> without importing the 65816. If the middle ever imported a machine, that machine's assumptions would leak into everything.</p>
 <!--prov:10-->
 
-<p>The design says that there is no second, lower language beneath the tree,
-and that nothing is rewritten into one. It also needs all of these:</p>
+<h2 id="why-does-translation-not-go-through-the-portable-level">Why does translation not go through the portable level?</h2>
 <!--prov:11-->
 
-<ul>
-<li><code>add(a, b)</code>, which means the same on every processor;</li>
-<li><code>asm.lda(...)</code>, which means one exact instruction on one processor;</li>
-<li>lowering, where one node becomes several instructions;</li>
-<li>translation, where one processor's instructions become another's.</li>
-</ul>
+<p>That would need a decompiler, and it would lose the flags and the timing that <a href="../behaviour/">behaviour</a> depends on. See <a href="../../internals/translation/">Translating between processors</a>.</p>
 <!--prov:12-->
 
-<p>These fit in one language only if that language has levels, and if each pass
-says which levels it takes and gives.</p>
+<h2 id="why-is-there-no-micro-operation-language">Why is there no micro-operation language?</h2>
 <!--prov:13-->
 
-<h2 id="one-tree-two-levels">One tree, two levels</h2>
+<p>A shared set of tiny operations, as in Ghidra's P-code, would make N sources and M targets cost N+M sets of rules instead of N times M. It would also be the second, lower language. There is one translation target, so N times M is N, and flags, decimal adjust and cycle counts, which matter most here, are where such languages grow large.</p>
 <!--prov:14-->
 
-<p><strong>Decided.</strong></p>
+<h2 id="why-is-a-function-raised-whole-or-not-at-all">Why is a function raised whole or not at all?</h2>
 <!--prov:15-->
 
-<table>
-<thead>
-<tr>
-<th>Level</th>
-<th>A node means</th>
-<th>Tied to a processor</th>
-<th>Comes from</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Portable</td>
-<td>an intent: call, assign, add, branch if</td>
-<td>no</td>
-<td>a person</td>
-</tr>
-<tr>
-<td>Machine</td>
-<td>exactly one instruction, label, goto or run of data</td>
-<td>yes</td>
-<td>decoding, lowering, translating, or a person</td>
-</tr>
-</tbody>
-</table>
-<!--prov:16-->
-
-<p>Both levels use the same node base, the same printer and the same Pythonic
-text. One function may mix them, and is then machine-specific.</p>
-<!--prov:17-->
-
-<p>There is no third level for placed code. Addresses are what layout returns,
-kept beside the tree.</p>
-<!--prov:18-->
-
-<p>"Nothing is rewritten" is then exact for resolving, which only annotates.
-Lowering and translating build a <strong>new tree in the same language</strong>. The
-input tree is left as it was, and each new node records its origin.</p>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<p>A portable body takes no machine instructions when lowered to the 65816, so a half-raised function could not be built. See <a href="../../internals/raising/">Raising</a>.</p>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -608,12 +552,37 @@ input tree is left as it was, and each new node records its origin.</p>
     <ul>
         
             <li>
-                <a href="#the-gap">The gap</a>
+                <a href="#why-is-there-no-lower-language-under-the-tree">Why is there no lower language under the tree?</a>
                 
             </li>
         
             <li>
-                <a href="#one-tree-two-levels">One tree, two levels</a>
+                <a href="#why-does-the-tree-have-two-levels">Why does the tree have two levels?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-is-there-no-add">Why is there no add()?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-is-an-instruction-node-only-data">Why is an instruction node only data?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-does-translation-not-go-through-the-portable-level">Why does translation not go through the portable level?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-is-there-no-micro-operation-language">Why is there no micro-operation language?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-is-a-function-raised-whole-or-not-at-all">Why is a function raised whole or not at all?</a>
                 
             </li>
         
@@ -636,6 +605,8 @@ input tree is left as it was, and each new node records its origin.</p>
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../colophon/" title="How this site is made.">/colophon</a></li>
             

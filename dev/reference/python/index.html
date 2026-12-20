@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -369,6 +371,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../limits/"
+                                           >
+                                            Limits and known bugs
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="./"
                                            aria-current="page">
                                             Building from Python
@@ -412,6 +423,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../language/functions/"
+                                           >
+                                            Functions and decorators
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../language/classes/"
                                            >
                                             Classes
@@ -441,7 +461,7 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                     <li>
                                         <a href="../language/constants-modules/"
                                            >
-                                            Constants, modules and structs
+                                            Constants and modules
                                         </a>
                                     </li>
                                 
@@ -698,39 +718,104 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
     <h1 id="building-from-python">Building from Python</h1>
 <!--prov:1-->
 
-<p><strong>Built (M5c, 2026-12-16; the design delegated, for <code>snesai</code>).</strong>
-<code>glorp.analysis.Analysis</code> is the supported way in for another program. It
-reads a project once, from files or from their text held in memory, against
-the game's files given as bytes, and its <code>build</code> may be called many times,
-each with values that are laid over the project's <code>settings</code>. A build starts
-from the originals each time and gives back what it wrote into each file as
-runs of <code>(offset, bytes)</code>, by the image's name or the file's key, and never
-a folder. The runs are every byte written, the same as before or not, so
-that they can be laid over another build of the same file.</p>
+<p><code>glorp.analysis.Analysis</code> is the way in for another program. It reads a project
+once and can build it many times, returning bytes rather than writing a folder.
+This builds the project of <a href="../../tutorial/">the tutorial</a>:</p>
 <!--prov:2-->
 
-<p>What is learned of the originals is kept between builds: the graph of known
-code and the coverage gate's verdict, which depend only on the originals
-and the map. A write keeps the graph when it touches no known instruction
-and changes no known entry (a jump table, a header vector), because the
-walk is decided by the bytes it decoded and where it started. So a build
-follows again only what its own writes change. A patch that copies a range
-into free space changes no code and follows nothing again.</p>
+<div class="language-python highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">pathlib</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">glorp.analysis</span><span class="w"> </span><span class="kn">import</span> <span class="n">Analysis</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="n">analysis</span> <span class="o">=</span> <span class="n">Analysis</span><span class="p">(</span><span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="p">(</span><span class="s2">"project.yaml"</span><span class="p">),</span> <span class="p">[])</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">runs</span> <span class="ow">in</span> <span class="n">analysis</span><span class="o">.</span><span class="n">build</span><span class="p">()</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    <span class="k">for</span> <span class="n">offset</span><span class="p">,</span> <span class="n">data</span> <span class="ow">in</span> <span class="n">runs</span><span class="p">:</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>        <span class="nb">print</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">offset</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">data</span><span class="p">))</span>
+</code></pre></div>
 <!--prov:3-->
 
-<p>A build may also be given bytes by name, which a <code>write</code> patch puts into
-free space (built M6b, for <code>snesai</code>'s stages): the bytes belong to the
-caller, not the project, so one analysis builds one stage after another.
-Writing over what an earlier patch wrote, as sites in a copied bank do,
-is refused unless that patch says <code>overwrite: true</code>. The owner chose a
-flag on the patch over a rule for copies alone, so that a project can
-always say it means to write aggressively.</p>
+<p>The second argument is the game's files, as bytes. The tutorial's project has
+none. For one that does, pass their contents:
+<code>[pathlib.Path("GAME.EXE").read_bytes()]</code>.</p>
 <!--prov:4-->
 
-<p>The command line writes a made image into its folder, named for the image
-with the machine's ending (built M7a, 2026-12-16). The receipt says its
-size and fill and not its bytes, which are the build's.</p>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<h2 id="analysis"><code>Analysis</code></h2>
+<!--prov:5-->
+
+<table>
+<thead>
+<tr>
+<th>Argument</th>
+<th>Is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>path</code></td>
+<td>the project's file</td>
+</tr>
+<tr>
+<td><code>files</code></td>
+<td>the game's files, as bytes</td>
+</tr>
+<tr>
+<td><code>release</code></td>
+<td>the release. Left out, it is told from the files</td>
+</tr>
+<tr>
+<td><code>texts</code></td>
+<td>text of project files by path, read in place of the disk</td>
+</tr>
+<tr>
+<td><code>warning_levels</code></td>
+<td><a href="../command/#warnings">levels</a> such as <code>["all"]</code>. A project with an error at those levels is refused here</td>
+</tr>
+</tbody>
+</table>
+<!--prov:6-->
+
+<h2 id="build"><code>build</code></h2>
+<!--prov:7-->
+
+<table>
+<thead>
+<tr>
+<th>Argument</th>
+<th>Is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>settings</code></td>
+<td>numbers laid over the project's <code>settings</code></td>
+</tr>
+<tr>
+<td><code>chosen</code></td>
+<td>patch names, in the order wanted. Left out, all</td>
+</tr>
+<tr>
+<td><code>given</code></td>
+<td>bytes by name, for <a href="../files/patches/#writes">write patches</a></td>
+</tr>
+</tbody>
+</table>
+<!--prov:8-->
+
+<p>It returns a dictionary. Each key is an image's name, or a file's key in
+<code>versions</code> where the file is no image. Each value is a list of runs,
+<code>(offset, data)</code>, holding every byte written, whether or not it changed, so
+that a run can be laid over another build of the same file.</p>
+<!--prov:9-->
+
+<p>Each build starts from the originals. No receipt is written.</p>
+<!--prov:10-->
+
+<p>Both raise <code>LookupError</code> when something needed is not there,
+<code>NotImplementedError</code> for what glorp does not do, and <code>ValueError</code> when the
+project does not hold up or a patch cannot be applied. The constructor also
+raises <code>OSError</code> for a file it cannot read.</p>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -749,6 +834,22 @@ size and fill and not its bytes, which are the build's.</p>
             <li>
                 <a href="#building-from-python">Building from Python</a>
                 
+                    
+    <ul>
+        
+            <li>
+                <a href="#analysis">Analysis</a>
+                
+            </li>
+        
+            <li>
+                <a href="#build">build</a>
+                
+            </li>
+        
+    </ul>
+
+                
             </li>
         
     </ul>
@@ -765,6 +866,8 @@ size and fill and not its bytes, which are the build's.</p>
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../colophon/" title="How this site is made.">/colophon</a></li>
             

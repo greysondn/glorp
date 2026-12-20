@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Constants, modules and structs - Glorp</title>
+    <title>Constants and modules - Glorp</title>
     
     <link rel="stylesheet" href="../../../lab-lattice/tokens.css">
     <link rel="stylesheet" href="../../../lab-lattice/components/bundle.css">
@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -369,6 +371,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../../limits/"
+                                           >
+                                            Limits and known bugs
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../../python/"
                                            >
                                             Building from Python
@@ -412,6 +423,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../functions/"
+                                           >
+                                            Functions and decorators
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../classes/"
                                            >
                                             Classes
@@ -441,7 +461,7 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                     <li>
                                         <a href="./"
                                            aria-current="page">
-                                            Constants, modules and structs
+                                            Constants and modules
                                         </a>
                                     </li>
                                 
@@ -698,210 +718,156 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                     
                 </li>
             
-            <li><span aria-current="page">Constants, modules and structs</span></li>
+            <li><span aria-current="page">Constants and modules</span></li>
         </ol>
     </nav>
 
     <h1 id="constants-modules-and-structs">Constants, modules and structs</h1>
 <!--prov:1-->
 
-<p><strong>Decided (2026-12-16, by the author), for M6c.</strong> What asar's defines,
-macros and conditionals did, so that <code>snesai</code>'s loader stub and sound
-drivers can be written in the intermediate form. Constants are built (in
-<code>glorp/constants.py</code>), and <code>@inline</code> and <code>@env_if</code> (in <code>glorp/inline.py</code>).
-Of the types table, <code>Bool</code>, <code>Str</code> and <code>Char</code> are built, and fixed point
-for constants.</p>
+<h2 id="constants">Constants</h2>
 <!--prov:2-->
 
-<ul>
-<li><strong>A constant</strong> is an assignment at the top level of a file, and its name
-  is in upper case and marked: <code>@constant()</code> on its own line, then
-  <code>TICK = 0x10</code>, or typed, <code>TICK:UInt8 = 0x10</code>. glorp enforces the case. An
-  unmarked top-level declaration is a variable (<a href="../../../project/roadmap/">Roadmap</a>). A constant is defined once, may be used
-  before it is defined, and may not refer to itself through others.</li>
-<li><strong>Constant arithmetic</strong> goes wherever a number does in an operand or in
-  data, after a name too: <code>direct(P1 + DUTY)</code>, <code>absolute(table + (DUTY &lt;&lt;
-  1))</code>. The operators are <code>+ - | ^ &amp; &lt;&lt; &gt;&gt;</code>, and <code>~</code> and <code>-</code> before a
-  value, bound as Python binds them. It is worked out when building, into a number, or into a name and
-  how far past it: arithmetic on a name that is not a constant is only
-  adding or taking away a number. A name with one number added is the
-  name's own addend, as it always was. There is no <code>*</code> yet: snesai's code
-  does not need one.</li>
-<li><strong>A constant has no parts.</strong> <code>low(TICK)</code> is an error that says to work
-  the byte out with <code>&amp;</code> and <code>&gt;&gt;</code>. <code>low(table) + 1</code> is an error too, as it is
-  not <code>low(table + 1)</code>. A part is still only of one name and a number
-  (<code>low(table + 16)</code>): <code>low(table + OFFSET)</code> cannot be written yet.</li>
-<li><strong>Arithmetic on typed constants</strong> has the wider type of the two. Portable
-  code has its constants put in as typed numbers, and its arithmetic is
-  left to wrap at run time.</li>
-<li><strong>A typed constant is checked where it is defined and where it is used.</strong>
-  <code>TICK:UInt8 = 0x1FF</code> is an error. In portable code it is its type, and a
-  conversion is written (<code>UInt16(TICK)</code>). At the machine level its type has to
-  fit the field it goes in, so <code>imm8(TICK)</code> of a <code>UInt16</code> is an error even
-  when the value fits. The 65816, the SPC700 and data check this; MIPS I
-  does not yet. An untyped constant is as a bare literal is: it takes
-  the type of what it is used with, and only its value is checked.</li>
-<li><strong>A constant is a number, never a place.</strong> A place has a space and a bank,
-  so it is a name in the map or in an imports file. A constant where a place
-  is wanted (<code>absolute(PLAY_EXIT)</code>) is a warning, which says to name it.
-  Each instruction set says which operand kinds name places (<code>places</code> in
-  the contract); a constant distance past a name (<code>absolute(table +
-  STEP)</code>) is no warning.</li>
-<li><strong><code>@inline</code></strong> marks a function that is laid out where it is called, as a
-  macro is. Its parameters are values known when building (numbers,
-  constants, names, labels), not arguments at run time. Each expansion has
-  its own labels. It may not call itself, has no address, and cannot be
-  placed, jumped to or named in the map. It is for the machine level: at the
-  portable level "inline" would mean inlining typed arguments, which is a
-  decision of its own. A parameter written with an addend (<code>v + 4</code>) or a
-  part (<code>low(v)</code>) takes them onto its argument; a part needs a name.
-  Arguments are read as a call's are, so they are numbers, names and their
-  arithmetic, not registers or labels. Each copy's labels are named
-  <code>label@n</code>.</li>
-<li><strong><code>@env_if(condition)</code></strong> keeps a function only when the condition holds.
-  "env" is the build's execution environment: the project's <code>settings</code>, with
-  the values a build is given laid over them. A setting is declared in the
-  project with its default, so there is no <code>defined()</code>. A statement kept or
-  dropped is a call to an <code>@inline @env_if(...)</code> function, which comes to
-  nothing when dropped. A call to a function that is not inline and was
-  dropped is an error. A plain <code>if</code> stays what it is in portable code: a
-  test at run time. A setting is written <code>env.name</code>. The condition is
-  worked out when the project is read, on the project's own settings; a
-  build given another value for a setting an <code>env_if</code> read is refused, so
-  that what was built is never out of step with what was chosen. Working
-  the choice out again for each build is left until it is needed.</li>
-</ul>
+<p>A constant is a top-level assignment marked <code>@constant()</code>, with a name in upper case. An unmarked one is a <a href="../variables-platforms/">variable</a>. <a href="../../../why/language-code/#why-mark-a-constant">Why the mark?</a></p>
 <!--prov:3-->
 
-<h2 id="modules-and-imports">Modules and imports</h2>
+<pre class="mermaid"><code>railroad-ebnf
+title "Constant"
+
+constant = "@constant" "(" ")" newline
+           name [ ":" type ] "=" ( operand | value_list ) newline ;
+value_list = "[" ( operand | value_list ) ( "," ( operand | value_list ) )* [ "," ] "]" ;</code></pre>
 <!--prov:4-->
 
-<p><strong>Decided (2026-12-16, by the author), and built.</strong> A file is a module,
-and a name of another module is reached only through an import:</p>
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nd">@constant</span><span class="p">()</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="no">TICK</span><span class="p">:</span><span class="kt">UInt8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x10</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="nd">@constant</span><span class="p">()</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="no">DUTY</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span>
+</code></pre></div>
 <!--prov:5-->
 
 <ul>
-<li><code>import nes.apu_tables</code> finds and reads that module, and its names are
-  written <code>nes.apu_tables.PITCH_LO</code>. <code>from nes.apu_tables import PITCH_LO</code>
-  names one, and <code>as</code> renames either. <code>import *</code> is an error.</li>
-<li><strong>Relative imports</strong> are as Python's: <code>from . import tables</code>, <code>from
-  ..shared import voices</code>. They are counted from the importing module's
-  folder, and one that goes above its source root is an error.</li>
-<li><strong>A name of another module that is not imported is an error.</strong> Nothing
-  reaches across.</li>
-<li><strong>An import says what a module uses; it runs nothing.</strong> Two modules may
-  import each other, as code refers both ways, and order does not matter.</li>
-<li><strong>The map is a module too.</strong> A namespace of the map (<code>main</code>) is imported
-  as a file is: <code>from main import first</code>. A namespace of the map and a
-  module of one name is an error. A name in the map with no namespace is the
-  game's own and is reached from every module with no import, as Python's
-  builtins are (the implementer's choice, to be confirmed).</li>
-<li>A function of the map whose action is <code>replace</code> names its body, as no
-  body shares its full name any more.</li>
-<li>A module's name comes from its path, so the parser is given it, as it is
-  given the main processor.</li>
-<li>A module may not take one of the language's own words (<code>UInt16</code>,
-  <code>load</code>, <code>store</code>, <code>address_of</code> and the rest) as a name, by a function or an
-  import, as a call of it could mean either. <code>as</code> gives it another.</li>
-<li>After imports are read, every reference is written as its full name
-  (<code>glorp.modules</code>), so nothing later knows of imports. A decoded function
-  is printed with an import of each namespace of the map it names.</li>
+<li>A constant is defined once. It may be used before it is defined, and may not be worked out of itself through others.</li>
+<li>It cannot be assigned to.</li>
+<li>A typed constant is checked where it is defined: <code>TICK:UInt8 = 0x1FF</code> is an error. In portable code it has its type, so a conversion is written, as <code>UInt16(TICK)</code>.</li>
+<li>In a 65816 or SPC700 operand, or in data, a constant's type has to fit the field: <code>imm8</code> of a <code>UInt16</code> constant is an error even when the value fits. MIPS I does not check this.</li>
+<li>An untyped constant behaves as a bare number does.</li>
+<li>A constant is a number, not a place. Using one where a place is wanted, as <code>absolute(PLAY_EXIT)</code>, is a warning. Name the place in the map. A constant distance past a name, as <code>absolute(table + STEP)</code>, is fine. <a href="../../../why/language-code/#why-can-a-constant-not-be-a-place">Why?</a></li>
 </ul>
 <!--prov:6-->
 
-<h2 id="types">Types</h2>
+<p><code>Bool</code>, <code>Char</code>, <code>Str</code> and fixed-point constants are described on <a href="../types/">Types</a>.</p>
 <!--prov:7-->
 
-<p>Every type name starts with a capital (decided 2026-12-18), so that a type
-used raw reads as a type and not as a function. The lower case spellings
-(<code>u8</code>, <code>bool</code>, <code>u16f8</code>, <code>load_u16</code>, <code>store_u16</code>) are refused by the parser,
-and the error says what to write. <code>load</code> and <code>store</code> take their type as the
-first argument, raw: <code>load(UInt16, address)</code>, <code>store(UInt16, address, value)</code>.</p>
+<h3 id="constant-arithmetic">Constant arithmetic</h3>
 <!--prov:8-->
 
-<table>
-<thead>
-<tr>
-<th>Type</th>
-<th>Is</th>
-<th>When</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>UInt8</code>, <code>Int8</code>, <code>UInt16</code>, <code>Int16</code>, <code>UInt32</code>, <code>Int32</code></td>
-<td>integers of stated width</td>
-<td>built</td>
-</tr>
-<tr>
-<td><code>Bool</code></td>
-<td>true or false: <code>True</code>, <code>False</code>; one byte, 0 or 1, where it is kept</td>
-<td>built for constants: <code>True</code> and <code>False</code> are 1 and 0 anywhere, as in Python</td>
-</tr>
-<tr>
-<td><code>Str</code></td>
-<td>text. Where it is written into data it says its encoding, ASCII when not said; a terminator is written, never added</td>
-<td>built for constants: it goes only in data of a text format. An untyped constant of text is a <code>Str</code></td>
-</tr>
-<tr>
-<td><code>Char</code></td>
-<td>a <code>Str</code> of one character, whose byte is its encoding's</td>
-<td>built for constants: a <code>UInt8</code> where a number goes</td>
-</tr>
-<tr>
-<td>fixed point</td>
-<td>a stated width and a stated count of fraction bits</td>
-<td>built for constants: where used, a constant is its bits, a number of the type it is held in</td>
-</tr>
-<tr>
-<td><code>Float32</code>, <code>Float64</code></td>
-<td>for working out constants only: no target has floating point at run time, and a conversion to an integer or fixed type is written</td>
-<td>when needed</td>
-</tr>
-</tbody>
-</table>
+<p>Arithmetic goes wherever a number does in an operand or in data, and in a constant: <code>+ - * / % | ^ &amp; &lt;&lt; &gt;&gt;</code>, and <code>~</code> and <code>-</code> before a value, bound as Python binds them. Division rounds toward zero. A shift goes at most 64 bits.</p>
 <!--prov:9-->
 
-<p>A fixed-point type is written as its width and its fraction bits:
-<code>UFixed16F8</code> is unsigned, 16 bits, of which 8 are fraction (<strong>decided</strong> by the
-author, 2026-12-16, and built). A literal (<code>1.5</code>) has to be
-exact in its type, or be converted with the rounding said (rounding is not
-built). A number with a fraction is written only in a constant, a variable's
-start value, or where it meets a fixed point local. A constant of it needs
-a fixed-point type; it has <code>+</code> and <code>-</code>, and other constants are their exact
-values in it. <code>RATE:UFixed16F8 = 1.5</code> is <code>0x180</code> where it is used. Adding, subtracting and comparing two of one type are the
-integer instructions. Another type is a written conversion. Multiplying and
-dividing are named calls, as for integers.</p>
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">def</span><span class="w"> </span><span class="nf">poke</span><span class="p">():</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="bp">asm</span><span class="p">.</span><span class="nb">lda</span><span class="p">(</span><span class="nf">direct</span><span class="p">(</span><span class="no">P1</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="no">DUTY</span><span class="p">))</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="bp">asm</span><span class="p">.</span><span class="nb">lda</span><span class="p">(</span><span class="nf">absolute</span><span class="p">(</span><span class="n">table</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="no">DUTY</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">1</span><span class="p">)))</span>
+</code></pre></div>
 <!--prov:10-->
 
-<h2 id="structs">Structs</h2>
+<ul>
+<li>Arithmetic on a name that is not a constant is only adding or taking away a number.</li>
+<li>A constant has no parts: <code>low(TICK)</code> is an error. Work the byte out with <code>&amp;</code> and <code>&gt;&gt;</code>.</li>
+<li>A part is of one name and a number, as <code>low(table + 16)</code>. <code>low(table + OFFSET)</code> cannot be written.</li>
+<li>Two typed constants give the wider type of the two.</li>
+</ul>
 <!--prov:11-->
 
-<p>A class is a module-level definition, <code>class Name:</code> or <code>class Name(Parent):</code>
-(<code>struct</code> was folded into it, 2026-12-19; "struct" below means a class),
-with an optional doc comment first and then fields, <code>name:type</code> with an
-optional <code>= value</code> and an optional doc comment right after. Fields go in the
-order written, each after the one before, and the struct is the sum of their
-sizes. A field's type is an integer, <code>Bool</code>, <code>Char</code> or fixed-point type, or
-<code>Pad(bytes)</code>: bytes that hold nothing, which a child may put its own fields
-in.</p>
+<h2 id="modules-and-imports">Modules and imports</h2>
 <!--prov:12-->
 
-<ul>
-<li>A child starts after the whole of its parent and appends its fields.</li>
-<li><code>@pack_into(pad)</code> on a field puts it in a pad of a parent, in the first
-  free stretch it fits; <code>@pack_into(pad, offset)</code> puts it that many bytes in
-  from where the pad was written. The size never changes. What is left of a
-  pad stays a pad of the same name.</li>
-<li><code>@reserved</code> on a <code>Pad</code> stops anything being packed into it.</li>
-<li><code>@size(bytes)</code> on a struct is checked, never set.</li>
-<li>A length, offset, size or value is worked out of numbers and constants.</li>
-</ul>
+<p>A file is a module, named by its path. A name of another module is reached only through an import.</p>
 <!--prov:13-->
 
-<p>Built in <code>lexparse</code> (the tree, text and printer) and <code>glorp.structs</code> (the
-layout); see <a href="../../../project/roadmap/">Roadmap</a>, for what is not built.</p>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 56}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 25}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<pre class="mermaid"><code>railroad-ebnf
+title "Import"
+
+import = "import" dotted_name [ alias ]
+       | "from" origin "import" ( imported | "(" imported [ "," ] ")" ) ;
+origin = "."+ [ dotted_name ] | dotted_name ;
+imported = name [ alias ] ( "," name [ alias ] )* ;
+alias = "as" name ;
+dotted_name = name ( "." name )* ;</code></pre>
+<!--prov:14-->
+
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kn">import</span><span class="w"> </span><span class="n">nes</span><span class="p">.</span><span class="n">apu_tables</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="kn">from</span><span class="w"> </span><span class="n">nes</span><span class="p">.</span><span class="n">apu_tables</span><span class="w"> </span><span class="kn">import</span><span class="w"> </span><span class="no">PITCH_LO</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="kn">from</span><span class="w"> </span><span class="p">.</span><span class="w"> </span><span class="kn">import</span><span class="w"> </span><span class="n">tables</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="kn">from</span><span class="w"> </span><span class="p">..</span><span class="n">shared</span><span class="w"> </span><span class="kn">import</span><span class="w"> </span><span class="n">voices</span><span class="w"> </span><span class="kn">as</span><span class="w"> </span><span class="n">shared_voices</span>
+</code></pre></div>
+<!--prov:15-->
+
+<ul>
+<li>After the first line, names are written <code>nes.apu_tables.PITCH_LO</code>.</li>
+<li>Relative imports count from the importing module's folder. One that goes above its source root is an error.</li>
+<li><code>import *</code> is an error.</li>
+<li>A name of another module that is not imported is an error.</li>
+<li>An import runs nothing. Two modules may import each other, and order does not matter.</li>
+<li>A namespace of the map is imported as a module is: <code>from main import score</code>. A namespace and a module with one name is an error. A map name with no namespace is reached from every module with no import.</li>
+<li>A function or import cannot take one of the language's own words (<code>UInt16</code>, <code>load</code>, <code>store</code>, <code>address_of</code> and the rest) as its name. <code>as</code> gives an import another.</li>
+<li>A function that the map replaces names its body.</li>
+<li>A decoded function prints with an import of each namespace of the map that it names.</li>
+</ul>
+<!--prov:16-->
+
+<h2 id="inline">@inline</h2>
+<!--prov:17-->
+
+<p><code>@inline</code> lays a function out where it is called, as an assembler macro does.</p>
+<!--prov:18-->
+
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nd">@inline</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kd">def</span><span class="w"> </span><span class="nf">poke</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="bp">asm</span><span class="p">.</span><span class="nb">lda</span><span class="p">(</span><span class="nf">imm8</span><span class="p">(</span><span class="n">value</span><span class="p">))</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="kd">def</span><span class="w"> </span><span class="nf">start</span><span class="p">():</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span><span class="nf">poke</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+</code></pre></div>
+<!--prov:19-->
+
+<ul>
+<li>Its parameters are values known when building: numbers, constants, names and labels. They are not registers, and not arguments at run time. An addend or a part on a parameter (<code>value + 4</code>, <code>low(value)</code>) applies to the argument. A part needs a name.</li>
+<li>Each copy has its own labels.</li>
+<li>It gives back no value, and cannot take or give <code>Bool</code>, <code>Char</code> or fixed point.</li>
+<li>It may not call itself. It has no address, so it cannot be placed, jumped to or named in the map.</li>
+</ul>
+<!--prov:20-->
+
+<h2 id="env_if">@env_if</h2>
+<!--prov:21-->
+
+<p><code>@env_if(condition)</code> keeps a function only when the condition holds. The condition uses the project's <code>settings</code>, written <code>env.name</code>, each declared in the project with its default.</p>
+<!--prov:22-->
+
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nd">@inline</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="nd">@env_if</span><span class="p">(</span><span class="n">env</span><span class="p">.</span><span class="n">debug</span><span class="p">)</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="kd">def</span><span class="w"> </span><span class="nf">mark</span><span class="p">():</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">    </span><span class="bp">asm</span><span class="p">.</span><span class="nb">nop</span><span class="p">()</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="kd">def</span><span class="w"> </span><span class="nf">run</span><span class="p">():</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">    </span><span class="nf">mark</span><span class="p">()</span>
+</code></pre></div>
+<!--prov:23-->
+
+<ul>
+<li>A call to an <code>@inline</code> function that was dropped comes to nothing. A call to any other dropped function is an error.</li>
+<li>A plain <code>if</code> is a test at run time.</li>
+<li>The condition is worked out when the project is read. A build given a different value for a setting that an <code>@env_if</code> read is refused. <a href="../../../why/language-code/#why-can-a-build-not-override-a-setting-used-by-env_if">Why?</a></li>
+</ul>
+<!--prov:24-->
+
+<h2 id="structs">Structs</h2>
+<!--prov:25-->
+
+<p><code>struct</code> is now written <code>class</code>. See <a href="../classes/">Classes</a> for fields, padding and packing.</p>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -924,12 +890,33 @@ layout); see <a href="../../../project/roadmap/">Roadmap</a>, for what is not bu
     <ul>
         
             <li>
+                <a href="#constants">Constants</a>
+                
+                    
+    <ul>
+        
+            <li>
+                <a href="#constant-arithmetic">Constant arithmetic</a>
+                
+            </li>
+        
+    </ul>
+
+                
+            </li>
+        
+            <li>
                 <a href="#modules-and-imports">Modules and imports</a>
                 
             </li>
         
             <li>
-                <a href="#types">Types</a>
+                <a href="#inline">@inline</a>
+                
+            </li>
+        
+            <li>
+                <a href="#env_if">@env_if</a>
                 
             </li>
         
@@ -957,6 +944,8 @@ layout); see <a href="../../../project/roadmap/">Roadmap</a>, for what is not bu
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../../colophon/" title="How this site is made.">/colophon</a></li>
             

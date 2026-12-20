@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -369,6 +371,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../../limits/"
+                                           >
+                                            Limits and known bugs
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../../python/"
                                            >
                                             Building from Python
@@ -412,6 +423,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../../language/functions/"
+                                           >
+                                            Functions and decorators
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../../language/classes/"
                                            >
                                             Classes
@@ -441,7 +461,7 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                     <li>
                                         <a href="../../language/constants-modules/"
                                            >
-                                            Constants, modules and structs
+                                            Constants and modules
                                         </a>
                                     </li>
                                 
@@ -705,134 +725,185 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
     <h1 id="variables-and-guards">Variables and guards</h1>
 <!--prov:1-->
 
-<p>The map keeps the format already in use. The parts glorp reads are:</p>
+<p>A variable names a stretch of memory and says how to read it.</p>
 <!--prov:2-->
+
+<div class="language-yaml highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">variables</span><span class="p">:</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w">   </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">game state</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">        </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">which screen or mode the game is in</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">        </span><span class="nt">address</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0x80012340</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">        </span><span class="nt">length</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">        </span><span class="nt">format</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">uint</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">        </span><span class="nt">values</span><span class="p">:</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">            </span><span class="nt">gameplay</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0x10</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">            </span><span class="nt">paused</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0x20</span>
+</code></pre></div>
+<!--prov:3-->
 
 <table>
 <thead>
 <tr>
-<th>Field</th>
+<th>Key</th>
 <th>Meaning</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>name</code></td>
-<td>what the variable is called</td>
+<td>what the variable is called. Required</td>
 </tr>
 <tr>
 <td><code>address</code></td>
-<td>where it is</td>
+<td>where it is. Required</td>
 </tr>
 <tr>
 <td><code>length</code></td>
-<td>how many bytes</td>
+<td>how many bytes. Required</td>
 </tr>
 <tr>
 <td><code>format</code></td>
-<td>how to read it: <code>uint</code>, <code>int</code>, <code>bytes</code>, a colour format, ...</td>
+<td>how to read it: <code>uint</code> (the default), <code>int</code>, <code>hex</code>, <code>bytes</code>, a color format and so on</td>
 </tr>
 <tr>
 <td><code>byte_order</code></td>
-<td><code>little</code> or <code>big</code></td>
+<td><code>little</code> or <code>big</code>. Left out, the machine's</td>
 </tr>
 <tr>
 <td><code>description</code></td>
-<td>what it is for (to be filled in; Archipelago needs it too)</td>
+<td>what it is for</td>
 </tr>
 <tr>
 <td><code>values</code></td>
-<td>optional names for particular values</td>
+<td>names for particular values, written name first</td>
 </tr>
 <tr>
 <td><code>guards</code></td>
 <td>when it may be read or written</td>
 </tr>
 <tr>
+<td><code>readonly</code></td>
+<td><code>true</code> is the guard <code>never</code></td>
+</tr>
+<tr>
 <td><code>type</code></td>
-<td>the struct it is an instance of, as <code>module::Struct</code>. The length must be the struct's size, and <code>my_variable.field</code> in source is its address plus the field's offset. Or an array, <code>UInt8[7]</code>, <code>UInt16[3][2]</code> or <code>UInt16[]</code> (an integer, <code>Bool</code>, <code>Char</code> or fixed-point element, then its lengths; the first may be left out and is worked out from <code>length</code>): the lengths must make <code>length</code>, and <code>my_variable[3]</code> in source is its address plus 3 elements, an index past the end failing the build. An array of structs is <code>type: module::Struct[4]</code>: its length must be the lengths times the struct's size, and <code>my_variable[2].field</code> is the element's address plus the field's offset (an array field of it is indexed in turn, <code>my_variable[2].table[1]</code>) A range for the variables source declares is an array written <code>Annotated(UInt8[256], "zero_page")</code>.</td>
+<td>the struct or array it is, see below</td>
+</tr>
+<tr>
+<td><code>namespace</code>, <code>symbol</code></td>
+<td>where it belongs, and its name in source</td>
+</tr>
+<tr>
+<td><code>space</code>, <code>bank</code>, <code>versions</code></td>
+<td><a href="../projects/#addresses-in-a-file">where the address is</a>, and in which releases</td>
 </tr>
 </tbody>
 </table>
-<!--prov:3-->
-
-<p><code>symbol</code> gives the name in source where the one worked out will not do
-(see <a href="../../../why/actions/#names">Names</a>). <code>versions</code> is how releases differ: what is under
-the release's name is laid over the entry. It works the same on functions,
-annotations, banks and free space, and is required on them all when a game
-has more than one release. <code>readonly: true</code> is the guard <code>never</code>. Other
-fields in existing files (<code>default</code>, <code>aliases</code>) are ignored.</p>
 <!--prov:4-->
 
-<ul>
-<li><strong><code>values</code></strong> are written name first, then the number. Some existing entries
-  have the number first; they should be turned round, and a loader may build
-  the other direction when it needs to read a value back as a name.</li>
-<li><strong><code>aliases</code></strong> is for the case where two entries name one address. If two
-  variables share an address and a table of values, one of them is an alias
-  of the other.</li>
-</ul>
+<p><code>default</code> and <code>aliases</code> are accepted and not read. Any other key draws a
+warning.</p>
 <!--prov:5-->
 
-<div class="language-yaml highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p p-Indicator">-</span><span class="w">   </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">game state</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">which screen or mode the game is in</span>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="nt">versions</span><span class="p">:</span>
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">        </span><span class="nt">usa</span><span class="p">:</span>
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">            </span><span class="nt">address</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0x12340</span>
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">            </span><span class="nt">format</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">int</span>
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">            </span><span class="nt">length</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">            </span><span class="nt">byte_order</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">little</span>
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">            </span><span class="nt">values</span><span class="p">:</span>
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">                </span><span class="s">"gameplay"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0x10</span>
-<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">                </span><span class="s">"paused"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0x20</span>
-</code></pre></div>
+<p>A patch can write a number to a variable whose format is <code>uint</code>, <code>int</code> or
+<code>hex</code>. For any other format it writes a list of bytes.</p>
 <!--prov:6-->
 
-<p>(Invented addresses and names; real ones are game facts and belong with the
-game's notes.)</p>
+<h2 id="names-in-source">Names in source</h2>
 <!--prov:7-->
 
-<h2 id="guards-and-conditions">Guards and conditions</h2>
+<p><code>name</code> is a person's words. Source needs one identifier, so glorp makes one:
+each run of characters that cannot be in a name becomes one <code>_</code>, none is left
+at either end, and a leading digit or a reserved word gets a <code>_</code> as needed.
+<code>game state</code> is <code>game_state</code> in source. <code>symbol</code> gives the name outright. Two
+entries with the same name in source are an error. <code>glorp list</code> shows both.</p>
 <!--prov:8-->
 
-<p>A guard on a variable says when it may be touched at all. A condition on a
-patch says when that patch applies. They are written in the same shape, and
-they are <strong>not the same thing</strong>:</p>
+<h2 id="structs-and-arrays">Structs and arrays</h2>
 <!--prov:9-->
 
-<ul>
-<li>a <em>guard</em> is a standing rule of the memory itself: this is read-only; this
-  is safe to write in some game states and not in others;</li>
-<li>a <em>condition</em> is a part of one action: only apply this after the player
-  has an item.</li>
-</ul>
+<p><code>type</code> makes a variable more than a number.</p>
 <!--prov:10-->
 
-<p>A write must satisfy both. The shapes available:</p>
+<table>
+<thead>
+<tr>
+<th>Written</th>
+<th>Is</th>
+<th>In source</th>
+<th><code>length</code> has to be</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>module::Struct</code></td>
+<td>an instance of a struct</td>
+<td><code>player.hp</code></td>
+<td>the struct's size</td>
+</tr>
+<tr>
+<td><code>UInt8[7]</code>, <code>UInt16[3][2]</code></td>
+<td>an array of an integer, <code>Bool</code>, <code>Char</code> or fixed-point type</td>
+<td><code>table[3]</code></td>
+<td>what the lengths make</td>
+</tr>
+<tr>
+<td><code>UInt16[]</code></td>
+<td>the same, with the first length worked out from <code>length</code></td>
+<td><code>table[3]</code></td>
+<td>a whole number of elements</td>
+</tr>
+<tr>
+<td><code>module::Struct[4]</code></td>
+<td>an array of structs</td>
+<td><code>actors[2].field</code></td>
+<td>the lengths times the struct's size</td>
+</tr>
+<tr>
+<td><code>Annotated(UInt8[256], "zero_page")</code></td>
+<td>a range that variables declared in source may be put in</td>
+<td></td>
+<td>what the lengths make</td>
+</tr>
+</tbody>
+</table>
 <!--prov:11-->
+
+<p>An index past the end fails the build. See <a href="../../language/arrays/">Arrays</a> and
+<a href="../../language/variables-platforms/">Variables and platforms</a>.</p>
+<!--prov:12-->
+
+<h2 id="guards-and-conditions">Guards and conditions</h2>
+<!--prov:13-->
+
+<p>A <strong>guard</strong> on a variable is a standing rule of the memory: this is read-only,
+or this is safe to write only in some game states. A <strong>condition</strong> is the
+<code>when</code> of one <a href="../patches/">patch</a>. A write has to satisfy both. See
+<a href="../../../why/actions/#why-are-guards-and-conditions-separate">Why are guards and conditions separate?</a></p>
+<!--prov:14-->
+
+<p>They are written in one shape:</p>
+<!--prov:15-->
 
 <div class="language-yaml highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">always</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">never</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">memory_equals</span>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="nt">params</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">&lt;variable&gt;</span><span class="p p-Indicator">,</span><span class="nt"> value</span><span class="p">:</span><span class="w"> </span><span class="nv">&lt;named value&gt;</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="nt">params</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">game state</span><span class="p p-Indicator">,</span><span class="nt"> value</span><span class="p">:</span><span class="w"> </span><span class="nv">paused</span><span class="p p-Indicator">}</span>
 <a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">and</span><span class="w">          </span><span class="c1"># or: or</span>
 <a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">  </span><span class="nt">params</span><span class="p">:</span>
-<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">      </span><span class="nt">next</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">&lt;shape&gt;</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">&lt;shape&gt;</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">...</span><span class="p p-Indicator">]</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">      </span><span class="nt">next</span><span class="p">:</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">          </span><span class="p p-Indicator">-</span><span class="w">   </span><span class="p p-Indicator">{</span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="nv">always</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">          </span><span class="p p-Indicator">-</span><span class="w">   </span><span class="p p-Indicator">{</span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="nv">never</span><span class="p p-Indicator">}</span>
 </code></pre></div>
-<!--prov:12-->
+<!--prov:16-->
 
-<p>A shape the loader does not know is an <strong>error</strong>, not "always". Do not
-write the type and its value without a space, as in <code>type:always</code>: that is a
-plain string in YAML, not a key and a value, and an unchecked loader would
-let it through.</p>
-<!--prov:13-->
-
-<p>Some patches can only be written at certain times even when the address is
-otherwise writable, and some only once the player holds an item. That comes
-from how Archipelago works, which is why conditions are in the patch and not
-only in the map. Several patches may also touch one region of memory; for
-variables that stays as it is.</p>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<ul>
+<li><code>guards</code> takes one shape or a list, and all of them have to hold.</li>
+<li>A shape that is not one of these is an error. So is <code>type:always</code> without
+  the space, which YAML reads as plain text.</li>
+<li>A build of files cannot look at memory. A guard or condition that needs to
+  is an error there, and <code>never</code> refuses the write.</li>
+</ul>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -853,6 +924,16 @@ variables that stays as it is.</p>
                 
                     
     <ul>
+        
+            <li>
+                <a href="#names-in-source">Names in source</a>
+                
+            </li>
+        
+            <li>
+                <a href="#structs-and-arrays">Structs and arrays</a>
+                
+            </li>
         
             <li>
                 <a href="#guards-and-conditions">Guards and conditions</a>
@@ -878,6 +959,8 @@ variables that stays as it is.</p>
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../../colophon/" title="How this site is made.">/colophon</a></li>
             

@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -369,6 +371,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../../limits/"
+                                           >
+                                            Limits and known bugs
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../../python/"
                                            >
                                             Building from Python
@@ -412,6 +423,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../functions/"
+                                           >
+                                            Functions and decorators
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../classes/"
                                            >
                                             Classes
@@ -441,7 +461,7 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                     <li>
                                         <a href="../constants-modules/"
                                            >
-                                            Constants, modules and structs
+                                            Constants and modules
                                         </a>
                                     </li>
                                 
@@ -705,85 +725,150 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
     <h1 id="types">Types</h1>
 <!--prov:1-->
 
-<p><strong>Decided (the author, 2026-12-18). Built 2026-12-18, except the
-longer names (below).</strong> Every type
-name starts with a capital, including the ones that are hints to the
-compiler, so that a type used raw reads as a type (a typed initializer) and
-not as a magic function. A breaking change, taken at once: the lowercase
-spelling stops being a type and says what it is now.</p>
+<p>Every type name starts with a capital.</p>
 <!--prov:2-->
-
-<p><strong>Proposed spellings</strong> (the author to rule on each):</p>
-<!--prov:3-->
 
 <table>
 <thead>
 <tr>
-<th>Now</th>
-<th>Proposed</th>
+<th>Type</th>
+<th>Is</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>u8</code> <code>s8</code> <code>u16</code> <code>s16</code> <code>u32</code> <code>s32</code></td>
-<td><code>UInt8</code> <code>Int8</code> <code>UInt16</code> <code>Int16</code> <code>UInt32</code> <code>Int32</code></td>
+<td><code>UInt8</code>, <code>UInt16</code>, <code>UInt32</code></td>
+<td>unsigned integers of that many bits</td>
 </tr>
 <tr>
-<td><code>u16f8</code> (fixed point)</td>
-<td><code>UFixed16F8</code></td>
+<td><code>Int8</code>, <code>Int16</code>, <code>Int32</code></td>
+<td>signed integers</td>
 </tr>
 <tr>
-<td><code>bool</code> <code>str</code> <code>char</code></td>
-<td><code>Bool</code> <code>Str</code> <code>Char</code></td>
+<td><code>Bool</code></td>
+<td><code>True</code> or <code>False</code>, one byte</td>
 </tr>
 <tr>
-<td><code>f32</code> <code>f64</code></td>
-<td><code>Float32</code> <code>Float64</code></td>
+<td><code>Char</code></td>
+<td>one character</td>
 </tr>
 <tr>
-<td>struct names, <code>pad(n)</code> (see <a href="../classes/">Classes</a>)</td>
-<td><code>Channel</code>, <code>Pad(n)</code></td>
+<td><code>Str</code></td>
+<td>text, for constants</td>
+</tr>
+<tr>
+<td><code>UFixed16F8</code>, <code>Fixed16F8</code> and the like</td>
+<td><a href="#fixed-point">fixed point</a></td>
+</tr>
+<tr>
+<td><code>T[n]</code>, <code>T[n][m]</code>, <code>T[]</code></td>
+<td><a href="../arrays/">arrays</a></td>
+</tr>
+<tr>
+<td><code>Pointer[T]</code></td>
+<td><a href="../arrays/">a pointer</a></td>
+</tr>
+<tr>
+<td>a class's name</td>
+<td><a href="../classes/">a class</a></td>
+</tr>
+<tr>
+<td><code>Pad(n)</code></td>
+<td>bytes that hold nothing, <a href="../classes/">in a class</a></td>
 </tr>
 </tbody>
 </table>
+<!--prov:3-->
+
+<p>The lower-case spellings (<code>u8</code>, <code>s16</code>, <code>bool</code>, <code>u16f8</code> and the rest) are refused, and the error gives the new one. <a href="../../../why/language-code/#why-do-type-names-start-with-a-capital">Why the capitals?</a> There are no floating-point types.</p>
 <!--prov:4-->
 
-<p><strong>Decided (the author, 2026-12-18).</strong></p>
+<p>A processor with no lowering for a width refuses it by name.</p>
 <!--prov:5-->
 
-<ul>
-<li>Types and constants colliding in spelling (<code>UInt8</code> against <code>TICK</code>) is a known
-  flaw of the scheme with no elegant fix. Let them collide for now. Longer
-  type names (<code>Uint8</code>, <code>Int16</code>) are wanted eventually: a deferred todo, to be
-  done when the types are settled. (Done 2026-12-19, as <code>UInt8</code>, <a href="../everything-is-a-class/">Everything is a class</a>.)</li>
-<li>Syntax is only convention; hard checks are opt-in. So a <code>@constant()</code>
-  decorator is added (like <code>@inline</code>): the compiler then checks the
-  constant behaviour at compile time (all upper case, a value known at
-  compile time, never assigned). Without it nothing is checked.</li>
-<li>A call with a type in its name makes two ways to do one task, so it goes.
-  The type becomes an argument, passed raw: <code>load(UInt16, address)</code>,
-  <code>store(UInt16, address, value)</code>, <code>load(UInt32, address)</code>.</li>
-<li>Data format hints (<code>"uint"</code>, <code>"ascii"</code>, YAML <code>format:</code>) stay as they are
-  for now. When the types are settled they are brought up to match: deferred.</li>
-</ul>
+<h2 id="integers">Integers</h2>
 <!--prov:6-->
 
-<p><strong>Built:</strong> the capitalised types, <code>load(T, ...)</code> and <code>store(T, ...)</code>, and
-<code>Pad(n)</code>. A lower case spelling is refused with "now written ...". <code>load</code> and
-<code>store</code> keep their type on the call (<code>ASTFunctionCall.type</code>), apart from the
-arguments. <code>Float32</code> and <code>Float64</code> are not types in the code (nothing used them).</p>
+<p>Integers wrap. Nothing converts by itself: a narrower value is not widened, and signed and unsigned values are not mixed. A conversion is a call named for the type.</p>
 <!--prov:7-->
 
-<p><strong><code>@constant()</code> built (2026-12-18).</strong> The author's ruling: an upper case name
-is only a convention, and <code>@constant()</code> is the explicit marker that opts in to
-compile time checking that the thing really is a constant. It goes alone on the
-line above a top level assignment, is kept on the node (<code>ASTConstant.marked</code>)
-and printed back, and is not part of <code>meaning()</code>. A marked constant is refused
-if its name is not all upper case, if its value cannot be worked out, or if it
-is assigned to. Since variables are declared in source (2026-12-19), an
-unmarked top level declaration is a variable and only a marked one is a
-constant. A static in a class is still a constant with no mark.</p>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">def</span><span class="w"> </span><span class="nf">widen</span><span class="p">(</span><span class="n">low</span><span class="p">:</span><span class="kt">UInt8</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="kt">UInt32</span><span class="p">:</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="n">total</span><span class="p">:</span><span class="kt">UInt32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kt">UInt32</span><span class="p">(</span><span class="n">low</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1000</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">total</span>
+</code></pre></div>
+<!--prov:8-->
+
+<p>A bare number takes the type of what it is used with. Two bare numbers compared with each other have no type, which is an error.</p>
+<!--prov:9-->
+
+<h2 id="fixed-point">Fixed point</h2>
+<!--prov:10-->
+
+<p>A fixed-point type says its width (8, 16 or 32 bits) and how many of those bits are fraction. <code>UFixed16F8</code> is unsigned, 16 bits, 8 of them fraction. Without the <code>U</code> it is signed.</p>
+<!--prov:11-->
+
+<p>A literal must be exact in its type: nothing rounds. A number with a fraction may be written only in a constant, as a variable's start value, or where it meets a fixed-point local.</p>
+<!--prov:12-->
+
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nd">@constant</span><span class="p">()</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="no">RATE</span><span class="p">:</span><span class="kt">UFixed16F8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.5</span>
+</code></pre></div>
+<!--prov:13-->
+
+<p>Used in code, <code>RATE</code> is its bits, <code>0x180</code>. Constants of fixed point have <code>+</code> and <code>-</code>.</p>
+<!--prov:14-->
+
+<h2 id="bool-char-and-fixed-point-in-a-function">Bool, Char and fixed point in a function</h2>
+<!--prov:15-->
+
+<p>A local, a parameter or a result may have one of these types. Each is held as the integer of its width.</p>
+<!--prov:16-->
+
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">def</span><span class="w"> </span><span class="nf">step</span><span class="p">():</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="n">speed</span><span class="p">:</span><span class="kt">Fixed16F8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="mf">1.5</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="n">speed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">speed</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">0.25</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">    </span><span class="n">letter</span><span class="p">:</span><span class="kt">Char</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"A"</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">    </span><span class="n">done</span><span class="p">:</span><span class="kt">Bool</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">False</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">letter</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s2">"A"</span><span class="p">):</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">        </span><span class="n">done</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">True</span>
+</code></pre></div>
+<!--prov:17-->
+
+<ul>
+<li><code>speed + 1</code> adds one, not the smallest step.</li>
+<li>A <code>Char</code> takes one ASCII character and no number. In a comparison, the text goes on the right.</li>
+<li>A <code>Bool</code> takes <code>True</code>, <code>False</code>, 0 or 1. It is not a condition by itself: write <code>(done == True)</code>.</li>
+<li>Two of these types are not mixed. Mixing one with a plain integer is not refused, since both are integers once held.</li>
+<li>Bitwise operators and shifts act on the bits, and a number there is bits.</li>
+<li><code>*</code> takes at most one fixed-point value, and <code>/</code> divides one by a count only.</li>
+<li>A constant is already bits, so give it the local's type.</li>
+<li>A function in the map gives and takes integers, which agree with these types of the same width. A call by the name of a function that a body replaces converts as that body says, and is refused when the bodies that replace it say differently.</li>
+<li>An array element or a variable is given its integer.</li>
+<li>An <code>@inline</code> function cannot take or give these types, and there is no reference to one (<code>&amp;Bool</code>).</li>
+</ul>
+<!--prov:18-->
+
+<h2 id="str">Str</h2>
+<!--prov:19-->
+
+<p>A <code>Str</code> is text in a constant, and a <code>Char</code> is a <code>Str</code> of one character. Text written into data says its encoding, ASCII if it says none. A terminator is written, never added. <a href="../arrays/">Charsets</a> cover other encodings.</p>
+<!--prov:20-->
+
+<h2 id="load-and-store">Load and store</h2>
+<!--prov:21-->
+
+<p><code>load</code> and <code>store</code> reach memory at a computed address. The type is their first argument.</p>
+<!--prov:22-->
+
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">def</span><span class="w"> </span><span class="nf">copy_word</span><span class="p">(</span><span class="n">source</span><span class="p">:</span><span class="kt">UInt32</span><span class="p">,</span><span class="w"> </span><span class="n">target</span><span class="p">:</span><span class="kt">UInt32</span><span class="p">):</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">    </span><span class="n">value</span><span class="p">:</span><span class="kt">UInt16</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">load</span><span class="p">(</span><span class="kt">UInt16</span><span class="p">,</span><span class="w"> </span><span class="n">source</span><span class="p">)</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="nf">store</span><span class="p">(</span><span class="kt">UInt16</span><span class="p">,</span><span class="w"> </span><span class="n">target</span><span class="p">,</span><span class="w"> </span><span class="n">value</span><span class="p">)</span>
+</code></pre></div>
+<!--prov:23-->
+
+<p>An address has the processor's pointer type, <code>UInt32</code> in this MIPS example. A <code>store</code> at a computed address is not checked against a variable's guard, as where it lands is not known. <a href="../../../why/language-code/#why-is-the-type-an-argument-to-load-and-store">Why is the type an argument?</a></p>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -802,6 +887,37 @@ constant. A static in a class is still a constant with no mark.</p>
             <li>
                 <a href="#types">Types</a>
                 
+                    
+    <ul>
+        
+            <li>
+                <a href="#integers">Integers</a>
+                
+            </li>
+        
+            <li>
+                <a href="#fixed-point">Fixed point</a>
+                
+            </li>
+        
+            <li>
+                <a href="#bool-char-and-fixed-point-in-a-function">Bool, Char and fixed point in a function</a>
+                
+            </li>
+        
+            <li>
+                <a href="#str">Str</a>
+                
+            </li>
+        
+            <li>
+                <a href="#load-and-store">Load and store</a>
+                
+            </li>
+        
+    </ul>
+
+                
             </li>
         
     </ul>
@@ -818,6 +934,8 @@ constant. A static in a class is still a constant with no mark.</p>
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../../colophon/" title="How this site is made.">/colophon</a></li>
             

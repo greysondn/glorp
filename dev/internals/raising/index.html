@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -369,6 +371,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../../reference/limits/"
+                                           >
+                                            Limits and known bugs
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../../reference/python/"
                                            >
                                             Building from Python
@@ -412,6 +423,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../../reference/language/functions/"
+                                           >
+                                            Functions and decorators
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../../reference/language/classes/"
                                            >
                                             Classes
@@ -441,7 +461,7 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                     <li>
                                         <a href="../../reference/language/constants-modules/"
                                            >
-                                            Constants, modules and structs
+                                            Constants and modules
                                         </a>
                                     </li>
                                 
@@ -705,272 +725,128 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
     <h1 id="raising">Raising</h1>
 <!--prov:1-->
 
-<h2 id="back-to-the-pythonic-form">Back to the Pythonic form</h2>
+<p>Raising is the road from a game's bytes back to readable source. It comes in steps, and each is useful without the next.</p>
 <!--prov:2-->
 
-<p><strong>Decided as a ladder.</strong> Printing a tree as Python is simple and needs
-nothing but a printer for each kind of node. Getting from a game's <em>bytes</em> to
-a tree is where the difficulty is, and it comes in steps, each useful on its
-own and none needing the one after it:</p>
+<h2 id="back-to-the-pythonic-form">Back to the Pythonic form</h2>
 <!--prov:3-->
 
-<ol>
-<li>Print a tree that was written by hand. Nothing to recover.</li>
-<li><strong>Assembly wrapped in Python.</strong> Disassemble copied bytes, and write each
-   instruction as a call (<code>asm.beq(...)</code>) that is a node in the tree. It is
-   ugly and always right, it goes through the whole pipeline, and it can be
-   edited and rebuilt. <strong>This is what is wanted first.</strong></li>
-<li>Split into blocks and build the graph of jumps between them.</li>
-<li>Recover <code>if</code> and loops from the graph. This is the hard research step, and
-   it is a pass that turns one tree into a better tree. Nothing below it
-   changes when it is added.</li>
-</ol>
+<p><code>glorp.decoder</code> turns a function in your copy into a tree. Every instruction is an <code>asm</code> call, with labels where the function jumps within itself and names where the map knows them. A named address is a lookup, which is right or absent. Nothing is guessed, so the result rebuilds and can be edited. It records the game's own code, so it stays on your machine.</p>
 <!--prov:4-->
 
-<p>At step 2, a jump or address that lands on something the registry knows
-is written with its name (<code>jal do_stuff</code>, not <code>jal 0x8001a4</code>). That is a
-lookup, which is right or absent, so it is not guesswork. Everything else
-stays as the processor's own instruction. No cleverness at this step: an
-idiom guessed wrongly is worse than none, because the point of the step is
-that the result can be trusted enough to rebuild.</p>
+<p>Two instructions that build one address between them (<code>lui</code> and then <code>addiu</code>) stay two instructions.</p>
 <!--prov:5-->
 
-<p><strong>Open:</strong> when two instructions together build an address (a high half, then
-a low half) it is not yet decided whether to fold them into one named
-reference or to leave both and note the address in a comment. The leaning
-is to leave both with a comment, because folding is the first step of
-recognising idioms. That would do for now.</p>
+<p>Jumps and compares are then written as <code>goto</code> and <code>if</code>, and a loop of the shape layout makes of one is written as a loop:</p>
 <!--prov:6-->
 
-<h2 id="one-name-for-what-is-the-same-on-every-machine">One name for what is the same on every machine</h2>
+<div class="language-python highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">f</span><span class="p">():</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="n">label</span> <span class="n">top</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    <span class="n">reg</span><span class="o">.</span><span class="n">a</span> <span class="o">=</span> <span class="n">reg</span><span class="o">.</span><span class="n">a</span> <span class="o">+</span> <span class="mi">5</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="k">if</span> <span class="p">(</span><span class="n">reg</span><span class="o">.</span><span class="n">a</span> <span class="o">&gt;=</span> <span class="n">imm8</span><span class="p">(</span><span class="mi">5</span><span class="p">)):</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>        <span class="n">goto</span> <span class="n">top</span>
+</code></pre></div>
 <!--prov:7-->
 
-<p><strong>Wanted.</strong> One name for what is the same on every machine.</p>
+<h2 id="machine-operations-as-sums">Machine operations as sums</h2>
 <!--prov:8-->
 
-<ul>
-<li><strong>Decided (the author, 2026-12-19): there is no <code>add()</code>.</strong> The operators
-  are the names: <code>+</code>, <code>-</code>, the bitwise operators and shifts mean the same on
-  every machine, and each is the dedicated method of its class (<code>add</code>, <code>sub</code>,
-  <code>mult</code>, <code>div</code>, ... in <a href="../../reference/language/everything-is-a-class/">Everything is a class</a>), which is built. What
-  <a href="../tree-and-passes/">The tree and the passes</a> asked of <code>add(a, b)</code> is <code>a + b</code>.</li>
-<li><strong>What is left of this section</strong> is the other direction: reading a
-  machine's own instructions back as those operators, so that a decoded
-  function can say <code>x + 1</code> and not <code>clc</code> and <code>adc</code>. The first part is below.
-  Whether <code>asm.adc</code> and a sum may mix in one function is still open; while
-  asm is not allowed in a portable body, a function is raised whole or not
-  at all.</li>
-<li><strong>Built (2026-12-19): the machine's own operations read as sums.</strong> The
-  author asked for the add, subtract and the rest to be transparent: raised
-  to something as plain as <code>x = x + 1</code>, and lowered back. At the machine
-  level, where the operand is the processor's and no variable is, that is
-  <code>reg.a = reg.a + 5</code> (<code>ASTRegisterOperation</code>), the same step as
-  <code>if (reg.a &gt;= imm8(5)): goto top</code> already is for a compare and a branch.
-  <code>+</code> is the carry cleared and then the add (<code>clc</code>, <code>adc</code>), <code>-</code> the carry
-  set and then the subtract (<code>sec</code>, <code>sbc</code>), and <code>&amp;</code>, <code>|</code>, <code>^</code> are <code>and</code>,
-  <code>ora</code>, <code>eor</code>. Layout gives the instructions (<code>Reader.operate</code>) and the
-  decoder reads them back (<code>Reader.operated</code>) only where layout would give
-  exactly the same instructions, so the raise is never a guess. The portable
-  form of an immediate is the literal: <code>imm8</code> and <code>imm16</code> are for lowering
-  to choose, from the register's width in the state (<code>asm.adc(imm(5))</code> is
-  as wide as <code>m</code> says, and is refused where <code>m</code> is not known). An <code>adc</code>
-  with no <code>clc</code> directly before it, or with a label between, stays an
-  <code>asm.adc</code>, as it takes in whatever carry arrived. A branch on the carry
-  after it still reads what the operation set. Built for the 65816 and the
-  6502, which share the accumulator's operations, and then for the rest
-  (2026-12-19). The 6502 and the Game Boy are read and not written, so they
-  raise only; the SPC700 and MIPS I raise and lower. The operations are <code>+</code>,
-  <code>-</code>, <code>&amp;</code>, <code>|</code>, <code>^</code>, and a shift left or right by a number: by one on the
-  accumulator machines, which have no more (<code>asl a</code>, <code>lsr a</code>, <code>sla a</code>,
-  <code>srl a</code>), and by 0 to 31 on MIPS. The statement is <code>reg.a = reg.a + 5</code>
-  where the instruction works on the register it sets, and where it does not
-  (MIPS) it has the other one: <code>reg.t0 = reg.t1 + reg.t2</code>, <code>reg.t0 = reg.t1 +
-  5</code>. A subtract of a number on MIPS is the add of its negative (<code>addiu</code>), a
-  number has to fit the instruction's immediate (16 bits signed for an add,
-  16 for the logic, 5 for a shift) or is refused, and a write to <code>zero</code>
-  (the nop) and a shift that fills with the sign (<code>sra</code>) are not raised.
-  The Game Boy needs no carry set, and the SPC700 clears it (<code>clrc</code>) for an
-  add and sets it (<code>setc</code>) for a subtract, as the 6502 family does. There is
-  no multiply or divide on any of these to raise (they are calls).</li>
-<li><strong>Built (2026-12-19): a function of sums and copies of variables is raised
-  whole, and not byte for byte (the author).</strong> <code>glorp decode --portable</code> (and
-  <code>decoder.raise_function</code>) writes <code>lda x</code>, <code>clc</code>, <code>adc #1</code>, <code>sta x</code> as
-  <code>x = x + 1</code>, for the fragments in <code>isa/w65816/raising.py</code>: a sum or a
-  logic of two things stored in a third, a few <code>inc a</code> or <code>dec a</code> between a
-  load and a store, <code>inc</code> or <code>dec</code> of memory, and a copy of a variable or a
-  number, with a shift of one as well. Each variable has to be as wide as A
-  is where <code>sep</code> and <code>rep</code> of the function put it, and <code>rts</code> or <code>rtl</code> has to
-  be the last statement. It is all of a function or none, as assembly is not
-  mixed into a portable body. The fragments are said once in tokens
-  (<code>glorp/raising.py</code>) and each processor says what its instructions are
-  (<code>isa/*/raising.py</code>): the 65816, the 6502 (bytes), the Game Boy (<code>ld a, [P]</code>
-  and <code>ld [R], a</code> of a whole address) and the SPC700 (<code>mov a, P</code> and <code>mov R,
-  a</code>, of a whole address: the decoder does not name direct page operands, as
-  what they reach depends on the direct page flag). MIPS I follows what its
-  registers hold instead (below).
-  What lowers back is the compiler's smallest form, which is not the hand's
-  bytes, so this is a rewrite of the function and not a read of it.</li>
-<li><strong>Built (2026-12-19): the smallest form, and then the fastest.</strong> Where
-  equal in meaning, the compiler picks the form with the fewest bytes and,
-  of those, the fewest cycles (<code>isa/w65816/forms.py</code> counts both from the
-  manual's tables). <code>x = x + y</code> on a byte or a word of memory, with <code>y</code> a
-  number or a variable as wide, is the load, the operation and the store in
-  the width of <code>x</code>: no copy to the frame, and for a byte no widening and
-  masking. A step of a few is <code>inc</code> or <code>dec</code> of A, or of memory where a 16
-  bit address reaches it, whichever is smaller (<code>x - 3</code> on a word is three
-  <code>dec a</code>, and <code>x - 1000</code> the subtract). A 32 bit value and an expression of
-  more is still the general form.</li>
-<li><strong>Built (2026-12-19): loops, branches and fields.</strong> <code>glorp decode
-  --portable</code> now raises a function that branches, where all of it is
-  fragments and structures (<code>raising.py</code>). A load of a variable, a compare
-  with a number or a variable and the branch on it, with its labels, is:</li>
-<li><code>if (x &lt; 5):</code> where the branch skips a block, and its <code>else:</code> where the
-    block ends in a jump over another;</li>
-<li><code>while (x &lt; 5):</code> where a label at the top, the test, the block and a
-    jump back to the label make the loop;</li>
-<li><code>do while (x &lt; 5):</code> where the test is at the bottom and jumps back;</li>
-<li>a branch on zero after a load (<code>beq</code>, <code>bne</code>) is <code>x == 0</code> or <code>x != 0</code>.
-  Each label has to be gone to the way its structure says, so the jumps
-  nest; a structure that ends where another does (an <code>if</code> holding a loop
-  that exits where it ends) shares the label. A block may not change the
-  width the processor has noted (a <code>sep</code> or <code>rep</code> inside it), as it is done
-  or not done. Anything else, a jump out of the middle, a signed branch, a
-  branch not directly after a load, keeps the function as instructions. It
-  works on the 65816 (raised and lowered, run on the trace against the
-  original bytes), and is read-only on the 6502, Game Boy and SPC700, whose
-  tests read the text.
-  The fields of a map variable that is an instance of a struct are named
-  where the decoder reads them (<code>Project.field_variables</code>): <code>player.hp</code>, and
-  <code>player.pos.x</code> for a struct in it, each one number; an array field is not
-  one. A function of them is raised as <code>player.hp = player.hp + 5</code>.
-  <strong>MIPS I (built, straight-line only)</strong> follows what its registers hold
-  (<code>isa/mips_i/raising.py</code>): a <code>lui</code> and an <code>ori</code> or <code>addiu</code> make a number,
-  and a load or store off a register that holds one is the variable at that
-  address (any mirror of it), so <code>lui</code>, <code>ori</code>, <code>lw</code>, <code>addiu</code>, <code>sw</code> is <code>x = x +
-  1</code>. A register holds a number, a variable, or one operation of those, until
-  it is stored; a narrow variable is only worked where the result is the same
-  at its width (not a right shift). The loads that extend the sign are left
-  out (a variable has no sign there to say which), a load's result may not be
-  read by the next instruction (the delay slot gives the old value), and the
-  function has to end in <code>jr ra</code> and a nop. Run on the trace against the
-  original. A branch or label on MIPS is not raised yet, so no <code>if</code> or
-  <code>while</code> there.
-  <strong>Methods are not built</strong>: a method takes its instance as <code>self</code> by
-  reference, which a function the game wrote for one fixed instance does not,
-  so raising it as a method would be another function. What it needs is the
-  map to say the function is a method, and which <code>self</code> the calls pass.</li>
-</ul>
+<p>At the machine level, the processor's add, subtract and logic read as operators on its registers, such as <code>reg.a = reg.a + 5</code>, wherever layout would give back exactly the same instructions.</p>
 <!--prov:9-->
 
-<p><strong>Long formulas and compound conditions (raised, built 2026-12-19).</strong> A load,
-any number of steps and a store is one assignment, worked from the left as the
-accumulator was: <code>lda a</code>, <code>clc</code>, <code>adc b</code>, <code>sec</code>, <code>sbc c</code>, <code>and #m</code>, <code>asl</code> is
-<code>x = a + b - c &amp; m &lt;&lt; 1</code>, with the parentheses the printer needs where the
-precedence differs from the order (<code>(x | 0xf) &amp; 0x3f0</code>). A step is a sum or
-difference with its carry made ready, an operation of a variable or a number,
-a shift of one, or a run of <code>inc</code> or <code>dec</code>. A condition is a run of tests, each
-a load of a variable and a jump on it, or a compare and jump on what the last
-test left in A (a range is <code>cmp #3</code>, <code>bcc</code>, <code>cmp #9</code>, <code>bcs</code>): a test that jumps
-over the block is an <code>and</code> with what follows, and one that jumps to the start
-of the block is an <code>or</code>, and the nesting is read from where each jumps, so
-<code>(a &gt;= 3) and ((a &lt; 6) or (a &gt;= 10))</code> raises. An <code>if</code> and a <code>while</code> read them,
-with the <code>else</code>. Two jumps to one label from a block that is then in another is
-read as an <code>and</code> of the two, not as a nested <code>if</code>: they are the same program.
-Tried on the trace against the instructions, on the 65816, and as text on the
-6502. <strong>Not raised:</strong>
-- <strong>A formula that needs a place to keep a part.</strong> A group, which an
-  accumulator can only hold by storing it (to a variable, which then is a
-  statement of its own, as it is) or on the stack. Raising stored parts as
-  statements works now; the stack form (<code>pha</code> of the group, then an operand
-  that is the stack) is not read, nor is a formula that stores part way and
-  goes on with what A holds.
-- <strong>A condition across widths</strong> (a byte test then a word test): the <code>sep</code> or
-  <code>rep</code> between the tests is not skipped, so each is a nested <code>if</code>.
-- <strong>A <code>do while</code> of more than one test.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Operator</th>
+<th>65816, 6502</th>
+<th>Game Boy</th>
+<th>SPC700</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>+</code></td>
+<td><code>clc</code>, <code>adc</code></td>
+<td><code>add</code></td>
+<td><code>clrc</code>, <code>adc</code></td>
+</tr>
+<tr>
+<td><code>-</code></td>
+<td><code>sec</code>, <code>sbc</code></td>
+<td><code>sub</code></td>
+<td><code>setc</code>, <code>sbc</code></td>
+</tr>
+<tr>
+<td><code>&amp;</code>, <code>\|</code>, <code>^</code></td>
+<td><code>and</code>, <code>ora</code>, <code>eor</code></td>
+<td><code>and</code>, <code>or</code>, <code>xor</code></td>
+<td><code>and</code>, <code>or</code>, <code>eor</code></td>
+</tr>
+<tr>
+<td><code>&lt;&lt;</code>, <code>&gt;&gt;</code> by one</td>
+<td><code>asl</code>, <code>lsr</code></td>
+<td><code>sla</code>, <code>srl</code></td>
+<td><code>asl</code>, <code>lsr</code></td>
+</tr>
+</tbody>
+</table>
 <!--prov:10-->
 
-<p><strong>Multiply, divide and modulo loops (raised, built 2026-12-19, 65816).</strong> The
-processor has neither, so a hand writes the textbook loops over named
-variables, and <code>isa/w65816/loops.py</code> reads two of them whole, a turn for each
-bit with the count in X. The shift-and-add (<code>lda n</code>, <code>lsr a</code>, <code>sta n</code>, <code>bcc</code>
-over <code>lda r</code>, <code>adc m</code>, <code>sta r</code>, then <code>lda m</code>, <code>asl a</code>, <code>sta m</code>, <code>dex</code>, <code>bne</code>)
-is <code>r = m * n</code> where <code>r</code> was made 0 just before, else <code>r = r + m * n</code>; the
-loop shifts both operands away, so <code>m = 0</code> and <code>n = 0</code> are written after it,
-which is what the instructions did and keeps the raised function equal on the
-trace. The shift-and-take-away (<code>d</code> shifted left, the bit rotated into <code>q</code>,
-<code>bcs take</code> for a bit out of the top, <code>cmp v</code> and <code>bcc next</code>, <code>take:</code> <code>q - v</code>,
-<code>d | 1</code>) with <code>q</code> made 0 first is <code>q = d % v</code> then <code>d = d / v</code>; a divisor of 0
-gives all ones and the dividend, as lowering's loop does, so it is the same
-for every divisor. Only the exact forms are read: the turns have to be the
-bits of the variables, the variables all different, each label gone to once.
-Division needs the variables to be unsigned, which the map says (<code>format:
-uint</code>, passed to <code>raise_function</code> as <code>unsigned</code>); a variable that may have a
-sign, or a field (whose format is not looked up), is left as the
-instructions, as a signed <code>/</code> rounds another way. A product is the same low
-bits of signed numbers, so it does not need that. Not read: the loop with
-fewer turns than bits (a byte multiplier in a word), shifts done in memory
-(<code>lsr</code> of an address, which the decoder does not name), the loop lowering
-writes itself (its slots are the frame's, and the function around it is not
-raised yet), a loop with the multiplier kept in A, and a division with no
-<code>bcs</code> for the bit out. The 6502, Game Boy and SPC700 have the same loops and
-are not read yet.</p>
+<p>On MIPS I it is <code>reg.t0 = reg.t1 + reg.t2</code> or <code>reg.t0 = reg.t1 + 5</code>, with shifts of 0 to 31. A subtracted number is an <code>addiu</code> of its negative, and a number has to fit the instruction. Writes to <code>zero</code> and <code>sra</code> are not raised.</p>
 <!--prov:11-->
 
-<p><strong>Arrays (built 2026-12-19, constant indexes).</strong> Lowering: an element of a
-map's array at an index known when building is the array's name and the bytes
-past it, on the 65816 as on MIPS I. The 65816 used to work the address out as
-the body ran (the bank pushed, X loaded, an indexed load: about 20 bytes); it
-is now <code>lda long(table + 2)</code>, the same four bytes as a variable
-(<code>isa/w65816/expressions.py</code>, <code>_place</code>). Raising: where the bytes after an
-array's name are a whole element inside it of the width the accumulator is,
-the operand is <code>table[2]</code>, so <code>lda long(table+2)</code>, <code>sta</code> is <code>x = table[2]</code>
-and <code>table[1] = x</code>, on the 65816, the 6502, the Game Boy and the SPC700
-(<code>raising.variable_of</code>). The map says where the elements are, so the decoder
-may name an address that is inside an array (<code>Project.array_elements</code>, a
-<code>Decoder</code> argument); nothing is guessed from nearness. A map array of one
-dimension of numbers, <code>Bool</code>, <code>Char</code> or fixed point is read.
-<strong>To do, for arrays:</strong>
-- <strong>A variable index.</strong> <code>lda table,x</code> with X loaded from a variable is
-  <code>table[i]</code>. On the 65816 and the 6502 that is <code>ldx i</code> (or <code>lda i</code>, <code>tax</code>),
-  then the indexed load or store, so the vocabulary has to follow what X
-  holds, as the MIPS raiser follows registers; a byte element is the index, a
-  wider one is the index scaled (<code>asl</code>) before it is moved to X. The decoder
-  does not name direct page operands, so a direct page index variable is not
-  read until it does.
-- <strong>MIPS I.</strong> <code>addu base, base, index</code> and then a load: the register holds a
-  number (the array's start) and a variable, which is an array and an index.
-  <code>Held</code> in <code>isa/mips_i/raising.py</code> needs that third kind.
-- <strong>More than one dimension, and an array field of an instance</strong>
-  (<code>player.table[i]</code>), and a local array (in the frame, not the map's).</p>
+<p>The 6502 and Game Boy are read only. An <code>adc</code> with no <code>clc</code> directly before it stays an <code>asm.adc</code>, as it takes whatever carry arrives. An immediate's width comes from the processor's state, so the text holds the number alone.</p>
 <!--prov:12-->
 
-<p><strong>To do: <code>if</code>, <code>while</code> and <code>do while</code> on MIPS I.</strong> The structure of
-<code>raising.py</code> (labels gone to as the structure says, nested, ending where
-another does) is not processor specific, but its condition is: it reads a
-load and a compare and branch on the accumulator. MIPS has no flags and no
-compare: it branches on two registers being equal, and writes every other
-comparison with a <code>slt</code> family instruction into a register, then branches on
-that against <code>zero</code>. How:
-- Give <code>isa/mips_i/raising.py</code> the labels, jumps and branches, and keep the
-  register values it already follows (numbers, variables, one operation) at
-  each label. Where two jumps reach a label, the values that differ are
-  dropped (not known), as <code>flow.py</code> joins state for the decoder.
-- Read a condition as a branch: <code>beq a, b</code> and <code>bne a, b</code> of two held values
-  is <code>a == b</code> or <code>a != b</code>; a <code>slt</code>, <code>sltu</code>, <code>slti</code> or <code>sltiu</code> into a register
-  and then a <code>bne</code>/<code>beq</code> of it against <code>zero</code> is <code>a &lt; b</code> (unsigned for the
-  <code>u</code> forms) and its reverse, so the <code>&gt;=</code>, <code>&gt;</code> and <code>&lt;=</code> forms are a <code>slt</code>
-  with the operands swapped and the branch reversed. Signed <code>slt</code> has no
-  portable form yet (signed relations are a language gap), so only <code>sltu</code> and
-  <code>sltiu</code> are read at first.
-- Treat the branch's delay slot: it is done either way, so it is read before
-  the branch, and a delay slot that is not a nop or that the target reads is
-  refused.
-- Share the shape code (<code>_if</code>, <code>_while</code>, <code>_do_while</code>, <code>_only_inside</code>) with
-  the accumulator raiser, by asking the processor for the condition and the
-  state to compare, so that it is written once.
-- Test as the 65816's are: the bytes run on the trace against the raised
-  text lowered again.</p>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 110}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 25}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 25}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 26}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 26}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<h2 id="portable-statements">Portable statements</h2>
+<!--prov:13-->
+
+<p><code>glorp decode --portable</code> writes a whole function as portable statements: <code>lda x</code>, <code>clc</code>, <code>adc #1</code>, <code>sta x</code> becomes <code>x = x + 1</code>. It is all of a function or none, because a portable body takes no <code>asm</code>. <a href="../../why/one-tree/#why-is-a-function-raised-whole-or-not-at-all">Why?</a> The result means the same and does not rebuild the same bytes, as the compiler writes its own smallest form. See <a href="../../reference/command/">the command</a>.</p>
+<!--prov:14-->
+
+<h3 id="the-accumulator-machines">The accumulator machines</h3>
+<!--prov:15-->
+
+<p>This is the 65816, 6502, Game Boy and SPC700. The 65816 is raised and lowered. The other three are read only. What is recognized is said once (<code>glorp.raising</code>), and each processor says what its instructions are:</p>
+<!--prov:16-->
+
+<ul>
+<li>a load, any run of steps and a store, worked from the left as the accumulator did: <code>lda a</code>, <code>clc</code>, <code>adc b</code>, <code>sec</code>, <code>sbc c</code>, <code>and #m</code>, <code>asl</code>, <code>sta x</code> is <code>x = a + b - c &amp; m &lt;&lt; 1</code>, with parentheses where precedence differs from that order;</li>
+<li><code>inc</code> and <code>dec</code> of memory or of the accumulator, and copies of a variable or number;</li>
+<li><code>if</code>, <code>else</code>, <code>while</code> and <code>do while</code> made from a load, a compare, a branch and labels, where each label is used as its structure says and the structures nest;</li>
+<li>several tests in one condition: a jump over the block is an <code>and</code>, and a jump to the start of the block is an <code>or</code>.</li>
+</ul>
+<!--prov:17-->
+
+<p>Each variable has to be as wide as the accumulator is there, and <code>rts</code> or <code>rtl</code> has to be last. A variable the map declares as an instance of a struct has its fields named, such as <code>player.hp</code>.</p>
+<!--prov:18-->
+
+<p><strong>Arrays.</strong> An access to a constant element of a map's one-dimensional array is written with its index, so <code>lda long(table+2)</code>, <code>sta x</code> is <code>x = table[2]</code>. The map says where the elements are.</p>
+<!--prov:19-->
+
+<p><strong>Multiply and divide, 65816 only.</strong> The processor has neither, so hand-written code loops. The shift-and-add and shift-and-subtract loops of the textbooks, over named variables with the count in X and one turn for each bit, become <code>*</code>, <code>/</code> and <code>%</code> (<code>glorp.isa.w65816.loops</code>). The operands the loop shifts away are then written as 0. Division needs variables the map declares <code>format: uint</code>.</p>
+<!--prov:20-->
+
+<p>A function stays as instructions if it has any of these, among others:</p>
+<!--prov:21-->
+
+<ul>
+<li>a jump out of the middle of a structure, a signed branch, or a <code>sep</code> or <code>rep</code> inside a block;</li>
+<li>a group of a formula held on the stack;</li>
+<li>an array index that is not a constant;</li>
+<li>a direct page operand on the SPC700, as what it reaches depends on a flag;</li>
+<li>a method: a function written for one fixed instance takes no <code>self</code>.</li>
+</ul>
+<!--prov:22-->
+
+<h3 id="mips-i">MIPS I</h3>
+<!--prov:23-->
+
+<p>MIPS I builds an address in a register, so glorp follows what each register holds: a number, a variable, or one operation of those, until it is stored. <code>lui</code>, <code>ori</code>, <code>lw</code>, <code>addiu</code>, <code>sw</code> is <code>x = x + 1</code>.</p>
+<!--prov:24-->
+
+<p>Only straight-line functions are raised: no branch or label. They end in <code>jr ra</code> and a no-op. Loads that extend the sign are left as instructions, and so is a load whose result the next instruction reads.</p>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -998,7 +874,28 @@ that against <code>zero</code>. How:
             </li>
         
             <li>
-                <a href="#one-name-for-what-is-the-same-on-every-machine">One name for what is the same on every machine</a>
+                <a href="#machine-operations-as-sums">Machine operations as sums</a>
+                
+            </li>
+        
+            <li>
+                <a href="#portable-statements">Portable statements</a>
+                
+                    
+    <ul>
+        
+            <li>
+                <a href="#the-accumulator-machines">The accumulator machines</a>
+                
+            </li>
+        
+            <li>
+                <a href="#mips-i">MIPS I</a>
+                
+            </li>
+        
+    </ul>
+
                 
             </li>
         
@@ -1021,6 +918,8 @@ that against <code>zero</code>. How:
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../colophon/" title="How this site is made.">/colophon</a></li>
             

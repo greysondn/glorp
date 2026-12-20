@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -441,9 +443,18 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
-                                        <a href="../snesai/"
+                                        <a href="../language-code/"
                                            >
-                                            The larger project
+                                            The language's code
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../language-data/"
+                                           >
+                                            The language's data
                                         </a>
                                     </li>
                                 
@@ -475,378 +486,115 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
     <h1 id="actions-and-patches">Actions and patches</h1>
 <!--prov:1-->
 
-<h2 id="actions">Actions</h2>
+<p>The rules themselves are in <a href="../../reference/files/functions/">Functions and actions</a>
+and <a href="../../reference/files/patches/">Patches</a>.</p>
 <!--prov:2-->
 
-<p><strong>Decided.</strong> An entry says what to do with a function. There are three
-actions on a function and the set is closed (a fourth, <code>site</code>, acts on one
-instruction and is described after them):</p>
+<h2 id="why-does-replace-stay-in-place">Why does replace stay in place?</h2>
 <!--prov:3-->
 
-<ul>
-<li><strong>use</strong>: the function is here, it is this long and it has this signature;
-  call it where it is. Nothing is copied or changed.</li>
-<li><strong>copy</strong>: take the function's bytes out as a function of our own, bound to
-  a name. Copying does nothing else. It does not move the function, fix
-  anything inside it or repoint callers.</li>
-<li><strong>replace</strong>: put our own body at the function's entry, and fill what is
-  left of its extent. The room is the extent plus any bytes directly after it
-  that are marked <strong>free</strong>. Bytes that merely look empty are not room. A body
-  that exactly fits, fits. A longer one is an error, and the message says how
-  many bytes short it was.</li>
-<li>The fill is the processor's to say, and is something that stops loudly
-    if it is run (on MIPS a <code>break</code>, as zero there is a no-op and would
-    slide silently into whatever follows). Only the extent is filled. Free
-    bytes that the body does not use are left alone.</li>
-<li>A known entry into the middle of the extent is an error, because what
-    entered there would land in the new body or in the fill.</li>
-<li>If the body cannot be emitted, nothing at all is written.</li>
-</ul>
+<p>A body that does not fit is an error, not a cue to move things. Moving a
+function means finding and fixing everything that refers to it, which is the
+expensive part, and putting a body where the old one was needs none of it. A
+<a href="../../reference/files/patches/#moves">move</a> is something you ask for.</p>
 <!--prov:4-->
 
-<p><strong>Decided (2026-12-15, by the author): <code>site</code>.</strong> The fourth action, and the
-same rule as <code>replace</code> at the size of one instruction, for a function glorp
-does not own and does not want to replace whole. It names a place, says
-which instruction is expected there, says the change, and says why:</p>
+<h2 id="why-is-the-rest-of-a-replaced-function-filled-with-a-trap">Why is the rest of a replaced function filled with a trap?</h2>
 <!--prov:5-->
 
-<ul>
-<li>the expected instruction is <strong>decoded under the state the site says</strong>
-  (<code>m</code>, <code>x</code>, <code>db</code>, as <code>entry_state</code> does) and never compared as bytes. It
-  names the mnemonic and, for a jump, call or branch, <strong>where it goes</strong>; for
-  a change over several instructions it names each one's mnemonic. On the
-  65816 an instruction's length depends on that state, so a missing state is
-  asked for and not guessed;</li>
-<li>the change is one of: <code>no_op</code>; <code>return</code> (<code>rts</code> or <code>rtl</code>, as the processor
-  returns from there); <code>retarget</code> (a jump in its own bank goes elsewhere, or a call becomes a jump there);
-  <code>always</code> (a conditional branch becomes an unconditional one, same offset);
-  <code>load</code> (a load from an address becomes a load of a number, which may be a
-  named setting the caller gives at build time; so does <code>adc</code>, <code>and</code>, <code>cmp</code>,
-  <code>eor</code>, <code>ora</code> and <code>sbc</code>, and a load of a number takes a new one); <code>hook</code> (the instructions it
-  names become a jump to a named place, which does what they did and comes
-  back); <code>call</code> (a call goes to another named place); <code>operand</code> (the
-  instruction stays and names another address, which has to be reachable in
-  its addressing mode under the data bank said); <code>byte</code> (one data byte, with
-  the byte expected there); and <code>track</code> (nothing changes, and what is there
-  is checked). <code>no_op</code> is the processor's own, and is the padding of every
-  change that is shorter than what it replaces;</li>
-<li>a hook's way back is named, not typed: the address after what it took and
-  where a branch it took went to are names the site gives (<code>site.next</code> and
-  <code>site.target</code>);</li>
-<li>it is strictly in place. A change that is longer than the instruction is an
-  error that says how many bytes short, as a replacement is. Nothing moves;</li>
-<li>the receipt records the place and what was done, never the bytes;</li>
-<li>a place that is not what was expected, or that a known entry lands in the
-  middle of, is an error and nothing at all is written.</li>
-</ul>
+<p>So that running into it stops at once. A no-op would slide silently into
+whatever follows. On MIPS zero is a no-op, so zeros will not do.</p>
 <!--prov:6-->
 
-<p><strong>Built (M5b, 2026-12-16; the spelling delegated)</strong> for the 65816, as
-<code>glorp.sites</code> and the patcher's <code>_apply_site</code>; the spelling is in
-<a href="../../reference/files/">Data files</a>, under "Sites". The new bytes are made from the opcode
-registry, not laid out, so a site never moves. Settings a <code>load</code> names come
-from the project's <code>settings</code>, which a build may override. A site counts as
-an account for the coverage gate at its address, and is not made to have
-an access there. A trampoline hook (what it takes moved, and the way back
-its own) is proposed and not built.</p>
+<h2 id="why-does-copy-do-nothing-but-copy">Why does copy do nothing but copy?</h2>
 <!--prov:7-->
 
-<p><code>site</code> is the first level of injection and costs nothing in M6. It is named
-for the place, because <code>patch</code> already means a thing of a different size:
-what, to what and when (see "What a patch is"). A <code>site</code> is one kind of what.</p>
+<p>A copy is where other work starts: turning the bytes into glorp, repointing
+what refers to them, or building them again. Those are things done to a copy,
+not part of making one.</p>
 <!--prov:8-->
 
-<p>A copy is the start of other things, which are <em>transforms on a copied
-body</em> and not actions of their own:</p>
+<h2 id="why-does-a-site-name-instructions-and-not-bytes">Why does a site name instructions and not bytes?</h2>
 <!--prov:9-->
 
-<ul>
-<li><strong>lift</strong> turns the copied bytes into the Pythonic form (decompiling);</li>
-<li><strong>repoint</strong> moves it and fixes what refers to it;</li>
-<li><strong>recompile</strong> builds it again.</li>
-</ul>
+<p>On the 65816 an instruction's length depends on the processor's state, so the
+same bytes read differently. The site says the state and the instructions, and
+a missing state is asked for instead of guessed. It also keeps the game's bytes
+out of the project.</p>
 <!--prov:10-->
 
-<p>So a function can be copied and kept while ours runs in its place, then put
-back when a condition holds. Or it can be copied, parts of it kept, and a
-new function built from those parts.</p>
+<h2 id="why-is-it-called-a-site-and-not-a-patch">Why is it called a site and not a patch?</h2>
 <!--prov:11-->
 
-<p>Nothing needed now depends on lifting. A function the game owns can stay a
-bare reference to bytes that nothing looks inside; the work of the project is
-the glue and the functions being replaced. Decompiling is a tool for later,
-chiefly for filling in descriptors.</p>
+<p>A patch is already a thing of a different size: what, to what and when. A site
+is one kind of what.</p>
 <!--prov:12-->
 
-<h3 id="why-replace-stays-strictly-in-place">Why replace stays strictly in place</h3>
+<h2 id="why-is-an-entry-fixed-unless-it-says-otherwise">Why is an entry fixed unless it says otherwise?</h2>
 <!--prov:13-->
 
-<p><strong>Decided, for now.</strong> A replacement that does not fit is an error rather than
-a cue to move things. Moving a function means finding and fixing everything
-that refers to it, which is the expensive part of the whole project, and
-the first level of injection does not need it. The constraint costs little
-and the mechanism costs a lot. A copy is already the front half of a move,
-so the way is left open.</p>
+<p>A wrongly fixed entry fails at once, with "does not fit". A wrongly moved one
+fails later and quietly. On the PlayStation, main RAM is shared with a loader
+that glorp does not see, which expects streamed code at fixed addresses, and
+moving an entry there breaks the game far from the cause.</p>
 <!--prov:14-->
 
-<h3 id="three-levels-of-injection">Three levels of injection</h3>
+<p>"Fixed" and "free" are separate facts: a function can have an entry that must
+stay and a body that may be laid out anywhere.</p>
 <!--prov:15-->
 
-<p>Each level may do more than the one before:</p>
+<h2 id="why-is-a-file-known-by-its-sha-1">Why is a file known by its SHA-1?</h2>
 <!--prov:16-->
 
-<table>
-<thead>
-<tr>
-<th>Level</th>
-<th>What it does</th>
-<th>Needs</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>In place</td>
-<td>Write and fill, or fail. Moves nothing.</td>
-<td>The length of the space</td>
-</tr>
-<tr>
-<td>Chaining</td>
-<td>A long body is spread over free regions joined by jumps. The entry stays put.</td>
-<td>A map of free space</td>
-</tr>
-<tr>
-<td>Repoint</td>
-<td>Entries move and everything that points at them is fixed.</td>
-<td>Who calls what</td>
-</tr>
-</tbody>
-</table>
+<p>Its name can be anything, and game databases publish SHA-1s. There is no way
+past a file that matches no release, as every address rests on it. For the same
+reason every entry says its release when there is more than one, so that an
+address never carries from one release to another silently.</p>
 <!--prov:17-->
 
-<p>Only the last needs to know who calls a function. The first is what is wanted
-now.</p>
+<h2 id="why-is-there-no-binary-patch-format">Why is there no binary patch format?</h2>
 <!--prov:18-->
 
-<p><strong>Decided (2026-12-16, by the author):</strong> repointing moves a function's body
-first, leaving a jump at the old entry (the chaining level), and moves
-entries themselves after that.</p>
+<p>A difference of bytes can carry the game's own code, which <code>original</code> values
+and copied ranges put there. What is shared is the project, which holds none of
+the game. What is built is a copy of your files, which stays on your machine,
+and the original is never written to.</p>
 <!--prov:19-->
 
-<p><strong>Built (M6, 2026-12-16; the design delegated) for the 65816.</strong> A move
-keeps every instruction's opcode and length, so the old place to new place
-map of a moved body is one distance, and each instruction's operand is
-written again through it (<code>glorp.isa.w65816.relocate</code>): what it names in
-the body is named where that went, and what it names outside is named
-where it was. A branch, <code>brl</code> or <code>per</code> is aimed again and checked for range
-and bank. A call or jump in the program bank has to reach from the new
-bank. A long address is named again whole. A read through a data bank that
-is known is named again in that bank, and one through a bank nobody said,
-or a word immediate, that may name the body is a candidate. Jump tables
-the body owns, inside it or not, point where its code went: this is how a
-move meets S6. The body's own bytes all have to be known code or data the
-map says, as a byte that is neither cannot be written again. Where its
-entry moves too, the callers the graph knows, the tables, and the
-<code>pointer</code>s are written again, and a body built in the same project that
-still names the old entry is refused afterwards, as the bodies were bound
-before the move was known.</p>
+<h2 id="why-may-a-patch-not-write-over-an-earlier-one">Why may a patch not write over an earlier one?</h2>
 <!--prov:20-->
 
-<p>What is at the old place is checked as what is replaced is: a later map
-that enters its middle is refused, and so is a known jump into it. A copy
-is the same writing again with nothing left behind. <strong>Not built:</strong> moves on
-MIPS, moving an entry in a function's middle, tables of two byte entries
-and two byte pointers, choosing where a copy goes, and lifting S6 for an
-edited body that replaces in place (its instructions are the person's, and
-match the original's by nothing glorp can see).</p>
+<p>So that two patches never fight without saying so. It is a flag on each patch,
+<code>overwrite: true</code>, and not a rule for copies alone, so that a project can
+always say it means to write over something.</p>
 <!--prov:21-->
 
-<h3 id="entries-that-may-not-move-and-space-that-is-free">Entries that may not move, and space that is free</h3>
+<h2 id="why-are-functions-checked-again-after-each-patch">Why are functions checked again after each patch?</h2>
 <!--prov:22-->
 
-<p><strong>Decided.</strong> Two facts about a place in memory, kept apart:</p>
+<p>A new neighbour can break a rule about how instructions may follow one another.</p>
 <!--prov:23-->
 
-<ul>
-<li><strong>fixed entry</strong>: this address must be the entry to this function, and
-  nothing may move it. On the PlayStation, main RAM is shared with a loader
-  glorp does not see, which streams code in and expects it at fixed
-  addresses. Moving an entry there breaks the game later and far from the
-  cause.</li>
-<li><strong>free</strong>: these bytes may be written over.</li>
-</ul>
+<h2 id="why-does-a-free-stretch-with-no-grade-count-as-doubtful">Why does a free stretch with no grade count as doubtful?</h2>
 <!--prov:24-->
 
-<p>They are not opposites. A function can have a fixed entry and a body that is
-free to be laid out anywhere. <strong>Decided (2026-12-15, the choice
-delegated):</strong> an entry with no flag is treated as fixed, because a wrongly
-fixed entry fails loudly at once ("does not fit") and a wrongly moved one
-fails quietly later.</p>
+<p>So that leaving the grade out can never make space safer.</p>
 <!--prov:25-->
 
-<h2 id="putting-code-into-a-game">Putting code into a game</h2>
+<h2 id="why-are-guards-and-conditions-separate">Why are guards and conditions separate?</h2>
 <!--prov:26-->
 
-<p><strong>Decided (2026-12-15: the checksum by the author, the rest delegated).
-Built</strong> (<code>glorp.project</code>, <code>glorp.patcher</code>, <code>glorp.output</code>, <code>glorp.cli</code> and
-<code>glorp.psx.live</code>), and how to use it is in <a href="../../how/apply/">Use the command</a>.
-<strong>Not built:</strong> a transport to a running game, so the command cannot write
-to one, and conditions that look at memory. <strong>Never run on an emulator or a
-console:</strong> the author ruled emulators out for the foreseeable future (see
-"Testing without an emulator"), so running code is
-tested on a trace of a MIPS in <code>tests/glorp/mips_trace.py</code>, which has an
-instruction cache and no interrupts, DMA, timing or devices. These were the
-holes in the way of M3. The spellings are in
-<a href="../../reference/files/">Data files</a>.</p>
+<p>A guard is a standing rule of the memory itself. A condition is part of one
+action. Conditions sit on patches because some writes are only wanted at certain
+times or after the player holds an item, which is how Archipelago works.</p>
 <!--prov:27-->
 
-<h3 id="which-game-this-is">Which game this is</h3>
+<h2 id="why-is-an-unknown-condition-shape-an-error">Why is an unknown condition shape an error?</h2>
 <!--prov:28-->
 
-<ul>
-<li><strong>A file is known by the SHA-1 of all of it</strong> (the author's choice; it is
-  what game databases publish). Its name does not matter.</li>
-<li>A game's data lists its releases, and each release its files. The files
-  that a person gives choose the release. A file that matches none is
-  refused, and the error shows the SHA-1 it has. There is no way past this,
-  as every address rests on it.</li>
-<li>With more than one release, every entry that has an address says which
-  releases it is for, under <code>versions</code>. An address never carries from one
-  release to another silently.</li>
-<li>A file that glorp patched is known by its receipt (below), so patching
-  it again still knows which game it was.</li>
-</ul>
-<!--prov:29-->
-
-<h3 id="what-comes-out">What comes out</h3>
-<!--prov:30-->
-
-<ul>
-<li><strong>What is shared is the project</strong>: maps, bodies and patches. It holds
-  none of the game. There is no binary patch format, as a difference of
-  bytes can carry the game's own code (<code>original</code> values and <code>source</code>
-  ranges put it there).</li>
-<li><strong>What is built is patched copies of the user's files</strong>, in a folder of
-  their own, and a receipt beside them. An original is never written to.
-  These stay on the user's machine.</li>
-<li>The files stay the size they were. Growing an image and handing out banks
-  come with chaining and repointing. A checksum inside a format is for that
-  machine's package to fix, and a PS-X EXE has none. Putting a file back on
-  a disc is not glorp's job.</li>
-<li>An address that is in no file (<code>.bss</code>, RAM filled as the game runs) is
-  refused when building files, and says so.</li>
-</ul>
-<!--prov:31-->
-
-<h3 id="how-it-is-run">How it is run</h3>
-<!--prov:32-->
-
-<p><code>glorp</code> is a command: <code>identify</code>, <code>list</code>, <code>apply</code>, <code>status</code> and <code>decode</code>.</p>
-<!--prov:33-->
-
-<ul>
-<li>A <strong>project</strong> is a data file that may include others and name files of
-  bodies. One patch in a file by itself is a project too, if it includes
-  the map it talks about.</li>
-<li><strong>Applying is one fold over patches.</strong> One command with three patches
-  makes the same bytes as three commands with one each, in the same order.
-  Several projects are the same fold, in the order given.</li>
-<li>The receipt records the originals' checksums, what came out, and what
-  each patch wrote (where, never the bytes). Applying again carries on from
-  it, after checking that nothing changed the files in between.</li>
-<li><strong>All or nothing per command.</strong> One bad patch and nothing is written.</li>
-<li>Applying what is already applied changes nothing. A variable may be set
-  again and the later wins. Anything else landing on a replaced function is
-  an error that names both patches. To take a patch out, build again from
-  the originals without it.</li>
-<li>After each patch the functions patched so far are checked again against
-  memory as it now is, as a new neighbour can break a hazard rule.</li>
-</ul>
-<!--prov:34-->
-
-<h3 id="how-sure-free-space-is">How sure free space is</h3>
-<!--prov:35-->
-
-<p>Four grades, weakest first:</p>
-<!--prov:36-->
-
-<table>
-<thead>
-<tr>
-<th>Grade</th>
-<th>Means</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>doubtful</code></td>
-<td>a candidate near code that runs rarely, or with nothing said</td>
-</tr>
-<tr>
-<td><code>unobserved</code></td>
-<td>never seen touched in recorded play</td>
-</tr>
-<tr>
-<td><code>unreached</code></td>
-<td>shown that nothing can reach it</td>
-</tr>
-<tr>
-<td><code>certain</code></td>
-<td>the machine never uses it, or we moved out what was there</td>
-</tr>
-</tbody>
-</table>
-<!--prov:37-->
-
-<p>Code asks for <code>unreached</code>. A patch may accept less, by saying so itself,
-and the receipt keeps the grade it was given. An entry with no grade is
-<code>doubtful</code>, so leaving it out can never make space safer. Free space that
-overlaps something the map knows is an error.</p>
-<!--prov:38-->
-
-<h3 id="what-a-person-has-to-assert-for-a-replacement">What a person has to assert for a replacement</h3>
-<!--prov:39-->
-
-<ul>
-<li><strong>inner entry</strong>: a place inside code that is entered from outside.</li>
-<li><strong>jump table</strong>: where entries are that point into code. They are read
-  from the user's copy. A table belonging to a function (<code>owner</code>) goes
-  when that function is replaced.</li>
-<li><strong>no return</strong>: a routine whose callers are never come back to, as with
-  inline-table jump engines. What follows such a call is not code unless
-  something else says so.</li>
-</ul>
-<!--prov:40-->
-
-<p>Glorp finds the direct jumps and branches into a replaced extent itself,
-and they are errors. Where the "jump" is really data, <code>inline_data</code> there
-says so. What it cannot see (a computed address, code it was not given) is
-why the annotations exist.</p>
-<!--prov:41-->
-
-<h3 id="names">Names</h3>
-<!--prov:42-->
-
-<p>A map's name stays what a person wrote. Its name in source is worked out
-by one rule: each run of what cannot be in a name becomes one <code>_</code>, none is
-left at the ends, a leading digit gets <code>_</code> before it and a reserved word
-gets <code>_</code> after it. <code>game state</code> is <code>game_state</code>. Two that come out the same
-are an error that asks for a <code>symbol</code> on one of them. <code>glorp list</code> shows
-both names.</p>
-<!--prov:43-->
-
-<h3 id="what-a-patch-is">What a patch is</h3>
-<!--prov:44-->
-
-<p><strong>What</strong> (a name in the map), <strong>to what</strong> (a named value, a number, bytes,
-<code>original</code>, or a body) and <strong>when</strong> (a condition). A variable's guards and
-a patch's condition both have to hold. They are one grammar and two facts.
-A function entry whose action is <code>replace</code> is a patch by itself.</p>
-<!--prov:45-->
-
-<p>A file is built before the game runs, so there <code>always</code> applies, <code>never</code> is
-skipped, and a condition that has to look at memory is an error: it needs
-a running game.</p>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<p>Reading it as "always" would write when it should not. <code>type:always</code> without the
+space is a plain string in YAML, and an unchecked reader would let it through.</p>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -869,74 +617,67 @@ a running game.</p>
     <ul>
         
             <li>
-                <a href="#actions">Actions</a>
-                
-                    
-    <ul>
-        
-            <li>
-                <a href="#why-replace-stays-strictly-in-place">Why replace stays strictly in place</a>
+                <a href="#why-does-replace-stay-in-place">Why does replace stay in place?</a>
                 
             </li>
         
             <li>
-                <a href="#three-levels-of-injection">Three levels of injection</a>
+                <a href="#why-is-the-rest-of-a-replaced-function-filled-with-a-trap">Why is the rest of a replaced function filled with a trap?</a>
                 
             </li>
         
             <li>
-                <a href="#entries-that-may-not-move-and-space-that-is-free">Entries that may not move, and space that is free</a>
-                
-            </li>
-        
-    </ul>
-
+                <a href="#why-does-copy-do-nothing-but-copy">Why does copy do nothing but copy?</a>
                 
             </li>
         
             <li>
-                <a href="#putting-code-into-a-game">Putting code into a game</a>
-                
-                    
-    <ul>
-        
-            <li>
-                <a href="#which-game-this-is">Which game this is</a>
+                <a href="#why-does-a-site-name-instructions-and-not-bytes">Why does a site name instructions and not bytes?</a>
                 
             </li>
         
             <li>
-                <a href="#what-comes-out">What comes out</a>
+                <a href="#why-is-it-called-a-site-and-not-a-patch">Why is it called a site and not a patch?</a>
                 
             </li>
         
             <li>
-                <a href="#how-it-is-run">How it is run</a>
+                <a href="#why-is-an-entry-fixed-unless-it-says-otherwise">Why is an entry fixed unless it says otherwise?</a>
                 
             </li>
         
             <li>
-                <a href="#how-sure-free-space-is">How sure free space is</a>
+                <a href="#why-is-a-file-known-by-its-sha-1">Why is a file known by its SHA-1?</a>
                 
             </li>
         
             <li>
-                <a href="#what-a-person-has-to-assert-for-a-replacement">What a person has to assert for a replacement</a>
+                <a href="#why-is-there-no-binary-patch-format">Why is there no binary patch format?</a>
                 
             </li>
         
             <li>
-                <a href="#names">Names</a>
+                <a href="#why-may-a-patch-not-write-over-an-earlier-one">Why may a patch not write over an earlier one?</a>
                 
             </li>
         
             <li>
-                <a href="#what-a-patch-is">What a patch is</a>
+                <a href="#why-are-functions-checked-again-after-each-patch">Why are functions checked again after each patch?</a>
                 
             </li>
         
-    </ul>
-
+            <li>
+                <a href="#why-does-a-free-stretch-with-no-grade-count-as-doubtful">Why does a free stretch with no grade count as doubtful?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-are-guards-and-conditions-separate">Why are guards and conditions separate?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-is-an-unknown-condition-shape-an-error">Why is an unknown condition shape an error?</a>
                 
             </li>
         
@@ -959,6 +700,8 @@ a running game.</p>
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../colophon/" title="How this site is made.">/colophon</a></li>
             

@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -369,6 +371,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../../limits/"
+                                           >
+                                            Limits and known bugs
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../../python/"
                                            >
                                             Building from Python
@@ -412,6 +423,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../functions/"
+                                           >
+                                            Functions and decorators
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="./"
                                            aria-current="page">
                                             Classes
@@ -441,7 +461,7 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                     <li>
                                         <a href="../constants-modules/"
                                            >
-                                            Constants, modules and structs
+                                            Constants and modules
                                         </a>
                                     </li>
                                 
@@ -705,379 +725,297 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
     <h1 id="classes">Classes</h1>
 <!--prov:1-->
 
-<p>The rulings below are dated. Where one says <code>struct</code>, write <code>class</code>: the two were made one on 2026-12-19.</p>
+<p>A class is a list of fields, each placed after the one before, with methods if you want them. It is the one kind of type you can define. The word <code>struct</code> is refused.</p>
 <!--prov:2-->
 
-<p><strong>Wanted.</strong> A class is a struct that can have methods.</p>
+<pre class="mermaid"><code>railroad-ebnf
+title "Class"
+
+class = { decorator } "class" name [ "(" name { "," name } ")" ] ":" class_body ;
+class_body = [ doc_comment ] { field | static_constant | function } ;
+field = { decorator } name ":" ( type | "Pad" "(" expression ")" ) [ "=" expression ] [ doc_comment ] ;
+static_constant = "@static" name [ ":" type ] "=" expression ;</code></pre>
 <!--prov:3-->
 
-<p><strong>Decided (the author, 2026-12-17).</strong></p>
+<p>The class body is indented, and holds at least a doc comment or one member. <code>pass</code> is not a member. See <a href="../everything-is-a-class/#types">type</a>, <a href="../functions/">function</a>, <a href="../functions/#decorators">decorator</a> and <a href="../doc-comments/">doc_comment</a>.</p>
 <!--prov:4-->
 
-<ul>
-<li>A class has the struct's syntax. A method is sugar: <code>x.foo(a, b)</code> is
-  <code>foo(x, a, b)</code>, and the rename of <code>self</code> is invisible to the person
-  writing it.</li>
-<li><strong>Single inheritance.</strong> (Not none, and not several.) <em>Replaced on
-  2026-12-18: see "Multiple inheritance" below.</em></li>
-<li><strong>Type compatibility is pure:</strong> a child can stand wherever its parent is
-  wanted, so a child cannot delete a parent's field, and a parent's fields
-  come first, in the parent's order, so a parent's offsets hold in the child.</li>
-<li><strong><code>super</code> is automatic</strong> unless a field or method is overridden: a child
-  has its parent's fields and methods without saying so, and writes only what
-  it changes.</li>
-</ul>
+<p>A class name starts with a capital, has at least one lower case letter and has no underscore. A field name is lower case.</p>
 <!--prov:5-->
 
-<p><strong>Decided (the author, 2026-12-18).</strong> These replace the first bullet above
-where they differ.</p>
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">class</span><span class="w"> </span><span class="nc">Channel</span><span class="p">:</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="sd">"""</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="sd">    One sound channel.</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="sd">    """</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">    </span><span class="n">duty</span><span class="p">:</span><span class="kt">UInt8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span><span class="sd">"""</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="sd">    Pulse width.</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="sd">    """</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">    </span><span class="n">volume</span><span class="p">:</span><span class="kt">UInt8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">15</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">    </span><span class="n">period</span><span class="p">:</span><span class="kt">UInt16</span>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="n">lead</span><span class="p">:</span><span class="nc">Channel</span>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="kd">def</span><span class="w"> </span><span class="nf">quiet</span><span class="p">():</span>
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="w">    </span><span class="n">lead</span><span class="p">.</span><span class="n">volume</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
+</code></pre></div>
 <!--prov:6-->
 
-<ul>
-<li><strong><code>class</code> is its own keyword</strong>, next to <code>struct</code>. A struct has no methods.</li>
-<li><strong>Inheritance runs one way:</strong> a class may inherit from a struct (and from
-  a class); a struct may not inherit from a class.</li>
-<li><strong><code>self</code> is written, not hidden.</strong> A method is declared
-  <code>def foo(self, bar, baz)</code>, with optional type hints. The first parameter is
-  the name the instance is bound to, and <code>self</code> is the standard name. The
-  call <code>x.foo(a, b)</code> is still <code>foo(x, a, b)</code>; what changed is that the
-  method's own text names its first parameter. (This replaces "the rename
-  of <code>self</code> is invisible".)</li>
-<li><strong>The actual type decides, and the build works it out</strong> (the author,
-  2026-12-18; see "Which method runs" below). There are no virtual calls
-  in the language. Every instance is a map variable with a declared type, so
-  the real type is known wherever the build can trace it.</li>
-<li><strong>Not wanted:</strong> closures, garbage collection, reflection.</li>
-<li><strong>Allocation:</strong> nothing at run time for now. The author expects a <code>new</code>
-  may come later, on the stack or elsewhere; it is not designed.</li>
-<li><strong>Why now:</strong> literals (the next item on the running list) want
-  non-standard types, such as a text type that owns its charset. Classes
-  are what declares such a type.</li>
-</ul>
+<h2 id="fields-and-layout">Fields and layout</h2>
 <!--prov:7-->
 
-<p><strong>Open, to be worked out.</strong></p>
+<p>Fields go in the order written, packed. There is no padding you did not write, and there are no bit fields. <a href="../../../why/language-data/#why-are-fields-never-moved">Why?</a></p>
 <!--prov:8-->
 
-<ul>
-<li><a href="../../../why/purpose/">What glorp is for</a> ("Wanted: an object-oriented face on the new code") says
-  where classes sit relative to translated routines: they wrap them, and
-  never replace a translated routine by re-deriving a quirk. That rule stays.</li>
-</ul>
+<p>A field may be an integer, <code>Bool</code>, <code>Char</code>, fixed point, another class, or an <a href="../arrays/">array</a> of any of these. A class may not hold itself, directly or through others. A default is a number worked out when building, and has to fit the type. A field of a class takes no value of its own, because its fields have theirs.</p>
 <!--prov:9-->
 
-<h2 id="which-method-runs-super-conventions-the-author-2026-12-18">Which method runs, <code>Super</code>, conventions (the author, 2026-12-18)</h2>
+<p><code>Pad(n)</code> is <code>n</code> bytes that hold nothing. A length may use constants.</p>
 <!--prov:10-->
 
-<p><strong>Decided.</strong></p>
+<p>Each class gives two kinds of number, put in where they are used:</p>
 <!--prov:11-->
-
-<ul>
-<li><strong>Calling convention (settled 2026-12-18; this replaces the first version
-  of this bullet).</strong> The compiler has unilateral authority over our own code:
-  it picks where <code>self</code> and the arguments live and makes every caller agree,
-  so nothing is declared. For code we do not own, the map says how to call
-  it, as one fact on that routine's entry (per binary). The compiler resolves
-  a mixed call transparently, with an adapter at a boundary only if the two
-  conventions differ and it cannot simply use the hook's. A child inherits its
-  parent's; a method bound to an existing translated routine takes that
-  routine's. <strong>Not checked:</strong> whether the map has a place for this today.</li>
-<li><strong>An override cannot change the convention, the parameters or their types,
-  or the result.</strong> Only the code differs. Other parameter types add an overload
-  and are no override (built 2026-12-19, <a href="../everything-is-a-class/">Everything is a class</a>).</li>
-<li><strong><code>Super</code> is a reserved class name.</strong> <code>Super.foo(self, ...)</code> calls the
-  next class's <code>foo</code> in the order below; <code>self</code> is passed explicitly. It
-  means nothing at run time. If nothing later in the order has a <code>foo</code> (a
-  struct has no methods), it is an error. (Not <code>super()</code>.)</li>
-<li><strong>The actual type decides which method runs</strong>, not the static type of the
-  expression. The meaning is one meaning whether the method is inlined or
-  not. The compiler gets there by the cheapest route that works:</li>
-<li>inlined: the caller's type is known, so the right body goes in;</li>
-<li>not inlined, one concrete type ever passed: the call goes straight to it;</li>
-<li>not inlined, several concrete types passed: the routine is cloned once
-     per type, each clone calling that type's overrides. This costs code
-     size, so the compiler decides whether it is worth it;</li>
-<li>the type cannot be traced (a loop over a mixed array indexed by Y, an
-     address computed at run time or handed in by translated code): <strong>a build
-     error</strong> that says the type of the value is unknown there, so the user
-     declares it or asks for a tag. Never a silent jump table.</li>
-<li>A run-time choice, when a case truly needs one, is a separate and visible
-  feature that costs what it costs. It is not designed.</li>
-</ul>
-<!--prov:12-->
-
-<h2 id="multiple-inheritance-the-author-2026-12-18">Multiple inheritance (the author, 2026-12-18)</h2>
-<!--prov:13-->
-
-<p><strong>Decided.</strong></p>
-<!--prov:14-->
-
-<ul>
-<li><code>class Child(A, B)</code> is allowed. The order is <strong>Python's</strong>: Child, then A,
-  then B, so <strong>A wins</strong> where both define a method. For a longer graph the
-  order is Python's C3 linearization; an order that cannot be made
-  consistent is a build error.</li>
-<li><strong><code>Super</code> is cooperative, as in Python:</strong> it means the next class after the
-  current one in the <strong>actual type's</strong> order, not the class's own parent.
-  With the actual type deciding (above), this is settled per concrete type
-  when the build inlines or clones, so it costs nothing at run time. If A and
-  B both call <code>Super.foo</code> in a diamond, the shared ancestor's <code>foo</code> runs
-  once.</li>
-<li>Methods that A and B both define must agree on parameters, types and
-  calling convention, or it is an error.</li>
-<li>
-<p>Types are still not dynamic. This is a static type system written in
-  Python's shape, which the author finds odd. The syntax promises Python's
-  looks and not Python's run-time meaning; the errors should say so where
-  the two differ.</p>
-</li>
-<li>
-<p><strong>Fields (decided, 2026-12-18):</strong> the first data parent keeps today's rule
-  (its offsets hold in the child). A later data parent is placed after it,
-  and converting a child to that parent adds the parent's offset to the
-  address, at build time. A method is never rewritten for an offset: the
-  call passes the parent part's address.</p>
-</li>
-<li>
-<p><strong>Diamonds with fields (decided, 2026-12-18):</strong> nothing special. The
-  parents are packed in order, so a shared ancestor's fields appear once per
-  path (two copies), and a conflict is settled by the order, A before B.
-  Consequence, accepted: code of the shared ancestor that runs once (through
-  <code>Super</code>) works on one of the two copies, so the other is not touched by it.</p>
-</li>
-</ul>
-<!--prov:15-->
-
-<h2 id="built-2026-12-18">Built (2026-12-18)</h2>
-<!--prov:16-->
-
-<p>Syntax (<code>class</code>, bases, <code>self</code>, <code>@static</code>), layout (a later base after the
-first, a clashing name written <code>Base.name</code>, a struct may not inherit a
-class) and C3 order with signature agreement.</p>
-<!--prov:17-->
-
-<p><strong>A method is a function.</strong> <code>x.foo(a)</code> is <code>foo(&amp;x, a)</code> (<code>src/glorp/classes.py</code>):
-the function is the method made for the actual type of <code>x</code>, which is the
-declared type of a map variable, of an element of a map array, of <code>self</code>, or
-of a parameter the function was made for. It takes the instance by reference
-as <code>self</code>; <code>self.f</code> is that type's field by its name there. <code>Super.m(self,
-...)</code> is the next class's <code>m</code> in that type's order. One function is made for
-each (type, class the method is written in, method), and one for each set of
-types a function taking a class is given; they are named for them
-(<code>Loud_Voice_level</code>, <code>show_Loud</code>). A static function is <code>Class_name</code>, called
-<code>Class.name(x)</code> or on an instance.</p>
-<!--prov:18-->
-
-<p><strong>Placed in free space.</strong> A function that no patch binds and that a bound
-one calls (by any route, so every made function) is placed in free space,
-callees before callers, at the far end of a stretch so that a function
-written over another can still grow after it (<code>patcher._place_new</code>). Its name
-is bound to where it went before what calls it is laid out. This is the
-allocation translated routines use (<code>_check_room_at</code>, the grade of space).</p>
-<!--prov:19-->
-
-<p><strong>Structs in portable code.</strong> A parameter may be <code>v:&amp;Voice</code> for a struct or a
-class: <code>v.f</code>, <code>v.table[i]</code>, <code>v.sub.f</code> read and write through the address;
-<code>&amp;phys</code>, <code>&amp;voices[i]</code> and <code>&amp;v</code> are given. A reference to a struct is checked
-for the struct (the same one, as written in full).</p>
-<!--prov:20-->
-
-<p>What is not built of classes is in "What is left". A function <strong>bound to an
-address</strong> that takes a class and calls a method on it is a build error ("the
-type of v is not known here"), as it is one function for every type.</p>
-<!--prov:21-->
-
-<h2 id="structs">Structs</h2>
-<!--prov:22-->
-
-<p><strong><code>struct</code> is gone (the author, 2026-12-19):</strong> there is one word, <code>class</code>, and
-a class may have no methods. Fields are written as before. What this section
-and the rest of this page say of a struct holds for a class.</p>
-<!--prov:23-->
-
-<p><strong>Wanted.</strong> Structs whose data fields go in the order of the definition.</p>
-<!--prov:24-->
-
-<ul>
-<li>A field's offset is the sum of the sizes of the fields before it. There is
-  no padding that the author did not write.</li>
-<li>A struct gives <code>SIZE</code> and an offset for each field, usable in a machine
-  operand (<code>direct(P1 + Player.speed)</code>), so hand-written offsets go. A struct
-  describes RAM, ROM tables, or both: the map says where one is placed.</li>
-</ul>
-<!--prov:25-->
-
-<h3 id="built-2026-12-18_1">Built (2026-12-18)</h3>
-<!--prov:26-->
-
-<p>The language reads, prints and lays out structs as written below, with the
-types capitalised (<code>UInt8</code>, <a href="../types/">Types</a>, built).
-<code>struct</code> is a word of its own. Decorators: <code>@size(n)</code> on a struct,
-<code>@pack_into(pad)</code> or <code>@pack_into(pad, offset)</code> and <code>@reserved</code> on a field.
-Parsed into <code>ASTStruct</code> and <code>ASTField</code> (<code>AST.structs</code>), printed in one
-layout after the constants, and laid out by <code>glorp.structs</code>:
-<code>layouts(structs, constants)</code> gives each struct's size, fields and free pad
-pieces; <code>offsets(layout)</code> names <code>Channel.duty</code>; <code>initial(layout, order)</code> makes
-the bytes it starts as.</p>
-<!--prov:27-->
-
-<p>Rules as built: an offset is measured from where the pad was written, not
-from what is left of it; with no offset a field goes in the first free stretch
-of the pad it fits; what is left stays a pad of the same name, perhaps in
-several pieces; a struct packs only into its parents' pads, never its own;
-every name in a struct and its parents is different; a pad is at least one
-byte; a default is checked against the type's range; <code>@size</code> is checked,
-not set.</p>
-<!--prov:28-->
-
-<p><strong>Built (2026-12-18, later):</strong> struct names are bound like constants and
-functions (<code>modules.py</code>: imported by name or through the module), and each
-struct gives constants of its own, put in as numbers where they are used:
-<code>Channel.duty</code>, where a field is from the start of an instance
-(<code>asm.mov(direct_x(Channel.duty), ...)</code>, <code>direct(P1 + Channel.duty)</code>), and
-<code>Channel.SIZE</code>, how many bytes an instance is. A child's fields count after
-its parent's whole size (<code>Voice.pitch</code>). A struct's pad lengths and sizes may
-name constants, also imported ones. A struct's own constants are not
-reported as unused, may not be assigned to, and are a warning if used as a
-place, as any constant is.</p>
-<!--prov:29-->
-
-<p><strong>Built (instance form):</strong> a map variable may say <code>type: driver::Channel</code>, or
-<code>driver::Channel[3]</code>; its length must be the struct's size times the lengths,
-and <code>game.my_channel.duty</code> in a machine operand is the variable's address with
-the field's offset added (an addend). Portable code reads and writes fields
-too, of an instance, of an element of an array, and through <code>&amp;</code> or a pointer.
-The map's <code>type</code> is checked only when a build reads source.</p>
-<!--prov:30-->
-
-<p><strong>Fields</strong> may be another struct's type, an array, or an array of arrays
-(<code>main:Voice</code>, <code>backing:Voice[2]</code>, <code>table:UInt8[4]</code>), imported from another
-module or not. Layout takes the size times the lengths, and the starting bytes
-come from the held struct's own defaults. A struct that holds itself, directly
-or through others, is refused with the chain. There are no bit fields.</p>
-<!--prov:31-->
-
-<h3 id="instance-and-static-members-the-author-2026-12-18">Instance and static members (the author, 2026-12-18)</h3>
-<!--prov:32-->
-
-<p><strong>Ruled:</strong> <code>@static</code> decorates anything that belongs to the type itself, and
-nothing else is how it is done. Exactly one way. A member with no <code>@static</code>
-belongs to each instance.</p>
-<!--prov:33-->
 
 <table>
 <thead>
 <tr>
-<th>Member</th>
 <th>Written</th>
-<th>Reached as</th>
 <th>Is</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Field</td>
-<td><code>duty:UInt8 = 0</code></td>
-<td><code>my_channel.duty</code>, an address, or <code>Channel.duty</code>, the offset</td>
-<td>storage in each instance</td>
+<td><code>Channel.duty</code></td>
+<td>how far the field is from the start of an instance</td>
 </tr>
 <tr>
-<td>Static constant</td>
-<td><code>@static</code> then <code>DEFAULT_DUTY = 4</code></td>
-<td><code>Channel.DEFAULT_DUTY</code></td>
-<td>one number, worked out when building</td>
-</tr>
-<tr>
-<td>Static function</td>
-<td><code>@static</code> then a <code>def</code>, no <code>self</code></td>
-<td><code>Channel.reset(x)</code></td>
-<td>a plain function with the type's name in front</td>
-</tr>
-<tr>
-<td>Method</td>
-<td>a <code>def</code> with <code>self</code> first, no <code>@static</code></td>
-<td><code>my_channel.reset()</code></td>
-<td>sugar for <code>reset(my_channel)</code> (above)</td>
-</tr>
-<tr>
-<td>Size</td>
-<td>automatic</td>
 <td><code>Channel.SIZE</code></td>
-<td>built in, as if <code>@static</code> (built)</td>
+<td>how many bytes an instance is</td>
 </tr>
 </tbody>
 </table>
-<!--prov:34-->
+<!--prov:12-->
+
+<p>In a machine operand, <code>game.lead.duty</code> is a variable's address plus the field's offset.</p>
+<!--prov:13-->
+
+<p><code>@size(n)</code> checks that the class comes to <code>n</code> bytes. It does not set the size.</p>
+<!--prov:14-->
+
+<p>A variable of the <a href="../../files/variables/">variable map</a> is an instance when its <code>type</code> is <code>module::Class</code>, or <code>module::Class[n]</code> for an array of them.</p>
+<!--prov:15-->
+
+<h2 id="inheritance">Inheritance</h2>
+<!--prov:16-->
+
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">class</span><span class="w"> </span><span class="nc">Voice</span><span class="p">:</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="n">level</span><span class="p">:</span><span class="kt">UInt8</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="n">spare</span><span class="p">:</span><span class="kt">Pad</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="nd">@size</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="kd">class</span><span class="w"> </span><span class="nc">NoiseVoice</span><span class="p">(</span><span class="nc">Voice</span><span class="p">):</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="nd">@pack_into</span><span class="p">(</span><span class="n">spare</span><span class="p">)</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="n">mode</span><span class="p">:</span><span class="kt">UInt8</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="nd">@pack_into</span><span class="p">(</span><span class="n">spare</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">    </span><span class="n">period</span><span class="p">:</span><span class="kt">UInt8</span>
+</code></pre></div>
+<!--prov:17-->
+
+<p>A child has its parents' fields and methods, and writes only what it changes. It can be used where a parent is wanted. <a href="../../../why/language-data/#why-do-a-parents-fields-come-first">Why does the parent come first?</a></p>
+<!--prov:18-->
+
+<p>Several parents are allowed, as <code>class Child(A, B)</code>. Methods are looked up in Python's order (the C3 linearization): <code>Child</code>, then <code>A</code>, then <code>B</code>. An order that cannot be made consistent is an error.</p>
+<!--prov:19-->
+
+<p>Layout with several parents:</p>
+<!--prov:20-->
 
 <ul>
-<li>Case is no longer what says static: a constant's upper case is still the
-  rule for what a constant is called, but in a struct body it needs
-  <code>@static</code> too, and a bare upper-case assignment there is an error.</li>
-<li>Static storage (a counter shared by every instance) is <strong>not</strong> a thing:
-  storage belongs in the map, as everywhere else in the language. Statics
-  are constants and functions only.</li>
-<li>An instance may reach a static (<code>my_channel.DEFAULT_DUTY</code>), as in Python;
-  it is the same number, worked out when building.</li>
-<li><strong>Built:</strong> <code>@static</code> constants in a struct body (<code>@static</code> on its own line,
-  then <code>NAME = value</code> or <code>NAME:type = value</code>), reached as <code>Channel.NAME</code>
-  and worked out like any constant, of numbers and other constants (not of
-  field offsets, which wait on constants). A bare upper-case assignment in
-  a struct is an error that says to use <code>@static</code>. Printed after the fields.</li>
-<li><code>@static def</code> in a class is built: no <code>self</code>, called <code>Class.reset(x)</code> or on an instance, laid out where it is called.</li>
-<li><strong>Open:</strong> whether a static constant may name the struct's own field
-  offsets; whether a plain struct may have static functions (probably
-  not: a struct has no methods).</li>
+<li>The first parent's fields stay at their own offsets.</li>
+<li>A later parent is placed after it.</li>
+<li>A field name already taken is written <code>B.name</code>.</li>
+<li>A shared ancestor appears once for each path to it, so a diamond holds two copies of its fields.</li>
 </ul>
+<!--prov:21-->
+
+<p>A child's new fields start after its parents' whole size. Two decorators change where they go:</p>
+<!--prov:22-->
+
+<table>
+<thead>
+<tr>
+<th>Written</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>@pack_into(pad)</code></td>
+<td>puts the field in the first free stretch of a parent's pad that fits it</td>
+</tr>
+<tr>
+<td><code>@pack_into(pad, offset)</code></td>
+<td>puts it <code>offset</code> bytes into the pad</td>
+</tr>
+<tr>
+<td><code>@reserved</code> on a pad</td>
+<td>refuses <code>@pack_into</code> on that pad</td>
+</tr>
+</tbody>
+</table>
+<!--prov:23-->
+
+<p>Packing never changes the class's size. What is not used stays a pad of the same name. A class packs into its parents' pads only, never its own.</p>
+<!--prov:24-->
+
+<h2 id="methods">Methods</h2>
+<!--prov:25-->
+
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">class</span><span class="w"> </span><span class="nc">Voice</span><span class="p">:</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="n">level</span><span class="p">:</span><span class="kt">UInt8</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">    </span><span class="kd">def</span><span class="w"> </span><span class="nf">bump</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">step</span><span class="p">:</span><span class="kt">UInt8</span><span class="p">):</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">level</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">level</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">step</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="kd">class</span><span class="w"> </span><span class="nc">Loud</span><span class="p">(</span><span class="nc">Voice</span><span class="p">):</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="n">boost</span><span class="p">:</span><span class="kt">UInt8</span>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">    </span><span class="kd">def</span><span class="w"> </span><span class="nf">bump</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">step</span><span class="p">:</span><span class="kt">UInt8</span><span class="p">):</span>
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">        </span><span class="nc">Super</span><span class="p">.</span><span class="nf">bump</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">step</span><span class="p">)</span>
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">boost</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">step</span>
+<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>
+<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="n">lead</span><span class="p">:</span><span class="nc">Loud</span>
+<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>
+<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="kd">def</span><span class="w"> </span><span class="nf">raise_it</span><span class="p">():</span>
+<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="w">    </span><span class="n">lead</span><span class="p">.</span><span class="nf">bump</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+</code></pre></div>
+<!--prov:26-->
+
+<p><code>x.bump(2)</code> is <code>bump(&amp;x, 2)</code>. The first parameter is the instance, passed by reference, and is called <code>self</code> by convention. <code>self</code> on its own is not a value. Pass it on as <code>&amp;self</code>.</p>
+<!--prov:27-->
+
+<p><code>Super.bump(self, step)</code> runs the next <code>bump</code> in the order of the instance's actual class, which with several parents may not be the class's own parent. <code>self</code> is written out. If nothing later in the order has the method, the build fails.</p>
+<!--prov:28-->
+
+<p>A child's method with the same parameter types overrides the parent's, and has to give back the same type. One with other types is another <a href="../everything-is-a-class/#overloading">overload</a>.</p>
+<!--prov:29-->
+
+<p>A method may be <code>@inline</code>, and then the call's instance takes the place of <code>self</code> in the copy. An inline method that gives a value is refused.</p>
+<!--prov:30-->
+
+<h3 id="which-method-runs">Which method runs</h3>
+<!--prov:31-->
+
+<p>The instance's actual class decides, and the build works it out. There are no virtual calls. <a href="../../../why/language-data/#why-are-there-no-virtual-calls">Why not?</a></p>
+<!--prov:32-->
+
+<p>One function is made for each class a method runs for, and placed in free space. A function that takes <code>&amp;Voice</code> and is given a <code>Loud</code> is made again for <code>Loud</code>, so it calls <code>Loud</code>'s methods:</p>
+<!--prov:33-->
+
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">class</span><span class="w"> </span><span class="nc">Voice</span><span class="p">:</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">    </span><span class="n">level</span><span class="p">:</span><span class="kt">UInt8</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span><span class="kd">def</span><span class="w"> </span><span class="nf">bump</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">level</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">level</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="kd">class</span><span class="w"> </span><span class="nc">Loud</span><span class="p">(</span><span class="nc">Voice</span><span class="p">):</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">    </span><span class="kd">def</span><span class="w"> </span><span class="nf">bump</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">level</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">level</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">2</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="n">lead</span><span class="p">:</span><span class="nc">Loud</span>
+<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>
+<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="kd">def</span><span class="w"> </span><span class="nf">nudge</span><span class="p">(</span><span class="n">voice</span><span class="p">:</span><span class="o">&amp;</span><span class="nc">Voice</span><span class="p">):</span>
+<a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="w">    </span><span class="n">voice</span><span class="p">.</span><span class="nf">bump</span><span class="p">()</span>
+<a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a>
+<a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="kd">def</span><span class="w"> </span><span class="nf">raise_it</span><span class="p">():</span>
+<a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="w">    </span><span class="nf">nudge</span><span class="p">(</span><span class="o">&amp;</span><span class="n">lead</span><span class="p">)</span>
+</code></pre></div>
+<!--prov:34-->
+
+<p>Where the class cannot be told, the build fails and says so. This includes a function bound to an address that takes a class and calls a method on it.</p>
 <!--prov:35-->
 
-<h3 id="what-a-real-user-found-wanting-snesai-2026-12-18">What a real user found wanting (snesai, 2026-12-18)</h3>
+<p>A method can be called on a local, a parameter, <code>self</code>, a variable, or an element of an array of the variable map. It cannot yet be called on a class held in a field, or on an element of an array declared in source.</p>
 <!--prov:36-->
 
-<p>The NES and Game Boy sound drivers' channel records became structs with no
-change to the built bytes. The Mario physics block (44 bytes at
-<code>engine_physics</code>) did <strong>not</strong> fit: it is nine tables of seven or so bytes each,
-read as <code>engine_physics + 31</code> (a table's start plus an index) and indexed by Y.
-Naming it needed arrays, which are built now; not checked whether snesai has
-moved it over.</p>
+<h2 id="static-members">Static members</h2>
 <!--prov:37-->
 
-<h3 id="iterated-form-the-author-2026-12-18">Iterated form (the author, 2026-12-18)</h3>
+<p><code>@static</code> marks what belongs to the class itself. A member without it belongs to each instance. <a href="../../../why/language-data/#why-does-a-static-member-need-a-mark">Why the mark?</a></p>
 <!--prov:38-->
 
-<div class="language-text highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>struct Channel:
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    """One sound channel."""
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    duty:UInt8 = 0
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    """Pulse width."""
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    spare:Pad(1)
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>struct NoiseChannel(Channel):
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    @pack_into(spare)
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    mode:UInt8
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kd">class</span><span class="w"> </span><span class="nc">Channel</span><span class="p">:</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">    </span><span class="n">volume</span><span class="p">:</span><span class="kt">UInt8</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">    </span><span class="nd">@static</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">    </span><span class="no">TOP</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">15</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">    </span><span class="nd">@static</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">    </span><span class="kd">def</span><span class="w"> </span><span class="nf">limit</span><span class="p">()</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="kt">UInt8</span><span class="p">:</span>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nc">Channel</span><span class="p">.</span><span class="no">TOP</span>
+<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a>
+<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">    </span><span class="kd">def</span><span class="w"> </span><span class="nf">fill</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">volume</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Channel</span><span class="p">.</span><span class="no">TOP</span>
+<a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a>
+<a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="n">lead</span><span class="p">:</span><span class="nc">Channel</span>
+<a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a>
+<a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="kd">def</span><span class="w"> </span><span class="nf">loud</span><span class="p">()</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="kt">UInt8</span><span class="p">:</span>
+<a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a><span class="w">    </span><span class="n">lead</span><span class="p">.</span><span class="nf">fill</span><span class="p">()</span>
+<a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a>
+<a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">lead</span><span class="p">.</span><span class="nf">limit</span><span class="p">()</span>
 </code></pre></div>
 <!--prov:39-->
 
+<p>A static constant is <code>NAME = value</code> or <code>NAME:type = value</code>, worked out from numbers and other constants. A field's offset is refused there. Reach it through the class, as <code>Channel.TOP</code>. A static function has no <code>self</code>, is called on the class or an instance, and cannot be overloaded.</p>
+<!--prov:40-->
+
+<p>There is no static storage. Variables go at the top of a module or in the variable map.</p>
+<!--prov:41-->
+
+<h2 id="classes-as-values">Classes as values</h2>
+<!--prov:42-->
+
+<p>A class can be a local, a parameter or a result.</p>
+<!--prov:43-->
+
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kd">class</span><span class="w"> </span><span class="nc">Pair</span><span class="p">:</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">    </span><span class="n">low</span><span class="p">:</span><span class="kt">UInt8</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="n">high</span><span class="p">:</span><span class="kt">UInt8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">9</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="kd">def</span><span class="w"> </span><span class="nf">made</span><span class="p">(</span><span class="n">low</span><span class="p">:</span><span class="kt">UInt8</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="nc">Pair</span><span class="p">:</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">    </span><span class="n">ret</span><span class="p">:</span><span class="nc">Pair</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Pair</span><span class="p">()</span>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">    </span><span class="n">ret</span><span class="p">.</span><span class="n">low</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">low</span>
+<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a>
+<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">ret</span>
+<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a>
+<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="kd">def</span><span class="w"> </span><span class="nf">sum_of</span><span class="p">(</span><span class="n">pair</span><span class="p">:</span><span class="nc">Pair</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="kt">UInt8</span><span class="p">:</span>
+<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">pair</span><span class="p">.</span><span class="n">low</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">pair</span><span class="p">.</span><span class="n">high</span>
+<a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a>
+<a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="kd">def</span><span class="w"> </span><span class="nf">total</span><span class="p">()</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="kt">UInt8</span><span class="p">:</span>
+<a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="w">    </span><span class="n">first</span><span class="p">:</span><span class="nc">Pair</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">made</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+<a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="w">    </span><span class="n">second</span><span class="p">:</span><span class="nc">Pair</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">first</span>
+<a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a>
+<a id="__codelineno-5-18" name="__codelineno-5-18" href="#__codelineno-5-18"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nf">sum_of</span><span class="p">(</span><span class="n">second</span><span class="p">)</span>
+</code></pre></div>
+<!--prov:44-->
+
 <ul>
-<li>Fields are written <code>name:Type = value</code>, each optionally followed by a doc
-  comment. A struct takes a parent in brackets and a doc comment first.</li>
-<li>Padding is a field of type <code>Pad(n)</code>, measured in bytes. <code>@size(n)</code> only
-  asserts the total.</li>
-<li>A child's fields are appended after the parent's whole size, unless
-  decorated. <code>@pack_into(pad)</code> puts the field in the named pad of a parent
-  (names resolve up the chain), packing from its start in written order;
-  what is left stays a pad of the same name; too big is an error; the size
-  never changes. <code>@pack_into(pad, offset)</code> starts <code>offset</code> bytes into the
-  pad and must land wholly inside it. Fields always win over a pad: it
-  shrinks, splits or disappears.</li>
-<li>This replaces the <code>mode:UInt8 in spare</code> form that was proposed before.</li>
-<li>The type lives in the <code>.glorp</code> file; a map variable says
-  <code>type: driver::Channel</code>, and its length is derived or checked.</li>
-<li>There is one padding type, <code>Pad(n)</code>. Bytes that nothing may be packed into
-  (hardware, original code) are a <code>Pad(n)</code> with the <code>@reserved</code> decorator:
-  <code>@pack_into</code> on it is refused. Without the decorator nothing is checked.
-  There is no <code>Reserved(n)</code> type; if it is wanted later it is sugar for
-  <code>@reserved</code> plus <code>Pad(n)</code>. (The author, 2026-12-18.)</li>
+<li><code>Pair()</code> is all zero, except where a field has a default.</li>
+<li>Giving or assigning a class copies it. A parameter written <code>&amp;Pair</code> is a <a href="../arrays/#values-and-references">reference</a> instead.</li>
+<li>A result has to go to a local by name.</li>
+<li>A local array of classes is refused, and so is copying a class that holds an array of classes.</li>
+<li>On the Super NES, a call's arguments have to fit in A, X and Y. A class given or given back takes two of those three, so a function cannot do both.</li>
 </ul>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 30}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 28}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<!--prov:45-->
+
+<h2 id="entering-a-program">Entering a program</h2>
+<!--prov:46-->
+
+<p>A program for the Super NES says how it is entered with a class named <code>Main</code>. See <a href="../variables-platforms/#main">Variables and platforms</a>.</p>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -1100,48 +1038,43 @@ moved it over.</p>
     <ul>
         
             <li>
-                <a href="#which-method-runs-super-conventions-the-author-2026-12-18">Which method runs, Super, conventions (the author, 2026-12-18)</a>
+                <a href="#fields-and-layout">Fields and layout</a>
                 
             </li>
         
             <li>
-                <a href="#multiple-inheritance-the-author-2026-12-18">Multiple inheritance (the author, 2026-12-18)</a>
+                <a href="#inheritance">Inheritance</a>
                 
             </li>
         
             <li>
-                <a href="#built-2026-12-18">Built (2026-12-18)</a>
-                
-            </li>
-        
-            <li>
-                <a href="#structs">Structs</a>
+                <a href="#methods">Methods</a>
                 
                     
     <ul>
         
             <li>
-                <a href="#built-2026-12-18_1">Built (2026-12-18)</a>
-                
-            </li>
-        
-            <li>
-                <a href="#instance-and-static-members-the-author-2026-12-18">Instance and static members (the author, 2026-12-18)</a>
-                
-            </li>
-        
-            <li>
-                <a href="#what-a-real-user-found-wanting-snesai-2026-12-18">What a real user found wanting (snesai, 2026-12-18)</a>
-                
-            </li>
-        
-            <li>
-                <a href="#iterated-form-the-author-2026-12-18">Iterated form (the author, 2026-12-18)</a>
+                <a href="#which-method-runs">Which method runs</a>
                 
             </li>
         
     </ul>
 
+                
+            </li>
+        
+            <li>
+                <a href="#static-members">Static members</a>
+                
+            </li>
+        
+            <li>
+                <a href="#classes-as-values">Classes as values</a>
+                
+            </li>
+        
+            <li>
+                <a href="#entering-a-program">Entering a program</a>
                 
             </li>
         
@@ -1164,6 +1097,8 @@ moved it over.</p>
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../../colophon/" title="How this site is made.">/colophon</a></li>
             

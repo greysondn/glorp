@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -441,9 +443,18 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
-                                        <a href="../snesai/"
+                                        <a href="../language-code/"
                                            >
-                                            The larger project
+                                            The language's code
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../language-data/"
+                                           >
+                                            The language's data
                                         </a>
                                     </li>
                                 
@@ -478,80 +489,29 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 <p>A glorp project says where something is in a game and how to call it, along with what you wrote. It holds none of the game. When glorp runs it reads your copy, and checksums say that it is the right one.</p>
 <!--prov:2-->
 
-<p>That makes a project something you can hand to another person. It also means the person needs the game, which was the idea.</p>
+<h2 id="why-does-a-project-hold-none-of-the-game">Why does a project hold none of the game?</h2>
 <!--prov:3-->
 
-<p>The rule reaches further than bytes: a checksum of four bytes turns back into the four bytes in no time, so short stretches get none.</p>
+<p>So that no copyrighted data is involved, and a project is something you can hand to another person. It also means the person needs the game, which was the idea. A function the game owns is therefore always a location and a contract, never bytes, and anything that records original bytes stays on your machine.</p>
 <!--prov:4-->
 
-<h2 id="the-rule">The rule</h2>
+<h2 id="why-is-there-no-checksum-for-a-few-bytes">Why is there no checksum for a few bytes?</h2>
 <!--prov:5-->
 
-<p>Glorp must never carry a game's original code. What is shared is a
-<em>description</em> of where something is and how to call it, plus patches and
-bodies the user wrote. The game comes from the user's own copy at run time.
-So a function the game owns is always a location and a contract, never
-embedded bytes. Anything that records original bytes stays on the user's
-machine.</p>
+<p>A checksum of something short is a copy of it. The CRC-32 of a four byte instruction turns straight back into the instruction, and a strong hash of three bytes is found by trying every value in about a second. So a shared checksum covers only a stretch far too long to search. The limits are on <a href="../../reference/files/patches/">Patches</a>.</p>
 <!--prov:6-->
 
-<p><strong>Decided exception (2026-12-15): <code>gbc.memory.OAM_DMA_STUB</code>.</strong> Those ten
-bytes, the widely documented routine that runs the Game Boy's sprite DMA,
-stay in the package. The exception is that constant and nothing else.</p>
+<h2 id="why-does-the-package-carry-ten-bytes-of-machine-code">Why does the package carry ten bytes of machine code?</h2>
 <!--prov:7-->
 
-<p><strong>Decided: original data is pulled from the user's copy.</strong> Where glorp needs
-a game's own bytes (a value to restore, a value to expect before writing, a
-stretch to copy), what is shared says where they are, and checksums say that
-the user's copy is the right one or find the place in it. The bytes are read
-from that copy at run time. This is so that no copyrighted data is involved.</p>
+<p><code>glorp.gbc.memory.OAM_DMA_STUB</code> is the widely documented routine that runs the Game Boy's sprite DMA. The exception is that constant and nothing else.</p>
 <!--prov:8-->
 
-<p><strong>A checksum of something short is a copy of it</strong>, so it is shared no more
-than the bytes are. The CRC-32 of a four byte instruction turns straight back
-into the instruction, and a strong hash of three bytes is found by trying
-every value in about a second. Both were tried. So:</p>
+<h2 id="why-are-the-tests-made-up-games">Why are the tests made-up games?</h2>
 <!--prov:9-->
 
-<ul>
-<li>a short value never has a checksum of its own. It is a place (an address
-  and length, or an offset into a longer stretch that has a checksum);</li>
-<li>a shared checksum covers a stretch far too long to search: the whole
-  image, a loaded file, a whole function of some size;</li>
-<li>all the checksums shared over one stretch add up to far fewer bits than
-  the stretch holds, as several small ones can be solved together.</li>
-</ul>
-<!--prov:10-->
-
-<p><strong>Open:</strong> the least length that may have a checksum.</p>
-<!--prov:11-->
-
-<p><strong>Decided (2026-12-16, by the author): no real game data in the work.</strong>
-Glorp reads the user's copy when it runs, as above. Building and testing
-glorp does not: tests, checks and measurements use made-up games and traces,
-and real games' files are not read to try something out. The read-only runs
-over real files listed in the handoff were made before this ruling and are
-not repeated. The only outside code known to be fine to use is <code>snesai</code>'s
-own: its loader stub and its sound drivers, which hold no game's code or
-data (see "The larger project this serves").</p>
-<!--prov:12-->
-
-<h2 id="testing-without-an-emulator">Testing without an emulator</h2>
-<!--prov:13-->
-
-<p><strong>Decided (2026-12-16, by the author).</strong> No emulator runs in this project
-for the foreseeable future. The traces (<code>tests/glorp/mips_trace.py</code>,
-<code>tests/glorp/w65816_trace.py</code>, and one for each processor added) stand in
-for one, and <strong>a test on a trace is good enough to call a milestone done.</strong>
-Where this document asks for a recorded run, the same comparison is made
-between traces of the original and the changed code, on made-up games.</p>
-<!--prov:14-->
-
-<p><strong>Long-term goal:</strong> testing on an emulator. Recorded runs of real play,
-a transport to a running game (BizHawk first, SNI for the SNES), and
-evidence of free space from play all wait on it. Nothing is designed
-around their absence that would have to be undone to add them.</p>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<p>The same line applies to building glorp as to using it: tests, checks and measurements use made-up games and traces, and no real game's file is read to try something out.</p>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -574,12 +534,22 @@ around their absence that would have to be undone to add them.</p>
     <ul>
         
             <li>
-                <a href="#the-rule">The rule</a>
+                <a href="#why-does-a-project-hold-none-of-the-game">Why does a project hold none of the game?</a>
                 
             </li>
         
             <li>
-                <a href="#testing-without-an-emulator">Testing without an emulator</a>
+                <a href="#why-is-there-no-checksum-for-a-few-bytes">Why is there no checksum for a few bytes?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-does-the-package-carry-ten-bytes-of-machine-code">Why does the package carry ten bytes of machine code?</a>
+                
+            </li>
+        
+            <li>
+                <a href="#why-are-the-tests-made-up-games">Why are the tests made-up games?</a>
                 
             </li>
         
@@ -602,6 +572,8 @@ around their absence that would have to be undone to add them.</p>
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../colophon/" title="How this site is made.">/colophon</a></li>
             

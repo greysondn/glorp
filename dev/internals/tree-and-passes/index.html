@@ -284,6 +284,13 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
+                        <a href="../../ideas/" 
+                           >Ideas</a>
+                    </li>
+                
+            
+                
+                    <li>
                         <a href="../../colophon/" 
                            >Colophon</a>
                     </li>
@@ -296,11 +303,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
-                            
-                                <li>
-                                    <a href="../../project/" 
-                                       >Project</a>
-                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -369,6 +371,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../../reference/limits/"
+                                           >
+                                            Limits and known bugs
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../../reference/python/"
                                            >
                                             Building from Python
@@ -412,6 +423,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             
                                 
                                     <li>
+                                        <a href="../../reference/language/functions/"
+                                           >
+                                            Functions and decorators
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
                                         <a href="../../reference/language/classes/"
                                            >
                                             Classes
@@ -441,7 +461,7 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                     <li>
                                         <a href="../../reference/language/constants-modules/"
                                            >
-                                            Constants, modules and structs
+                                            Constants and modules
                                         </a>
                                     </li>
                                 
@@ -705,103 +725,98 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
     <h1 id="the-tree-and-the-passes">The tree and the passes</h1>
 <!--prov:1-->
 
-<p><strong>Decided:</strong> one tree, with a portable and a machine level, that maps cleanly
-in and out of the Pythonic text; the machine level's nodes and spelling; and
-the first portable subset. <strong>Proposed:</strong> everything else on this page.
-<strong>Built:</strong> both levels' nodes, the parser and the printer
-(<code>glorp.lexparse</code>), the portable level's check (<code>glorp.portable</code>), and for
-MIPS I and the 65816 decode, lower, layout and encode (<code>glorp.decoder</code>,
-<code>glorp.lowering</code>, <code>glorp.layout</code>, <code>glorp.isa.mips_i</code>, <code>glorp.isa.w65816</code>).
-Resolve as a pass of its own and
-translate are not built: names are bound by the check and by layout.</p>
+<p>Glorp has one tree (<code>glorp.lexparse.ast</code>). A parser makes it from Pythonic text, a printer writes it back, and everything else reads it or makes a new one. <a href="../../why/one-tree/">Why one tree?</a></p>
 <!--prov:2-->
 
-<h2 id="the-passes">The passes</h2>
+<p>A node is at one of two levels. A <strong>portable</strong> node states an intent and is tied to no processor. A <strong>machine</strong> node is exactly one instruction, label, jump or run of data for one processor.</p>
 <!--prov:3-->
 
-<div class="language-text highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>source text  --parse-----&gt;  portable and/or machine tree
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>game bytes   --decode----&gt;  machine tree (source processor)
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>any tree     --resolve---&gt;  the same tree, names bound
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>portable     --lower-----&gt;  machine tree (target processor)
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>machine (A)  --translate-&gt;  machine tree (processor B)
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>machine      --layout----&gt;  addresses and lengths, beside the tree
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>machine      --encode----&gt;  bytes
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>any tree     --print-----&gt;  source text
-</code></pre></div>
+<h2 id="the-passes">The passes</h2>
 <!--prov:4-->
+
+<pre class="mermaid"><code>flowchart LR
+    text["source text"] --&gt;|parse| tree["tree"]
+    bytes["game bytes"] --&gt;|decode| machine["machine tree"]
+    tree --&gt;|print| text
+    portable["portable tree"] --&gt;|check, then lower| machine
+    machine --&gt;|translate| other["machine tree, processor B"]
+    machine --&gt;|layout| placed["addresses and lengths"]
+    placed --&gt;|encode| out["bytes"]</code></pre>
+<!--prov:5-->
 
 <table>
 <thead>
 <tr>
 <th>Pass</th>
+<th>Where</th>
 <th>May change nodes</th>
-<th>Needs to know the machine</th>
 <th>Fails when</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>parse</td>
+<td><code>glorp.lexparse</code></td>
 <td>makes them</td>
-<td>no</td>
-<td>the text is not in the subset</td>
+<td>the text is outside the subset</td>
 </tr>
 <tr>
 <td>decode</td>
+<td><code>glorp.decoder</code></td>
 <td>makes them</td>
-<td>yes</td>
 <td>an opcode or a needed fact is unknown</td>
 </tr>
 <tr>
-<td>resolve</td>
+<td>check</td>
+<td><code>glorp.portable</code></td>
 <td>annotations only</td>
-<td>no</td>
-<td>never: it marks what is unbound</td>
+<td>a name is unbound or a rule of the portable level is broken</td>
 </tr>
 <tr>
 <td>lower</td>
+<td>each processor's compiler</td>
 <td>makes a new tree</td>
-<td>yes</td>
-<td>a name is unbound, a rule of the level is broken, or no lowering exists</td>
+<td>no lowering exists</td>
 </tr>
 <tr>
-<td>translate</td>
+<td><a href="../translation/">translate</a></td>
+<td><code>glorp.translate</code></td>
 <td>makes a new tree</td>
-<td>both machines</td>
-<td>no rule exists for a node</td>
+<td>no rule takes a place</td>
 </tr>
 <tr>
-<td>layout</td>
-<td>no</td>
-<td>through the contract</td>
+<td><a href="../layout/">layout</a></td>
+<td><code>glorp.layout</code></td>
+<td>expands <code>goto</code> and branches</td>
 <td>it does not fit</td>
 </tr>
 <tr>
 <td>encode</td>
+<td><code>glorp.layout</code></td>
 <td>no</td>
-<td>yes</td>
 <td>a value does not fit its field</td>
 </tr>
 <tr>
 <td>print</td>
-<td>no</td>
+<td><code>glorp.lexparse</code></td>
 <td>no</td>
 <td>never</td>
 </tr>
 </tbody>
 </table>
-<!--prov:5-->
-
-<p>Repointing is not a level. It is decode, rebind references, layout, encode.</p>
 <!--prov:6-->
 
-<h2 id="the-nodes">The nodes</h2>
+<p>There is no separate pass that resolves names. The check and layout bind them as they go. A bound name still prints as the name.</p>
 <!--prov:7-->
 
-<p>Machine level:</p>
+<p>The text follows Python's layout rules, and what would read differently from Python is refused: tabs outside comments and strings, escapes, and names that are not in NFKC form among them.</p>
 <!--prov:8-->
+
+<h2 id="the-nodes">The nodes</h2>
+<!--prov:9-->
+
+<p>Machine level:</p>
+<!--prov:10-->
 
 <table>
 <thead>
@@ -817,7 +832,7 @@ translate are not built: names are bound by the check and by layout.</p>
 </tr>
 <tr>
 <td>operand</td>
-<td>a bare number, register or reference; or a kind (addressing mode or field role), a width if stated, and the values it is made of</td>
+<td>a bare number, register or reference, or a kind (addressing mode or field role), a width if stated, and its values</td>
 </tr>
 <tr>
 <td>label</td>
@@ -825,30 +840,34 @@ translate are not built: names are bound by the check and by layout.</p>
 </tr>
 <tr>
 <td>goto</td>
-<td>a label of its function: an unconditional jump to it</td>
+<td>an unconditional jump to a label</td>
 </tr>
 <tr>
 <td>branch</td>
-<td>a condition (a flag, or two registers) and a label: a jump to it when the condition holds, one instruction</td>
+<td>a condition and a label: one instruction</td>
 </tr>
 <tr>
 <td>compare and branch</td>
-<td>a register, how it compares (<code>==</code> <code>!=</code> <code>&lt;</code> <code>&gt;=</code> <code>&gt;</code> <code>&lt;=</code>, unsigned), an operand and a label: the processor's compare, then the branch on what it set</td>
+<td>a register, a comparison (<code>==</code> <code>!=</code> <code>&lt;</code> <code>&gt;=</code> <code>&lt;=</code> <code>&gt;</code>, unsigned), an operand and a label</td>
+</tr>
+<tr>
+<td>register operation</td>
+<td>a register set from an add, subtract, logic or shift</td>
 </tr>
 <tr>
 <td>loop</td>
-<td>a branch or compare and branch as its test, and a block of machine statements done while it holds</td>
+<td>a branch or compare and branch as its test, and a block done while it holds</td>
 </tr>
 <tr>
 <td>data</td>
-<td>format and length of the whole run, plus user-written values or a source range</td>
+<td>format and length of a run, with written values or a source range</td>
 </tr>
 </tbody>
 </table>
-<!--prov:9-->
+<!--prov:11-->
 
 <p>Both levels:</p>
-<!--prov:10-->
+<!--prov:12-->
 
 <table>
 <thead>
@@ -859,16 +878,12 @@ translate are not built: names are bound by the check and by layout.</p>
 </thead>
 <tbody>
 <tr>
-<td>module</td>
-<td>functions</td>
-</tr>
-<tr>
 <td>function</td>
 <td>namespace, name, arguments, result, isa if machine-specific, body</td>
 </tr>
 <tr>
 <td>reference</td>
-<td>the name as written, an addend, which part (all, low, high, carried high, bank), and a bank it is seen through, if not its own</td>
+<td>the name as written, an addend, which part (all, low, high, carried high, bank), and a bank it is seen through</td>
 </tr>
 <tr>
 <td>call</td>
@@ -876,10 +891,10 @@ translate are not built: names are bound by the check and by layout.</p>
 </tr>
 </tbody>
 </table>
-<!--prov:11-->
+<!--prov:13-->
 
 <p>Portable level:</p>
-<!--prov:12-->
+<!--prov:14-->
 
 <table>
 <thead>
@@ -899,48 +914,58 @@ translate are not built: names are bound by the check and by layout.</p>
 </tr>
 <tr>
 <td>unary and binary operation</td>
-<td>an operator and its values, comparisons among them</td>
+<td>an operator and its values, comparisons included</td>
 </tr>
 <tr>
-<td>if</td>
-<td>a condition, a body, and what is otherwise (an <code>elif</code> is an if in that)</td>
+<td><code>if</code></td>
+<td>a condition, a body and what is otherwise (an <code>elif</code> is an <code>if</code> in that)</td>
 </tr>
 <tr>
-<td>while</td>
+<td><code>while</code>, <code>do while</code></td>
 <td>a condition and a body</td>
 </tr>
 <tr>
-<td>do while</td>
-<td>a while that tests at the bottom: the condition for going round, and a body</td>
-</tr>
-<tr>
-<td>return</td>
+<td><code>return</code></td>
 <td>a value, or none</td>
 </tr>
 </tbody>
 </table>
-<!--prov:13-->
-
-<p>A constant is a number node and a variable is a reference.</p>
-<!--prov:14-->
-
-<p>An instruction node is plain data and is defined with the other nodes. What
-the instruction <em>is</em> (encoding, effects) belongs to the processor's registry
-and is looked up by isa, mnemonic and operand kinds. So the middle can hold
-an <code>lda</code> without importing the 65816. This answers the design's open
-question: an operation's <em>occurrence</em> is the step 2 node, and its
-<em>definition</em> is not in the tree.</p>
 <!--prov:15-->
 
-<p>A reference has a part and an addend because addresses get split: <code>lui</code> and
-<code>addiu</code> on MIPS, a bank and an offset on the 65816, <code>lda #&lt;table</code> on the
-6502. Without them the split halves cannot follow a move. <em>Carried high</em> is
-not plain high: <code>addiu</code> and the loads sign-extend the low half, so when its
-top bit is set the high half must be one more. <code>ori</code> takes the plain one.</p>
+<p>The tree also holds declarations: imports, constants, variables, classes and their fields. Those are described with <a href="../../reference/language/">the language</a>.</p>
 <!--prov:16-->
 
-<h2 id="where-each-fact-lives">Where each fact lives</h2>
+<p>A constant is a number node and a variable is a reference. An instruction node is plain data. What the instruction <em>is</em> (its encoding and effects) belongs to the processor's <a href="../processor-contract/#one-registry-for-each-processor">registry</a> and is looked up by isa, mnemonic and operand kinds.</p>
 <!--prov:17-->
+
+<p>A reference has a part and an addend because addresses get split: <code>lui</code> and <code>addiu</code> on MIPS, a bank and an offset on the 65816, <code>lda #&lt;table</code> on the 6502. <em>Carried high</em> is not plain high. <code>addiu</code> and the MIPS loads sign-extend the low half, so when its top bit is set the high half has to be one more. <code>ori</code> takes the plain one.</p>
+<!--prov:18-->
+
+<p>These two functions print back exactly as written:</p>
+<!--prov:19-->
+
+<div class="language-python highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">count_up</span><span class="p">():</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="n">asm</span><span class="o">.</span><span class="n">lui</span><span class="p">(</span><span class="n">reg</span><span class="o">.</span><span class="n">t0</span><span class="p">,</span> <span class="n">carried_high</span><span class="p">(</span><span class="n">game</span><span class="o">.</span><span class="n">counter</span><span class="p">))</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    <span class="n">asm</span><span class="o">.</span><span class="n">lw</span><span class="p">(</span><span class="n">reg</span><span class="o">.</span><span class="n">t1</span><span class="p">,</span> <span class="n">offset</span><span class="p">(</span><span class="n">low</span><span class="p">(</span><span class="n">game</span><span class="o">.</span><span class="n">counter</span><span class="p">),</span> <span class="n">reg</span><span class="o">.</span><span class="n">t0</span><span class="p">))</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="n">asm</span><span class="o">.</span><span class="n">sll</span><span class="p">(</span><span class="n">reg</span><span class="o">.</span><span class="n">zero</span><span class="p">,</span> <span class="n">reg</span><span class="o">.</span><span class="n">zero</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="n">asm</span><span class="o">.</span><span class="n">addiu</span><span class="p">(</span><span class="n">reg</span><span class="o">.</span><span class="n">t1</span><span class="p">,</span> <span class="n">reg</span><span class="o">.</span><span class="n">t1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n">asm</span><span class="o">.</span><span class="n">jr</span><span class="p">(</span><span class="n">reg</span><span class="o">.</span><span class="n">ra</span><span class="p">)</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    <span class="n">asm</span><span class="o">.</span><span class="n">sw</span><span class="p">(</span><span class="n">reg</span><span class="o">.</span><span class="n">t1</span><span class="p">,</span> <span class="n">offset</span><span class="p">(</span><span class="n">low</span><span class="p">(</span><span class="n">game</span><span class="o">.</span><span class="n">counter</span><span class="p">),</span> <span class="n">reg</span><span class="o">.</span><span class="n">t0</span><span class="p">))</span>
+</code></pre></div>
+<!--prov:20-->
+
+<div class="language-python highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">wait_for_pad</span><span class="p">():</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>    <span class="n">asm</span><span class="o">.</span><span class="n">sep</span><span class="p">(</span><span class="n">imm8</span><span class="p">(</span><span class="mh">0x20</span><span class="p">))</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>    <span class="n">label</span> <span class="n">wait</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>    <span class="n">asm</span><span class="o">.</span><span class="n">lda</span><span class="p">(</span><span class="n">absolute</span><span class="p">(</span><span class="n">hardware</span><span class="o">.</span><span class="n">hvbjoy</span><span class="p">))</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>    <span class="n">asm</span><span class="o">.</span><span class="n">and_</span><span class="p">(</span><span class="n">imm8</span><span class="p">(</span><span class="mh">0x01</span><span class="p">))</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>    <span class="n">asm</span><span class="o">.</span><span class="n">bne</span><span class="p">(</span><span class="n">relative</span><span class="p">(</span><span class="n">wait</span><span class="p">))</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>    <span class="n">asm</span><span class="o">.</span><span class="n">rts</span><span class="p">()</span>
+</code></pre></div>
+<!--prov:21-->
+
+<h2 id="where-each-fact-lives">Where each fact lives</h2>
+<!--prov:22-->
 
 <table>
 <thead>
@@ -956,7 +981,7 @@ top bit is set the high half must be one more. <code>ori</code> takes the plain 
 <td>Meaning</td>
 <td>isa, mnemonic, mode, operand width</td>
 <td>in the node</td>
-<td>always, except what the entry gives</td>
+<td>always, except what a map entry gives</td>
 </tr>
 <tr>
 <td>Binding</td>
@@ -979,7 +1004,7 @@ top bit is set the high half must be one more. <code>ori</code> takes the plain 
 <tr>
 <td>Analysis</td>
 <td>known registers, live flags</td>
-<td>annotation, can be thrown away</td>
+<td>annotation, disposable</td>
 <td>no</td>
 </tr>
 <tr>
@@ -990,52 +1015,34 @@ top bit is set the high half must be one more. <code>ori</code> takes the plain 
 </tr>
 </tbody>
 </table>
-<!--prov:18-->
-
-<p>The test: <strong>delete every annotation, print, parse, resolve, and the same
-bytes come out at the same addresses</strong>, given the same entries and layout
-inputs. A fact that breaks this was meaning and belongs in the node.</p>
-<!--prov:19-->
-
-<p>Nodes compare and hash by identity, so that side tables can have one entry
-for each occurrence. Whether two trees say the same is asked with
-<code>meaning()</code>, which leaves every annotation out.</p>
-<!--prov:20-->
-
-<p>That settles immediate width on the 65816. The width is meaning, so it is in
-the node and in the text. The <code>m</code> and <code>x</code> state carried through layout
-<em>checks</em> the written width, and a disagreement is an error. It never
-silently picks one.</p>
-<!--prov:21-->
-
-<h2 id="how-to-know-it-works">How to know it works</h2>
-<!--prov:22-->
-
-<p>In the order they can be reached:</p>
 <!--prov:23-->
 
+<p>The test of the split: delete every annotation, print, parse and lay out again, and the same bytes come out at the same addresses, given the same map and layout inputs. A fact that breaks this is meaning and belongs in the node.</p>
+<!--prov:24-->
+
+<p>Nodes compare and hash by identity, so that a side table can have one entry for each occurrence. <code>meaning()</code> asks whether two trees say the same, and leaves every annotation out.</p>
+<!--prov:25-->
+
+<p>On the 65816 the width of an immediate is meaning, so it is in the node and in the text. The <code>m</code> and <code>x</code> state carried through layout checks the written width. A disagreement is an error.</p>
+<!--prov:26-->
+
+<h2 id="how-it-is-tested">How it is tested</h2>
+<!--prov:27-->
+
+<p>No emulator or console is involved. Traces in <code>tests/glorp</code> (<code>mips_trace.py</code>, <code>w65816_trace.py</code>) run code on made-up games, and the tests compare the trace of the changed code with that of the original or of an independent model. The other checks are:</p>
+<!--prov:28-->
+
 <ol>
-<li>Parse, print and parse again gives an equal tree. (Built, and tested in
-   <code>tests/glorp/lexparse</code>.)</li>
-<li>For every registered opcode, decode, print, parse and encode gives
-   identical bytes, including fields the processor ignores. (Built, for
-   MIPS I and the 65816, and tested in <code>tests/glorp/isa</code>.)</li>
-<li>A function decoded and rebuilt at its own address is byte-identical.
-   (Built, and tested for MIPS I in <code>tests/glorp/layout_test.py</code> and for
-   the 65816 in <code>tests/glorp/snes</code>.)</li>
-<li>The same function at another address differs only in its references.
-   (Tested for what layout moves: labels and names. Repointing is M6.)</li>
-<li>A lowered body does what the portable body means: its result, each
-   access and call in order, and the registers it has to keep. (Built, for
-   MIPS I and the 65816, against a reference that uses none of glorp, on
-   traces and not on a console or an emulator: <code>tests/glorp/portable</code>.)</li>
-<li>A translated instruction, run from many starting states, matches a model
-   of the source processor (the method <code>snesai</code>'s tests already use).</li>
-<li>A recorded run is compared on known memory, as a diagnostic. Timing is
-   an aim, so drift is reported and explained, and is not by itself a
-   failure.</li>
+<li>parse, print and parse again gives an equal tree;</li>
+<li>for every registered opcode of MIPS I and the 65816, decode, print, parse and encode gives identical bytes, ignored fields included;</li>
+<li>a function decoded and rebuilt at its own address is byte-identical;</li>
+<li>a lowered body does what the portable body means: its result, each access and call in order, and the registers it has to keep;</li>
+<li>a translated instruction, run from many starting states, matches a model of the source processor.</li>
 </ol>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<!--prov:29-->
+
+<p>What a test on a trace shows is that the code does what the trace says a processor does.</p>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -1073,7 +1080,7 @@ silently picks one.</p>
             </li>
         
             <li>
-                <a href="#how-to-know-it-works">How to know it works</a>
+                <a href="#how-it-is-tested">How it is tested</a>
                 
             </li>
         
@@ -1096,6 +1103,8 @@ silently picks one.</p>
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             
                 <li><a href="../../colophon/" title="How this site is made.">/colophon</a></li>
             
