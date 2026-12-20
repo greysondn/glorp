@@ -270,13 +270,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
-                        <a href="../" aria-current="true"
-                           >Reference</a>
-                    </li>
-                
-            
-                
-                    <li>
                         <a href="../../why/" 
                            >Why</a>
                     </li>
@@ -284,8 +277,22 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
-                        <a href="../../ideas/" 
-                           >Ideas</a>
+                        <a href="../" aria-current="true"
+                           >Reference</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../api/glorp/" 
+                           >API</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../about/" 
+                           >About</a>
                     </li>
                 
             
@@ -303,6 +310,11 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
+                            
+                                <li>
+                                    <a href="../../ideas/" 
+                                       >Ideas</a>
+                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -726,9 +738,9 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 <!--prov:1-->
 
 <p>Glorp knows the PlayStation, the NES, the Super NES and the Game Boy (with the
-Game Boy Color). This page says what is where on the three cartridge machines,
-what they have in common and what is not covered. The PlayStation is
-<code>glorp.psx</code>, with <a href="../../internals/mips/">MIPS I</a> as its processor.</p>
+Game Boy Color). This page says what is where on each, what the three
+cartridge machines (NES, Super NES and Game Boy) have in common and what is not
+covered. The PlayStation's processor is <a href="../../internals/mips/">MIPS I</a>.</p>
 <!--prov:2-->
 
 <p>Everything here is about the <em>machines</em>. Facts about particular games live in
@@ -782,6 +794,7 @@ in <code>CONSOLE/0 - Console/</code>.</p>
 <th>NES</th>
 <th>SNES</th>
 <th>Game Boy / Color</th>
+<th>PlayStation</th>
 </tr>
 </thead>
 <tbody>
@@ -790,42 +803,49 @@ in <code>CONSOLE/0 - Console/</code>.</p>
 <td><code>isa.mos6502</code></td>
 <td><code>isa.w65816</code></td>
 <td><code>isa.sm83</code></td>
+<td><code>isa.mips_i</code></td>
 </tr>
 <tr>
-<td>Cartridge file or header</td>
+<td>Cartridge or executable header</td>
 <td><code>nes.header</code></td>
 <td><code>snes.header</code></td>
 <td><code>gbc.header</code></td>
+<td><code>psx.platform</code> (PS-X EXE)</td>
 </tr>
 <tr>
 <td>Address map</td>
 <td><code>nes.memory</code></td>
 <td><code>snes.memory</code></td>
 <td><code>gbc.memory</code></td>
+<td><code>psx.platform</code></td>
 </tr>
 <tr>
 <td>Hardware registers</td>
 <td><code>nes.memory</code></td>
 <td><code>snes.registers</code></td>
 <td><code>gbc.memory</code></td>
+<td><code>psx.registers</code></td>
 </tr>
 <tr>
 <td>Bank switching</td>
 <td><code>nes.mappers</code></td>
 <td>(the header's layout)</td>
 <td><code>gbc.mappers</code></td>
+<td>none (overlays are <a href="../files/projects/#addresses-in-a-file">banks in the map</a>)</td>
 </tr>
 <tr>
 <td>Tile format</td>
 <td><code>machine.tiles.NES_2BPP</code></td>
 <td><code>SNES_2BPP</code>, <code>SNES_4BPP</code>, <code>SNES_8BPP</code></td>
 <td><code>GB_2BPP</code></td>
+<td>none</td>
 </tr>
 <tr>
 <td>Color</td>
 <td>none (a fixed set)</td>
 <td><code>machine.color</code></td>
 <td><code>machine.color</code></td>
+<td><code>machine.color</code> (15 bit)</td>
 </tr>
 </tbody>
 </table>
@@ -877,6 +897,7 @@ with <code>operation(opcode)</code>, or an instruction with <code>find(mnemonic,
 <th>SNES</th>
 <th>Game Boy</th>
 <th>Game Boy Color</th>
+<th>PlayStation</th>
 </tr>
 </thead>
 <tbody>
@@ -886,6 +907,7 @@ with <code>operation(opcode)</code>, or an instruction with <code>find(mnemonic,
 <td>128 KB</td>
 <td>8 KB</td>
 <td>32 KB (4 KB banks)</td>
+<td>2 MB, and 1 KB scratchpad</td>
 </tr>
 <tr>
 <td>Video RAM</td>
@@ -893,6 +915,7 @@ with <code>operation(opcode)</code>, or an instruction with <code>find(mnemonic,
 <td>64 KB</td>
 <td>8 KB</td>
 <td>16 KB (2 banks)</td>
+<td>1 MB</td>
 </tr>
 <tr>
 <td>Sprites on screen</td>
@@ -900,6 +923,7 @@ with <code>operation(opcode)</code>, or an instruction with <code>find(mnemonic,
 <td>128 (32 a line)</td>
 <td>40 (10 a line)</td>
 <td>40 (10 a line)</td>
+<td>no sprite table: the GPU draws what it is sent</td>
 </tr>
 <tr>
 <td>Color</td>
@@ -907,6 +931,7 @@ with <code>operation(opcode)</code>, or an instruction with <code>find(mnemonic,
 <td>256 entries of 15 bits</td>
 <td>4 shades</td>
 <td>8 + 8 palettes of 4</td>
+<td>15 bit, or palettes of 16 or 256; a 24 bit display mode</td>
 </tr>
 <tr>
 <td>Screen</td>
@@ -914,6 +939,7 @@ with <code>operation(opcode)</code>, or an instruction with <code>find(mnemonic,
 <td>256 x 224 (or 239)</td>
 <td>160 x 144</td>
 <td>160 x 144</td>
+<td>256 to 640 wide, 240 or 480 tall (NTSC)</td>
 </tr>
 <tr>
 <td>CPU clock</td>
@@ -921,6 +947,7 @@ with <code>operation(opcode)</code>, or an instruction with <code>find(mnemonic,
 <td>3.58 MHz (2.68 slow)</td>
 <td>4.19 MHz</td>
 <td>4.19 or 8.39 MHz</td>
+<td>33.87 MHz</td>
 </tr>
 <tr>
 <td>Sound</td>
@@ -928,6 +955,7 @@ with <code>operation(opcode)</code>, or an instruction with <code>find(mnemonic,
 <td>a sample player (SPC700)</td>
 <td>4 channels</td>
 <td>4 channels</td>
+<td>24 sampled voices, 512 KB sound RAM</td>
 </tr>
 </tbody>
 </table>
@@ -1142,6 +1170,8 @@ rules and <code>glorp.gbc.build.image</code> makes the image. See
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../about/" title="What this project is and who makes it.">/about</a></li>
             
                 <li><a href="../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             

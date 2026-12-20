@@ -1,0 +1,1287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Draw a sprite - Glorp</title>
+    
+    <link rel="stylesheet" href="../../../lab-lattice/tokens.css">
+    <link rel="stylesheet" href="../../../lab-lattice/components/bundle.css">
+    <link rel="stylesheet" href="../../../theme.css">
+    <link rel="stylesheet" href="../../../features/palette/palette.css">
+<script>
+(function () {
+    "use strict";
+
+    const OFFERED = ["dark"];
+    const KEY = "lab-lattice.palette";
+
+    /*
+     * Pick the palette: the visitor's saved choice if it is offered, else
+     * their system setting when both are offered, else the first offered.
+     */
+    function choose() {
+        let ret = OFFERED[0];
+        let saved = null;
+
+        try {
+            saved = window.localStorage.getItem(KEY);
+        } catch (error) {
+            saved = null;
+        }
+
+        if (OFFERED.includes(saved)) {
+            ret = saved;
+        } else if ((OFFERED.length > 1) && (window.matchMedia("(prefers-color-scheme: light)").matches)) {
+            ret = "light";
+        }
+
+        return ret;
+    }
+
+    document.documentElement.dataset.theme = choose();
+})();
+</script>
+    
+    <link rel="stylesheet" href="../../../features/search/search.css">
+
+    <link rel="stylesheet" href="../../../features/breadcrumbs/breadcrumbs.css">
+    
+    <link rel="stylesheet" href="../../../features/toc/toc.css">
+
+    <link rel="stylesheet" href="../../../features/code/code.css">
+    
+    <link rel="stylesheet" href="../../../features/versions/versions.css">
+
+    <link rel="stylesheet" href="../../../features/mermaid/mermaid.css">
+    <link rel="stylesheet" href="../../../features/chat/chat.css">
+    
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../../features/admonitions/admonitions.css">
+<style id="admonition-types">
+.admonition.note, details.note,.admonition.abstract, details.abstract,.admonition.summary, details.summary,.admonition.tldr, details.tldr,.admonition.info, details.info,.admonition.todo, details.todo {
+    --a-fill: var(--info-fill);
+    --a-outline: var(--info-outline);
+    --a-accent: var(--info-accent);
+}
+
+.admonition.tip, details.tip,.admonition.hint, details.hint,.admonition.important, details.important,.admonition.success, details.success,.admonition.check, details.check,.admonition.done, details.done {
+    --a-fill: var(--success-fill);
+    --a-outline: var(--success-outline);
+    --a-accent: var(--success-accent);
+}
+
+.admonition.question, details.question,.admonition.help, details.help,.admonition.faq, details.faq,.admonition.warning, details.warning,.admonition.caution, details.caution,.admonition.attention, details.attention {
+    --a-fill: var(--warning-fill);
+    --a-outline: var(--warning-outline);
+    --a-accent: var(--warning-accent);
+}
+
+.admonition.failure, details.failure,.admonition.fail, details.fail,.admonition.missing, details.missing,.admonition.danger, details.danger,.admonition.error, details.error,.admonition.bug, details.bug {
+    --a-fill: var(--danger-fill);
+    --a-outline: var(--danger-outline);
+    --a-accent: var(--danger-accent);
+}
+
+.admonition.example, details.example,.admonition.quote, details.quote,.admonition.cite, details.cite {
+    --a-fill: var(--surface-1);
+    --a-outline: var(--outline-3);
+    --a-accent: var(--ink-muted);
+}
+
+
+
+    
+    
+    
+
+
+
+.admonition.greysondn, details.greysondn {
+    --a-fill: var(--greysondn-fill);
+    --a-outline: var(--greysondn-outline);
+    --a-accent: var(--greysondn-accent);
+    font-family: var(--font-greysondn);
+}
+
+.prov-icon[data-person="greysondn"] {
+    --prov-color: var(--greysondn-accent);
+    --prov-outline: var(--greysondn-outline);
+}
+
+.prov-icon[data-person="greysondn"] .prov-glyph {
+    display: none;
+}
+
+.prov-icon[data-person="greysondn"]::before {
+    content: "";
+    display: block;
+    width: 16px;
+    height: 16px;
+    margin: 3px;
+    background-color: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%2022A10%2010%200%200%201%202%2012%2010%2010%200%200%201%2012%202a10%2010%200%200%201%2010%2010%2010%2010%200%200%201-10%2010m0-2a8%208%200%200%200%208-8%208%208%200%200%200-8-8%208%208%200%200%200-8%208%208%208%200%200%200%208%208m0-9a1%201%200%200%201%201%201%201%201%200%200%201-1%201%201%201%200%200%201-1-1%201%201%200%200%201%201-1m0-3c2.63%200%205%201.57%206%204a6.505%206.505%200%200%201-8.5%203.5A6.52%206.52%200%200%201%206%2012c1-2.43%203.37-4%206-4m0%201.5A2.5%202.5%200%200%200%209.5%2012a2.5%202.5%200%200%200%202.5%202.5%202.5%202.5%200%200%200%202.5-2.5A2.5%202.5%200%200%200%2012%209.5%22/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%2022A10%2010%200%200%201%202%2012%2010%2010%200%200%201%2012%202a10%2010%200%200%201%2010%2010%2010%2010%200%200%201-10%2010m0-2a8%208%200%200%200%208-8%208%208%200%200%200-8-8%208%208%200%200%200-8%208%208%208%200%200%200%208%208m0-9a1%201%200%200%201%201%201%201%201%200%200%201-1%201%201%201%200%200%201-1-1%201%201%200%200%201%201-1m0-3c2.63%200%205%201.57%206%204a6.505%206.505%200%200%201-8.5%203.5A6.52%206.52%200%200%201%206%2012c1-2.43%203.37-4%206-4m0%201.5A2.5%202.5%200%200%200%209.5%2012a2.5%202.5%200%200%200%202.5%202.5%202.5%202.5%200%200%200%202.5-2.5A2.5%202.5%200%200%200%2012%209.5%22/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+
+.admonition.greysondn > .admonition-title::before,
+details.greysondn > summary::before {
+    content: "";
+    flex: none;
+    width: 20px;
+    height: 20px;
+    background-color: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%2022A10%2010%200%200%201%202%2012%2010%2010%200%200%201%2012%202a10%2010%200%200%201%2010%2010%2010%2010%200%200%201-10%2010m0-2a8%208%200%200%200%208-8%208%208%200%200%200-8-8%208%208%200%200%200-8%208%208%208%200%200%200%208%208m0-9a1%201%200%200%201%201%201%201%201%200%200%201-1%201%201%201%200%200%201-1-1%201%201%200%200%201%201-1m0-3c2.63%200%205%201.57%206%204a6.505%206.505%200%200%201-8.5%203.5A6.52%206.52%200%200%201%206%2012c1-2.43%203.37-4%206-4m0%201.5A2.5%202.5%200%200%200%209.5%2012a2.5%202.5%200%200%200%202.5%202.5%202.5%202.5%200%200%200%202.5-2.5A2.5%202.5%200%200%200%2012%209.5%22/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%2022A10%2010%200%200%201%202%2012%2010%2010%200%200%201%2012%202a10%2010%200%200%201%2010%2010%2010%2010%200%200%201-10%2010m0-2a8%208%200%200%200%208-8%208%208%200%200%200-8-8%208%208%200%200%200-8%208%208%208%200%200%200%208%208m0-9a1%201%200%200%201%201%201%201%201%200%200%201-1%201%201%201%200%200%201-1-1%201%201%200%200%201%201-1m0-3c2.63%200%205%201.57%206%204a6.505%206.505%200%200%201-8.5%203.5A6.52%206.52%200%200%201%206%2012c1-2.43%203.37-4%206-4m0%201.5A2.5%202.5%200%200%200%209.5%2012a2.5%202.5%200%200%200%202.5%202.5%202.5%202.5%200%200%200%202.5-2.5A2.5%202.5%200%200%200%2012%209.5%22/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* The same person in a chat from mkdocs-robust-chat. */
+.rc-msg[data-user="greysondn" i] .rc-bubble {
+    background: var(--greysondn-fill);
+    border-color: var(--greysondn-outline);
+}
+.rc-msg[data-user="greysondn" i] .rc-name,
+.rc-msg[data-user="greysondn" i] .rc-avatar {
+    color: var(--greysondn-accent);
+}
+.rc-msg[data-user="greysondn" i] .rc-avatar {
+    border-color: var(--greysondn-outline);
+}
+
+
+
+    
+    
+    
+
+
+
+.admonition.claude, details.claude {
+    --a-fill: color-mix(in srgb, #d97757 16%, var(--surface-1));
+    --a-outline: color-mix(in srgb, #d97757 50%, var(--surface-1));
+    --a-accent: color-mix(in srgb, #d97757 75%, var(--ink));
+    
+}
+
+.prov-icon[data-person="claude"] {
+    --prov-color: color-mix(in srgb, #d97757 75%, var(--ink));
+    --prov-outline: color-mix(in srgb, #d97757 50%, var(--surface-1));
+}
+
+
+/* The same person in a chat from mkdocs-robust-chat. */
+.rc-msg[data-user="claude" i] .rc-bubble {
+    background: color-mix(in srgb, #d97757 16%, var(--surface-1));
+    border-color: color-mix(in srgb, #d97757 50%, var(--surface-1));
+}
+.rc-msg[data-user="claude" i] .rc-name,
+.rc-msg[data-user="claude" i] .rc-avatar {
+    color: color-mix(in srgb, #d97757 75%, var(--ink));
+}
+.rc-msg[data-user="claude" i] .rc-avatar {
+    border-color: color-mix(in srgb, #d97757 50%, var(--surface-1));
+}
+details:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) {
+    box-sizing: border-box;
+    margin: var(--space-1) 0;
+    border: 1px solid var(--a-outline, var(--info-outline));
+    border-radius: var(--radius-1);
+    background: var(--a-fill, var(--info-fill));
+    color: var(--ink);
+    overflow: hidden;
+}
+details:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-0\.5);
+    padding: var(--space-0\.5) var(--space-1);
+    color: var(--a-accent, var(--info-accent));
+    font-weight: 700;
+    list-style: none;
+    cursor: pointer;
+}
+details:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary::-webkit-details-marker {
+    display: none;
+}
+details:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary::after {
+    content: "\25B8";
+    margin-left: auto;
+    transition: transform 0.12s;
+}
+details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary::after {
+    transform: rotate(90deg);
+}
+details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.important,.success,.check,.done,.question,.help,.faq,.warning,.caution,.attention,.failure,.fail,.missing,.danger,.error,.bug,.example,.quote,.cite,.greysondn,.claude) > summary {
+    border-bottom: 1px solid var(--a-outline, var(--info-outline));
+}
+</style>
+    <link rel="stylesheet" href="../../../features/nav/nav.css">
+    <link rel="stylesheet" href="../../../features/headernav/headernav.css">
+    <link rel="stylesheet" href="../../../features/tags/tags.css">
+    <link rel="stylesheet" href="../../../features/slashpages/slashpages.css">
+    <link rel="stylesheet" href="../../../features/coverage/coverage.css">
+    <link rel="stylesheet" href="../../../features/provenance/provenance.css">
+    <link rel="stylesheet" href="../../../features/api/api.css">
+    <link rel="stylesheet" href="../../../features/anchors/anchors.css">
+    
+<meta property="og:image" content="https://greysondn.github.io/glorp/dev/assets/social/how/snes/sprite.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://greysondn.github.io/glorp/dev/assets/social/how/snes/sprite.png">
+</head>
+<body class="kind-doc">
+    
+        <header class="site-header">
+            <div class="site-header-main">
+                
+                <a class="site-name" href="../../..">Glorp</a>
+                
+    <nav class="site-tabs site-menu" aria-label="Sections" data-instant-swap="tabs">
+        <ul>
+            
+                
+                    <li>
+                        <a href="../../../" 
+                           >Overview</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../../tutorial/" 
+                           >Tutorial</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../" aria-current="true"
+                           >How</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../../why/" 
+                           >Why</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../../reference/" 
+                           >Reference</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../../api/glorp/" 
+                           >API</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../../about/" 
+                           >About</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../../colophon/" 
+                           >Colophon</a>
+                    </li>
+                
+            
+                
+                    <li class="has-menu">
+                        <button class="menu-button" type="button" aria-expanded="false" aria-haspopup="true"
+                                >
+                            Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
+                        </button>
+                        <ul class="menu">
+                            
+                                <li>
+                                    <a href="../../../ideas/" 
+                                       >Ideas</a>
+                                </li>
+                            
+                                <li>
+                                    <a href="https://github.com/greysondn/glorp" 
+                                       rel="noopener">Source</a>
+                                </li>
+                            
+                        </ul>
+                    </li>
+                
+            
+        </ul>
+    </nav>
+
+                
+
+            </div>
+            <div class="site-tools">
+                <button class="button nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false" hidden>Menu</button>
+                
+    <label class="visually-hidden" for="version-select">Version</label>
+    <select id="version-select" class="input version-select" hidden></select>
+
+                
+    <form class="search-form" action="../../../search.html" method="get" role="search">
+        <label class="visually-hidden" for="search-field">Search the docs</label>
+        <input id="search-field" class="input search-field" type="search" name="q"
+               placeholder="Search (press /)" autocomplete="off">
+    </form>
+
+                
+            </div>
+        </header>
+    
+
+    <div class="site-body" data-base="../../..">
+        
+            
+                
+                
+                    
+                
+            
+            
+                <nav class="site-nav" id="site-nav" aria-label="Navigation">
+                    
+                    
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../../"
+                                           >
+                                            How
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">Get started</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../../install/"
+                                           >
+                                            Install glorp
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../apply/"
+                                           >
+                                            Use the command
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">PlayStation</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../../psx/find-functions/"
+                                           >
+                                            Find the functions in a binary
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../psx/lift-variable/"
+                                           >
+                                            Lift a variable
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../psx/lift-function/"
+                                           >
+                                            Lift a function
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../psx/lift-array/"
+                                           >
+                                            Lift an array
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../psx/lift-class/"
+                                           >
+                                            Lift a class with methods
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../psx/replace-function/"
+                                           >
+                                            Replace a function
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../psx/edit-function/"
+                                           >
+                                            Edit part of a function
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../psx/use-function/"
+                                           >
+                                            Use a game's function
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../psx/start-game/"
+                                           >
+                                            Start a game
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../psx/platform-data/"
+                                           >
+                                            Use the platform's data
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../psx/stack/"
+                                           >
+                                            Work with the stack
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../psx/joypad/"
+                                           >
+                                            Read the joypad
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../psx/picture/"
+                                           >
+                                            Add a picture and show it
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../psx/sprite/"
+                                           >
+                                            Draw a sprite
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../psx/text/"
+                                           >
+                                            Display text
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../psx/sound/"
+                                           >
+                                            Play a sound
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../psx/debug/"
+                                           >
+                                            Debug code
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../psx/profile/"
+                                           >
+                                            Profile code
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details open>
+                                            <summary class="nav-section-title">Super NES</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../find-functions/"
+                                           >
+                                            Find the functions in a binary
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../name-variable/"
+                                           >
+                                            Name a variable in the ROM
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../lift-variable/"
+                                           >
+                                            Lift a variable from a Super NES ROM
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../lift-function/"
+                                           >
+                                            Lift a function from a Super NES ROM
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../lift-array/"
+                                           >
+                                            Lift an array from a Super NES ROM
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../lift-class/"
+                                           >
+                                            Lift a class with methods from a Super NES ROM
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../replace-function/"
+                                           >
+                                            Replace a function with my own
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../edit-function/"
+                                           >
+                                            Edit part of a function
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../use-function/"
+                                           >
+                                            Use a function of the ROM in my code
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../start-game/"
+                                           >
+                                            Start a game
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../platform-data/"
+                                           >
+                                            Use the platform's data in portable code
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../stack/"
+                                           >
+                                            Work with the stack
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../joypad/"
+                                           >
+                                            Read the joypad
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../picture/"
+                                           >
+                                            Add a picture
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="./"
+                                           aria-current="page">
+                                            Draw a sprite
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../text/"
+                                           >
+                                            Display text
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../sound/"
+                                           >
+                                            Play a sound
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../debug/"
+                                           >
+                                            Debug code
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../profile/"
+                                           >
+                                            Profile code
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">NES</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../../nes/find-functions/"
+                                           >
+                                            Find the functions in a NES program
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../nes/lift-variable/"
+                                           >
+                                            Name a variable and lift it
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../nes/lift-function/"
+                                           >
+                                            Lift a function
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../nes/lift-array/"
+                                           >
+                                            Lift an array
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../nes/lift-class/"
+                                           >
+                                            Lift a class with methods
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../nes/replace-function/"
+                                           >
+                                            Replace a function with your own
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../nes/edit-function/"
+                                           >
+                                            Edit part of a function
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../nes/profile/"
+                                           >
+                                            Profile code
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">Game Boy</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../../gameboy/find-functions/"
+                                           >
+                                            Find the functions
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../gameboy/lift-variable/"
+                                           >
+                                            Name a variable and lift it
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../gameboy/lift-function/"
+                                           >
+                                            Lift a function
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../gameboy/lift-array/"
+                                           >
+                                            Lift an array
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../gameboy/lift-class/"
+                                           >
+                                            Lift a class with methods
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../gameboy/edit-function/"
+                                           >
+                                            Edit or replace a function
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../gameboy/image/"
+                                           >
+                                            Replace a game's tiles
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../gameboy/debug/"
+                                           >
+                                            Debug code
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../gameboy/profile/"
+                                           >
+                                            Count the cycles of a function
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">Annotations</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../../annotations/docs-annotated/"
+                                           >
+                                            Generate docs from a map
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../annotations/source-image/"
+                                           >
+                                            Identify the source image
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../annotations/multi-image/"
+                                           >
+                                            Annotate the same things in more than one image
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                                
+                                    <li class="nav-section">
+                                        <details >
+                                            <summary class="nav-section-title">Work on glorp</summary>
+                                            
+                        <ul>
+                            
+                                
+                                    <li>
+                                        <a href="../../change/"
+                                           >
+                                            Change glorp
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../lowering-rules/"
+                                           >
+                                            Add a lowering rule
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../peephole/"
+                                           >
+                                            Add a peephole optimization
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../../docs/"
+                                           >
+                                            Build and publish these docs
+                                        </a>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                                        </details>
+                                    </li>
+                                
+                            
+                        </ul>
+                    
+                </nav>
+            
+        
+
+        <main class="site-content">
+            
+    
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <ol>
+            <li><a href="../../..">Home</a></li>
+            
+                
+                <li>
+                    
+                        <a href="../../">How</a>
+                    
+                </li>
+            
+                
+                <li>
+                    
+                        <span>Super NES</span>
+                    
+                </li>
+            
+            <li><span aria-current="page">Draw a sprite</span></li>
+        </ol>
+    </nav>
+
+    <h1 id="draw-a-sprite">Draw a sprite</h1>
+<!--prov:1-->
+
+<p>A sprite is a small picture placed anywhere on the screen. This draws one ball and moves it with the joypad.</p>
+<!--prov:2-->
+
+<p>You need glorp <a href="../../install/">installed</a>. Start from the <a href="../start-game/#1-say-what-the-cartridge-is">project of a new game</a>.</p>
+<!--prov:3-->
+
+<p><code>program.glorp</code>:</p>
+<!--prov:4-->
+
+<div class="language-glorp highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">from</span><span class="w"> </span><span class="n">snes</span><span class="p">.</span><span class="n">bits</span><span class="w"> </span><span class="kn">import</span><span class="w"> </span><span class="no">HVBJOY_JOYPAD_BUSY</span><span class="p">,</span><span class="w"> </span><span class="no">INIDISP_BLANK</span><span class="p">,</span><span class="w"> </span><span class="no">JOY_DOWN</span><span class="p">,</span><span class="w"> </span><span class="no">JOY_LEFT</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kn">from</span><span class="w"> </span><span class="n">snes</span><span class="p">.</span><span class="n">bits</span><span class="w"> </span><span class="kn">import</span><span class="w"> </span><span class="no">JOY_RIGHT</span><span class="p">,</span><span class="w"> </span><span class="no">JOY_UP</span><span class="p">,</span><span class="w"> </span><span class="no">NMITIMEN_JOYPAD</span><span class="p">,</span><span class="w"> </span><span class="no">NMITIMEN_NMI</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="kn">from</span><span class="w"> </span><span class="n">snes</span><span class="p">.</span><span class="n">bits</span><span class="w"> </span><span class="kn">import</span><span class="w"> </span><span class="no">TM_OBJ</span><span class="p">,</span><span class="w"> </span><span class="no">VMAIN_STEP_ON_HIGH</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="kn">from</span><span class="w"> </span><span class="n">snes</span><span class="p">.</span><span class="n">entry</span><span class="w"> </span><span class="kn">import</span><span class="w"> </span><span class="nc">SnesEntry</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="n">across</span><span class="p">:</span><span class="kt">UInt8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">120</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="n">down</span><span class="p">:</span><span class="kt">UInt8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">104</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="c1"># A 4 bit tile is 16 words. The first 8 are the rows of the low two planes,</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="c1"># so with the other words 0 a set bit is a pixel of colour 1.</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="nd">@constant</span><span class="p">()</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="no">BALL</span><span class="p">:</span><span class="kt">UInt16</span><span class="p">[</span><span class="mi">16</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="w">    </span><span class="mh">0x3C</span><span class="p">,</span><span class="w"> </span><span class="mh">0x7E</span><span class="p">,</span><span class="w"> </span><span class="mh">0xFF</span><span class="p">,</span><span class="w"> </span><span class="mh">0xFF</span><span class="p">,</span><span class="w"> </span><span class="mh">0xFF</span><span class="p">,</span><span class="w"> </span><span class="mh">0xFF</span><span class="p">,</span><span class="w"> </span><span class="mh">0x7E</span><span class="p">,</span><span class="w"> </span><span class="mh">0x3C</span><span class="p">,</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="w">    </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="p">]</span>
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="kd">def</span><span class="w"> </span><span class="nf">place_ball</span><span class="p">():</span>
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="w">    </span><span class="c1"># Sprite 0 is the first 4 bytes of the sprite table.</span>
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="w">    </span><span class="n">oamaddl</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
+<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a><span class="w">    </span><span class="n">oamaddh</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
+<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="w">    </span><span class="n">oamdata</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">across</span>
+<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a><span class="w">    </span><span class="n">oamdata</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">down</span>
+<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a><span class="w">    </span><span class="c1"># Tile 0, palette 0, in front of the backgrounds.</span>
+<a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a><span class="w">    </span><span class="n">oamdata</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
+<a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a><span class="w">    </span><span class="n">oamdata</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x30</span>
+<a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a>
+<a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a><span class="kd">def</span><span class="w"> </span><span class="nf">set_up_screen</span><span class="p">():</span>
+<a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a><span class="w">    </span><span class="n">inidisp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">INIDISP_BLANK</span>
+<a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a>
+<a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a><span class="w">    </span><span class="c1"># 8 by 8 sprites, with tiles from video RAM word 0x2000.</span>
+<a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a><span class="w">    </span><span class="n">obsel</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x01</span>
+<a id="__codelineno-0-32" name="__codelineno-0-32" href="#__codelineno-0-32"></a><span class="w">    </span><span class="n">vmain</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">VMAIN_STEP_ON_HIGH</span>
+<a id="__codelineno-0-33" name="__codelineno-0-33" href="#__codelineno-0-33"></a><span class="w">    </span><span class="n">vmadd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x2000</span>
+<a id="__codelineno-0-34" name="__codelineno-0-34" href="#__codelineno-0-34"></a>
+<a id="__codelineno-0-35" name="__codelineno-0-35" href="#__codelineno-0-35"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="p">:</span><span class="kt">UInt16</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">16</span><span class="p">);</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">):</span>
+<a id="__codelineno-0-36" name="__codelineno-0-36" href="#__codelineno-0-36"></a><span class="w">        </span><span class="n">vmdata</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">BALL</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+<a id="__codelineno-0-37" name="__codelineno-0-37" href="#__codelineno-0-37"></a>
+<a id="__codelineno-0-38" name="__codelineno-0-38" href="#__codelineno-0-38"></a><span class="w">    </span><span class="c1"># Sprite colours start at 128. Colour 129 is white.</span>
+<a id="__codelineno-0-39" name="__codelineno-0-39" href="#__codelineno-0-39"></a><span class="w">    </span><span class="n">cgadd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">129</span>
+<a id="__codelineno-0-40" name="__codelineno-0-40" href="#__codelineno-0-40"></a><span class="w">    </span><span class="n">cgdata</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0xFF</span>
+<a id="__codelineno-0-41" name="__codelineno-0-41" href="#__codelineno-0-41"></a><span class="w">    </span><span class="n">cgdata</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x7F</span>
+<a id="__codelineno-0-42" name="__codelineno-0-42" href="#__codelineno-0-42"></a><span class="w">    </span><span class="n">cgadd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
+<a id="__codelineno-0-43" name="__codelineno-0-43" href="#__codelineno-0-43"></a><span class="w">    </span><span class="n">cgdata</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x00</span>
+<a id="__codelineno-0-44" name="__codelineno-0-44" href="#__codelineno-0-44"></a><span class="w">    </span><span class="n">cgdata</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x00</span>
+<a id="__codelineno-0-45" name="__codelineno-0-45" href="#__codelineno-0-45"></a>
+<a id="__codelineno-0-46" name="__codelineno-0-46" href="#__codelineno-0-46"></a><span class="w">    </span><span class="c1"># Put all 128 sprites below the screen, then clear the second table.</span>
+<a id="__codelineno-0-47" name="__codelineno-0-47" href="#__codelineno-0-47"></a><span class="w">    </span><span class="n">oamaddl</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
+<a id="__codelineno-0-48" name="__codelineno-0-48" href="#__codelineno-0-48"></a><span class="w">    </span><span class="n">oamaddh</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
+<a id="__codelineno-0-49" name="__codelineno-0-49" href="#__codelineno-0-49"></a>
+<a id="__codelineno-0-50" name="__codelineno-0-50" href="#__codelineno-0-50"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="p">:</span><span class="kt">UInt8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">128</span><span class="p">);</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">):</span>
+<a id="__codelineno-0-51" name="__codelineno-0-51" href="#__codelineno-0-51"></a><span class="w">        </span><span class="n">oamdata</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
+<a id="__codelineno-0-52" name="__codelineno-0-52" href="#__codelineno-0-52"></a><span class="w">        </span><span class="n">oamdata</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">240</span>
+<a id="__codelineno-0-53" name="__codelineno-0-53" href="#__codelineno-0-53"></a><span class="w">        </span><span class="n">oamdata</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
+<a id="__codelineno-0-54" name="__codelineno-0-54" href="#__codelineno-0-54"></a><span class="w">        </span><span class="n">oamdata</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
+<a id="__codelineno-0-55" name="__codelineno-0-55" href="#__codelineno-0-55"></a>
+<a id="__codelineno-0-56" name="__codelineno-0-56" href="#__codelineno-0-56"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">k</span><span class="p">:</span><span class="kt">UInt8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="p">(</span><span class="n">k</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">32</span><span class="p">);</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">):</span>
+<a id="__codelineno-0-57" name="__codelineno-0-57" href="#__codelineno-0-57"></a><span class="w">        </span><span class="n">oamdata</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
+<a id="__codelineno-0-58" name="__codelineno-0-58" href="#__codelineno-0-58"></a>
+<a id="__codelineno-0-59" name="__codelineno-0-59" href="#__codelineno-0-59"></a><span class="w">    </span><span class="nf">place_ball</span><span class="p">()</span>
+<a id="__codelineno-0-60" name="__codelineno-0-60" href="#__codelineno-0-60"></a>
+<a id="__codelineno-0-61" name="__codelineno-0-61" href="#__codelineno-0-61"></a><span class="w">    </span><span class="n">cgwsel</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
+<a id="__codelineno-0-62" name="__codelineno-0-62" href="#__codelineno-0-62"></a><span class="w">    </span><span class="n">cgadsub</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
+<a id="__codelineno-0-63" name="__codelineno-0-63" href="#__codelineno-0-63"></a><span class="w">    </span><span class="n">tmw</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
+<a id="__codelineno-0-64" name="__codelineno-0-64" href="#__codelineno-0-64"></a><span class="w">    </span><span class="n">ts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
+<a id="__codelineno-0-65" name="__codelineno-0-65" href="#__codelineno-0-65"></a><span class="w">    </span><span class="n">setini</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
+<a id="__codelineno-0-66" name="__codelineno-0-66" href="#__codelineno-0-66"></a>
+<a id="__codelineno-0-67" name="__codelineno-0-67" href="#__codelineno-0-67"></a><span class="w">    </span><span class="n">tm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">TM_OBJ</span>
+<a id="__codelineno-0-68" name="__codelineno-0-68" href="#__codelineno-0-68"></a><span class="w">    </span><span class="n">inidisp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x0F</span>
+<a id="__codelineno-0-69" name="__codelineno-0-69" href="#__codelineno-0-69"></a>
+<a id="__codelineno-0-70" name="__codelineno-0-70" href="#__codelineno-0-70"></a><span class="kd">class</span><span class="w"> </span><span class="nc">Main</span><span class="p">(</span><span class="nc">SnesEntry</span><span class="p">):</span>
+<a id="__codelineno-0-71" name="__codelineno-0-71" href="#__codelineno-0-71"></a><span class="w">    </span><span class="nd">@static</span>
+<a id="__codelineno-0-72" name="__codelineno-0-72" href="#__codelineno-0-72"></a><span class="w">    </span><span class="kd">def</span><span class="w"> </span><span class="nf">emulation_reset</span><span class="p">():</span>
+<a id="__codelineno-0-73" name="__codelineno-0-73" href="#__codelineno-0-73"></a><span class="w">        </span><span class="nf">start_variables</span><span class="p">()</span>
+<a id="__codelineno-0-74" name="__codelineno-0-74" href="#__codelineno-0-74"></a><span class="w">        </span><span class="nf">set_up_screen</span><span class="p">()</span>
+<a id="__codelineno-0-75" name="__codelineno-0-75" href="#__codelineno-0-75"></a><span class="w">        </span><span class="n">nmitimen</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">NMITIMEN_NMI</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="no">NMITIMEN_JOYPAD</span>
+<a id="__codelineno-0-76" name="__codelineno-0-76" href="#__codelineno-0-76"></a>
+<a id="__codelineno-0-77" name="__codelineno-0-77" href="#__codelineno-0-77"></a><span class="w">        </span><span class="k">label</span><span class="w"> </span><span class="nl">wait</span>
+<a id="__codelineno-0-78" name="__codelineno-0-78" href="#__codelineno-0-78"></a><span class="w">        </span><span class="k">goto</span><span class="w"> </span><span class="nl">wait</span>
+<a id="__codelineno-0-79" name="__codelineno-0-79" href="#__codelineno-0-79"></a>
+<a id="__codelineno-0-80" name="__codelineno-0-80" href="#__codelineno-0-80"></a><span class="w">    </span><span class="nd">@static</span>
+<a id="__codelineno-0-81" name="__codelineno-0-81" href="#__codelineno-0-81"></a><span class="w">    </span><span class="kd">def</span><span class="w"> </span><span class="nf">native_nmi</span><span class="p">():</span>
+<a id="__codelineno-0-82" name="__codelineno-0-82" href="#__codelineno-0-82"></a><span class="w">        </span><span class="c1"># The sprite table can be written in the vertical blank.</span>
+<a id="__codelineno-0-83" name="__codelineno-0-83" href="#__codelineno-0-83"></a><span class="w">        </span><span class="nf">place_ball</span><span class="p">()</span>
+<a id="__codelineno-0-84" name="__codelineno-0-84" href="#__codelineno-0-84"></a>
+<a id="__codelineno-0-85" name="__codelineno-0-85" href="#__codelineno-0-85"></a><span class="w">        </span><span class="k">while</span><span class="w"> </span><span class="p">((</span><span class="n">hvbjoy</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="no">HVBJOY_JOYPAD_BUSY</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">):</span>
+<a id="__codelineno-0-86" name="__codelineno-0-86" href="#__codelineno-0-86"></a><span class="w">            </span><span class="k">pass</span>
+<a id="__codelineno-0-87" name="__codelineno-0-87" href="#__codelineno-0-87"></a>
+<a id="__codelineno-0-88" name="__codelineno-0-88" href="#__codelineno-0-88"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">((</span><span class="n">joy1</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="no">JOY_LEFT</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">):</span>
+<a id="__codelineno-0-89" name="__codelineno-0-89" href="#__codelineno-0-89"></a><span class="w">            </span><span class="n">across</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">across</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span>
+<a id="__codelineno-0-90" name="__codelineno-0-90" href="#__codelineno-0-90"></a>
+<a id="__codelineno-0-91" name="__codelineno-0-91" href="#__codelineno-0-91"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">((</span><span class="n">joy1</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="no">JOY_RIGHT</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">):</span>
+<a id="__codelineno-0-92" name="__codelineno-0-92" href="#__codelineno-0-92"></a><span class="w">            </span><span class="n">across</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">across</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span>
+<a id="__codelineno-0-93" name="__codelineno-0-93" href="#__codelineno-0-93"></a>
+<a id="__codelineno-0-94" name="__codelineno-0-94" href="#__codelineno-0-94"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">((</span><span class="n">joy1</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="no">JOY_UP</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">):</span>
+<a id="__codelineno-0-95" name="__codelineno-0-95" href="#__codelineno-0-95"></a><span class="w">            </span><span class="n">down</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">down</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span>
+<a id="__codelineno-0-96" name="__codelineno-0-96" href="#__codelineno-0-96"></a>
+<a id="__codelineno-0-97" name="__codelineno-0-97" href="#__codelineno-0-97"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">((</span><span class="n">joy1</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="no">JOY_DOWN</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">):</span>
+<a id="__codelineno-0-98" name="__codelineno-0-98" href="#__codelineno-0-98"></a><span class="w">            </span><span class="n">down</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">down</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span>
+</code></pre></div>
+<!--prov:5-->
+
+<div class="language-powershell highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">glorp</span> <span class="n">apply</span> <span class="n">project</span><span class="p">.</span><span class="n">yaml</span> <span class="n">-o</span> <span class="n">out</span>
+</code></pre></div>
+<!--prov:6-->
+
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Is written through</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>tiles, the sprite's pixels</td>
+<td><code>vmadd</code>, <code>vmdata</code></td>
+<td>16 words for an 8 by 8 tile of 16 colours</td>
+</tr>
+<tr>
+<td>colours</td>
+<td><code>cgadd</code>, <code>cgdata</code></td>
+<td>sprite colours are 128 to 255</td>
+</tr>
+<tr>
+<td>the sprite table (OAM)</td>
+<td><code>oamaddl</code>, <code>oamaddh</code>, <code>oamdata</code></td>
+<td>across, down, tile and attributes for 128 sprites, then 32 bytes more</td>
+</tr>
+</tbody>
+</table>
+<!--prov:7-->
+
+<ul>
+<li>Video RAM and the colours are written with the screen off. The sprite table is written again in each vertical blank.</li>
+<li>A sprite that is not placed still shows somewhere, which is why all 128 start below the screen.</li>
+<li>A sprite appears one line lower than its <code>down</code>.</li>
+</ul>
+<!--prov:8-->
+
+<p>For art of your own, <a href="../../../api/glorp.machine.tiles/"><code>glorp.machine.tiles</code></a> encodes tiles of <code>SNES_4BPP</code>. <a href="../picture/">Add a picture</a> shows a script that uses it.</p>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 100}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+
+    
+
+        </main>
+
+        
+            
+
+    <aside class="page-toc" aria-label="On this page"
+           data-content=".site-content">
+        <div class="page-toc-inner">
+            <div class="toc-marker" hidden></div>
+            
+    <ul>
+        
+            <li>
+                <a href="#draw-a-sprite">Draw a sprite</a>
+                
+            </li>
+        
+    </ul>
+
+        </div>
+    </aside>
+
+        
+    </div>
+
+    
+        
+            <footer class="site-footer">
+                
+    <nav class="slash-links" aria-label="About this site">
+        <ul>
+            
+                <li><a href="../../../about/" title="What this project is and who makes it.">/about</a></li>
+            
+                <li><a href="../../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
+            
+                <li><a href="../../../colophon/" title="How this site is made.">/colophon</a></li>
+            
+        </ul>
+    </nav>
+
+                A repointing transpiler for classic game data.
+            </footer>
+        
+    
+    <script src="../../../features/instant/instant.js" defer></script>
+    
+    
+    <script src="../../../features/search/search.js" defer></script>
+
+    
+    <script src="../../../features/toc/toc.js" defer></script>
+
+    <script src="../../../features/code/code.js" defer></script>
+    
+    <script src="../../../features/versions/versions.js" defer></script>
+
+    <script src="../../../features/mermaid/mermaid.js" data-library="../../../features/mermaid/vendor/mermaid.min.js" defer></script>
+    <script src="../../../features/chat/chat.js" defer></script>
+    <script src="../../../features/nav/nav.js" defer></script>
+    <script src="../../../features/headernav/headernav.js" defer></script>
+    <script src="../../../features/provenance/provenance.js" defer></script>
+    <script src="../../../features/anchors/anchors.js" defer></script>
+        
+    
+</body>
+</html>

@@ -270,13 +270,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
-                        <a href="../../reference/" 
-                           >Reference</a>
-                    </li>
-                
-            
-                
-                    <li>
                         <a href="../../why/" 
                            >Why</a>
                     </li>
@@ -284,8 +277,22 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
-                        <a href="../../ideas/" 
-                           >Ideas</a>
+                        <a href="../../reference/" 
+                           >Reference</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../glorp/" 
+                           >API</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../about/" 
+                           >About</a>
                     </li>
                 
             
@@ -303,6 +310,11 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
+                            
+                                <li>
+                                    <a href="../../ideas/" 
+                                       >Ideas</a>
+                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -2398,7 +2410,7 @@ docs/how/apply.md.</p>
 <p>the arguments</p>
 </div>
 <h3 id="glorp.cli.list_command">list_command</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/cli.py:193</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/cli.py:198</span></p>
 
 <pre class="api-sig"><code>def list_command(options: argparse.Namespace) -&gt; None</code></pre>
 
@@ -2416,7 +2428,7 @@ docs/how/apply.md.</p>
 <p>when the release has to be said</p>
 </div>
 <h3 id="glorp.cli.status_command">status_command</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/cli.py:247</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/cli.py:252</span></p>
 
 <pre class="api-sig"><code>def status_command(options: argparse.Namespace) -&gt; None</code></pre>
 
@@ -2428,7 +2440,7 @@ docs/how/apply.md.</p>
 <p>the arguments</p>
 </div>
 <h3 id="glorp.cli.decode_command">decode_command</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/cli.py:262</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/cli.py:267</span></p>
 
 <pre class="api-sig"><code>def decode_command(options: argparse.Namespace) -&gt; None</code></pre>
 
@@ -2446,7 +2458,7 @@ docs/how/apply.md.</p>
 <p>when the map does not say where it is</p>
 </div>
 <h3 id="glorp.cli._build_for">_build_for</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/cli.py:343</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/cli.py:348</span></p>
 
 <pre class="api-sig"><code>def _build_for(
     options: argparse.Namespace,
@@ -2477,7 +2489,7 @@ docs/how/apply.md.</p>
 <p>when there are no files, or one is no project's</p>
 </div>
 <h3 id="glorp.cli._all_made">_all_made</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/cli.py:389</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/cli.py:394</span></p>
 
 <pre class="api-sig"><code>def _all_made(sources: list[Loader]) -&gt; bool</code></pre>
 
@@ -2495,7 +2507,7 @@ docs/how/apply.md.</p>
 <p>True when each has one</p>
 </div>
 <h3 id="glorp.cli._opened">_opened</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/cli.py:412</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/cli.py:417</span></p>
 
 <pre class="api-sig"><code>def _opened(
     source: Loader,
@@ -2530,7 +2542,7 @@ docs/how/apply.md.</p>
 <p>it</p>
 </div>
 <h3 id="glorp.cli._platform_of">_platform_of</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/cli.py:443</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/cli.py:448</span></p>
 
 <pre class="api-sig"><code>def _platform_of(source: Loader) -&gt; Platform</code></pre>
 
@@ -2554,7 +2566,7 @@ docs/how/apply.md.</p>
 <p>when it is not built</p>
 </div>
 <h3 id="glorp.cli._read_games">_read_games</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/cli.py:466</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/cli.py:471</span></p>
 
 <pre class="api-sig"><code>def _read_games(paths: list[pathlib.Path]) -&gt; dict[str, bytes]</code></pre>
 
@@ -2572,7 +2584,7 @@ docs/how/apply.md.</p>
 <p>each by its checksum</p>
 </div>
 <h3 id="glorp.cli._quoted">_quoted</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/cli.py:484</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/cli.py:489</span></p>
 
 <pre class="api-sig"><code>def _quoted(word: str) -&gt; str</code></pre>
 
@@ -2590,7 +2602,7 @@ docs/how/apply.md.</p>
 <p>it in double quotes</p>
 </div>
 <h3 id="glorp.cli._warn">_warn</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/cli.py:499</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/cli.py:504</span></p>
 
 <pre class="api-sig"><code>def _warn(found: project.Project) -&gt; None</code></pre>
 
@@ -2602,7 +2614,7 @@ docs/how/apply.md.</p>
 <p>the project</p>
 </div>
 <h3 id="glorp.cli._print_step">_print_step</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/cli.py:509</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/cli.py:514</span></p>
 
 <pre class="api-sig"><code>def _print_step(step: patcher.Step) -&gt; None</code></pre>
 
@@ -2614,7 +2626,7 @@ docs/how/apply.md.</p>
 <p>the step</p>
 </div>
 <h3 id="glorp.cli._add_apply">_add_apply</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/cli.py:537</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/cli.py:542</span></p>
 
 <pre class="api-sig"><code>def _add_apply(commands: argparse._SubParsersAction) -&gt; None</code></pre>
 
@@ -2626,7 +2638,7 @@ docs/how/apply.md.</p>
 <p>where to</p>
 </div>
 <h3 id="glorp.cli._add_others">_add_others</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/cli.py:579</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/cli.py:584</span></p>
 
 <pre class="api-sig"><code>def _add_others(commands: argparse._SubParsersAction) -&gt; None</code></pre>
 
@@ -2638,7 +2650,7 @@ docs/how/apply.md.</p>
 <p>where to</p>
 </div>
 <h3 id="glorp.cli._add_warning_levels">_add_warning_levels</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/cli.py:638</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/cli.py:643</span></p>
 
 <pre class="api-sig"><code>def _add_warning_levels(command: argparse.ArgumentParser) -&gt; None</code></pre>
 
@@ -2650,7 +2662,7 @@ docs/how/apply.md.</p>
 <p>the command</p>
 </div>
 <h3 id="glorp.cli.main">main</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/cli.py:657</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/cli.py:662</span></p>
 
 <pre class="api-sig"><code>def main(arguments: Optional[Sequence[str]] = None) -&gt; None</code></pre>
 
@@ -2716,7 +2728,7 @@ docs/how/apply.md.</p>
 <pre class="api-sig"><code>BYTE_BITS: int = 8</code></pre>
 
 <p>Bits in a byte.</p>
-<script type="application/json" class="api-provenance">{"entries": {"glorp.cli": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 646}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 57}], "kind": "model", "person": "claude"}, "glorp.cli.LOG": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.cli.PLATFORMS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude"}, "glorp.cli.MACHINES": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.cli.FAILED": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.cli.MAIN_FILE": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.cli.DECODED_NOTE": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude"}, "glorp.cli.NOT_RAISED_NOTE": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.cli.BYTE_BITS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.cli.apply_command": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 66}], "kind": "model", "person": "claude"}, "glorp.cli.identify_command": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 30}], "kind": "model", "person": "claude"}, "glorp.cli.list_command": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 53}], "kind": "model", "person": "claude"}, "glorp.cli.status_command": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude"}, "glorp.cli.decode_command": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 51}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 29}], "kind": "model", "person": "claude"}, "glorp.cli._build_for": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 45}], "kind": "model", "person": "claude"}, "glorp.cli._all_made": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude"}, "glorp.cli._opened": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 30}], "kind": "model", "person": "claude"}, "glorp.cli._platform_of": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude"}, "glorp.cli._read_games": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.cli._quoted": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude"}, "glorp.cli._warn": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude"}, "glorp.cli._print_step": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}], "kind": "model", "person": "claude"}, "glorp.cli._add_apply": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 41}], "kind": "model", "person": "claude"}, "glorp.cli._add_others": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 49}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude"}, "glorp.cli._add_warning_levels": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.cli.main": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 43}], "kind": "model", "person": "claude"}}, "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<script type="application/json" class="api-provenance">{"entries": {"glorp.cli": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 646}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 62}], "kind": "model", "person": "claude"}, "glorp.cli.LOG": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.cli.PLATFORMS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude"}, "glorp.cli.MACHINES": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.cli.FAILED": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.cli.MAIN_FILE": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.cli.DECODED_NOTE": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude"}, "glorp.cli.NOT_RAISED_NOTE": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.cli.BYTE_BITS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.cli.apply_command": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 66}], "kind": "model", "person": "claude"}, "glorp.cli.identify_command": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 30}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude"}, "glorp.cli.list_command": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 53}], "kind": "model", "person": "claude"}, "glorp.cli.status_command": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude"}, "glorp.cli.decode_command": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 51}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 29}], "kind": "model", "person": "claude"}, "glorp.cli._build_for": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 45}], "kind": "model", "person": "claude"}, "glorp.cli._all_made": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude"}, "glorp.cli._opened": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 30}], "kind": "model", "person": "claude"}, "glorp.cli._platform_of": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude"}, "glorp.cli._read_games": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.cli._quoted": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude"}, "glorp.cli._warn": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude"}, "glorp.cli._print_step": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}], "kind": "model", "person": "claude"}, "glorp.cli._add_apply": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 41}], "kind": "model", "person": "claude"}, "glorp.cli._add_others": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 49}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude"}, "glorp.cli._add_warning_levels": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.cli.main": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 43}], "kind": "model", "person": "claude"}}, "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
     
 
         </main>
@@ -2903,6 +2915,8 @@ docs/how/apply.md.</p>
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../about/" title="What this project is and who makes it.">/about</a></li>
             
                 <li><a href="../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             

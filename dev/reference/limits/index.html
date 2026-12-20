@@ -270,13 +270,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
-                        <a href="../" aria-current="true"
-                           >Reference</a>
-                    </li>
-                
-            
-                
-                    <li>
                         <a href="../../why/" 
                            >Why</a>
                     </li>
@@ -284,8 +277,22 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
-                        <a href="../../ideas/" 
-                           >Ideas</a>
+                        <a href="../" aria-current="true"
+                           >Reference</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../api/glorp/" 
+                           >API</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../../about/" 
+                           >About</a>
                     </li>
                 
             
@@ -303,6 +310,11 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
+                            
+                                <li>
+                                    <a href="../../ideas/" 
+                                       >Ideas</a>
+                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -725,6 +737,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 <!--prov:3-->
 
 <ul>
+<li><code>glorp identify</code> does not say where a Game Boy or NES file loads, as it does not try them.</li>
+<li>A project that lists two releases and includes <code>glorp:nes_snes/map.yaml</code> is refused, as that map's variables say no release.</li>
+<li><code>glorp list</code> refuses a project with a NES or Game Boy image.</li>
+<li>Portable code that names a variable of a Game Boy image builds, and reads and writes the Super NES address with the same number. A Game Boy variable written without <code>bank</code> is taken as a Super NES address.</li>
+<li>A portable replacement in a translated NES program is built for native mode unless an <code>entry_state</code> says otherwise, with no warning.</li>
+<li><code>glorp decode</code> drops a function's description and doc comment.</li>
+<li>On the PlayStation, a helper function can be put in the free space a replacement needs, and the patch is then refused as already written.</li>
+<li>A constant expression such as <code>UInt8((SIZE + 2) &amp; 0xFF)</code> is refused when the part inside does not fit.</li>
+<li>A site's <code>to</code> cannot name a body.</li>
 <li><code>do while</code> with a register comparison, such as <code>do while (reg.a &lt; imm8(5)):</code>, drops the comparison and loops while <code>1</code>.</li>
 <li><code>+</code> on two <code>Bool</code> or <code>Char</code> values builds, though they are not numbers.</li>
 <li>A static constant cannot be read through an instance (<code>lead.TOP</code>).</li>
@@ -734,8 +755,12 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 <li>A skipped patch can leave a caller giving the original function the new body's arguments. <code>args</code> in the map avoids it.</li>
 <li>On MIPS I, an address held as numbers (<code>lui</code> and <code>ori</code> or <code>addiu</code>, or a pointer in data) into the middle of a replaced function is not noticed.</li>
 <li>On HiROM, code run from a bank's mirror below <code>0xC0</code> is taken to run in the <code>0xC0</code> spelling, so a <code>jsr</code> to the lower half reads ROM where the processor reaches the system area.</li>
-<li><code>glorp identify</code> does not try the Game Boy or the NES, and reports their files as loading into the sound chip's memory.</li>
-<li>The decoder reads straight on past returns, so data there decodes as code. It rebuilds the same, but is not safe to edit.</li>
+<li>
+<p>The decoder reads straight on past returns, so data there decodes as code. It rebuilds the same, but is not safe to edit.</p>
+</li>
+<li>
+<p>Adding a called function to the map without an <code>entry_state</code> loses the register widths its callers gave, and <code>glorp decode</code> then fails.</p>
+</li>
 </ul>
 <!--prov:4-->
 
@@ -763,6 +788,9 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 <!--prov:9-->
 
 <ul>
+<li><code>decode --portable</code> on a function that relies on its caller's register widths.</li>
+<li><code>address_of</code> of a constant array.</li>
+<li>A cartridge header for a made Super NES image: the vectors are written, the header is not.</li>
 <li>ExHiROM, and LoROM past 4 MB.</li>
 <li>Jump tables of 2 byte entries, as <code>jmp (table,x)</code> uses.</li>
 <li>Lowering for code entered in emulation mode.</li>
@@ -807,7 +835,7 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 <li>A 32 KB program and the header's checksum are not handled.</li>
 <li>A map that names registers, not numbers, is not matched by the site rules.</li>
 </ul>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
     
 
@@ -883,6 +911,8 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../../about/" title="What this project is and who makes it.">/about</a></li>
             
                 <li><a href="../../ideas/" title="What is wanted and not built yet.">/ideas</a></li>
             

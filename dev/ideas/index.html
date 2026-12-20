@@ -270,13 +270,6 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
-                        <a href="../reference/" 
-                           >Reference</a>
-                    </li>
-                
-            
-                
-                    <li>
                         <a href="../why/" 
                            >Why</a>
                     </li>
@@ -284,8 +277,22 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
             
                 
                     <li>
-                        <a href="./" aria-current="true"
-                           >Ideas</a>
+                        <a href="../reference/" 
+                           >Reference</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../api/glorp/" 
+                           >API</a>
+                    </li>
+                
+            
+                
+                    <li>
+                        <a href="../about/" 
+                           >About</a>
                     </li>
                 
             
@@ -299,10 +306,15 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                 
                     <li class="has-menu">
                         <button class="menu-button" type="button" aria-expanded="false" aria-haspopup="true"
-                                >
+                                data-active="true">
                             Extras <span class="menu-caret" aria-hidden="true">&#9662;</span>
                         </button>
                         <ul class="menu">
+                            
+                                <li>
+                                    <a href="./" aria-current="true"
+                                       >Ideas</a>
+                                </li>
                             
                                 <li>
                                     <a href="https://github.com/greysondn/glorp" 
@@ -348,8 +360,540 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 <p>What is not built, in no promised order. Things that are wrong today are under <a href="../reference/limits/">Limits</a>.</p>
 <!--prov:2-->
 
-<h2 id="language-branches-loops-and-portable-code">Language: branches, loops and portable code</h2>
+<h2 id="was-a-requested-how-do-i">Was a requested how do I</h2>
 <!--prov:3-->
+
+<p>Jobs that were asked for as how-to pages and that glorp does in part or not at all, with what each still needs. <a href="../how/">How</a> has the whole table.</p>
+<!--prov:4-->
+
+<h3 id="find-the-functions-in-a-binary">Find the functions in a binary</h3>
+<!--prov:5-->
+
+<ul>
+<li><strong>PlayStation</strong> (partly): A script over the public API writes map entries for every <code>jal</code> target, with guessed lengths. <a href="../how/psx/find-functions/">Page</a>.<ul>
+<li>A command for it.</li>
+<li>Finding functions reached by <code>jalr</code>, tables or not called at all, and lengths that are not guesses.</li>
+</ul>
+</li>
+<li><strong>Super NES</strong> (partly): A user script over <code>glorp.jumps.KnownCode</code> finds direct <code>jsr</code>/<code>jsl</code> targets from vectors, map functions and jump tables. <a href="../how/snes/find-functions/">Page</a>.<ul>
+<li>A command that writes map entries.</li>
+<li>Real function extents (the script's lengths are guesses).</li>
+<li>Jump tables of two byte entries, and finding tables without being told.</li>
+<li>Calls through registers or pointers, and code reached only by jumps.</li>
+<li>A way to start on SPC700 code, which has no header.</li>
+</ul>
+</li>
+<li><strong>NES</strong> (partly): A script over <code>source_code</code> lists what NROM code calls, with guessed lengths. <a href="../how/nes/find-functions/">Page</a>.<ul>
+<li>a command for it</li>
+<li>mappers other than 0</li>
+<li>finding what is reached only through pointers</li>
+</ul>
+</li>
+<li><strong>Game Boy</strong> (partly): A script over Project.source_code lists functions reached by calls with a known target. <a href="../how/gameboy/find-functions/">Page</a>.<ul>
+<li>a command for it</li>
+<li>lengths of found functions</li>
+<li>following jp hl, jump tables and unknown-bank calls</li>
+</ul>
+</li>
+</ul>
+<!--prov:6-->
+
+<h3 id="lift-a-variable">Lift a variable</h3>
+<!--prov:7-->
+
+<ul>
+<li><strong>Super NES</strong> (partly): A variable named in the map is written by name in decoded portable code; finding it is by hand and it stays in the map. <a href="../how/snes/lift-variable/">Page</a>.<ul>
+<li>A way to find a variable from the ROM.</li>
+<li>A source declaration that keeps the game's address, so the variable can live in portable source.</li>
+<li>Decoding an absolute operand without a hand written <code>entry_state</code> <code>db</code> annotation.</li>
+</ul>
+</li>
+<li><strong>NES</strong> (partly): A map names a NES variable and a script over the decoder writes it by name in portable code, which no build can put back. <a href="../how/nes/lift-variable/">Page</a>.<ul>
+<li>a command that decodes a source image's function (<code>glorp decode</code> does not find them)</li>
+<li>RAM variables nameable at the NES's own addresses (today they are written as Super NES low RAM)</li>
+<li>a way to build or run the portable result against the game</li>
+</ul>
+</li>
+<li><strong>Game Boy</strong> (partly): A named variable shows by name in SM83 text and in portable statements from a script, but the result cannot be built. <a href="../how/gameboy/lift-variable/">Page</a>.<ul>
+<li>a way to build portable code for the Game Boy, or to bind a Game Boy variable to where the translated program keeps it (bank 0x7E)</li>
+<li><code>glorp decode</code> reading Game Boy functions (it only reads the project's own, not source images')</li>
+</ul>
+</li>
+</ul>
+<!--prov:8-->
+
+<h3 id="lift-a-function">Lift a function</h3>
+<!--prov:9-->
+
+<ul>
+<li><strong>PlayStation</strong> (partly): <code>decode --portable</code> raises straight-line loads, one operation and stores on named variables, and the result builds back. <a href="../how/psx/lift-function/">Page</a>.<ul>
+<li>Raising of a store in the delay slot of <code>jr ra</code> (mips_i/raising.py wants a no-op there).</li>
+<li>Raising of branches, loops, calls, <code>gp</code>-relative addresses and sign-extending loads.</li>
+<li>A command that lists functions and their lengths.</li>
+<li>A longer body going into free space with a jump left behind (moving is 65816 only).</li>
+</ul>
+</li>
+<li><strong>Super NES</strong> (partly): <code>decode --portable</code> raises copies and arithmetic on named variables, if/loops and the hand multiply/divide loops; anything else stays <code>asm</code>. <a href="../how/snes/lift-function/">Page</a>.<ul>
+<li>A command that lists functions, their lengths and <code>convention</code>.</li>
+<li>Raising of calls with arguments and results.</li>
+<li>Raising of indexed reads and writes, and of X and Y in general.</li>
+<li>Raising of a function whose register widths come from its caller.</li>
+<li>A longer portable body going into free space with a jump left behind, without doing it by hand.</li>
+<li>A way to check a portable build behaves as the original.</li>
+<li>A build that updates the header checksum.</li>
+</ul>
+</li>
+<li><strong>NES</strong> (partly): A script raises functions made of byte copies and simple arithmetic to portable code; others stay 6502 instructions, and nothing builds the result for the game. <a href="../how/nes/lift-function/">Page</a>.<ul>
+<li><code>glorp decode --portable</code> for source image functions</li>
+<li>raising of indexed accesses, calls and two byte arithmetic on the 6502</li>
+<li>lowering to 6502, or lowering that works in the 65816's emulation mode</li>
+</ul>
+</li>
+<li><strong>Game Boy</strong> (partly): A script over decoder.raise_function writes simple byte-wide functions as portable statements; they cannot be built. <a href="../how/gameboy/lift-function/">Page</a>.<ul>
+<li><code>glorp decode --portable</code> for functions of a Game Boy image</li>
+<li>raising of calls, ldh, access through hl/bc/de and run-time indexes</li>
+<li>names of source-image functions in decoded calls (project.names_by_address leaves them out)</li>
+</ul>
+</li>
+</ul>
+<!--prov:10-->
+
+<h3 id="lift-an-array">Lift an array</h3>
+<!--prov:11-->
+
+<ul>
+<li><strong>PlayStation</strong> (partly): An array named in the map (RAM or a ROM table) can be indexed by hand written portable code. <a href="../how/psx/lift-array/">Page</a>.<ul>
+<li>Raising of array accesses on MIPS I, even a fixed element (<code>raise_body</code> says <code>arrays: not read yet</code>).</li>
+<li>Writing a table's contents out as source.</li>
+</ul>
+</li>
+<li><strong>Super NES</strong> (partly): An array named in the map is raised where code reads a fixed element, and hand written portable code can index it by a variable. <a href="../how/snes/lift-array/">Page</a>.<ul>
+<li>Raising of indexed access, including loops over an array.</li>
+<li>Writing a ROM table out as a source array (<code>decode</code> handles functions only).</li>
+<li>Moving a ROM table into source and repointing its readers.</li>
+</ul>
+</li>
+<li><strong>NES</strong> (partly): Reads at a fixed offset of a RAM array or ROM table come out as elements; indexed reads stay instructions. <a href="../how/nes/lift-array/">Page</a>.<ul>
+<li>raising of X and Y indexed accesses on the 6502</li>
+<li>a way to write a ROM table's values out as a source array</li>
+</ul>
+</li>
+<li><strong>Game Boy</strong> (partly): Constant-index elements of a declared byte array are lifted by name. <a href="../how/gameboy/lift-array/">Page</a>.<ul>
+<li>loops and run-time indexes through hl lifted</li>
+<li>extraction of a ROM table's contents into source</li>
+<li>building for the Game Boy</li>
+</ul>
+</li>
+</ul>
+<!--prov:12-->
+
+<h3 id="lift-a-class-with-methods">Lift a class with methods</h3>
+<!--prov:13-->
+
+<ul>
+<li><strong>PlayStation</strong> (partly): A hand written class typing a map variable makes decode write its fields; methods are hand written and reached through a replacing function. <a href="../how/psx/lift-class/">Page</a>.<ul>
+<li>Generating a class from the fields code touches.</li>
+<li>Raising of access through a pointer to one of many instances.</li>
+<li>A patch <code>to:</code> a method.</li>
+</ul>
+</li>
+<li><strong>Super NES</strong> (partly): A hand written class typing a map variable makes <code>decode --portable</code> write its fields; methods are hand written and reached through a replacing function. <a href="../how/snes/lift-class/">Page</a>.<ul>
+<li>Generating a class from the fields that code touches.</li>
+<li>Raising of indexed access to an array of instances.</li>
+<li>A patch <code>to:</code> a method, or a map function that is a method with <code>self</code> as its argument.</li>
+<li><code>decode</code> writing a function of an instance as a method.</li>
+</ul>
+</li>
+<li><strong>NES</strong> (partly): A struct at a fixed address lifts single byte field accesses by name; methods are written by hand and are neither built nor checked. <a href="../how/nes/lift-class/">Page</a>.<ul>
+<li>the same as lift-function</li>
+<li>raising of two byte fields and of accesses through X or Y</li>
+<li>checking of methods that nothing builds</li>
+</ul>
+</li>
+<li><strong>Game Boy</strong> (partly): Fields of a class placed on a Game Boy variable are named in lifted functions; methods are written by hand and the class is not built. <a href="../how/gameboy/lift-class/">Page</a>.<ul>
+<li>access through a register pair recognised as fields of an instance</li>
+<li>building classes and methods for the Game Boy</li>
+</ul>
+</li>
+</ul>
+<!--prov:14-->
+
+<h3 id="replace-a-function-with-your-own">Replace a function with your own</h3>
+<!--prov:15-->
+
+<ul>
+<li><strong>NES</strong> (partly): In a script-made Super NES copy a function can be replaced with 65816 <code>asm</code> that fits where it was; portable bodies are refused (emulation mode). <a href="../how/nes/replace-function/">Page</a>.<ul>
+<li>portable lowering for emulation mode, or a 6502 build target</li>
+<li>a command that makes the translated copy</li>
+<li>room to move a longer replacement (32 KB programs do not fit the runtime at all)</li>
+</ul>
+</li>
+<li><strong>Game Boy</strong> (partly): A 65816 function of the same name takes the place of a translated one. <a href="../how/gameboy/edit-function/">Page</a>.<ul>
+<li>replacing it on the Game Boy itself</li>
+<li>writing the replacement in portable code</li>
+</ul>
+</li>
+</ul>
+<!--prov:16-->
+
+<h3 id="edit-part-of-a-function">Edit part of a function</h3>
+<!--prov:17-->
+
+<ul>
+<li><strong>PlayStation</strong> (partly): A variable patch writes single instruction words. <a href="../how/psx/edit-function/">Page</a>.<ul>
+<li>Sites on MIPS I (65816 only), with a check of the expected instruction.</li>
+<li>Inserting instructions.</li>
+</ul>
+</li>
+<li><strong>NES</strong> (partly): A <code>site</code> changes single instructions in a Super NES copy made by a script (16 KB NROM only); the NES file cannot be edited. <a href="../how/nes/edit-function/">Page</a>.<ul>
+<li>patching of NES images and a NES file as output</li>
+<li>a command that makes the translated copy</li>
+</ul>
+</li>
+<li><strong>Game Boy</strong> (partly): The translated 65816 function can be printed, edited, read back and built into the Super NES image from Python; the cartridge itself cannot be edited. <a href="../how/gameboy/edit-function/">Page</a>.<ul>
+<li>SM83 encoding to edit the cartridge's own function</li>
+<li>translation and image building from a project or the command</li>
+</ul>
+</li>
+</ul>
+<!--prov:18-->
+
+<h3 id="use-an-annotated-function">Use an annotated function</h3>
+<!--prov:19-->
+
+<ul>
+<li><strong>NES</strong> (no): Portable code cannot call a NES function: nothing builds it for the NES, and calls into emulation mode are refused.<ul>
+<li>a 6502 build target, or calls into emulation from lowered code</li>
+</ul>
+</li>
+<li><strong>Game Boy</strong> (no): Portable code calling a source-image function is refused ("is not bound to an address").<ul>
+<li>portable calls from new code into translated functions, with a stated calling convention</li>
+</ul>
+</li>
+</ul>
+<!--prov:20-->
+
+<h3 id="use-an-annotated-variable">Use an annotated variable</h3>
+<!--prov:21-->
+
+<ul>
+<li><strong>NES</strong> (no): Portable code naming a NES variable cannot be built where the variable exists (only <code>asm</code> in a translated copy can use the name).<ul>
+<li>a 6502 build target, or portable lowering for emulation mode</li>
+</ul>
+</li>
+<li><strong>Game Boy</strong> (no): Portable code naming a source-image variable builds, but reaches the Super NES address with the same number (a bug).<ul>
+<li>refuse it, or bind it to where the translated program keeps the variable</li>
+</ul>
+</li>
+</ul>
+<!--prov:22-->
+
+<h3 id="start-a-game">Start a game</h3>
+<!--prov:23-->
+
+<ul>
+<li><strong>PlayStation</strong> (partly): A script writes a blank PS-X EXE and a patch puts a portable program at its start (run on the MIPS trace only). <a href="../how/psx/start-game/">Page</a>.<ul>
+<li>Made images for psx (<code>A made image on the PlayStation is not built</code>), a header writer, an entry class like SnesEntry.</li>
+<li>Screen, pad and sound setup; disc image output.</li>
+</ul>
+</li>
+<li><strong>NES</strong> (no): Glorp writes no NES image (<code>made</code> NES images are refused).<ul>
+<li>a NES build target: lowering, iNES writing, vectors</li>
+</ul>
+</li>
+<li><strong>Game Boy</strong> (no): Glorp makes no Game Boy cartridge; it only reads and translates existing ones.<ul>
+<li>gb as a build platform: SM83 encoding, a made image, header and checksum writing from a project</li>
+</ul>
+</li>
+</ul>
+<!--prov:24-->
+
+<h3 id="use-the-platforms-data">Use the platform's data</h3>
+<!--prov:25-->
+
+<ul>
+<li><strong>Super NES</strong> (partly): Registers, bits, RAM kinds and <code>Main</code> work from portable code. <a href="../how/snes/platform-data/">Page</a>.<ul>
+<li>Lowering portable code to the SPC700, so that the <code>snes_apu</code> registers can be used.</li>
+<li>A three byte integer type, or byte access to wide registers (<code>wmadd</code> is named and refused).</li>
+<li>A cartridge header for a made image.</li>
+</ul>
+</li>
+<li><strong>NES</strong> (no): No portable code builds for the NES or runs inside a translated copy; <code>nes.bits</code> is for reading code.<ul>
+<li>a NES build target with 6502 lowering, or portable code that runs in emulation mode inside the translated program</li>
+</ul>
+</li>
+<li><strong>Game Boy</strong> (no): Portable code cannot be built for the Game Boy, so its registers and bits have no use there.<ul>
+<li>a portable lowering for the SM83 (isa/sm83 is a Reader only)</li>
+<li>gb as a build platform in cli.PLATFORMS, with encoding and a made cartridge image</li>
+</ul>
+</li>
+</ul>
+<!--prov:26-->
+
+<h3 id="work-with-the-stack">Work with the stack</h3>
+<!--prov:27-->
+
+<ul>
+<li><strong>PlayStation</strong> (partly): All-asm functions use <code>sp</code> freely; portable code manages its own frame. <a href="../how/psx/stack/">Page</a>.<ul>
+<li><code>stack_push</code> and <code>stack_pull</code> on MIPS I (refused).</li>
+</ul>
+</li>
+<li><strong>NES</strong> (no): Portable code does not build for the NES, and glorp offers nothing for the 6502 stack.<ul>
+<li>a NES build target and stack operations in portable code</li>
+</ul>
+</li>
+<li><strong>Game Boy</strong> (no): Portable code has no Game Boy form and SM83 cannot be written; translation handles a game's push and pop but not sp as a value.<ul>
+<li>SM83 assembly or lowering</li>
+<li>translation of code that uses sp as a value</li>
+</ul>
+</li>
+</ul>
+<!--prov:28-->
+
+<h3 id="read-the-joypad">Read the joypad</h3>
+<!--prov:29-->
+
+<ul>
+<li><strong>PlayStation</strong> (partly): Portable code can test the game's own button variable once you have found it. <a href="../how/psx/joypad/">Page</a>.<ul>
+<li>A pad routine in the psx runtime (by BIOS or the joy_ registers) and named button bits.</li>
+</ul>
+</li>
+<li><strong>NES</strong> (no): No portable code builds for or runs with a NES game.<ul>
+<li>a NES build target, or portable code inside the translated program</li>
+</ul>
+</li>
+<li><strong>Game Boy</strong> (no): No code of yours can be built for the Game Boy (a translated game's own reads of the pad are served by gbc.pad).<ul>
+<li>SM83 lowering or assembly, with Game Boy builds</li>
+</ul>
+</li>
+</ul>
+<!--prov:30-->
+
+<h3 id="add-a-picture-to-your-code">Add a picture to your code</h3>
+<!--prov:31-->
+
+<ul>
+<li><strong>PlayStation</strong> (partly): A script turns a PPM into constant words and portable code copies them to video memory; checked on the MIPS trace only. <a href="../how/psx/picture/">Page</a>.<ul>
+<li>A picture import and GPU upload routine.</li>
+<li>A way to try output on an emulator.</li>
+<li>More room for data than free space in the executable (no file or disc loading).</li>
+</ul>
+</li>
+<li><strong>Super NES</strong> (partly): A still picture in a program of its own, with a user script over <code>glorp.machine.tiles</code> and <code>glorp.machine.color</code>. <a href="../how/snes/picture/">Page</a>.<ul>
+<li>An image converter in glorp that reads an image file.</li>
+<li>A way to bring an image file into a project without a generator script.</li>
+<li>DMA from portable code (<code>address_of</code> of a constant array is refused).</li>
+<li>A header for a made image.</li>
+<li>A library for screen setup, and help drawing over a running game.</li>
+</ul>
+</li>
+<li><strong>NES</strong> (no): Glorp builds no NES program, and portable code cannot run in a translated copy.<ul>
+<li>a NES build target (lowering, iNES writing, made images) and a PPU upload routine</li>
+</ul>
+</li>
+<li><strong>Game Boy</strong> (no): Portable code cannot be built for the Game Boy.<ul>
+<li>SM83 lowering and Game Boy builds</li>
+<li>image file to Game Boy tile, map and palette conversion as part of glorp</li>
+</ul>
+</li>
+</ul>
+<!--prov:32-->
+
+<h3 id="show-an-image">Show an image</h3>
+<!--prov:33-->
+
+<ul>
+<li><strong>PlayStation</strong> (partly): The same copy shows the picture where that video memory is displayed; checked on the MIPS trace only. <a href="../how/psx/picture/">Page</a>.<ul>
+<li>GPU display and drawing setup routines.</li>
+<li>A way to try output on an emulator.</li>
+</ul>
+</li>
+<li><strong>Super NES</strong> (partly): Showing a still image is the same job as adding a picture. <a href="../how/snes/picture/">Page</a>.<ul>
+<li>The same as for picture.</li>
+</ul>
+</li>
+<li><strong>NES</strong> (no): No NES build; the tile functions encode bytes and put nothing on screen.<ul>
+<li>a NES build target and PPU upload routines</li>
+</ul>
+</li>
+<li><strong>Game Boy</strong> (partly): Only by writing over a game's uncompressed tiles in a copy of the cartridge used for the translated image. <a href="../how/gameboy/image/">Page</a>.<ul>
+<li>Game Boy builds with code that draws your own image</li>
+<li>finding and replacing tile maps, and compressed tiles</li>
+</ul>
+</li>
+</ul>
+<!--prov:34-->
+
+<h3 id="draw-a-sprite">Draw a sprite</h3>
+<!--prov:35-->
+
+<ul>
+<li><strong>PlayStation</strong> (partly): Portable code writes the GP0 words for a textured rectangle; checked on the MIPS trace only. <a href="../how/psx/sprite/">Page</a>.<ul>
+<li>Sprite and texture upload routines, GPU command constants, ordering with the game's DMA.</li>
+</ul>
+</li>
+<li><strong>NES</strong> (no): No NES build and no sprite routines.<ul>
+<li>a NES build target and OAM routines</li>
+</ul>
+</li>
+<li><strong>Game Boy</strong> (partly): A game's sprite tiles can be replaced in the translated image; no new sprite can be drawn. <a href="../how/gameboy/image/">Page</a>.<ul>
+<li>Game Boy builds, or a way to add your own code that writes OAM</li>
+</ul>
+</li>
+</ul>
+<!--prov:36-->
+
+<h3 id="display-text">Display text</h3>
+<!--prov:37-->
+
+<ul>
+<li><strong>PlayStation</strong> (partly): A script turns a word into dot positions that portable code draws; checked on the MIPS trace only. <a href="../how/psx/text/">Page</a>.<ul>
+<li>A font, a text routine and a charset path to the screen.</li>
+</ul>
+</li>
+<li><strong>NES</strong> (no): No NES build and no text routines.<ul>
+<li>a NES build target, a font upload and a print routine</li>
+</ul>
+</li>
+<li><strong>Game Boy</strong> (no): Glorp has no text or font support for the Game Boy and builds no code for it.<ul>
+<li>Game Boy builds, a font and a routine that writes to a tile map</li>
+</ul>
+</li>
+</ul>
+<!--prov:38-->
+
+<h3 id="play-a-sound">Play a sound</h3>
+<!--prov:39-->
+
+<ul>
+<li><strong>PlayStation</strong> (partly): Portable code can key on an SPU voice on a sample the game already loaded; never run against an SPU. <a href="../how/psx/sound/">Page</a>.<ul>
+<li>ADPCM encoding, sound RAM upload and voice routines.</li>
+<li>Names for the SPU's control bits.</li>
+</ul>
+</li>
+<li><strong>Super NES</strong> (partly): A hand written SPC700 program and sample build as a <code>snes_apu</code> image, and portable code sends it; checked up to the bytes arriving and the DSP register writes, not heard. <a href="../how/snes/sound/">Page</a>.<ul>
+<li>Lowering portable code to the SPC700.</li>
+<li>A sound driver or library that ships with glorp, including the upload routine.</li>
+<li>A BRR sample encoder.</li>
+<li>A way to include one project's built image in another without a generator script.</li>
+</ul>
+</li>
+<li><strong>NES</strong> (no): No NES build and no sound routines.<ul>
+<li>a NES build target and an APU library</li>
+</ul>
+</li>
+<li><strong>Game Boy</strong> (no): Nothing lets your code play a sound; a translated game's own sound writes go to a driver you supply.<ul>
+<li>Game Boy builds, or a documented driver and call for playing a sound from your own code in a translated program</li>
+</ul>
+</li>
+</ul>
+<!--prov:40-->
+
+<h3 id="debug-code">Debug code</h3>
+<!--prov:41-->
+
+<ul>
+<li><strong>PlayStation</strong> (partly): Build errors, <code>--dry-run</code>, a script that disassembles the built file, and marker variables. <a href="../how/psx/debug/">Page</a>.<ul>
+<li>A command that shows what was built (<code>decode</code> needs a map entry and the original's checksum).</li>
+<li>An emulator transport for <code>glorp.psx.live</code>; source-level debug information.</li>
+</ul>
+</li>
+<li><strong>Super NES</strong> (partly): <code>@env_if(env.debug ...)</code> makes debug-only code, and a user script prints placed addresses for an emulator's breakpoints. <a href="../how/snes/debug/">Page</a>.<ul>
+<li>A symbol file for emulator debuggers.</li>
+<li>A map from addresses back to source lines.</li>
+<li>A way to print or log from portable code.</li>
+<li>Addresses in the receipt or a command that lists them.</li>
+</ul>
+</li>
+<li><strong>NES</strong> (no): Glorp runs no NES code and writes no symbol or debug files.<ul>
+<li>symbol files for an emulator from the map, or an emulator hookup</li>
+</ul>
+</li>
+<li><strong>Game Boy</strong> (partly): A script maps Game Boy instruction addresses to the translated Super NES ones for use in an emulator's debugger. <a href="../how/gameboy/debug/">Page</a>.<ul>
+<li>a symbol or address-map file written by the build</li>
+<li>build.image returning its placements, so the map needs no second layout</li>
+</ul>
+</li>
+</ul>
+<!--prov:42-->
+
+<h3 id="profile-code">Profile code</h3>
+<!--prov:43-->
+
+<ul>
+<li><strong>PlayStation</strong> (partly): Portable code can read a hardware timer round a call. <a href="../how/psx/profile/">Page</a>.<ul>
+<li>A MIPS cycle counter (cycles modules exist only for 65816 and SPC700).</li>
+<li>Names for the timer mode bits.</li>
+</ul>
+</li>
+<li><strong>Super NES</strong> (partly): A user script adds up the cycles of one placed function's instructions; real profiling is an emulator's. <a href="../how/snes/profile/">Page</a>.<ul>
+<li>A profiler, or a command that reports cycles for a function.</li>
+<li>Counting of loops, calls and memory speed.</li>
+</ul>
+</li>
+<li><strong>NES</strong> (partly): A script prints each instruction's cycle cost for a NES function; no paths, no measurement. <a href="../how/nes/profile/">Page</a>.<ul>
+<li>running NES code, or path analysis over a function and its calls</li>
+</ul>
+</li>
+<li><strong>Game Boy</strong> (partly): A script prints static cycle sums per translated function, Game Boy and 65816. <a href="../how/gameboy/profile/">Page</a>.<ul>
+<li>measurement of running code, or path-aware and whole-call totals including runtime routines</li>
+</ul>
+</li>
+</ul>
+<!--prov:44-->
+
+<h3 id="add-a-lowering-rule">Add a lowering rule</h3>
+<!--prov:45-->
+
+<ul>
+<li><strong>NES</strong> (no): Nothing lowers to the 6502; <code>isa.mos6502</code> is a reader only.<ul>
+<li>a 6502 <code>InstructionSet</code> with <code>lower</code> (a compiler), encoding and layout</li>
+</ul>
+</li>
+<li><strong>Game Boy</strong> (no): The SM83 has no compiler, so there is nothing to add a lowering rule to (translation rules in gbc.to_snes are a different thing).<ul>
+<li>an SM83 instruction set that encodes, and an SM83 compiler with a <code>lower</code> method</li>
+</ul>
+</li>
+</ul>
+<!--prov:46-->
+
+<h3 id="add-a-peephole-optimization">Add a peephole optimization</h3>
+<!--prov:47-->
+
+<ul>
+<li><strong>PlayStation</strong> (no): MIPS I lowering has no peephole pass and no place for one; only the 65816 has <code>tidy.py</code>.<ul>
+<li>A pass over lowered MIPS I in isa/mips_i (before <code>emitter.with_waits</code>), with read/write and liveness facts, and hazard waits put in after it.</li>
+</ul>
+</li>
+<li><strong>Super NES</strong> (partly): Works for compiled 65816 code by editing <code>isa/w65816/tidy.py</code>; nothing for translated code or <code>asm</code>. <a href="../how/peephole/">Page</a>.<ul>
+<li>A pass over translated and hand written <code>asm</code> code.</li>
+<li>Only if passes should be added without editing glorp: a registry of passes that <code>tidied</code> runs.</li>
+</ul>
+</li>
+<li><strong>NES</strong> (no): There is no lowered 6502 code to optimize.<ul>
+<li>the 6502 compiler first, then a tidy pass for it</li>
+</ul>
+</li>
+<li><strong>Game Boy</strong> (no): There is no lowered SM83 code, and translated code gets no peephole pass.<ul>
+<li>an SM83 compiler, then a tidy pass for it (or a tidy pass over translated 65816 code)</li>
+</ul>
+</li>
+</ul>
+<!--prov:48-->
+
+<h3 id="annotate-the-same-field-in-several-images">Annotate the same field in several images</h3>
+<!--prov:49-->
+
+<ul>
+<li><strong>Every platform</strong> (partly): One project serves several releases, each entry saying its place in each. Two images used together in one project need a name each. <a href="../how/annotations/multi-image/">Page</a>.<ul>
+<li>A way for one name to have a place in each image of one project (versions keys are releases only, and a second entry of the same name is refused).</li>
+</ul>
+</li>
+</ul>
+<!--prov:50-->
+
+<h2 id="language-branches-loops-and-portable-code">Language: branches, loops and portable code</h2>
+<!--prov:51-->
 
 <ul>
 <li>Lift a loop that ends a function.</li>
@@ -372,10 +916,10 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 <li>Find recursion through assembly calls, other projects and interrupts.</li>
 <li>Check division by zero at run time.</li>
 </ul>
-<!--prov:4-->
+<!--prov:52-->
 
 <h2 id="language-types-and-constants">Language: types and constants</h2>
-<!--prov:5-->
+<!--prov:53-->
 
 <ul>
 <li>A fix for type names and constant names colliding in spelling.</li>
@@ -392,10 +936,10 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 <li>A test that checks the railroad diagrams against the parser.</li>
 <li>Refuse a module doc comment that follows a variable (the parser accepts it).</li>
 </ul>
-<!--prov:6-->
+<!--prov:54-->
 
 <h2 id="language-classes-and-overloading">Language: classes and overloading</h2>
-<!--prov:7-->
+<!--prov:55-->
 
 <ul>
 <li>A choice of method made while running, as a separate and visible feature with its cost.</li>
@@ -425,10 +969,10 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 <li>More collection types as real use shows them.</li>
 <li>Clever redefinitions of things at build time.</li>
 </ul>
-<!--prov:8-->
+<!--prov:56-->
 
 <h2 id="language-arrays-pointers-and-text">Language: arrays, pointers and text</h2>
-<!--prov:9-->
+<!--prov:57-->
 
 <ul>
 <li>Array results.</li>
@@ -443,10 +987,10 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 <li>Raising pointers from machine code (needs the decoder to name direct page operands and the raiser to know what is pointed at).</li>
 <li>Raising charset text where the map says a variable or table is <code>Text</code>.</li>
 </ul>
-<!--prov:10-->
+<!--prov:58-->
 
 <h2 id="language-variables-platforms-and-doc-comments">Language: variables, platforms and doc comments</h2>
-<!--prov:11-->
+<!--prov:59-->
 
 <ul>
 <li>A register's bits as names under the register.</li>
@@ -461,10 +1005,10 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 <li>Raising the Game Boy's <code>push</code> and <code>pop</code>, the SPC700's <code>push a</code>, and <code>phx</code>, <code>phy</code>, <code>phb</code>, <code>php</code>.</li>
 <li>Doc comments on variable map entries (variables, sites), in YAML.</li>
 </ul>
-<!--prov:12-->
+<!--prov:60-->
 
 <h2 id="optimization">Optimization</h2>
-<!--prov:13-->
+<!--prov:61-->
 
 <ul>
 <li>A switch for each pass, or levels such as <code>-O1</code>, or both.</li>
@@ -483,10 +1027,10 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 <li><code>low(x)</code> and <code>bank(x)</code> of an address in portable code, and statements of the data bank and exit widths.</li>
 <li>Give a function with no pinned length the next free address.</li>
 </ul>
-<!--prov:14-->
+<!--prov:62-->
 
 <h2 id="lowering-and-raising">Lowering and raising</h2>
-<!--prov:15-->
+<!--prov:63-->
 
 <ul>
 <li>Pass more than three words of arguments on the 65816.</li>
@@ -505,10 +1049,10 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 <li>Decide whether to fold <code>lui</code> and <code>addiu</code> into one named reference or leave both with a comment.</li>
 <li>Decide whether <code>asm</code> and sums may mix in one raised function.</li>
 </ul>
-<!--prov:16-->
+<!--prov:64-->
 
 <h2 id="processors-and-translation">Processors and translation</h2>
-<!--prov:17-->
+<!--prov:65-->
 
 <ul>
 <li>Effects and cycles for MIPS I.</li>
@@ -524,10 +1068,10 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 <li>NES: see accesses to registers named in the map and accesses through pointers.</li>
 <li>Game Boy: interrupts (<code>ei</code>, <code>di</code>, <code>halt</code>, <code>reti</code>), <code>sp</code> as a value, the timer and serial link, Color registers, programs over one bank, the MBC1 high bank register, a command for translating.</li>
 </ul>
-<!--prov:18-->
+<!--prov:66-->
 
 <h2 id="finding-code-layout-and-moving">Finding code, layout and moving</h2>
-<!--prov:19-->
+<!--prov:67-->
 
 <ul>
 <li>Declared segments and packing several functions into a free region automatically.</li>
@@ -547,10 +1091,10 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 <li>A check that a function marked portable calls nothing machine-specific.</li>
 <li>A finder of known functions through masked checksums (checksum, mask, length, signature), with per-processor offsets to try.</li>
 </ul>
-<!--prov:20-->
+<!--prov:68-->
 
 <h2 id="projects-patching-and-the-command">Projects, patching and the command</h2>
-<!--prov:21-->
+<!--prov:69-->
 
 <ul>
 <li>Use the <code>register</code> and <code>timing</code> annotations; they are read and ignored.</li>
@@ -570,20 +1114,20 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 <li>Warnings for <code>-W pedantic</code> (the coding standard in source).</li>
 <li>Settle the least length that may have a shared checksum (now 0x1000).</li>
 </ul>
-<!--prov:22-->
+<!--prov:70-->
 
 <h2 id="machines">Machines</h2>
-<!--prov:23-->
+<!--prov:71-->
 
 <ul>
 <li>ExHiROM addresses and building; cartridges with extra chips.</li>
 <li>The rare Game Boy boards (MBC6, MBC7, MMM01).</li>
 <li>NES boards that switch banks.</li>
 </ul>
-<!--prov:24-->
+<!--prov:72-->
 
 <h2 id="a-running-game-and-its-memory">A running game and its memory</h2>
-<!--prov:25-->
+<!--prov:73-->
 
 <ul>
 <li>Gather touched addresses from recorded playthroughs (BizHawk watches) as free-space candidates, graded.</li>
@@ -597,10 +1141,10 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 <li>Conditions on when patches apply, above the transport.</li>
 <li>Rebuild <code>snes.ram</code> so that mirrors are resolved when asked.</li>
 </ul>
-<!--prov:26-->
+<!--prov:74-->
 
 <h2 id="timing-and-hardware-shims">Timing and hardware shims</h2>
-<!--prov:27-->
+<!--prov:75-->
 
 <ul>
 <li>Timing contracts per function: a cycle target from the original, reported when missed.</li>
@@ -608,10 +1152,10 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 <li>Checkpoints: cycle offsets at which a visible write must land, verified by recorded runs.</li>
 <li>Decide whether register shims are a registry keyed by source and target, and whether per game or parameterised.</li>
 </ul>
-<!--prov:28-->
+<!--prov:76-->
 
 <h2 id="working-with-snesai">Working with snesai</h2>
-<!--prov:29-->
+<!--prov:77-->
 
 <ul>
 <li>NES sample playback (DMC), reading channel status back, and better mixers in the sound drivers.</li>
@@ -621,7 +1165,7 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
 <li>A test that writes over a copied range.</li>
 <li>Give the examples' palette, font and sound tables to the build as bytes.</li>
 </ul>
-<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 26}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 15}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 15}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<script type="application/json" class="provenance-data">{"blocks": [{"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 15}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 26}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 15}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 15}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 10}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude", "locked": false, "reason": ""}, {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude", "locked": false, "reason": ""}], "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
 
 
         </main>
@@ -635,6 +1179,8 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                 
     <nav class="slash-links" aria-label="About this site">
         <ul>
+            
+                <li><a href="../about/" title="What this project is and who makes it.">/about</a></li>
             
                 <li><a href="./" title="What is wanted and not built yet.">/ideas</a></li>
             
