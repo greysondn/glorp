@@ -2237,6 +2237,33 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                     </li>
                                 
                             
+                                
+                                    <li>
+                                        <a href="../pad/"
+                                           >
+                                            pad
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../screen/"
+                                           >
+                                            screen
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../stack/"
+                                           >
+                                            stack
+                                        </a>
+                                    </li>
+                                
+                            
                         </ul>
                     
                 </nav>
@@ -3522,7 +3549,7 @@ that says holds it</p>
 <p>when it has no code, or no free space will hold it</p>
 </div>
 <h4 id="glorp.patcher.Patcher._is_enterable">_is_enterable</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:1892</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:1896</span></p>
 
 <pre class="api-sig"><code>def _is_enterable(self, patch: Patch, span: AddressRange) -&gt; bool</code></pre>
 
@@ -3544,13 +3571,14 @@ that says holds it</p>
 <p>True unless a vector enters the body and cannot reach the space</p>
 </div>
 <h4 id="glorp.patcher.Patcher._laid_below">_laid_below</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:1916</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:1920</span></p>
 
 <pre class="api-sig"><code>def _laid_below(
     self,
     patch: Patch,
     body: ASTFunctionDef,
-    top: Address
+    top: Address,
+    bottom: Address
 ) -&gt; tuple[AddressRange, bytes]</code></pre>
 
 <p>Lay a body out so that it ends where a place begins, or as near below as its machine's alignment lets it.</p>
@@ -3568,6 +3596,10 @@ that says holds it</p>
 <p><code>top:Address</code></p>
 <p>the place it is to end at</p>
 </div>
+<div class="api-arg">
+<p><code>bottom:Address</code></p>
+<p>where the free space it goes in begins</p>
+</div>
 <p class="api-label">returns</p>
 
 <div class="api-arg">
@@ -3581,7 +3613,7 @@ that says holds it</p>
 <p>when it has no code, or does not fit there</p>
 </div>
 <h4 id="glorp.patcher.Patcher._is_made">_is_made</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:1971</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:1985</span></p>
 
 <pre class="api-sig"><code>def _is_made(self, span: AddressRange) -&gt; bool</code></pre>
 
@@ -3600,7 +3632,7 @@ that says holds it</p>
 overlaps one</p>
 </div>
 <h4 id="glorp.patcher.Patcher._check_offsets_kept">_check_offsets_kept</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:1996</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2010</span></p>
 
 <pre class="api-sig"><code>def _check_offsets_kept(
     self,
@@ -3634,7 +3666,7 @@ there has to be where it was. Moving them with the body is M6's.</p>
 <p>when such a place moved or changed</p>
 </div>
 <h4 id="glorp.patcher.Patcher._own_table_targets">_own_table_targets</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2062</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2076</span></p>
 
 <pre class="api-sig"><code>def _own_table_targets(
     self,
@@ -3661,7 +3693,7 @@ there has to be where it was. Moving them with the body is M6's.</p>
 <p>when a table cannot be read</p>
 </div>
 <h4 id="glorp.patcher.Patcher._check_target_kept">_check_target_kept</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2100</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2114</span></p>
 
 <pre class="api-sig"><code>def _check_target_kept(
     self,
@@ -3702,7 +3734,7 @@ there has to be where it was. Moving them with the body is M6's.</p>
 <p>when the same instruction is not there</p>
 </div>
 <h4 id="glorp.patcher.Patcher._check_room">_check_room</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2133</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2147</span></p>
 
 <pre class="api-sig"><code>def _check_room(
     self,
@@ -3733,7 +3765,7 @@ there has to be where it was. Moving them with the body is M6's.</p>
 <p>when it does not, saying by how much</p>
 </div>
 <h4 id="glorp.patcher.Patcher._accept_hint">_accept_hint</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2173</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2187</span></p>
 
 <pre class="api-sig"><code>def _accept_hint(self, patch: Patch, after: Address, wanted: int) -&gt; str</code></pre>
 
@@ -3759,7 +3791,7 @@ there has to be where it was. Moving them with the body is M6's.</p>
 <p>the surest grade that would do, as a hint, or nothing</p>
 </div>
 <h4 id="glorp.patcher.Patcher._is_already">_is_already</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2201</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2215</span></p>
 
 <pre class="api-sig"><code>def _is_already(self, record: Written, code: bytes) -&gt; bool</code></pre>
 
@@ -3781,7 +3813,7 @@ there has to be where it was. Moving them with the body is M6's.</p>
 <p>True when it is</p>
 </div>
 <h4 id="glorp.patcher.Patcher._check_unwritten">_check_unwritten</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2221</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2235</span></p>
 
 <pre class="api-sig"><code>def _check_unwritten(self, record: Written) -&gt; None</code></pre>
 
@@ -3799,7 +3831,7 @@ there has to be where it was. Moving them with the body is M6's.</p>
 <p>when another is there</p>
 </div>
 <h4 id="glorp.patcher.Patcher._check_known_entries">_check_known_entries</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2244</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2258</span></p>
 
 <pre class="api-sig"><code>def _check_known_entries(self) -&gt; None</code></pre>
 
@@ -3813,7 +3845,7 @@ to be a jump. Its word does not cover that.</p>
 <p>when it does</p>
 </div>
 <h4 id="glorp.patcher.Patcher._check_coverage">_check_coverage</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2269</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2283</span></p>
 
 <pre class="api-sig"><code>def _check_coverage(self) -&gt; None</code></pre>
 
@@ -3827,7 +3859,7 @@ to be a jump. Its word does not cover that.</p>
 much could not be judged</p>
 </div>
 <h4 id="glorp.patcher.Patcher._copied_from">_copied_from</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2341</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2355</span></p>
 
 <pre class="api-sig"><code>def _copied_from(self, address: Address) -&gt; list[Address]</code></pre>
 
@@ -3847,7 +3879,7 @@ from would have done, so it accounts for that access too.</p>
 <p>each place it was copied from</p>
 </div>
 <h4 id="glorp.patcher.Patcher._check_replaced">_check_replaced</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2365</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2379</span></p>
 
 <pre class="api-sig"><code>def _check_replaced(self) -&gt; None</code></pre>
 
@@ -3861,7 +3893,7 @@ that bytes once inside one are a jump now.</p>
 <p>when it did</p>
 </div>
 <h4 id="glorp.patcher.Patcher._check_tables_into">_check_tables_into</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2396</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2410</span></p>
 
 <pre class="api-sig"><code>def _check_tables_into(self, written: Written) -&gt; None</code></pre>
 
@@ -3884,7 +3916,7 @@ that bytes once inside one are a jump now.</p>
 <p>when one does</p>
 </div>
 <h4 id="glorp.patcher.Patcher._owner_start">_owner_start</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2429</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2443</span></p>
 
 <pre class="api-sig"><code>def _owner_start(self, table: entries.Annotation) -&gt; Address|None</code></pre>
 
@@ -3902,7 +3934,7 @@ that bytes once inside one are a jump now.</p>
 <p>its entry, or None when it has no owner the map places</p>
 </div>
 <h4 id="glorp.patcher.Patcher._known_code">_known_code</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2450</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2464</span></p>
 
 <pre class="api-sig"><code>def _known_code(self) -&gt; jumps.KnownCode</code></pre>
 
@@ -3914,7 +3946,7 @@ that bytes once inside one are a jump now.</p>
 <p>it</p>
 </div>
 <h4 id="glorp.patcher.Patcher._original_code">_original_code</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2475</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2489</span></p>
 
 <pre class="api-sig"><code>def _original_code(self) -&gt; jumps.KnownCode</code></pre>
 
@@ -3926,7 +3958,7 @@ that bytes once inside one are a jump now.</p>
 <p>it</p>
 </div>
 <h4 id="glorp.patcher.Patcher._check_known_jumps">_check_known_jumps</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2496</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2510</span></p>
 
 <pre class="api-sig"><code>def _check_known_jumps(self, written: Written) -&gt; None</code></pre>
 
@@ -3944,7 +3976,7 @@ that bytes once inside one are a jump now.</p>
 <p>when it does</p>
 </div>
 <h4 id="glorp.patcher.Patcher._entry_points">_entry_points</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2513</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2527</span></p>
 
 <pre class="api-sig"><code>def _entry_points(self) -&gt; list[tuple[Address, str]]</code></pre>
 
@@ -3956,7 +3988,7 @@ that bytes once inside one are a jump now.</p>
 <p>each and where that is written</p>
 </div>
 <h4 id="glorp.patcher.Patcher._known_entered">_known_entered</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2540</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2554</span></p>
 
 <pre class="api-sig"><code>def _known_entered(self) -&gt; set[Address]</code></pre>
 
@@ -3968,7 +4000,7 @@ that bytes once inside one are a jump now.</p>
 <p>them</p>
 </div>
 <h4 id="glorp.patcher.Patcher._pointed_at">_pointed_at</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2564</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2578</span></p>
 
 <pre class="api-sig"><code>def _pointed_at(self, held: bytes, bank: str|None) -&gt; list[Address]</code></pre>
 
@@ -3990,7 +4022,7 @@ that bytes once inside one are a jump now.</p>
 <p>each address</p>
 </div>
 <h4 id="glorp.patcher.Patcher._check_not_entered">_check_not_entered</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2587</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2601</span></p>
 
 <pre class="api-sig"><code>def _check_not_entered(
     self,
@@ -4021,7 +4053,7 @@ that bytes once inside one are a jump now.</p>
 <p>when there is one, saying how it is known</p>
 </div>
 <h4 id="glorp.patcher.Patcher._table_targets">_table_targets</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2648</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2662</span></p>
 
 <pre class="api-sig"><code>def _table_targets(
     self,
@@ -4053,7 +4085,7 @@ that bytes once inside one are a jump now.</p>
 <p>when a table cannot be read</p>
 </div>
 <h4 id="glorp.patcher.Patcher._jumps_into">_jumps_into</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2692</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2706</span></p>
 
 <pre class="api-sig"><code>def _jumps_into(self, span: AddressRange) -&gt; list[Candidate]</code></pre>
 
@@ -4071,7 +4103,7 @@ that bytes once inside one are a jump now.</p>
 <p>each, less what is known to be inside an instruction</p>
 </div>
 <h4 id="glorp.patcher.Patcher._known_jumps_into">_known_jumps_into</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2726</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2740</span></p>
 
 <pre class="api-sig"><code>def _known_jumps_into(
     self,
@@ -4099,7 +4131,7 @@ jump is found that the bytes as they were did not have.</p>
 <p>each that is not in already</p>
 </div>
 <h4 id="glorp.patcher.Patcher._is_replaced">_is_replaced</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2761</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2775</span></p>
 
 <pre class="api-sig"><code>def _is_replaced(self, address: Address) -&gt; bool</code></pre>
 
@@ -4118,7 +4150,7 @@ jump is found that the bytes as they were did not have.</p>
 <p>True when it is</p>
 </div>
 <h4 id="glorp.patcher.Patcher._original_jumps">_original_jumps</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2784</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2798</span></p>
 
 <pre class="api-sig"><code>def _original_jumps(self) -&gt; list[tuple[Address, Address]]</code></pre>
 
@@ -4130,7 +4162,7 @@ jump is found that the bytes as they were did not have.</p>
 <p>each one's address and where it goes</p>
 </div>
 <h4 id="glorp.patcher.Patcher._index_jumps">_index_jumps</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2805</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2819</span></p>
 
 <pre class="api-sig"><code>def _index_jumps(self, found: list[tuple[Address, Address]]) -&gt; None</code></pre>
 
@@ -4142,7 +4174,7 @@ jump is found that the bytes as they were did not have.</p>
 <p>the jumps, in the order they were found</p>
 </div>
 <h4 id="glorp.patcher.Patcher._original_jumps_into">_original_jumps_into</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2823</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2837</span></p>
 
 <pre class="api-sig"><code>def _original_jumps_into(self, span: AddressRange) -&gt; list[int]</code></pre>
 
@@ -4160,7 +4192,7 @@ jump is found that the bytes as they were did not have.</p>
 <p>their indexes</p>
 </div>
 <h4 id="glorp.patcher.Patcher._ways_in">_ways_in</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2845</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2859</span></p>
 
 <pre class="api-sig"><code>def _ways_in(self, written: Written) -&gt; list[AddressRange]</code></pre>
 
@@ -4179,7 +4211,7 @@ jump is found that the bytes as they were did not have.</p>
 <p>each, as a run of two instructions' room</p>
 </div>
 <h4 id="glorp.patcher.Patcher._jumps_written">_jumps_written</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2880</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2894</span></p>
 
 <pre class="api-sig"><code>def _jumps_written(
     self,
@@ -4210,7 +4242,7 @@ jump is found that the bytes as they were did not have.</p>
 <p>each</p>
 </div>
 <h4 id="glorp.patcher.Patcher._jumps_in_value">_jumps_in_value</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2936</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2950</span></p>
 
 <pre class="api-sig"><code>def _jumps_in_value(
     self,
@@ -4236,7 +4268,7 @@ jump is found that the bytes as they were did not have.</p>
 <p>each</p>
 </div>
 <h4 id="glorp.patcher.Patcher._scanned_value">_scanned_value</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2965</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:2979</span></p>
 
 <pre class="api-sig"><code>def _scanned_value(
     self,
@@ -4263,7 +4295,7 @@ first byte and inside it, or None for all</p>
 <p>each one's address and where it goes, in the order found</p>
 </div>
 <h4 id="glorp.patcher.Patcher._words_of">_words_of</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:3021</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:3035</span></p>
 
 <pre class="api-sig"><code>def _words_of(self, span: AddressRange) -&gt; AddressRange</code></pre>
 
@@ -4281,7 +4313,7 @@ first byte and inside it, or None for all</p>
 <p>the widened one</p>
 </div>
 <h4 id="glorp.patcher.Patcher._is_written">_is_written</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:3054</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:3068</span></p>
 
 <pre class="api-sig"><code>def _is_written(self, address: Address) -&gt; bool</code></pre>
 
@@ -4299,7 +4331,7 @@ first byte and inside it, or None for all</p>
 <p>True when some of it has</p>
 </div>
 <h4 id="glorp.patcher.Patcher._is_data">_is_data</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:3078</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:3092</span></p>
 
 <pre class="api-sig"><code>def _is_data(self, address: Address) -&gt; bool</code></pre>
 
@@ -4317,7 +4349,7 @@ first byte and inside it, or None for all</p>
 <p>True when it does</p>
 </div>
 <h4 id="glorp.patcher.Patcher._check_jumps_out">_check_jumps_out</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:3097</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:3111</span></p>
 
 <pre class="api-sig"><code>def _check_jumps_out(
     self,
@@ -4344,7 +4376,7 @@ first byte and inside it, or None for all</p>
 accept that</p>
 </div>
 <h4 id="glorp.patcher.Patcher._accept">_accept</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:3141</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:3155</span></p>
 
 <pre class="api-sig"><code>def _accept(self, possible: Iterable[Candidate]) -&gt; None</code></pre>
 
@@ -4356,7 +4388,7 @@ accept that</p>
 <p>what may be jumps</p>
 </div>
 <h4 id="glorp.patcher.Patcher._place_of">_place_of</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:3151</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:3165</span></p>
 
 <pre class="api-sig"><code>def _place_of(self, span: AddressRange) -&gt; image.Place</code></pre>
 
@@ -4380,7 +4412,7 @@ accept that</p>
 <p>when it is not in them</p>
 </div>
 <h4 id="glorp.patcher.Patcher._write">_write</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:3185</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:3199</span></p>
 
 <pre class="api-sig"><code>def _write(self, record: Written, code: bytes) -&gt; str</code></pre>
 
@@ -4402,7 +4434,7 @@ accept that</p>
 <p>what became of it</p>
 </div>
 <h4 id="glorp.patcher.Patcher._check_code">_check_code</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:3235</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:3249</span></p>
 
 <pre class="api-sig"><code>def _check_code(self) -&gt; None</code></pre>
 
@@ -4414,7 +4446,7 @@ accept that</p>
 <p>when a processor's rule is broken</p>
 </div>
 <h4 id="glorp.patcher.Patcher._read_for">_read_for</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:3265</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:3279</span></p>
 
 <pre class="api-sig"><code>def _read_for(self, number: int, span: AddressRange) -&gt; bytes|None</code></pre>
 
@@ -4436,7 +4468,7 @@ accept that</p>
 <p>the bytes as they now are, or None</p>
 </div>
 <h4 id="glorp.patcher.Patcher._file_words">_file_words</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:3286</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:3300</span></p>
 
 <pre class="api-sig"><code>def _file_words(self, place: image.Place) -&gt; list[Word]</code></pre>
 
@@ -4454,7 +4486,7 @@ accept that</p>
 <p>each word</p>
 </div>
 <h3 id="glorp.patcher._Scanned">_Scanned</h3>
-<p class="api-kind">class &middot; <span class="api-source">src/glorp/patcher.py:3506</span></p>
+<p class="api-kind">class &middot; <span class="api-source">src/glorp/patcher.py:3520</span></p>
 
 <pre class="api-sig"><code>class _Scanned</code></pre>
 
@@ -4483,7 +4515,7 @@ touch the words since</p>
 <p>for each of them, the index in found of that one</p>
 </div>
 <h4 id="glorp.patcher._Scanned.__init__">__init__</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:3520</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/patcher.py:3534</span></p>
 
 <pre class="api-sig"><code>def __init__(
     self,
@@ -4533,7 +4565,7 @@ can be laid over another build of the file. Runs that touch are one.</p>
 <p>the runs, in the order of the file</p>
 </div>
 <h3 id="glorp.patcher._number_bank">_number_bank</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/patcher.py:3307</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/patcher.py:3321</span></p>
 
 <pre class="api-sig"><code>def _number_bank(wanted: str) -&gt; int|None</code></pre>
 
@@ -4551,7 +4583,7 @@ can be laid over another build of the file. Runs that touch are one.</p>
 <p>the number, or None when it is the name of a bank</p>
 </div>
 <h3 id="glorp.patcher._bank_limit">_bank_limit</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/patcher.py:3327</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/patcher.py:3341</span></p>
 
 <pre class="api-sig"><code>def _bank_limit(wanted: str|None, span: AddressRange) -&gt; int|None</code></pre>
 
@@ -4574,7 +4606,7 @@ can be laid over another build of the file. Runs that touch are one.</p>
 stretch is in the bank</p>
 </div>
 <h3 id="glorp.patcher._is_in_bank">_is_in_bank</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/patcher.py:3357</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/patcher.py:3371</span></p>
 
 <pre class="api-sig"><code>def _is_in_bank(wanted: str|None, span: AddressRange) -&gt; bool</code></pre>
 
@@ -4596,7 +4628,7 @@ stretch is in the bank</p>
 <p>whether it does</p>
 </div>
 <h3 id="glorp.patcher._offset_of">_offset_of</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/patcher.py:3380</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/patcher.py:3394</span></p>
 
 <pre class="api-sig"><code>def _offset_of(address: Address) -&gt; int</code></pre>
 
@@ -4614,7 +4646,7 @@ stretch is in the bank</p>
 <p>its number</p>
 </div>
 <h3 id="glorp.patcher._shares_bank">_shares_bank</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/patcher.py:3394</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/patcher.py:3408</span></p>
 
 <pre class="api-sig"><code>def _shares_bank(first: Address, second: Address) -&gt; bool</code></pre>
 
@@ -4636,7 +4668,7 @@ stretch is in the bank</p>
 <p>True unless they are in two different banks</p>
 </div>
 <h3 id="glorp.patcher._is_within">_is_within</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/patcher.py:3413</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/patcher.py:3427</span></p>
 
 <pre class="api-sig"><code>def _is_within(address: Address, span: AddressRange) -&gt; bool</code></pre>
 
@@ -4658,7 +4690,7 @@ stretch is in the bank</p>
 <p>True when it is</p>
 </div>
 <h3 id="glorp.patcher._is_inside">_is_inside</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/patcher.py:3431</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/patcher.py:3445</span></p>
 
 <pre class="api-sig"><code>def _is_inside(address: Address, span: AddressRange) -&gt; bool</code></pre>
 
@@ -4681,7 +4713,7 @@ stretch is in the bank</p>
 <p>True when it may be</p>
 </div>
 <h3 id="glorp.patcher._jumps_in_body">_jumps_in_body</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/patcher.py:3453</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/patcher.py:3467</span></p>
 
 <pre class="api-sig"><code>def _jumps_in_body(
     record: Written,
@@ -4706,7 +4738,7 @@ stretch is in the bank</p>
 <p>each that starts an instruction, or all where alignment says</p>
 </div>
 <h3 id="glorp.patcher._possible_said">_possible_said</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/patcher.py:3479</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/patcher.py:3493</span></p>
 
 <pre class="api-sig"><code>def _possible_said(possible: list[Candidate]) -&gt; str</code></pre>
 
@@ -4724,7 +4756,7 @@ stretch is in the bank</p>
 <p>how many there are, and the first few</p>
 </div>
 <h3 id="glorp.patcher._enters">_enters</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/patcher.py:3546</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/patcher.py:3560</span></p>
 
 <pre class="api-sig"><code>def _enters(
     source: Address,
@@ -4880,7 +4912,7 @@ stretch is in the bank</p>
 <pre class="api-sig"><code>Word = tuple[str, int]</code></pre>
 
 <p>tuple[a file's checksum, which of its words]</p>
-<script type="application/json" class="api-provenance">{"entries": {"glorp.patcher": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3028}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 536}], "kind": "model", "person": "claude"}, "glorp.patcher.VECTOR_BYTES": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.VARIABLE": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.FUNCTION": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.SITE": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.COPIED": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.MOVED": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.ENTRY_MOVED": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.NEW": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.PLACED": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.REPOINTED": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.STAY_IN_BANK": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.DATA": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.GUARDED": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.RETURN_BY_CONVENTION": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.APPLIED": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.UNCHANGED": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.SKIPPED": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.ACCEPT_POSSIBLE": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.patcher.SHOWN_POSSIBLE": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Candidate": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Word": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Written": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.patcher.Written.patch": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Written.kind": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Written.span": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Written.place": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Written.runs": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Written.entered": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Written.was": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Written.starts": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Run": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude"}, "glorp.patcher.Run.offset": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Run.data": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Step": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.patcher.Step.patch": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Step.release": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Step.outcome": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Step.grade": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Step.possible_jumps": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Step.possible_pointers": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.State": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 56}], "kind": "model", "person": "claude"}, "glorp.patcher.State.__init__": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.patcher.State.add": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}], "kind": "model", "person": "claude"}, "glorp.patcher.State.copy": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.patcher.Known": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude"}, "glorp.patcher.Known.__init__": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude"}, "glorp.patcher.runs": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 37}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2562}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 403}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher.__init__": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 81}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 23}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher.apply": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._chosen": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 32}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._titled": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._apply_one": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 53}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._set_variable": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 55}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._apply_site": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 59}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._apply_copy": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 70}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._apply_write": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 59}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._apply_vector": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 37}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._apply_move": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 99}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._pieces_of": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 58}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._length_at": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 28}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._check_moved_whole": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 73}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._is_own_entry": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 23}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._moved_to": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 51}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._places_for": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 56}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._check_room_at": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 31}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._body_at": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 86}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._move_own_tables": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 43}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._write_checked": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 29}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._leave_behind": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 36}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._jump_to": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._repoint_tables": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 53}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._repoint_callers": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 81}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._returns_at": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._value_of": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 25}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._replace": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 95}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._place_new": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 96}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._is_enterable": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 23}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._laid_below": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 54}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._is_made": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._check_offsets_kept": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 65}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._own_table_targets": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 37}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._check_target_kept": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 32}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._check_room": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 39}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._accept_hint": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._is_already": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._check_unwritten": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._check_known_entries": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._check_coverage": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 71}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._copied_from": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 23}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._check_replaced": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 30}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._check_tables_into": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 32}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._owner_start": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._known_code": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 23}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._original_code": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._check_known_jumps": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._entry_points": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 26}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._known_entered": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 23}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._pointed_at": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._check_not_entered": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 60}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._table_targets": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 43}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._jumps_into": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._known_jumps_into": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 34}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._is_replaced": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._original_jumps": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._index_jumps": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._original_jumps_into": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._ways_in": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 25}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._jumps_written": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 32}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 23}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._jumps_in_value": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._scanned_value": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 53}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._words_of": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 32}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._is_written": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 23}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._is_data": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._check_jumps_out": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 43}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._accept": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._place_of": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 33}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._write": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 47}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._check_code": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 29}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._read_for": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._file_words": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.patcher._number_bank": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.patcher._bank_limit": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 28}], "kind": "model", "person": "claude"}, "glorp.patcher._is_in_bank": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude"}, "glorp.patcher._offset_of": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.patcher._shares_bank": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.patcher._is_within": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.patcher._is_inside": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude"}, "glorp.patcher._jumps_in_body": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 25}], "kind": "model", "person": "claude"}, "glorp.patcher._possible_said": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 26}], "kind": "model", "person": "claude"}, "glorp.patcher._Scanned": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 38}], "kind": "model", "person": "claude"}, "glorp.patcher._Scanned.__init__": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.patcher._enters": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude"}}, "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<script type="application/json" class="api-provenance">{"entries": {"glorp.patcher": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3028}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 550}], "kind": "model", "person": "claude"}, "glorp.patcher.VECTOR_BYTES": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.VARIABLE": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.FUNCTION": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.SITE": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.COPIED": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.MOVED": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.ENTRY_MOVED": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.NEW": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.PLACED": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.REPOINTED": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.STAY_IN_BANK": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.DATA": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.GUARDED": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.RETURN_BY_CONVENTION": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.APPLIED": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.UNCHANGED": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.SKIPPED": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.ACCEPT_POSSIBLE": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.patcher.SHOWN_POSSIBLE": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Candidate": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Word": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Written": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.patcher.Written.patch": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Written.kind": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Written.span": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Written.place": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Written.runs": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Written.entered": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Written.was": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Written.starts": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Run": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude"}, "glorp.patcher.Run.offset": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Run.data": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Step": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.patcher.Step.patch": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Step.release": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Step.outcome": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Step.grade": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Step.possible_jumps": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Step.possible_pointers": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.State": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 56}], "kind": "model", "person": "claude"}, "glorp.patcher.State.__init__": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.patcher.State.add": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}], "kind": "model", "person": "claude"}, "glorp.patcher.State.copy": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.patcher.Known": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude"}, "glorp.patcher.Known.__init__": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude"}, "glorp.patcher.runs": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 37}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2562}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 417}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher.__init__": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 81}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 23}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher.apply": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._chosen": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 32}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._titled": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._apply_one": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 53}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._set_variable": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 55}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._apply_site": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 59}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._apply_copy": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 70}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._apply_write": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 59}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._apply_vector": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 37}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._apply_move": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 99}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._pieces_of": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 58}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._length_at": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 28}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._check_moved_whole": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 73}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._is_own_entry": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 23}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._moved_to": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 51}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._places_for": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 56}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._check_room_at": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 31}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._body_at": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 86}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._move_own_tables": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 43}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._write_checked": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 29}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._leave_behind": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 36}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._jump_to": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._repoint_tables": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 53}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._repoint_callers": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 81}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._returns_at": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._value_of": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 25}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._replace": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 95}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._place_new": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 100}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._is_enterable": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 23}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._laid_below": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 64}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._is_made": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._check_offsets_kept": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 65}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._own_table_targets": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 37}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._check_target_kept": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 32}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._check_room": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 39}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._accept_hint": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._is_already": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._check_unwritten": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._check_known_entries": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._check_coverage": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 71}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._copied_from": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 23}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._check_replaced": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 30}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._check_tables_into": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 32}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._owner_start": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._known_code": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 23}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._original_code": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._check_known_jumps": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._entry_points": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 26}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._known_entered": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 23}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._pointed_at": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._check_not_entered": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 60}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._table_targets": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 43}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._jumps_into": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._known_jumps_into": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 34}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._is_replaced": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._original_jumps": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._index_jumps": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._original_jumps_into": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._ways_in": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 25}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._jumps_written": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 32}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 23}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._jumps_in_value": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 11}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._scanned_value": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 53}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._words_of": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 32}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._is_written": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 23}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._is_data": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._check_jumps_out": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 43}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._accept": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._place_of": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 33}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._write": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 47}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._check_code": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 29}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._read_for": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.patcher.Patcher._file_words": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.patcher._number_bank": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.patcher._bank_limit": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 28}], "kind": "model", "person": "claude"}, "glorp.patcher._is_in_bank": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude"}, "glorp.patcher._offset_of": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.patcher._shares_bank": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.patcher._is_within": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.patcher._is_inside": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude"}, "glorp.patcher._jumps_in_body": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 25}], "kind": "model", "person": "claude"}, "glorp.patcher._possible_said": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 26}], "kind": "model", "person": "claude"}, "glorp.patcher._Scanned": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 38}], "kind": "model", "person": "claude"}, "glorp.patcher._Scanned.__init__": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.patcher._enters": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude"}}, "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
     
 
         </main>

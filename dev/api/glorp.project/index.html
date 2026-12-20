@@ -2237,6 +2237,33 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                     </li>
                                 
                             
+                                
+                                    <li>
+                                        <a href="../pad/"
+                                           >
+                                            pad
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../screen/"
+                                           >
+                                            screen
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../stack/"
+                                           >
+                                            stack
+                                        </a>
+                                    </li>
+                                
+                            
                         </ul>
                     
                 </nav>
@@ -2413,7 +2440,7 @@ docs/reference/files/index.md.</p>
 </table>
 <h2 id="classes">Classes</h2>
 <h3 id="glorp.project.Copied">Copied</h3>
-<p class="api-kind">class &middot; <span class="api-source">src/glorp/project.py:189</span></p>
+<p class="api-kind">class &middot; <span class="api-source">src/glorp/project.py:190</span></p>
 
 <pre class="api-sig"><code>class Copied(TypedDict)</code></pre>
 
@@ -2424,22 +2451,22 @@ docs/reference/files/index.md.</p>
 to: where it goes, as long
 checksum: the SHA-1 the source has to have, or None</p>
 <h4 id="glorp.project.Copied.source">source</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:199</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:200</span></p>
 
 <pre class="api-sig"><code>source: AddressRange</code></pre>
 
 <h4 id="glorp.project.Copied.to">to</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:200</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:201</span></p>
 
 <pre class="api-sig"><code>to: AddressRange</code></pre>
 
 <h4 id="glorp.project.Copied.checksum">checksum</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:201</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:202</span></p>
 
 <pre class="api-sig"><code>checksum: str|None</code></pre>
 
 <h3 id="glorp.project.Moving">Moving</h3>
-<p class="api-kind">class &middot; <span class="api-source">src/glorp/project.py:204</span></p>
+<p class="api-kind">class &middot; <span class="api-source">src/glorp/project.py:205</span></p>
 
 <pre class="api-sig"><code>class Moving(TypedDict)</code></pre>
 
@@ -2454,27 +2481,27 @@ accepts_pointers: whether numbers that only may name what moves
 keeps: whether the original stays as it is, so that this is a
        copy of it, a function of our own</p>
 <h4 id="glorp.project.Moving.to">to</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:218</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:219</span></p>
 
 <pre class="api-sig"><code>to: Address|None</code></pre>
 
 <h4 id="glorp.project.Moving.entry">entry</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:219</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:220</span></p>
 
 <pre class="api-sig"><code>entry: bool</code></pre>
 
 <h4 id="glorp.project.Moving.accepts_pointers">accepts_pointers</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:220</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:221</span></p>
 
 <pre class="api-sig"><code>accepts_pointers: bool</code></pre>
 
 <h4 id="glorp.project.Moving.keeps">keeps</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:221</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:222</span></p>
 
 <pre class="api-sig"><code>keeps: bool</code></pre>
 
 <h3 id="glorp.project.Writing">Writing</h3>
-<p class="api-kind">class &middot; <span class="api-source">src/glorp/project.py:224</span></p>
+<p class="api-kind">class &middot; <span class="api-source">src/glorp/project.py:225</span></p>
 
 <pre class="api-sig"><code>class Writing(TypedDict)</code></pre>
 
@@ -2486,27 +2513,27 @@ value: the name they are given under
 length: how much space they fill, or None for just their own
 fill: what fills the rest</p>
 <h4 id="glorp.project.Writing.to">to</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:235</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:236</span></p>
 
 <pre class="api-sig"><code>to: Address</code></pre>
 
 <h4 id="glorp.project.Writing.value">value</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:236</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:237</span></p>
 
 <pre class="api-sig"><code>value: str</code></pre>
 
 <h4 id="glorp.project.Writing.length">length</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:237</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:238</span></p>
 
 <pre class="api-sig"><code>length: int|None</code></pre>
 
 <h4 id="glorp.project.Writing.fill">fill</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:238</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:239</span></p>
 
 <pre class="api-sig"><code>fill: int</code></pre>
 
 <h3 id="glorp.project.Vector">Vector</h3>
-<p class="api-kind">class &middot; <span class="api-source">src/glorp/project.py:241</span></p>
+<p class="api-kind">class &middot; <span class="api-source">src/glorp/project.py:242</span></p>
 
 <pre class="api-sig"><code>class Vector(TypedDict)</code></pre>
 
@@ -2517,22 +2544,22 @@ fill: what fills the rest</p>
 bank: the image it is in, or None
 body: the body's full name in source</p>
 <h4 id="glorp.project.Vector.name">name</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:251</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:252</span></p>
 
 <pre class="api-sig"><code>name: str</code></pre>
 
 <h4 id="glorp.project.Vector.bank">bank</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:252</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:253</span></p>
 
 <pre class="api-sig"><code>bank: str|None</code></pre>
 
 <h4 id="glorp.project.Vector.body">body</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:253</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:254</span></p>
 
 <pre class="api-sig"><code>body: str</code></pre>
 
 <h3 id="glorp.project.Patch">Patch</h3>
-<p class="api-kind">class &middot; <span class="api-source">src/glorp/project.py:256</span></p>
+<p class="api-kind">class &middot; <span class="api-source">src/glorp/project.py:257</span></p>
 
 <pre class="api-sig"><code>class Patch(TypedDict)</code></pre>
 
@@ -2555,93 +2582,93 @@ overwrites: whether it may write over what earlier patches wrote
 where: where it was written
 vector: the vector it points at a body, when it is one</p>
 <h4 id="glorp.project.Patch.name">name</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:278</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:279</span></p>
 
 <pre class="api-sig"><code>name: str</code></pre>
 
 <h4 id="glorp.project.Patch.variable">variable</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:279</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:280</span></p>
 
 <pre class="api-sig"><code>variable: values.Variable|None</code></pre>
 
 <h4 id="glorp.project.Patch.function">function</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:280</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:281</span></p>
 
 <pre class="api-sig"><code>function: entries.Function|None</code></pre>
 
 <h4 id="glorp.project.Patch.value">value</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:281</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:282</span></p>
 
 <pre class="api-sig"><code>value: bytes|None</code></pre>
 
 <h4 id="glorp.project.Patch.body">body</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:282</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:283</span></p>
 
 <pre class="api-sig"><code>body: str|None</code></pre>
 
 <h4 id="glorp.project.Patch.when">when</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:283</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:284</span></p>
 
 <pre class="api-sig"><code>when: dict[Any, Any]</code></pre>
 
 <h4 id="glorp.project.Patch.needs">needs</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:284</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:285</span></p>
 
 <pre class="api-sig"><code>needs: free_space.Grade</code></pre>
 
 <h4 id="glorp.project.Patch.accepts_possible">accepts_possible</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:285</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:286</span></p>
 
 <pre class="api-sig"><code>accepts_possible: bool</code></pre>
 
 <h4 id="glorp.project.Patch.site">site</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:286</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:287</span></p>
 
 <pre class="api-sig"><code>site: sites.Site|None</code></pre>
 
 <h4 id="glorp.project.Patch.copied">copied</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:287</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:288</span></p>
 
 <pre class="api-sig"><code>copied: Copied|None</code></pre>
 
 <h4 id="glorp.project.Patch.moving">moving</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:288</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:289</span></p>
 
 <pre class="api-sig"><code>moving: Moving|None</code></pre>
 
 <h4 id="glorp.project.Patch.writing">writing</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:289</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:290</span></p>
 
 <pre class="api-sig"><code>writing: Writing|None</code></pre>
 
 <h4 id="glorp.project.Patch.overwrites">overwrites</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:290</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:291</span></p>
 
 <pre class="api-sig"><code>overwrites: bool</code></pre>
 
 <h4 id="glorp.project.Patch.where">where</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:291</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:292</span></p>
 
 <pre class="api-sig"><code>where: str</code></pre>
 
 <h4 id="glorp.project.Patch.vector">vector</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:292</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:293</span></p>
 
 <pre class="api-sig"><code>vector: NotRequired[Vector]</code></pre>
 
 <h4 id="glorp.project.Patch.bank">bank</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:293</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:294</span></p>
 
 <pre class="api-sig"><code>bank: NotRequired[str]</code></pre>
 
 <h3 id="glorp.project.Project">Project</h3>
-<p class="api-kind">class &middot; <span class="api-source">src/glorp/project.py:358</span></p>
+<p class="api-kind">class &middot; <span class="api-source">src/glorp/project.py:359</span></p>
 
 <pre class="api-sig"><code>class Project</code></pre>
 
 <p>A project for one release, given the user's own copy of it.</p>
 <h4 id="glorp.project.Project.__init__">__init__</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:363</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:364</span></p>
 
 <pre class="api-sig"><code>def __init__(
     self,
@@ -2696,7 +2723,7 @@ of another machine than the build's, or None</p>
 <p>when it does not hold up</p>
 </div>
 <h4 id="glorp.project.Project._give_warnings">_give_warnings</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:487</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:489</span></p>
 
 <pre class="api-sig"><code>def _give_warnings(self) -&gt; None</code></pre>
 
@@ -2708,7 +2735,7 @@ of another machine than the build's, or None</p>
 <p>when a warning given is an error at those levels</p>
 </div>
 <h4 id="glorp.project.Project.function_named">function_named</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:509</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:511</span></p>
 
 <pre class="api-sig"><code>def function_named(self, word: str) -&gt; entries.Function</code></pre>
 
@@ -2732,7 +2759,7 @@ of another machine than the build's, or None</p>
 <p>when there is not just one</p>
 </div>
 <h4 id="glorp.project.Project.field_variables">field_variables</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:541</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:543</span></p>
 
 <pre class="api-sig"><code>def field_variables(self) -&gt; dict[Address, tuple[str, int]]</code></pre>
 
@@ -2746,7 +2773,7 @@ its bits; an array field is not one, and a field that is a
 struct is its own fields</p>
 </div>
 <h4 id="glorp.project.Project.array_variables">array_variables</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:570</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:572</span></p>
 
 <pre class="api-sig"><code>def array_variables(self) -&gt; dict[str, tuple[int, int]]</code></pre>
 
@@ -2759,7 +2786,7 @@ struct is its own fields</p>
 many there are</p>
 </div>
 <h4 id="glorp.project.Project.array_elements">array_elements</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:596</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:598</span></p>
 
 <pre class="api-sig"><code>def array_elements(self) -&gt; dict[Address, tuple[str, int]]</code></pre>
 
@@ -2772,7 +2799,7 @@ many there are</p>
 in it is</p>
 </div>
 <h4 id="glorp.project.Project.names_by_address">names_by_address</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:622</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:624</span></p>
 
 <pre class="api-sig"><code>def names_by_address(self) -&gt; dict[Address, str]</code></pre>
 
@@ -2784,7 +2811,7 @@ in it is</p>
 <p>each address's name in source, functions' first</p>
 </div>
 <h4 id="glorp.project.Project._check_extras">_check_extras</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:649</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:651</span></p>
 
 <pre class="api-sig"><code>def _check_extras(self, extras: list[Entry]) -&gt; None</code></pre>
 
@@ -2802,7 +2829,7 @@ in it is</p>
 <p>when one is more than the processor</p>
 </div>
 <h4 id="glorp.project.Project.files">files</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:668</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:670</span></p>
 
 <pre class="api-sig"><code>def files(self) -&gt; dict[str, str]</code></pre>
 
@@ -2815,7 +2842,7 @@ in it is</p>
 meta's versions where it is no image</p>
 </div>
 <h4 id="glorp.project.Project.bank_of">bank_of</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:686</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:688</span></p>
 
 <pre class="api-sig"><code>def bank_of(self, sha1: str) -&gt; str|None</code></pre>
 
@@ -2833,7 +2860,7 @@ meta's versions where it is no image</p>
 <p>the image's name, or None when the file is no image</p>
 </div>
 <h4 id="glorp.project.Project._take_images">_take_images</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:700</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:702</span></p>
 
 <pre class="api-sig"><code>def _take_images(self, images: list[Entry]) -&gt; None</code></pre>
 
@@ -2851,7 +2878,7 @@ meta's versions where it is no image</p>
 <p>when one is misshapen or is there twice</p>
 </div>
 <h4 id="glorp.project.Project._take_machine">_take_machine</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:755</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:757</span></p>
 
 <pre class="api-sig"><code>def _take_machine(self, image_name: str, word: str, where: str) -&gt; None</code></pre>
 
@@ -2877,7 +2904,7 @@ meta's versions where it is no image</p>
 <p>when that machine is not built</p>
 </div>
 <h4 id="glorp.project.Project.machine_of">machine_of</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:776</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:778</span></p>
 
 <pre class="api-sig"><code>def machine_of(self, bank: str|None) -&gt; Platform</code></pre>
 
@@ -2895,7 +2922,7 @@ meta's versions where it is no image</p>
 <p>the image's machine when it is another's, else the build's</p>
 </div>
 <h4 id="glorp.project.Project.address">address</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:794</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:796</span></p>
 
 <pre class="api-sig"><code>def address(
     self,
@@ -2926,7 +2953,7 @@ meta's versions where it is no image</p>
 <p>the address</p>
 </div>
 <h4 id="glorp.project.Project._take_sources">_take_sources</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:815</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:817</span></p>
 
 <pre class="api-sig"><code>def _take_sources(self) -&gt; None</code></pre>
 
@@ -2938,7 +2965,7 @@ meta's versions where it is no image</p>
 <p>when a function there is to be replaced or copied</p>
 </div>
 <h4 id="glorp.project.Project.source_code">source_code</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:861</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:863</span></p>
 
 <pre class="api-sig"><code>def source_code(self, bank: str) -&gt; jumps.KnownCode</code></pre>
 
@@ -2962,7 +2989,7 @@ meta's versions where it is no image</p>
 <p>when it is no image of another machine</p>
 </div>
 <h4 id="glorp.project.Project._table_entries">_table_entries</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:920</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:922</span></p>
 
 <pre class="api-sig"><code>def _table_entries(
     self,
@@ -2994,7 +3021,7 @@ meta's versions where it is no image</p>
 <p>when the table cannot be read</p>
 </div>
 <h4 id="glorp.project.Project._make">_make</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:956</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:958</span></p>
 
 <pre class="api-sig"><code>def _make(self, value: Any, name: str, where: str) -&gt; str</code></pre>
 
@@ -3026,7 +3053,7 @@ meta's versions where it is no image</p>
 <p>when it is misshapen</p>
 </div>
 <h4 id="glorp.project.Project._take_loaded">_take_loaded</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:995</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1015</span></p>
 
 <pre class="api-sig"><code>def _take_loaded(self, originals: Mapping[str, bytes]) -&gt; None</code></pre>
 
@@ -3038,7 +3065,7 @@ meta's versions where it is no image</p>
 <p>the files given, and those made</p>
 </div>
 <h4 id="glorp.project.Project._take_banks">_take_banks</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1029</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1049</span></p>
 
 <pre class="api-sig"><code>def _take_banks(self, banks: list[Entry]) -&gt; None</code></pre>
 
@@ -3056,7 +3083,7 @@ meta's versions where it is no image</p>
 <p>when one is misshapen or is there twice</p>
 </div>
 <h4 id="glorp.project.Project._place_bank">_place_bank</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1062</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1082</span></p>
 
 <pre class="api-sig"><code>def _place_bank(
     self,
@@ -3087,7 +3114,7 @@ meta's versions where it is no image</p>
 <p>when the release has no such file</p>
 </div>
 <h4 id="glorp.project.Project._take_entries">_take_entries</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1097</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1117</span></p>
 
 <pre class="api-sig"><code>def _take_entries(self, loader: Loader) -&gt; None</code></pre>
 
@@ -3099,7 +3126,7 @@ meta's versions where it is no image</p>
 <p>the project's files</p>
 </div>
 <h4 id="glorp.project.Project._take_hardware">_take_hardware</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1142</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1162</span></p>
 
 <pre class="api-sig"><code>def _take_hardware(self) -&gt; None</code></pre>
 
@@ -3108,7 +3135,7 @@ meta's versions where it is no image</p>
 register whose name the map uses, or whose place it gives to
 another variable, is left out.</p>
 <h4 id="glorp.project.Project._machines_here">_machines_here</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1185</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1205</span></p>
 
 <pre class="api-sig"><code>def _machines_here(self) -&gt; list[tuple[Platform, str|None]]</code></pre>
 
@@ -3124,7 +3151,7 @@ machine's is listed only when its RAM is its image too.</p>
 no image</p>
 </div>
 <h4 id="glorp.project.Project._warn_of_keys">_warn_of_keys</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1218</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1238</span></p>
 
 <pre class="api-sig"><code>def _warn_of_keys(self, entry: Entry) -&gt; None</code></pre>
 
@@ -3136,7 +3163,7 @@ no image</p>
 <p>the variable</p>
 </div>
 <h4 id="glorp.project.Project._known_places">_known_places</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1232</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1252</span></p>
 
 <pre class="api-sig"><code>def _known_places(self) -&gt; list[tuple[AddressRange, str]]</code></pre>
 
@@ -3148,7 +3175,7 @@ no image</p>
 <p>each range and where it was written</p>
 </div>
 <h4 id="glorp.project.Project._known_entries">_known_entries</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1246</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1266</span></p>
 
 <pre class="api-sig"><code>def _known_entries(self) -&gt; list[tuple[AddressRange, str]]</code></pre>
 
@@ -3160,7 +3187,7 @@ no image</p>
 <p>each range and where it was written</p>
 </div>
 <h4 id="glorp.project.Project._check_places">_check_places</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1267</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1287</span></p>
 
 <pre class="api-sig"><code>def _check_places(self) -&gt; None</code></pre>
 
@@ -3172,7 +3199,7 @@ no image</p>
 <p>when something is</p>
 </div>
 <h4 id="glorp.project.Project._check_unbanked">_check_unbanked</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1286</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1306</span></p>
 
 <pre class="api-sig"><code>def _check_unbanked(self, span: AddressRange, where: str) -&gt; None</code></pre>
 
@@ -3194,7 +3221,7 @@ no image</p>
 <p>when an overlay is loaded there</p>
 </div>
 <h4 id="glorp.project.Project._check_banked">_check_banked</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1322</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1342</span></p>
 
 <pre class="api-sig"><code>def _check_banked(self, span: AddressRange, where: str) -&gt; None</code></pre>
 
@@ -3216,7 +3243,7 @@ no image</p>
 <p>when it is not</p>
 </div>
 <h4 id="glorp.project.Project._check_in_image">_check_in_image</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1345</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1365</span></p>
 
 <pre class="api-sig"><code>def _check_in_image(self, span: AddressRange, where: str) -&gt; None</code></pre>
 
@@ -3238,7 +3265,7 @@ no image</p>
 <p>when some of it is not loaded</p>
 </div>
 <h4 id="glorp.project.Project._check_free">_check_free</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1381</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1401</span></p>
 
 <pre class="api-sig"><code>def _check_free(self) -&gt; None</code></pre>
 
@@ -3250,7 +3277,7 @@ no image</p>
 <p>when some is</p>
 </div>
 <h4 id="glorp.project.Project._take_bodies">_take_bodies</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1398</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1418</span></p>
 
 <pre class="api-sig"><code>def _take_bodies(self, loader: Loader) -&gt; None</code></pre>
 
@@ -3269,7 +3296,7 @@ no image</p>
 there twice</p>
 </div>
 <h4 id="glorp.project.Project._read_main">_read_main</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1522</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1542</span></p>
 
 <pre class="api-sig"><code>def _read_main(
     self,
@@ -3302,7 +3329,7 @@ there twice</p>
 platform has no entry class</p>
 </div>
 <h4 id="glorp.project.Project._take_main">_take_main</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1564</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1584</span></p>
 
 <pre class="api-sig"><code>def _take_main(self) -&gt; None</code></pre>
 
@@ -3314,13 +3341,13 @@ platform has no entry class</p>
 <p>when it is not told which of several images</p>
 </div>
 <h4 id="glorp.project.Project._keep_stack">_keep_stack</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1606</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1626</span></p>
 
 <pre class="api-sig"><code>def _keep_stack(self) -&gt; None</code></pre>
 
 <p>Take what the platform keeps for itself, the stack, out of the free RAM: a program that has a <code>Main</code> is entered here, so the stack is its own and nothing else may be put in it.</p>
 <h4 id="glorp.project.Project._replaced_by">_replaced_by</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1627</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1647</span></p>
 
 <pre class="api-sig"><code>def _replaced_by(self) -&gt; dict[str, set[str]]</code></pre>
 
@@ -3332,7 +3359,7 @@ platform has no entry class</p>
 <p>the bodies' full names by the function's</p>
 </div>
 <h4 id="glorp.project.Project._map_names">_map_names</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1657</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1677</span></p>
 
 <pre class="api-sig"><code>def _map_names(self) -&gt; set[str]</code></pre>
 
@@ -3344,7 +3371,7 @@ platform has no entry class</p>
 <p>each, as source writes it</p>
 </div>
 <h4 id="glorp.project.Project._instances">_instances</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1682</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1702</span></p>
 
 <pre class="api-sig"><code>def _instances(self) -&gt; dict[str, tuple[str, int, str]]</code></pre>
 
@@ -3357,7 +3384,7 @@ platform has no entry class</p>
 the variable's length and where it was written</p>
 </div>
 <h4 id="glorp.project.Project.namespaces">namespaces</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1704</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1724</span></p>
 
 <pre class="api-sig"><code>def namespaces(self) -&gt; set[str]</code></pre>
 
@@ -3369,7 +3396,7 @@ the variable's length and where it was written</p>
 <p>each, as source writes it</p>
 </div>
 <h4 id="glorp.project.Project._take_symbols">_take_symbols</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1729</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1749</span></p>
 
 <pre class="api-sig"><code>def _take_symbols(self) -&gt; None</code></pre>
 
@@ -3381,7 +3408,7 @@ the variable's length and where it was written</p>
 <p>when two come out the same</p>
 </div>
 <h4 id="glorp.project.Project._take_imports">_take_imports</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1767</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1787</span></p>
 
 <pre class="api-sig"><code>def _take_imports(self, imports: list[Entry]) -&gt; None</code></pre>
 
@@ -3400,7 +3427,7 @@ the variable's length and where it was written</p>
 loads and does not say which</p>
 </div>
 <h4 id="glorp.project.Project._claim">_claim</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1796</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1816</span></p>
 
 <pre class="api-sig"><code>def _claim(self, symbol: str, address: Address, where: str) -&gt; None</code></pre>
 
@@ -3426,7 +3453,7 @@ loads and does not say which</p>
 <p>when another has it</p>
 </div>
 <h4 id="glorp.project.Project._take_patches">_take_patches</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1817</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1837</span></p>
 
 <pre class="api-sig"><code>def _take_patches(self, written: list[Entry]) -&gt; None</code></pre>
 
@@ -3444,7 +3471,7 @@ loads and does not say which</p>
 <p>when a name is there twice</p>
 </div>
 <h4 id="glorp.project.Project._patch">_patch</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1902</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:1922</span></p>
 
 <pre class="api-sig"><code>def _patch(self, entry: Entry) -&gt; Patch</code></pre>
 
@@ -3472,7 +3499,7 @@ loads and does not say which</p>
 <p>when it is misshapen</p>
 </div>
 <h4 id="glorp.project.Project._vector">_vector</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2028</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2048</span></p>
 
 <pre class="api-sig"><code>def _vector(self, block: dict[Any, Any], where: str) -&gt; Vector</code></pre>
 
@@ -3504,7 +3531,7 @@ loads and does not say which</p>
 <p>when it is misshapen, or names no body</p>
 </div>
 <h4 id="glorp.project.Project._copy">_copy</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2073</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2093</span></p>
 
 <pre class="api-sig"><code>def _copy(self, block: dict[Any, Any], where: str) -&gt; Copied</code></pre>
 
@@ -3533,7 +3560,7 @@ loads and does not say which</p>
 little</p>
 </div>
 <h4 id="glorp.project.Project._writing">_writing</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2135</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2155</span></p>
 
 <pre class="api-sig"><code>def _writing(self, block: dict[Any, Any], where: str) -&gt; Writing</code></pre>
 
@@ -3561,7 +3588,7 @@ little</p>
 <p>when it is misshapen</p>
 </div>
 <h4 id="glorp.project.Project._move">_move</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2193</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2213</span></p>
 
 <pre class="api-sig"><code>def _move(
     self,
@@ -3601,7 +3628,7 @@ little</p>
 <p>when it is misshapen, or moves a fixed entry</p>
 </div>
 <h4 id="glorp.project.Project._place_named">_place_named</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2260</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2280</span></p>
 
 <pre class="api-sig"><code>def _place_named(self, value: Any, where: str) -&gt; Address</code></pre>
 
@@ -3623,7 +3650,7 @@ little</p>
 <p>the place</p>
 </div>
 <h4 id="glorp.project.Project._read_as_copied">_read_as_copied</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2280</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2300</span></p>
 
 <pre class="api-sig"><code>def _read_as_copied(self, span: AddressRange) -&gt; bytes|None</code></pre>
 
@@ -3643,7 +3670,7 @@ there, which in a made image is nothing yet.</p>
 <p>the bytes, or None when they cannot be read</p>
 </div>
 <h4 id="glorp.project.Project._end_of">_end_of</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2308</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2328</span></p>
 
 <pre class="api-sig"><code>def _end_of(self, held: dict[Any, Any], key: str, where: str) -&gt; Address</code></pre>
 
@@ -3669,7 +3696,7 @@ there, which in a made image is nothing yet.</p>
 <p>the place</p>
 </div>
 <h4 id="glorp.project.Project._site">_site</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2338</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2358</span></p>
 
 <pre class="api-sig"><code>def _site(self, block: dict[Any, Any], where: str) -&gt; sites.Site</code></pre>
 
@@ -3697,7 +3724,7 @@ there, which in a made image is nothing yet.</p>
 <p>when it says what or to, which a site does not</p>
 </div>
 <h4 id="glorp.project.Project._accepts_possible">_accepts_possible</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2388</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2408</span></p>
 
 <pre class="api-sig"><code>def _accepts_possible(self, block: dict[Any, Any], where: str) -&gt; bool</code></pre>
 
@@ -3726,7 +3753,7 @@ there, which in a made image is nothing yet.</p>
 could be only possible</p>
 </div>
 <h4 id="glorp.project.Project._target">_target</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2421</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2441</span></p>
 
 <pre class="api-sig"><code>def _target(
     self,
@@ -3758,7 +3785,7 @@ could be only possible</p>
 <p>when there is none, or more than one</p>
 </div>
 <h4 id="glorp.project.Project._body_for">_body_for</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2466</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2486</span></p>
 
 <pre class="api-sig"><code>def _body_for(
     self,
@@ -3799,7 +3826,7 @@ could be only possible</p>
 <p>when none is named or it cannot be replaced</p>
 </div>
 <h4 id="glorp.project.Project._check_condition">_check_condition</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2510</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2530</span></p>
 
 <pre class="api-sig"><code>def _check_condition(self, shape: Any, where: str) -&gt; None</code></pre>
 
@@ -3825,14 +3852,14 @@ could be only possible</p>
 <p>when it is misshapen</p>
 </div>
 <h4 id="glorp.project.Project._take_new_functions">_take_new_functions</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2532</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2552</span></p>
 
 <pre class="api-sig"><code>def _take_new_functions(self) -&gt; None</code></pre>
 
 <p>Give every portable body that no patch binds, and something calls, a patch that places it in free space. They come first, callees before callers, so that each is placed before what calls it.</p>
 <p>Each is given an address that stands for it until it is placed.</p>
 <h4 id="glorp.project.Project._take_tables">_take_tables</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2681</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2701</span></p>
 
 <pre class="api-sig"><code>def _take_tables(self, built: set[str]) -&gt; list[str]</code></pre>
 
@@ -3856,7 +3883,7 @@ could be only possible</p>
 <p>when a function has the name</p>
 </div>
 <h4 id="glorp.project.Project._check_bank">_check_bank</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2728</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2748</span></p>
 
 <pre class="api-sig"><code>def _check_bank(self, name: str, bank: str) -&gt; None</code></pre>
 
@@ -3878,7 +3905,7 @@ could be only possible</p>
 <p>when it is neither</p>
 </div>
 <h4 id="glorp.project.Project._take_variables">_take_variables</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2751</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2771</span></p>
 
 <pre class="api-sig"><code>def _take_variables(self, built: set[str]) -&gt; None</code></pre>
 
@@ -3897,7 +3924,7 @@ could be only possible</p>
 value and nothing built sets it</p>
 </div>
 <h4 id="glorp.project.Project._ranges">_ranges</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2809</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2829</span></p>
 
 <pre class="api-sig"><code>def _ranges(self) -&gt; list[tuple[AddressRange, tuple[str, ...]]]</code></pre>
 
@@ -3916,7 +3943,7 @@ value and nothing built sets it</p>
 variable put there would be on top of</p>
 </div>
 <h4 id="glorp.project.Project._platform_ranges">_platform_ranges</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2842</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2862</span></p>
 
 <pre class="api-sig"><code>def _platform_ranges(self) -&gt; list[tuple[AddressRange, tuple[str, ...]]]</code></pre>
 
@@ -3928,7 +3955,7 @@ variable put there would be on top of</p>
 <p>each stretch of both, and what it provides</p>
 </div>
 <h4 id="glorp.project.Project._table_variables">_table_variables</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2871</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2891</span></p>
 
 <pre class="api-sig"><code>def _table_variables(self) -&gt; list[values.Variable]</code></pre>
 
@@ -3940,13 +3967,13 @@ variable put there would be on top of</p>
 <p>one for each array that has a body</p>
 </div>
 <h4 id="glorp.project.Project._bind_bodies">_bind_bodies</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2900</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2920</span></p>
 
 <pre class="api-sig"><code>def _bind_bodies(self) -&gt; None</code></pre>
 
 <p>Let a body be called by its own name, where that means one place.</p>
 <h4 id="glorp.project.Project._take_entry_states">_take_entry_states</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2925</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2945</span></p>
 
 <pre class="api-sig"><code>def _take_entry_states(self) -&gt; None</code></pre>
 
@@ -3958,7 +3985,7 @@ variable put there would be on top of</p>
 <p>when two say it of one place</p>
 </div>
 <h4 id="glorp.project.Project._replacements">_replacements</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2944</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2964</span></p>
 
 <pre class="api-sig"><code>def _replacements(self) -&gt; list[lowering.Replacement]</code></pre>
 
@@ -3970,14 +3997,14 @@ variable put there would be on top of</p>
 <p>each, with where it was asked</p>
 </div>
 <h4 id="glorp.project.Project._warn_of_code_as_values">_warn_of_code_as_values</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2964</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/project.py:2984</span></p>
 
 <pre class="api-sig"><code>def _warn_of_code_as_values(self) -&gt; None</code></pre>
 
 <p>Say which variables with values are inside functions.</p>
 <h2 id="functions">Functions</h2>
 <h3 id="glorp.project._field_slots">_field_slots</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/project.py:296</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/project.py:297</span></p>
 
 <pre class="api-sig"><code>def _field_slots(
     trees: Mapping[str, lexparse.ast.AST]
@@ -3999,7 +4026,7 @@ structs cannot be laid out by themselves, as they take another
 module's or a constant, has none</p>
 </div>
 <h3 id="glorp.project._flatten_fields">_flatten_fields</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/project.py:329</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/project.py:330</span></p>
 
 <pre class="api-sig"><code>def _flatten_fields(
     ret: dict[Address, tuple[str, int]],
@@ -4028,7 +4055,7 @@ module's or a constant, has none</p>
 <p>its fields</p>
 </div>
 <h3 id="glorp.project._without">_without</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/project.py:2981</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/project.py:3001</span></p>
 
 <pre class="api-sig"><code>def _without(
     stretch: free_space.Free,
@@ -4053,7 +4080,7 @@ module's or a constant, has none</p>
 <p>what is left of the stretch: up to two stretches</p>
 </div>
 <h3 id="glorp.project._in_bank">_in_bank</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/project.py:3016</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/project.py:3036</span></p>
 
 <pre class="api-sig"><code>def _in_bank(span: AddressRange, bank: str|None) -&gt; AddressRange</code></pre>
 
@@ -4075,7 +4102,7 @@ module's or a constant, has none</p>
 <p>the range, with the image in its addresses</p>
 </div>
 <h3 id="glorp.project._shared">_shared</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/project.py:3037</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/project.py:3057</span></p>
 
 <pre class="api-sig"><code>def _shared(
     first: AddressRange,
@@ -4100,7 +4127,7 @@ module's or a constant, has none</p>
 <p>what they share, or None when it is nothing</p>
 </div>
 <h3 id="glorp.project._bank_of">_bank_of</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/project.py:3059</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/project.py:3079</span></p>
 
 <pre class="api-sig"><code>def _bank_of(span: AddressRange|None) -&gt; str|None</code></pre>
 
@@ -4118,7 +4145,7 @@ module's or a constant, has none</p>
 <p>its bank, or None for none or no range</p>
 </div>
 <h3 id="glorp.project.release_of">release_of</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/project.py:3076</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/project.py:3096</span></p>
 
 <pre class="api-sig"><code>def release_of(
     loader: Loader,
@@ -4203,36 +4230,36 @@ module's or a constant, has none</p>
 
 <p>The keys of an image that is made and not given.</p>
 <h3 id="glorp.project.COPY_KEYS">COPY_KEYS</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:150</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:151</span></p>
 
 <pre class="api-sig"><code>COPY_KEYS: tuple[str, ...] = ( ...</code></pre>
 
 <p>What a copy says: where from, how long, where to, and maybe a checksum.</p>
 <h3 id="glorp.project.PLACE_KEYS">PLACE_KEYS</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:160</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:161</span></p>
 
 <pre class="api-sig"><code>PLACE_KEYS: tuple[str, ...] = ( ...</code></pre>
 
 <p>What one end of a copy says.</p>
 <h3 id="glorp.project.LEAST_CHECKSUMMED">LEAST_CHECKSUMMED</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:168</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:169</span></p>
 
 <pre class="api-sig"><code>LEAST_CHECKSUMMED: int = 0x1000</code></pre>
 
 <p>The shortest range a copy may give a checksum of. A checksum of something short is a copy of it (docs/why/legal-line.md); where the line is, is open, and this is on the long side until the author says.</p>
 <h3 id="glorp.project.OLD_PATCH">OLD_PATCH</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:175</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:176</span></p>
 
 <pre class="api-sig"><code>OLD_PATCH: str = ( ...</code></pre>
 
 <p>What to say to a patch with a value or a guard.</p>
 <h3 id="glorp.project.ALWAYS_WHEN">ALWAYS_WHEN</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:183</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/project.py:184</span></p>
 
 <pre class="api-sig"><code>ALWAYS_WHEN: dict[str, str] = {"type": condition.ALWAYS}</code></pre>
 
 <p>The condition of a patch that gives none.</p>
-<script type="application/json" class="api-provenance">{"entries": {"glorp.project": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2056}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1073}], "kind": "model", "person": "claude"}, "glorp.project.POSSIBLE_KEY": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.POINTERS_KEY": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.BYTE_BITS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.PATCH_KEYS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude"}, "glorp.project.WRITE_KEYS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude"}, "glorp.project.BANK_KEYS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude"}, "glorp.project.IMAGE_KEYS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude"}, "glorp.project.MADE_KEYS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude"}, "glorp.project.COPY_KEYS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude"}, "glorp.project.PLACE_KEYS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.project.LEAST_CHECKSUMMED": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.OLD_PATCH": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.project.ALWAYS_WHEN": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Copied": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.project.Copied.source": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Copied.to": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Copied.checksum": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Moving": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.project.Moving.to": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Moving.entry": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Moving.accepts_pointers": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Moving.keeps": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Writing": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 15}], "kind": "model", "person": "claude"}, "glorp.project.Writing.to": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Writing.value": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Writing.length": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Writing.fill": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Vector": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.project.Vector.name": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Vector.bank": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Vector.body": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Patch": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 35}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude"}, "glorp.project.Patch.name": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Patch.variable": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Patch.function": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Patch.value": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Patch.body": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Patch.when": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Patch.needs": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Patch.accepts_possible": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Patch.site": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Patch.copied": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Patch.moving": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Patch.writing": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Patch.overwrites": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Patch.where": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Patch.vector": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Patch.bank": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project._field_slots": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 31}], "kind": "model", "person": "claude"}, "glorp.project._flatten_fields": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}], "kind": "model", "person": "claude"}, "glorp.project.Project": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1735}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 887}], "kind": "model", "person": "claude"}, "glorp.project.Project.__init__": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 98}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 25}], "kind": "model", "person": "claude"}, "glorp.project.Project._give_warnings": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude"}, "glorp.project.Project.function_named": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 31}], "kind": "model", "person": "claude"}, "glorp.project.Project.field_variables": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 28}], "kind": "model", "person": "claude"}, "glorp.project.Project.array_variables": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 25}], "kind": "model", "person": "claude"}, "glorp.project.Project.array_elements": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 25}], "kind": "model", "person": "claude"}, "glorp.project.Project.names_by_address": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude"}, "glorp.project.Project._check_extras": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.project.Project.files": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.project.Project.bank_of": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.project.Project._take_images": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 54}], "kind": "model", "person": "claude"}, "glorp.project.Project._take_machine": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.project.Project.machine_of": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude"}, "glorp.project.Project.address": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.project.Project._take_sources": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 36}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude"}, "glorp.project.Project.source_code": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 52}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude"}, "glorp.project.Project._table_entries": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 35}], "kind": "model", "person": "claude"}, "glorp.project.Project._make": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 38}], "kind": "model", "person": "claude"}, "glorp.project.Project._take_loaded": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 33}], "kind": "model", "person": "claude"}, "glorp.project.Project._take_banks": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 32}], "kind": "model", "person": "claude"}, "glorp.project.Project._place_bank": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 34}], "kind": "model", "person": "claude"}, "glorp.project.Project._take_entries": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 36}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude"}, "glorp.project.Project._take_hardware": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 42}], "kind": "model", "person": "claude"}, "glorp.project.Project._machines_here": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 32}], "kind": "model", "person": "claude"}, "glorp.project.Project._warn_of_keys": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.project.Project._known_places": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.project.Project._known_entries": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.project.Project._check_places": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Project._check_unbanked": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 35}], "kind": "model", "person": "claude"}, "glorp.project.Project._check_banked": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Project._check_in_image": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 35}], "kind": "model", "person": "claude"}, "glorp.project.Project._check_free": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 15}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Project._take_bodies": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 64}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 59}], "kind": "model", "person": "claude"}, "glorp.project.Project._read_main": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 41}], "kind": "model", "person": "claude"}, "glorp.project.Project._take_main": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 41}], "kind": "model", "person": "claude"}, "glorp.project.Project._keep_stack": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.project.Project._replaced_by": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 29}], "kind": "model", "person": "claude"}, "glorp.project.Project._map_names": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.project.Project._instances": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude"}, "glorp.project.Project.namespaces": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.project.Project._take_symbols": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 37}], "kind": "model", "person": "claude"}, "glorp.project.Project._take_imports": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Project._claim": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.project.Project._take_patches": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 84}], "kind": "model", "person": "claude"}, "glorp.project.Project._patch": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 108}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.project.Project._vector": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 43}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Project._copy": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 61}], "kind": "model", "person": "claude"}, "glorp.project.Project._writing": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 57}], "kind": "model", "person": "claude"}, "glorp.project.Project._move": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 66}], "kind": "model", "person": "claude"}, "glorp.project.Project._place_named": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude"}, "glorp.project.Project._read_as_copied": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}], "kind": "model", "person": "claude"}, "glorp.project.Project._end_of": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 29}], "kind": "model", "person": "claude"}, "glorp.project.Project._site": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 49}], "kind": "model", "person": "claude"}, "glorp.project.Project._accepts_possible": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 32}], "kind": "model", "person": "claude"}, "glorp.project.Project._target": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 44}], "kind": "model", "person": "claude"}, "glorp.project.Project._body_for": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 43}], "kind": "model", "person": "claude"}, "glorp.project.Project._check_condition": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude"}, "glorp.project.Project._take_new_functions": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 148}], "kind": "model", "person": "claude"}, "glorp.project.Project._take_tables": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 46}], "kind": "model", "person": "claude"}, "glorp.project.Project._check_bank": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude"}, "glorp.project.Project._take_variables": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 57}], "kind": "model", "person": "claude"}, "glorp.project.Project._ranges": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 32}], "kind": "model", "person": "claude"}, "glorp.project.Project._platform_ranges": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 28}], "kind": "model", "person": "claude"}, "glorp.project.Project._table_variables": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 28}], "kind": "model", "person": "claude"}, "glorp.project.Project._bind_bodies": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.project.Project._take_entry_states": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.project.Project._replacements": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude"}, "glorp.project.Project._warn_of_code_as_values": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude"}, "glorp.project._without": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 34}], "kind": "model", "person": "claude"}, "glorp.project._in_bank": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.project._shared": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude"}, "glorp.project._bank_of": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude"}, "glorp.project.release_of": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 54}], "kind": "model", "person": "claude"}}, "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<script type="application/json" class="api-provenance">{"entries": {"glorp.project": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2056}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1093}], "kind": "model", "person": "claude"}, "glorp.project.POSSIBLE_KEY": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.POINTERS_KEY": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.BYTE_BITS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.PATCH_KEYS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 2}], "kind": "model", "person": "claude"}, "glorp.project.WRITE_KEYS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude"}, "glorp.project.BANK_KEYS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude"}, "glorp.project.IMAGE_KEYS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude"}, "glorp.project.MADE_KEYS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.COPY_KEYS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude"}, "glorp.project.PLACE_KEYS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.project.LEAST_CHECKSUMMED": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.OLD_PATCH": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.project.ALWAYS_WHEN": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Copied": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.project.Copied.source": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Copied.to": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Copied.checksum": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Moving": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.project.Moving.to": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Moving.entry": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Moving.accepts_pointers": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Moving.keeps": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Writing": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 15}], "kind": "model", "person": "claude"}, "glorp.project.Writing.to": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Writing.value": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Writing.length": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Writing.fill": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Vector": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.project.Vector.name": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Vector.bank": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Vector.body": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Patch": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 35}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude"}, "glorp.project.Patch.name": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Patch.variable": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Patch.function": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Patch.value": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Patch.body": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Patch.when": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Patch.needs": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Patch.accepts_possible": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Patch.site": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Patch.copied": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Patch.moving": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Patch.writing": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Patch.overwrites": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Patch.where": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Patch.vector": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Patch.bank": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project._field_slots": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 31}], "kind": "model", "person": "claude"}, "glorp.project._flatten_fields": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}], "kind": "model", "person": "claude"}, "glorp.project.Project": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1735}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 906}], "kind": "model", "person": "claude"}, "glorp.project.Project.__init__": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 98}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 26}], "kind": "model", "person": "claude"}, "glorp.project.Project._give_warnings": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude"}, "glorp.project.Project.function_named": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 31}], "kind": "model", "person": "claude"}, "glorp.project.Project.field_variables": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 28}], "kind": "model", "person": "claude"}, "glorp.project.Project.array_variables": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 25}], "kind": "model", "person": "claude"}, "glorp.project.Project.array_elements": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 25}], "kind": "model", "person": "claude"}, "glorp.project.Project.names_by_address": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude"}, "glorp.project.Project._check_extras": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.project.Project.files": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.project.Project.bank_of": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.project.Project._take_images": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 54}], "kind": "model", "person": "claude"}, "glorp.project.Project._take_machine": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.project.Project.machine_of": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude"}, "glorp.project.Project.address": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.project.Project._take_sources": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 36}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}], "kind": "model", "person": "claude"}, "glorp.project.Project.source_code": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 52}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude"}, "glorp.project.Project._table_entries": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 35}], "kind": "model", "person": "claude"}, "glorp.project.Project._make": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 38}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.project.Project._take_loaded": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 33}], "kind": "model", "person": "claude"}, "glorp.project.Project._take_banks": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 32}], "kind": "model", "person": "claude"}, "glorp.project.Project._place_bank": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 34}], "kind": "model", "person": "claude"}, "glorp.project.Project._take_entries": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 36}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 8}], "kind": "model", "person": "claude"}, "glorp.project.Project._take_hardware": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 42}], "kind": "model", "person": "claude"}, "glorp.project.Project._machines_here": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 32}], "kind": "model", "person": "claude"}, "glorp.project.Project._warn_of_keys": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.project.Project._known_places": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.project.Project._known_entries": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.project.Project._check_places": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Project._check_unbanked": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 35}], "kind": "model", "person": "claude"}, "glorp.project.Project._check_banked": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Project._check_in_image": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 35}], "kind": "model", "person": "claude"}, "glorp.project.Project._check_free": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 15}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Project._take_bodies": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 64}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 59}], "kind": "model", "person": "claude"}, "glorp.project.Project._read_main": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 41}], "kind": "model", "person": "claude"}, "glorp.project.Project._take_main": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 41}], "kind": "model", "person": "claude"}, "glorp.project.Project._keep_stack": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.project.Project._replaced_by": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 29}], "kind": "model", "person": "claude"}, "glorp.project.Project._map_names": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.project.Project._instances": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude"}, "glorp.project.Project.namespaces": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.project.Project._take_symbols": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 37}], "kind": "model", "person": "claude"}, "glorp.project.Project._take_imports": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Project._claim": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.project.Project._take_patches": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 84}], "kind": "model", "person": "claude"}, "glorp.project.Project._patch": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 108}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.project.Project._vector": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 43}, {"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.project.Project._copy": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 61}], "kind": "model", "person": "claude"}, "glorp.project.Project._writing": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 57}], "kind": "model", "person": "claude"}, "glorp.project.Project._move": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 66}], "kind": "model", "person": "claude"}, "glorp.project.Project._place_named": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude"}, "glorp.project.Project._read_as_copied": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 27}], "kind": "model", "person": "claude"}, "glorp.project.Project._end_of": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 29}], "kind": "model", "person": "claude"}, "glorp.project.Project._site": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 49}], "kind": "model", "person": "claude"}, "glorp.project.Project._accepts_possible": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 32}], "kind": "model", "person": "claude"}, "glorp.project.Project._target": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 44}], "kind": "model", "person": "claude"}, "glorp.project.Project._body_for": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 43}], "kind": "model", "person": "claude"}, "glorp.project.Project._check_condition": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude"}, "glorp.project.Project._take_new_functions": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 148}], "kind": "model", "person": "claude"}, "glorp.project.Project._take_tables": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 46}], "kind": "model", "person": "claude"}, "glorp.project.Project._check_bank": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 22}], "kind": "model", "person": "claude"}, "glorp.project.Project._take_variables": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 57}], "kind": "model", "person": "claude"}, "glorp.project.Project._ranges": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 32}], "kind": "model", "person": "claude"}, "glorp.project.Project._platform_ranges": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 28}], "kind": "model", "person": "claude"}, "glorp.project.Project._table_variables": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 28}], "kind": "model", "person": "claude"}, "glorp.project.Project._bind_bodies": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.project.Project._take_entry_states": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.project.Project._replacements": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude"}, "glorp.project.Project._warn_of_code_as_values": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude"}, "glorp.project._without": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 34}], "kind": "model", "person": "claude"}, "glorp.project._in_bank": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.project._shared": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 21}], "kind": "model", "person": "claude"}, "glorp.project._bank_of": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude"}, "glorp.project.release_of": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 54}], "kind": "model", "person": "claude"}}, "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
     
 
         </main>

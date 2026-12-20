@@ -2237,6 +2237,33 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                     </li>
                                 
                             
+                                
+                                    <li>
+                                        <a href="../pad/"
+                                           >
+                                            pad
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../screen/"
+                                           >
+                                            screen
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../stack/"
+                                           >
+                                            stack
+                                        </a>
+                                    </li>
+                                
+                            
                         </ul>
                     
                 </nav>
@@ -2307,6 +2334,10 @@ to. See docs/reference/command.md.</p>
 </tr>
 </thead>
 <tbody>
+<tr>
+<td><a href="#glorp.output._as_made"><code>_as_made(made)</code></a></td>
+<td>Give a made image's bytes as they were made.</td>
+</tr>
 <tr>
 <td><a href="#glorp.output._check_apart"><code>_check_apart(copy, original)</code></a></td>
 <td>Refuse a receipt whose copy is the original itself.</td>
@@ -2410,7 +2441,7 @@ to. See docs/reference/command.md.</p>
 </table>
 <h2 id="classes">Classes</h2>
 <h3 id="glorp.output.GameFile">GameFile</h3>
-<p class="api-kind">class &middot; <span class="api-source">src/glorp/output.py:71</span></p>
+<p class="api-kind">class &middot; <span class="api-source">src/glorp/output.py:72</span></p>
 
 <pre class="api-sig"><code>class GameFile(TypedDict)</code></pre>
 
@@ -2421,22 +2452,22 @@ to. See docs/reference/command.md.</p>
 source: where the original is
 sha1: the original's checksum</p>
 <h4 id="glorp.output.GameFile.name">name</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/output.py:81</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/output.py:82</span></p>
 
 <pre class="api-sig"><code>name: str</code></pre>
 
 <h4 id="glorp.output.GameFile.source">source</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/output.py:82</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/output.py:83</span></p>
 
 <pre class="api-sig"><code>source: pathlib.Path</code></pre>
 
 <h4 id="glorp.output.GameFile.sha1">sha1</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/output.py:83</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/output.py:84</span></p>
 
 <pre class="api-sig"><code>sha1: str</code></pre>
 
 <h3 id="glorp.output.MadeFile">MadeFile</h3>
-<p class="api-kind">class &middot; <span class="api-source">src/glorp/output.py:86</span></p>
+<p class="api-kind">class &middot; <span class="api-source">src/glorp/output.py:87</span></p>
 
 <pre class="api-sig"><code>class MadeFile(TypedDict)</code></pre>
 
@@ -2446,35 +2477,42 @@ sha1: the original's checksum</p>
 <p>name: what its file is called
 sha1: its checksum as made
 size: how many bytes it is made
-fill: the byte it is made of</p>
+fill: the byte it is made of
+header: where its cartridge header is, the header's bytes and its
+        layout's word, or None</p>
 <h4 id="glorp.output.MadeFile.name">name</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/output.py:97</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/output.py:100</span></p>
 
 <pre class="api-sig"><code>name: str</code></pre>
 
 <h4 id="glorp.output.MadeFile.sha1">sha1</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/output.py:98</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/output.py:101</span></p>
 
 <pre class="api-sig"><code>sha1: str</code></pre>
 
 <h4 id="glorp.output.MadeFile.size">size</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/output.py:99</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/output.py:102</span></p>
 
 <pre class="api-sig"><code>size: int</code></pre>
 
 <h4 id="glorp.output.MadeFile.fill">fill</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/output.py:100</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/output.py:103</span></p>
 
 <pre class="api-sig"><code>fill: int</code></pre>
 
+<h4 id="glorp.output.MadeFile.header">header</h4>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/output.py:104</span></p>
+
+<pre class="api-sig"><code>header: tuple[int, bytes, str]|None</code></pre>
+
 <h3 id="glorp.output.Build">Build</h3>
-<p class="api-kind">class &middot; <span class="api-source">src/glorp/output.py:103</span></p>
+<p class="api-kind">class &middot; <span class="api-source">src/glorp/output.py:107</span></p>
 
 <pre class="api-sig"><code>class Build</code></pre>
 
 <p>A folder of patched copies, or one that is to be.</p>
 <h4 id="glorp.output.Build.__init__">__init__</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/output.py:108</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/output.py:112</span></p>
 
 <pre class="api-sig"><code>def __init__(
     self,
@@ -2504,9 +2542,14 @@ fill: the byte it is made of</p>
 <p>the images made so far</p>
 </div>
 <h4 id="glorp.output.Build.add_made">add_made</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/output.py:129</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/output.py:133</span></p>
 
-<pre class="api-sig"><code>def add_made(self, name: str, data: bytes) -&gt; None</code></pre>
+<pre class="api-sig"><code>def add_made(
+    self,
+    name: str,
+    data: bytes,
+    stamp: tuple[int, bytes, str]|None = None
+) -&gt; None</code></pre>
 
 <p>Take an image a project makes, to be written beside the copies.</p>
 <p>One made already, by its checksum, is kept as it is.</p>
@@ -2518,7 +2561,11 @@ fill: the byte it is made of</p>
 </div>
 <div class="api-arg">
 <p><code>data:bytes</code></p>
-<p>its bytes as made, all one byte</p>
+<p>its bytes as made: all one byte but for the header</p>
+</div>
+<div class="api-arg">
+<p><code>stamp:tuple[int, bytes, str]|None</code></p>
+<p>where its header is, the header and its layout's word</p>
 </div>
 <p class="api-label">Raises</p>
 
@@ -2527,7 +2574,7 @@ fill: the byte it is made of</p>
 <p>when the name is taken, or it is not all one byte</p>
 </div>
 <h4 id="glorp.output.Build.save">save</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/output.py:169</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/output.py:189</span></p>
 
 <pre class="api-sig"><code>def save(self, folder: pathlib.Path) -&gt; None</code></pre>
 
@@ -2548,8 +2595,32 @@ fill: the byte it is made of</p>
 <p><code>OSError</code></p>
 <p>when they cannot be written</p>
 </div>
+<h4 id="glorp.output.Build._finished">_finished</h4>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/output.py:225</span></p>
+
+<pre class="api-sig"><code>def _finished(self, made: MadeFile) -&gt; bytes</code></pre>
+
+<p>Give a made image as it is written out: with its header's checksum, which only the whole image can say.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>made:MadeFile</code></p>
+<p>the image</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>bytes</code></p>
+<p>its bytes</p>
+</div>
+<p class="api-label">Raises</p>
+
+<div class="api-arg">
+<p><code>ValueError</code></p>
+<p>when something was written over the header</p>
+</div>
 <h4 id="glorp.output.Build._receipt">_receipt</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/output.py:208</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/output.py:259</span></p>
 
 <pre class="api-sig"><code>def _receipt(self) -&gt; bytes</code></pre>
 
@@ -2562,7 +2633,7 @@ fill: the byte it is made of</p>
 </div>
 <h2 id="functions">Functions</h2>
 <h3 id="glorp.output.started">started</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/output.py:280</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/output.py:341</span></p>
 
 <pre class="api-sig"><code>def started(paths: Iterable[pathlib.Path]) -&gt; Build</code></pre>
 
@@ -2590,7 +2661,7 @@ fill: the byte it is made of</p>
 <p>when two are one file or would have one name</p>
 </div>
 <h3 id="glorp.output.resumed">resumed</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/output.py:319</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/output.py:380</span></p>
 
 <pre class="api-sig"><code>def resumed(
     folder: pathlib.Path,
@@ -2629,7 +2700,7 @@ fill: the byte it is made of</p>
 <p>when something has changed since it was left</p>
 </div>
 <h3 id="glorp.output.has_receipt">has_receipt</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/output.py:400</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/output.py:461</span></p>
 
 <pre class="api-sig"><code>def has_receipt(folder: pathlib.Path) -&gt; bool</code></pre>
 
@@ -2647,7 +2718,7 @@ fill: the byte it is made of</p>
 <p>True when it has a receipt</p>
 </div>
 <h3 id="glorp.output.read_receipt">read_receipt</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/output.py:414</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/output.py:475</span></p>
 
 <pre class="api-sig"><code>def read_receipt(folder: pathlib.Path) -&gt; dict[Any, Any]</code></pre>
 
@@ -2675,7 +2746,7 @@ fill: the byte it is made of</p>
 <p>when it is not a receipt</p>
 </div>
 <h3 id="glorp.output._write_all">_write_all</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/output.py:446</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/output.py:507</span></p>
 
 <pre class="api-sig"><code>def _write_all(targets: list[tuple[pathlib.Path, bytes]]) -&gt; None</code></pre>
 
@@ -2693,7 +2764,7 @@ fill: the byte it is made of</p>
 <p>when one cannot be written</p>
 </div>
 <h3 id="glorp.output._plain_name">_plain_name</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/output.py:473</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/output.py:534</span></p>
 
 <pre class="api-sig"><code>def _plain_name(value: Any) -&gt; str</code></pre>
 
@@ -2716,8 +2787,26 @@ fill: the byte it is made of</p>
 <p><code>ValueError</code></p>
 <p>when it would lead out of the folder</p>
 </div>
+<h3 id="glorp.output._as_made">_as_made</h3>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/output.py:559</span></p>
+
+<pre class="api-sig"><code>def _as_made(made: MadeFile) -&gt; bytes</code></pre>
+
+<p>Give a made image's bytes as they were made.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>made:MadeFile</code></p>
+<p>the image</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>bytes</code></p>
+<p>them</p>
+</div>
 <h3 id="glorp.output._made_in">_made_in</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/output.py:498</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/output.py:577</span></p>
 
 <pre class="api-sig"><code>def _made_in(block: dict[Any, Any]) -&gt; MadeFile</code></pre>
 
@@ -2741,7 +2830,7 @@ fill: the byte it is made of</p>
 <p>when it is misshapen or is not what it says</p>
 </div>
 <h3 id="glorp.output._check_apart">_check_apart</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/output.py:535</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/output.py:627</span></p>
 
 <pre class="api-sig"><code>def _check_apart(copy: pathlib.Path, original: pathlib.Path) -&gt; None</code></pre>
 
@@ -2763,7 +2852,7 @@ fill: the byte it is made of</p>
 <p>when they are one file</p>
 </div>
 <h3 id="glorp.output._original_of">_original_of</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/output.py:550</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/output.py:642</span></p>
 
 <pre class="api-sig"><code>def _original_of(game_file: GameFile) -&gt; bytes</code></pre>
 
@@ -2787,7 +2876,7 @@ fill: the byte it is made of</p>
 <p>when it is not there or is not that one</p>
 </div>
 <h3 id="glorp.output._patched_of">_patched_of</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/output.py:583</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/output.py:675</span></p>
 
 <pre class="api-sig"><code>def _patched_of(path: pathlib.Path, expected: Any) -&gt; bytes</code></pre>
 
@@ -2815,7 +2904,7 @@ fill: the byte it is made of</p>
 <p>when something else has changed it</p>
 </div>
 <h3 id="glorp.output._take_history">_take_history</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/output.py:609</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/output.py:701</span></p>
 
 <pre class="api-sig"><code>def _take_history(receipt: dict[Any, Any], state: patcher.State) -&gt; None</code></pre>
 
@@ -2831,7 +2920,7 @@ fill: the byte it is made of</p>
 <p>the state, which is changed</p>
 </div>
 <h3 id="glorp.output._range_out">_range_out</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/output.py:650</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/output.py:742</span></p>
 
 <pre class="api-sig"><code>def _range_out(span: AddressRange) -&gt; list[Any]</code></pre>
 
@@ -2849,7 +2938,7 @@ fill: the byte it is made of</p>
 <p>its space, bank, start and end</p>
 </div>
 <h3 id="glorp.output._range_in">_range_in</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/output.py:665</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/output.py:757</span></p>
 
 <pre class="api-sig"><code>def _range_in(value: Any) -&gt; AddressRange</code></pre>
 
@@ -2873,7 +2962,7 @@ fill: the byte it is made of</p>
 <p>when it is not one</p>
 </div>
 <h3 id="glorp.output._written_out">_written_out</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/output.py:691</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/output.py:783</span></p>
 
 <pre class="api-sig"><code>def _written_out(record: patcher.Written) -&gt; dict[str, Any]</code></pre>
 
@@ -2891,7 +2980,7 @@ fill: the byte it is made of</p>
 <p>it, as plain values</p>
 </div>
 <h3 id="glorp.output._written_in">_written_in</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/output.py:732</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/output.py:824</span></p>
 
 <pre class="api-sig"><code>def _written_in(block: dict[Any, Any]) -&gt; patcher.Written</code></pre>
 
@@ -2916,48 +3005,48 @@ fill: the byte it is made of</p>
 </div>
 <h2 id="variables">Variables</h2>
 <h3 id="glorp.output.RECEIPT">RECEIPT</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/output.py:32</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/output.py:33</span></p>
 
 <pre class="api-sig"><code>RECEIPT: str = "glorp.receipt.yaml"</code></pre>
 
 <p>What a receipt's file is called.</p>
 <h3 id="glorp.output.RECEIPT_FORMAT">RECEIPT_FORMAT</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/output.py:37</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/output.py:38</span></p>
 
 <pre class="api-sig"><code>RECEIPT_FORMAT: int = 1</code></pre>
 
 <p>The receipt's format, so that a later one can tell.</p>
 <h3 id="glorp.output.RECEIPT_NOTE">RECEIPT_NOTE</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/output.py:42</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/output.py:43</span></p>
 
 <pre class="api-sig"><code>RECEIPT_NOTE: str = ( ...</code></pre>
 
 <p>What every receipt says at its top.</p>
 <h3 id="glorp.output.ENCODING">ENCODING</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/output.py:50</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/output.py:51</span></p>
 
 <pre class="api-sig"><code>ENCODING: str = "utf-8"</code></pre>
 
 <p>How a receipt is written.</p>
 <h3 id="glorp.output.RANGE_PARTS">RANGE_PARTS</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/output.py:55</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/output.py:56</span></p>
 
 <pre class="api-sig"><code>RANGE_PARTS: int = 4</code></pre>
 
 <p>How many parts a range has in a receipt.</p>
 <h3 id="glorp.output.PLACE_PARTS">PLACE_PARTS</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/output.py:60</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/output.py:61</span></p>
 
 <pre class="api-sig"><code>PLACE_PARTS: int = 2</code></pre>
 
 <p>How many parts a place in a file has there.</p>
 <h3 id="glorp.output.UNFINISHED">UNFINISHED</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/output.py:65</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/output.py:66</span></p>
 
 <pre class="api-sig"><code>UNFINISHED: str = ".glorp-new"</code></pre>
 
 <p>What a file's name ends with while it is being written.</p>
-<script type="application/json" class="api-provenance">{"entries": {"glorp.output": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 792}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude"}, "glorp.output.RECEIPT": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.output.RECEIPT_FORMAT": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.output.RECEIPT_NOTE": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.output.ENCODING": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.output.RANGE_PARTS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.output.PLACE_PARTS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.output.UNFINISHED": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.output.GameFile": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.output.GameFile.name": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.output.GameFile.source": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.output.GameFile.sha1": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.output.MadeFile": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 15}], "kind": "model", "person": "claude"}, "glorp.output.MadeFile.name": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.output.MadeFile.sha1": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.output.MadeFile.size": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.output.MadeFile.fill": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.output.Build": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 176}], "kind": "model", "person": "claude"}, "glorp.output.Build.__init__": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.output.Build.add_made": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 39}], "kind": "model", "person": "claude"}, "glorp.output.Build.save": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 38}], "kind": "model", "person": "claude"}, "glorp.output.Build._receipt": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 71}], "kind": "model", "person": "claude"}, "glorp.output.started": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 38}], "kind": "model", "person": "claude"}, "glorp.output.resumed": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 80}], "kind": "model", "person": "claude"}, "glorp.output.has_receipt": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.output.read_receipt": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 31}], "kind": "model", "person": "claude"}, "glorp.output._write_all": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 26}], "kind": "model", "person": "claude"}, "glorp.output._plain_name": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.output._made_in": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 36}], "kind": "model", "person": "claude"}, "glorp.output._check_apart": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude"}, "glorp.output._original_of": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 32}], "kind": "model", "person": "claude"}, "glorp.output._patched_of": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 25}], "kind": "model", "person": "claude"}, "glorp.output._take_history": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 40}], "kind": "model", "person": "claude"}, "glorp.output._range_out": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude"}, "glorp.output._range_in": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 25}], "kind": "model", "person": "claude"}, "glorp.output._written_out": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 40}], "kind": "model", "person": "claude"}, "glorp.output._written_in": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 64}], "kind": "model", "person": "claude"}}, "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<script type="application/json" class="api-provenance">{"entries": {"glorp.output": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 777}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 110}], "kind": "model", "person": "claude"}, "glorp.output.RECEIPT": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.output.RECEIPT_FORMAT": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.output.RECEIPT_NOTE": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.output.ENCODING": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.output.RANGE_PARTS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.output.PLACE_PARTS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.output.UNFINISHED": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.output.GameFile": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.output.GameFile.name": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.output.GameFile.source": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.output.GameFile.sha1": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.output.MadeFile": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 15}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 3}], "kind": "model", "person": "claude"}, "glorp.output.MadeFile.name": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.output.MadeFile.sha1": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.output.MadeFile.size": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.output.MadeFile.fill": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.output.MadeFile.header": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.output.Build": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 165}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 68}], "kind": "model", "person": "claude"}, "glorp.output.Build.__init__": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.output.Build.add_made": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 35}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 20}], "kind": "model", "person": "claude"}, "glorp.output.Build.save": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 34}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.output.Build._finished": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 33}], "kind": "model", "person": "claude"}, "glorp.output.Build._receipt": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 68}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.output.started": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 38}], "kind": "model", "person": "claude"}, "glorp.output.resumed": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 79}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.output.has_receipt": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.output.read_receipt": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 31}], "kind": "model", "person": "claude"}, "glorp.output._write_all": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 26}], "kind": "model", "person": "claude"}, "glorp.output._plain_name": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 24}], "kind": "model", "person": "claude"}, "glorp.output._as_made": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.output._made_in": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 33}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude"}, "glorp.output._check_apart": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude"}, "glorp.output._original_of": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 32}], "kind": "model", "person": "claude"}, "glorp.output._patched_of": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 25}], "kind": "model", "person": "claude"}, "glorp.output._take_history": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 40}], "kind": "model", "person": "claude"}, "glorp.output._range_out": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude"}, "glorp.output._range_in": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 25}], "kind": "model", "person": "claude"}, "glorp.output._written_out": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 40}], "kind": "model", "person": "claude"}, "glorp.output._written_in": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 64}], "kind": "model", "person": "claude"}}, "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
     
 
         </main>
@@ -3036,6 +3125,11 @@ fill: the byte it is made of</p>
                 
             </li>
         
+            <li>
+                <a href="#glorp.output.MadeFile.header">header</a>
+                
+            </li>
+        
     </ul>
 
                 
@@ -3059,6 +3153,11 @@ fill: the byte it is made of</p>
         
             <li>
                 <a href="#glorp.output.Build.save">save</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.output.Build._finished">_finished</a>
                 
             </li>
         
@@ -3110,6 +3209,11 @@ fill: the byte it is made of</p>
         
             <li>
                 <a href="#glorp.output._plain_name">_plain_name</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.output._as_made">_as_made</a>
                 
             </li>
         

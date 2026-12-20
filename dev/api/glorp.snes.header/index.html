@@ -2237,6 +2237,33 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                     </li>
                                 
                             
+                                
+                                    <li>
+                                        <a href="../pad/"
+                                           >
+                                            pad
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../screen/"
+                                           >
+                                            screen
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../stack/"
+                                           >
+                                            stack
+                                        </a>
+                                    </li>
+                                
+                            
                         </ul>
                     
                 </nav>
@@ -2320,6 +2347,10 @@ in front of the whole image; those are not part of the cartridge.</p>
 <td>Turn a header size byte into bytes.</td>
 </tr>
 <tr>
+<td><a href="#glorp.snes.header.build_header"><code>build_header(layout, title, rom_size, sram_size, region, version, is_fast)</code></a></td>
+<td>Make the first 32 bytes of a header, up to the vectors, with the checksum fields as write_checksum finds them.</td>
+</tr>
+<tr>
 <td><a href="#glorp.snes.header.compute_checksum"><code>compute_checksum(data, layout)</code></a></td>
 <td>Work out the checksum a cartridge should carry.</td>
 </tr>
@@ -2383,8 +2414,16 @@ in front of the whole image; those are not part of the cartridge.</p>
 <td>Where the header starts in an image of each layout.</td>
 </tr>
 <tr>
+<td><a href="#glorp.snes.header.MAP_MODE_BYTES"><code>MAP_MODE_BYTES</code></a></td>
+<td>The mapping mode byte of a slow cartridge of each layout.</td>
+</tr>
+<tr>
 <td><a href="#glorp.snes.header.MAP_MODE_LAYOUTS"><code>MAP_MODE_LAYOUTS</code></a></td>
 <td>The low nibble of the mapping mode byte, and the layout it names.</td>
+</tr>
+<tr>
+<td><a href="#glorp.snes.header.ROM_AND_BATTERY_RAM"><code>ROM_AND_BATTERY_RAM</code></a></td>
+<td>The cartridge type of ROM with battery RAM.</td>
 </tr>
 <tr>
 <td><a href="#glorp.snes.header.TITLE_LENGTH"><code>TITLE_LENGTH</code></a></td>
@@ -2422,7 +2461,7 @@ in front of the whole image; those are not part of the cartridge.</p>
 
 <p>HiROM for images past 4 MB.</p>
 <h3 id="glorp.snes.header.SnesHeader">SnesHeader</h3>
-<p class="api-kind">class &middot; <span class="api-source">src/glorp/snes/header.py:113</span></p>
+<p class="api-kind">class &middot; <span class="api-source">src/glorp/snes/header.py:128</span></p>
 
 <pre class="api-sig"><code>class SnesHeader(TypedDict)</code></pre>
 
@@ -2444,68 +2483,68 @@ version: the version byte
 checksum_complement: the stored complement
 checksum: the stored checksum</p>
 <h4 id="glorp.snes.header.SnesHeader.title">title</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/header.py:134</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/header.py:149</span></p>
 
 <pre class="api-sig"><code>title: str</code></pre>
 
 <h4 id="glorp.snes.header.SnesHeader.layout">layout</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/header.py:135</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/header.py:150</span></p>
 
 <pre class="api-sig"><code>layout: MapLayout</code></pre>
 
 <h4 id="glorp.snes.header.SnesHeader.is_fast">is_fast</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/header.py:136</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/header.py:151</span></p>
 
 <pre class="api-sig"><code>is_fast: bool</code></pre>
 
 <h4 id="glorp.snes.header.SnesHeader.map_mode">map_mode</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/header.py:137</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/header.py:152</span></p>
 
 <pre class="api-sig"><code>map_mode: int</code></pre>
 
 <h4 id="glorp.snes.header.SnesHeader.cartridge_type">cartridge_type</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/header.py:138</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/header.py:153</span></p>
 
 <pre class="api-sig"><code>cartridge_type: int</code></pre>
 
 <h4 id="glorp.snes.header.SnesHeader.rom_size">rom_size</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/header.py:139</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/header.py:154</span></p>
 
 <pre class="api-sig"><code>rom_size: int</code></pre>
 
 <h4 id="glorp.snes.header.SnesHeader.sram_size">sram_size</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/header.py:140</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/header.py:155</span></p>
 
 <pre class="api-sig"><code>sram_size: int</code></pre>
 
 <h4 id="glorp.snes.header.SnesHeader.region">region</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/header.py:141</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/header.py:156</span></p>
 
 <pre class="api-sig"><code>region: int</code></pre>
 
 <h4 id="glorp.snes.header.SnesHeader.licensee">licensee</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/header.py:142</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/header.py:157</span></p>
 
 <pre class="api-sig"><code>licensee: int</code></pre>
 
 <h4 id="glorp.snes.header.SnesHeader.version">version</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/header.py:143</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/header.py:158</span></p>
 
 <pre class="api-sig"><code>version: int</code></pre>
 
 <h4 id="glorp.snes.header.SnesHeader.checksum_complement">checksum_complement</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/header.py:144</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/header.py:159</span></p>
 
 <pre class="api-sig"><code>checksum_complement: int</code></pre>
 
 <h4 id="glorp.snes.header.SnesHeader.checksum">checksum</h4>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/header.py:145</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/header.py:160</span></p>
 
 <pre class="api-sig"><code>checksum: int</code></pre>
 
 <h2 id="functions">Functions</h2>
 <h3 id="glorp.snes.header.copier_header_size">copier_header_size</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/snes/header.py:148</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/snes/header.py:163</span></p>
 
 <pre class="api-sig"><code>def copier_header_size(data: bytes) -&gt; int</code></pre>
 
@@ -2524,7 +2563,7 @@ checksum: the stored checksum</p>
 32 KB banks, otherwise 0</p>
 </div>
 <h3 id="glorp.snes.header.compute_checksum">compute_checksum</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/snes/header.py:167</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/snes/header.py:182</span></p>
 
 <pre class="api-sig"><code>def compute_checksum(data: bytes, layout: MapLayout) -&gt; int</code></pre>
 
@@ -2559,7 +2598,7 @@ are</p>
 odd-sized tail does not divide the power of two evenly</p>
 </div>
 <h3 id="glorp.snes.header.write_checksum">write_checksum</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/snes/header.py:216</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/snes/header.py:231</span></p>
 
 <pre class="api-sig"><code>def write_checksum(image: bytearray, layout: MapLayout) -&gt; None</code></pre>
 
@@ -2574,8 +2613,64 @@ odd-sized tail does not divide the power of two evenly</p>
 <p><code>layout:MapLayout</code></p>
 <p>how the ROM is wired</p>
 </div>
+<h3 id="glorp.snes.header.build_header">build_header</h3>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/snes/header.py:246</span></p>
+
+<pre class="api-sig"><code>def build_header(
+    layout: MapLayout,
+    title: str,
+    rom_size: int,
+    sram_size: int = 0,
+    region: int = 1,
+    version: int = 0,
+    is_fast: bool = False
+) -&gt; bytes</code></pre>
+
+<p>Make the first 32 bytes of a header, up to the vectors, with the checksum fields as write_checksum finds them.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>layout:MapLayout</code></p>
+<p>how the ROM is wired</p>
+</div>
+<div class="api-arg">
+<p><code>title:str</code></p>
+<p>up to 21 plain ASCII characters</p>
+</div>
+<div class="api-arg">
+<p><code>rom_size:int</code></p>
+<p>bytes in the image</p>
+</div>
+<div class="api-arg">
+<p><code>sram_size:int</code></p>
+<p>bytes of battery RAM, 0 or a power of two from 2 KB</p>
+</div>
+<div class="api-arg">
+<p><code>region:int</code></p>
+<p>the destination code, 1 for North America</p>
+</div>
+<div class="api-arg">
+<p><code>version:int</code></p>
+<p>the version byte</p>
+</div>
+<div class="api-arg">
+<p><code>is_fast:bool</code></p>
+<p>whether the ROM is fast</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>bytes</code></p>
+<p>the bytes</p>
+</div>
+<p class="api-label">Raises</p>
+
+<div class="api-arg">
+<p><code>ValueError</code></p>
+<p>when a value does not fit its field</p>
+</div>
 <h3 id="glorp.snes.header.parse_header">parse_header</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/snes/header.py:231</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/snes/header.py:325</span></p>
 
 <pre class="api-sig"><code>def parse_header(data: bytes, layout: MapLayout) -&gt; SnesHeader</code></pre>
 
@@ -2604,7 +2699,7 @@ odd-sized tail does not divide the power of two evenly</p>
 names a board this does not cover</p>
 </div>
 <h3 id="glorp.snes.header.find_header">find_header</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/snes/header.py:282</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/snes/header.py:376</span></p>
 
 <pre class="api-sig"><code>def find_header(data: bytes) -&gt; SnesHeader</code></pre>
 
@@ -2631,7 +2726,7 @@ wins.</p>
 <p>when no layout gives a header that holds together</p>
 </div>
 <h3 id="glorp.snes.header.read_vectors">read_vectors</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/snes/header.py:322</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/snes/header.py:416</span></p>
 
 <pre class="api-sig"><code>def read_vectors(data: bytes, layout: MapLayout) -&gt; dict[str, int]</code></pre>
 
@@ -2659,7 +2754,7 @@ wins.</p>
 <p>when the image is too short</p>
 </div>
 <h3 id="glorp.snes.header._is_consistent">_is_consistent</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/snes/header.py:352</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/snes/header.py:446</span></p>
 
 <pre class="api-sig"><code>def _is_consistent(header: SnesHeader, layout: MapLayout) -&gt; bool</code></pre>
 
@@ -2682,7 +2777,7 @@ wins.</p>
 mapping mode names that same layout</p>
 </div>
 <h3 id="glorp.snes.header._size_from_byte">_size_from_byte</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/snes/header.py:372</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/snes/header.py:466</span></p>
 
 <pre class="api-sig"><code>def _size_from_byte(code: int) -&gt; int</code></pre>
 
@@ -2760,7 +2855,19 @@ mapping mode names that same layout</p>
 <pre class="api-sig"><code>VECTOR_OFFSETS: dict[str, int] = { ...</code></pre>
 
 <p>Where each interrupt vector is, as an offset from the start of the header. Native mode has no reset vector: the processor always resets into emulation mode.</p>
-<script type="application/json" class="api-provenance">{"entries": {"glorp.snes.header": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 387}], "kind": "model", "person": "claude"}, "glorp.snes.header.COPIER_HEADER_SIZE": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.COPIER_REMAINDER": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.BANK_SIZE": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.HEADER_LENGTH": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.TITLE_LENGTH": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.CHECKSUM_FILL": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.MapLayout": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude"}, "glorp.snes.header.MapLayout.LOROM": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.MapLayout.HIROM": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.MapLayout.EXHIROM": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.HEADER_OFFSETS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude"}, "glorp.snes.header.MAP_MODE_LAYOUTS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude"}, "glorp.snes.header.FAST_ROM_BIT": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.VECTOR_OFFSETS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}], "kind": "model", "person": "claude"}, "glorp.snes.header.SnesHeader": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 33}], "kind": "model", "person": "claude"}, "glorp.snes.header.SnesHeader.title": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.SnesHeader.layout": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.SnesHeader.is_fast": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.SnesHeader.map_mode": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.SnesHeader.cartridge_type": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.SnesHeader.rom_size": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.SnesHeader.sram_size": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.SnesHeader.region": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.SnesHeader.licensee": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.SnesHeader.version": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.SnesHeader.checksum_complement": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.SnesHeader.checksum": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.copier_header_size": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.snes.header.compute_checksum": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 47}], "kind": "model", "person": "claude"}, "glorp.snes.header.write_checksum": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.snes.header.parse_header": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 49}], "kind": "model", "person": "claude"}, "glorp.snes.header.find_header": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 38}], "kind": "model", "person": "claude"}, "glorp.snes.header.read_vectors": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 28}], "kind": "model", "person": "claude"}, "glorp.snes.header._is_consistent": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.snes.header._size_from_byte": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude"}}, "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<h3 id="glorp.snes.header.MAP_MODE_BYTES">MAP_MODE_BYTES</h3>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/header.py:113</span></p>
+
+<pre class="api-sig"><code>MAP_MODE_BYTES: dict[MapLayout, int] = { ...</code></pre>
+
+<p>The mapping mode byte of a slow cartridge of each layout.</p>
+<h3 id="glorp.snes.header.ROM_AND_BATTERY_RAM">ROM_AND_BATTERY_RAM</h3>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/header.py:122</span></p>
+
+<pre class="api-sig"><code>ROM_AND_BATTERY_RAM: int = 0x02</code></pre>
+
+<p>The cartridge type of ROM with battery RAM. ROM alone is 0.</p>
+<script type="application/json" class="api-provenance">{"entries": {"glorp.snes.header": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 481}], "kind": "model", "person": "claude"}, "glorp.snes.header.COPIER_HEADER_SIZE": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.COPIER_REMAINDER": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.BANK_SIZE": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.HEADER_LENGTH": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.TITLE_LENGTH": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.CHECKSUM_FILL": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.MapLayout": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude"}, "glorp.snes.header.MapLayout.LOROM": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.MapLayout.HIROM": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.MapLayout.EXHIROM": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.HEADER_OFFSETS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude"}, "glorp.snes.header.MAP_MODE_LAYOUTS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude"}, "glorp.snes.header.FAST_ROM_BIT": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.VECTOR_OFFSETS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 12}], "kind": "model", "person": "claude"}, "glorp.snes.header.MAP_MODE_BYTES": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude"}, "glorp.snes.header.ROM_AND_BATTERY_RAM": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.SnesHeader": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 33}], "kind": "model", "person": "claude"}, "glorp.snes.header.SnesHeader.title": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.SnesHeader.layout": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.SnesHeader.is_fast": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.SnesHeader.map_mode": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.SnesHeader.cartridge_type": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.SnesHeader.rom_size": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.SnesHeader.sram_size": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.SnesHeader.region": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.SnesHeader.licensee": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.SnesHeader.version": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.SnesHeader.checksum_complement": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.SnesHeader.checksum": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.header.copier_header_size": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 17}], "kind": "model", "person": "claude"}, "glorp.snes.header.compute_checksum": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 47}], "kind": "model", "person": "claude"}, "glorp.snes.header.write_checksum": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 13}], "kind": "model", "person": "claude"}, "glorp.snes.header.build_header": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 77}], "kind": "model", "person": "claude"}, "glorp.snes.header.parse_header": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 49}], "kind": "model", "person": "claude"}, "glorp.snes.header.find_header": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 38}], "kind": "model", "person": "claude"}, "glorp.snes.header.read_vectors": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 28}], "kind": "model", "person": "claude"}, "glorp.snes.header._is_consistent": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 18}], "kind": "model", "person": "claude"}, "glorp.snes.header._size_from_byte": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 16}], "kind": "model", "person": "claude"}}, "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
     
 
         </main>
@@ -2911,6 +3018,11 @@ mapping mode names that same layout</p>
             </li>
         
             <li>
+                <a href="#glorp.snes.header.build_header">build_header</a>
+                
+            </li>
+        
+            <li>
                 <a href="#glorp.snes.header.parse_header">parse_header</a>
                 
             </li>
@@ -2993,6 +3105,16 @@ mapping mode names that same layout</p>
         
             <li>
                 <a href="#glorp.snes.header.VECTOR_OFFSETS">VECTOR_OFFSETS</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.snes.header.MAP_MODE_BYTES">MAP_MODE_BYTES</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.snes.header.ROM_AND_BATTERY_RAM">ROM_AND_BATTERY_RAM</a>
                 
             </li>
         

@@ -941,6 +941,18 @@
          <lastmod>2026-12-20</lastmod>
     </url>
     <url>
+         <loc>https://greysondn.github.io/glorp/dev/api/stack/</loc>
+         <lastmod>2026-12-20</lastmod>
+    </url>
+    <url>
+         <loc>https://greysondn.github.io/glorp/dev/api/pad/</loc>
+         <lastmod>2026-12-20</lastmod>
+    </url>
+    <url>
+         <loc>https://greysondn.github.io/glorp/dev/api/screen/</loc>
+         <lastmod>2026-12-20</lastmod>
+    </url>
+    <url>
          <loc>https://greysondn.github.io/glorp/dev/api/glorp.runtime.snes.stack/</loc>
          <lastmod>2026-12-20</lastmod>
     </url>
@@ -1021,11 +1033,11 @@
          <lastmod>2026-12-20</lastmod>
     </url>
     <url>
-         <loc>https://greysondn.github.io/glorp/dev/api/glorp.runtime.psx/</loc>
+         <loc>https://greysondn.github.io/glorp/dev/api/glorp.runtime.nes/</loc>
          <lastmod>2026-12-20</lastmod>
     </url>
     <url>
-         <loc>https://greysondn.github.io/glorp/dev/api/glorp.runtime.nes/</loc>
+         <loc>https://greysondn.github.io/glorp/dev/api/glorp.runtime.psx/</loc>
          <lastmod>2026-12-20</lastmod>
     </url>
     <url>

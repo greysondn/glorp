@@ -2237,6 +2237,33 @@ details[open]:is(.note,.abstract,.summary,.tldr,.info,.todo,.tip,.hint,.importan
                                     </li>
                                 
                             
+                                
+                                    <li>
+                                        <a href="../pad/"
+                                           >
+                                            pad
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../screen/"
+                                           >
+                                            screen
+                                        </a>
+                                    </li>
+                                
+                            
+                                
+                                    <li>
+                                        <a href="../stack/"
+                                           >
+                                            stack
+                                        </a>
+                                    </li>
+                                
+                            
                         </ul>
                     
                 </nav>
@@ -2337,6 +2364,10 @@ layout is the image's: the platform is told it when the image is loaded.</p>
 <td>The class that ships with glorp for a program's <code>Main</code> to inherit from.</td>
 </tr>
 <tr>
+<td><a href="#glorp.snes.platform.HEADER_KEYS"><code>HEADER_KEYS</code></a></td>
+<td>What a made image's header may say.</td>
+</tr>
+<tr>
 <td><a href="#glorp.snes.platform.HIROM_BANKS"><code>HIROM_BANKS</code></a></td>
 <td>The bits of a HiROM bank's one spelling: the fast half, and full banks.</td>
 </tr>
@@ -2408,19 +2439,19 @@ layout is the image's: the platform is told it when the image is loaded.</p>
 </table>
 <h2 id="classes">Classes</h2>
 <h3 id="glorp.snes.platform.Platform">Platform</h3>
-<p class="api-kind">class &middot; <span class="api-source">src/glorp/snes/platform.py:155</span></p>
+<p class="api-kind">class &middot; <span class="api-source">src/glorp/snes/platform.py:171</span></p>
 
 <pre class="api-sig"><code>class Platform</code></pre>
 
 <p>The SNES: its processor, its addresses and its cartridges.</p>
 <h4 id="glorp.snes.platform.Platform.__init__">__init__</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/snes/platform.py:160</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/snes/platform.py:176</span></p>
 
 <pre class="api-sig"><code>def __init__(self) -&gt; None</code></pre>
 
 <p>Make one, with a processor of its own.</p>
 <h4 id="glorp.snes.platform.Platform.address">address</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/snes/platform.py:174</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/snes/platform.py:190</span></p>
 
 <pre class="api-sig"><code>def address(
     self,
@@ -2461,7 +2492,7 @@ layout is the image's: the platform is told it when the image is loaded.</p>
 <p>when it is no address</p>
 </div>
 <h4 id="glorp.snes.platform.Platform.place">place</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/snes/platform.py:208</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/snes/platform.py:224</span></p>
 
 <pre class="api-sig"><code>def place(self, number: int, bank: Optional[str] = None) -&gt; int</code></pre>
 
@@ -2484,7 +2515,7 @@ None for what is loaded with no name</p>
 <p>the one number for that place</p>
 </div>
 <h4 id="glorp.snes.platform.Platform.ram_ranges">ram_ranges</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/snes/platform.py:256</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/snes/platform.py:272</span></p>
 
 <pre class="api-sig"><code>def ram_ranges(self) -&gt; list[tuple[AddressRange, tuple[str, ...]]]</code></pre>
 
@@ -2498,7 +2529,7 @@ is in the low RAM that every bank shows, and that is in work RAM.</p>
 <p>each range, in canonical addresses, and what it provides</p>
 </div>
 <h4 id="glorp.snes.platform.Platform.reserved_ram">reserved_ram</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/snes/platform.py:289</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/snes/platform.py:305</span></p>
 
 <pre class="api-sig"><code>def reserved_ram(self, settings: dict[str, int]) -&gt; list[AddressRange]</code></pre>
 
@@ -2523,7 +2554,7 @@ the stack may use</p>
 <p>when the stack is no size, or is more than the 8 KB</p>
 </div>
 <h4 id="glorp.snes.platform.Platform.hardware">hardware</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/snes/platform.py:318</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/snes/platform.py:334</span></p>
 
 <pre class="api-sig"><code>def hardware(self) -&gt; list[dict[str, int|str]]</code></pre>
 
@@ -2535,7 +2566,7 @@ the stack may use</p>
 <p>each as a map writes a variable: its name, address and length</p>
 </div>
 <h4 id="glorp.snes.platform.Platform.vector_at">vector_at</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/snes/platform.py:333</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/snes/platform.py:349</span></p>
 
 <pre class="api-sig"><code>def vector_at(self, name: str, bank: Optional[str] = None) -&gt; Address</code></pre>
 
@@ -2564,7 +2595,7 @@ the stack may use</p>
 layout yet</p>
 </div>
 <h4 id="glorp.snes.platform.Platform.vector_holds">vector_holds</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/snes/platform.py:366</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/snes/platform.py:382</span></p>
 
 <pre class="api-sig"><code>def vector_holds(self, target: Address) -&gt; int</code></pre>
 
@@ -2590,7 +2621,7 @@ the cartridge shows ROM from 0x8000.</p>
 <p>when a vector cannot reach it</p>
 </div>
 <h4 id="glorp.snes.platform.Platform.entries">entries</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/snes/platform.py:395</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/snes/platform.py:411</span></p>
 
 <pre class="api-sig"><code>def entries(
     self,
@@ -2618,8 +2649,50 @@ among them. They are all in bank 0.</p>
 <p>each vector's address and its name, or none when the file has
 no header that holds together</p>
 </div>
+<h4 id="glorp.snes.platform.Platform.made_header">made_header</h4>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/snes/platform.py:454</span></p>
+
+<pre class="api-sig"><code>def made_header(
+    self,
+    value: Any,
+    size: int,
+    layout: str,
+    where: str
+) -&gt; tuple[int, bytes]</code></pre>
+
+<p>Make the cartridge header a made image asks for.</p>
+<p class="api-label">args</p>
+
+<div class="api-arg">
+<p><code>value:Any</code></p>
+<p>the header's block, as written</p>
+</div>
+<div class="api-arg">
+<p><code>size:int</code></p>
+<p>bytes in the image</p>
+</div>
+<div class="api-arg">
+<p><code>layout:str</code></p>
+<p>the image's layout word</p>
+</div>
+<div class="api-arg">
+<p><code>where:str</code></p>
+<p>where it was written</p>
+</div>
+<p class="api-label">returns</p>
+
+<div class="api-arg">
+<p><code>tuple[int, bytes]</code></p>
+<p>where in the image it goes, and its bytes</p>
+</div>
+<p class="api-label">Raises</p>
+
+<div class="api-arg">
+<p><code>ValueError</code></p>
+<p>when it is misshapen or the image cannot hold it</p>
+</div>
 <h4 id="glorp.snes.platform.Platform.loaded">loaded</h4>
-<p class="api-kind">method &middot; <span class="api-source">src/glorp/snes/platform.py:438</span></p>
+<p class="api-kind">method &middot; <span class="api-source">src/glorp/snes/platform.py:511</span></p>
 
 <pre class="api-sig"><code>def loaded(
     self,
@@ -2664,7 +2737,7 @@ given</p>
 </div>
 <h2 id="functions">Functions</h2>
 <h3 id="glorp.snes.platform._layout_in">_layout_in</h3>
-<p class="api-kind">function &middot; <span class="api-source">src/glorp/snes/platform.py:510</span></p>
+<p class="api-kind">function &middot; <span class="api-source">src/glorp/snes/platform.py:583</span></p>
 
 <pre class="api-sig"><code>def _layout_in(data: bytes) -&gt; header.MapLayout|None</code></pre>
 
@@ -2683,126 +2756,132 @@ given</p>
 </div>
 <h2 id="variables">Variables</h2>
 <h3 id="glorp.snes.platform.NAME">NAME</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:26</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:30</span></p>
 
 <pre class="api-sig"><code>NAME: str = "snes"</code></pre>
 
 <p>The platform's name, which is also its main bus's.</p>
 <h3 id="glorp.snes.platform.SPACE_WORDS">SPACE_WORDS</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:31</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:35</span></p>
 
 <pre class="api-sig"><code>SPACE_WORDS: frozenset[str] = frozenset((NAME, "wram", "rom"))</code></pre>
 
 <p>What data may call the main bus, in lowercase.</p>
 <h3 id="glorp.snes.platform.MADE_EXTENSION">MADE_EXTENSION</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:36</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:40</span></p>
 
 <pre class="api-sig"><code>MADE_EXTENSION: str = ".sfc"</code></pre>
 
 <p>What a made image's file ends with: a cartridge image.</p>
 <h3 id="glorp.snes.platform.POINTER_BYTES">POINTER_BYTES</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:41</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:45</span></p>
 
 <pre class="api-sig"><code>POINTER_BYTES: int = 3</code></pre>
 
 <p>How long an address is, with its bank.</p>
 <h3 id="glorp.snes.platform.BUS_END">BUS_END</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:46</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:50</span></p>
 
 <pre class="api-sig"><code>BUS_END: int = 1 &lt;&lt; 24</code></pre>
 
 <p>One past the last address.</p>
 <h3 id="glorp.snes.platform.ROM_START">ROM_START</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:51</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:55</span></p>
 
 <pre class="api-sig"><code>ROM_START: int = 0x8000</code></pre>
 
 <p>Where ROM starts in each LoROM bank.</p>
 <h3 id="glorp.snes.platform.REGISTERS_START">REGISTERS_START</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:56</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:60</span></p>
 
 <pre class="api-sig"><code>REGISTERS_START: int = 0x2000</code></pre>
 
 <p>Where work RAM's mirror ends and registers start, in a system bank.</p>
 <h3 id="glorp.snes.platform.CARTRIDGE_LOW_START">CARTRIDGE_LOW_START</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:61</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:65</span></p>
 
 <pre class="api-sig"><code>CARTRIDGE_LOW_START: int = 0x6000</code></pre>
 
 <p>Where the registers end in a system bank, and what is there is the cartridge's own, such as HiROM's saved RAM at 0x20 to 0x3F, not a mirror.</p>
 <h3 id="glorp.snes.platform.SAVED_BANKS">SAVED_BANKS</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:67</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:71</span></p>
 
 <pre class="api-sig"><code>SAVED_BANKS: tuple[int, int] = (0x70, 0x7E)</code></pre>
 
 <p>The first bank of cartridge RAM and one past the last, under the fast bit.</p>
 <h3 id="glorp.snes.platform.WORK_RAM_BANK">WORK_RAM_BANK</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:72</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:76</span></p>
 
 <pre class="api-sig"><code>WORK_RAM_BANK: int = 0x7E</code></pre>
 
 <p>The first of work RAM's two banks.</p>
 <h3 id="glorp.snes.platform.LARGEST_IMAGE">LARGEST_IMAGE</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:77</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:81</span></p>
 
 <pre class="api-sig"><code>LARGEST_IMAGE: int = 0x400000</code></pre>
 
 <p>The most ROM that LoROM or HiROM shows.</p>
 <h3 id="glorp.snes.platform.HIROM_BANKS">HIROM_BANKS</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:82</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:86</span></p>
 
 <pre class="api-sig"><code>HIROM_BANKS: int = 0xC0</code></pre>
 
 <p>The bits of a HiROM bank's one spelling: the fast half, and full banks.</p>
 <h3 id="glorp.snes.platform.ENTRY_CLASS">ENTRY_CLASS</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:87</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:91</span></p>
 
 <pre class="api-sig"><code>ENTRY_CLASS: str = "SnesEntry"</code></pre>
 
 <p>The class that ships with glorp for a program's <code>Main</code> to inherit from.</p>
 <h3 id="glorp.snes.platform.RAM_KINDS">RAM_KINDS</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:92</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:96</span></p>
 
 <pre class="api-sig"><code>RAM_KINDS: tuple[tuple[int, int, tuple[str, ...]], ...] = ( ...</code></pre>
 
 <p>Each stretch of work RAM that is of a kind: its first address, one past its last, and the words of every kind it is in. The first 8 KB shows in every system bank, so a variable there is reached by a 16 bit address whatever the data bank is, and the first 256 bytes of it are what the direct page, at zero, reaches by an 8 bit one. The stack page is where emulation mode keeps the stack.</p>
 <h3 id="glorp.snes.platform.SRAM_BANKS">SRAM_BANKS</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:107</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:111</span></p>
 
 <pre class="api-sig"><code>SRAM_BANKS: dict[header.MapLayout, range] = { ...</code></pre>
 
 <p>The banks that show battery RAM, under the fast bit, of each layout.</p>
 <h3 id="glorp.snes.platform.SRAM_WINDOWS">SRAM_WINDOWS</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:115</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:119</span></p>
 
 <pre class="api-sig"><code>SRAM_WINDOWS: dict[header.MapLayout, tuple[int, int]] = { ...</code></pre>
 
 <p>Where battery RAM shows in each of those banks, and how much: 32 KB in a LoROM bank, and 8 KB in a HiROM bank, so that a bigger RAM is several banks.</p>
 <h3 id="glorp.snes.platform.STACK_SIZE">STACK_SIZE</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:124</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:128</span></p>
 
 <pre class="api-sig"><code>STACK_SIZE: int = 0x200</code></pre>
 
 <p>How many bytes a program of its own keeps for the stack, unless the build's stack_size says.</p>
 <h3 id="glorp.snes.platform.START_UP">START_UP</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:130</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:134</span></p>
 
 <pre class="api-sig"><code>START_UP: tuple[str, str, str] = ( ...</code></pre>
 
 <p>The vector the processor starts by, the body of the library that starts the machine (native mode, the stack, the direct page and the data bank), and the body it then runs, over which a <code>Main</code>'s reset is copied.</p>
 <h3 id="glorp.snes.platform.REQUIRED_VECTORS">REQUIRED_VECTORS</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:141</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:145</span></p>
 
 <pre class="api-sig"><code>REQUIRED_VECTORS: tuple[str, ...] = ("emulation_reset",)</code></pre>
 
 <p>The vectors a <code>Main</code> has to name: the processor always starts by this one.</p>
 <h3 id="glorp.snes.platform.LAYOUT_WORDS">LAYOUT_WORDS</h3>
-<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:146</span></p>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:150</span></p>
 
 <pre class="api-sig"><code>LAYOUT_WORDS: dict[str, header.MapLayout] = { ...</code></pre>
 
 <p>The layouts a made image may say, in lowercase.</p>
-<script type="application/json" class="api-provenance">{"entries": {"glorp.snes.platform": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 325}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 203}], "kind": "model", "person": "claude"}, "glorp.snes.platform.NAME": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.platform.SPACE_WORDS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.platform.MADE_EXTENSION": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.platform.POINTER_BYTES": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.platform.BUS_END": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.platform.ROM_START": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.platform.REGISTERS_START": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.platform.CARTRIDGE_LOW_START": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.platform.SAVED_BANKS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.platform.WORK_RAM_BANK": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.platform.LARGEST_IMAGE": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.platform.HIROM_BANKS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.platform.ENTRY_CLASS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.platform.RAM_KINDS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude"}, "glorp.snes.platform.SRAM_BANKS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.snes.platform.SRAM_WINDOWS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.snes.platform.STACK_SIZE": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.platform.START_UP": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude"}, "glorp.snes.platform.REQUIRED_VECTORS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.platform.LAYOUT_WORDS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.snes.platform.Platform": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 210}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 143}], "kind": "model", "person": "claude"}, "glorp.snes.platform.Platform.__init__": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.snes.platform.Platform.address": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 33}], "kind": "model", "person": "claude"}, "glorp.snes.platform.Platform.place": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 47}], "kind": "model", "person": "claude"}, "glorp.snes.platform.Platform.ram_ranges": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 32}], "kind": "model", "person": "claude"}, "glorp.snes.platform.Platform.reserved_ram": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 28}], "kind": "model", "person": "claude"}, "glorp.snes.platform.Platform.hardware": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude"}, "glorp.snes.platform.Platform.vector_at": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 32}], "kind": "model", "person": "claude"}, "glorp.snes.platform.Platform.vector_holds": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 28}], "kind": "model", "person": "claude"}, "glorp.snes.platform.Platform.entries": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 42}], "kind": "model", "person": "claude"}, "glorp.snes.platform.Platform.loaded": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 70}], "kind": "model", "person": "claude"}, "glorp.snes.platform._layout_in": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude"}}, "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
+<h3 id="glorp.snes.platform.HEADER_KEYS">HEADER_KEYS</h3>
+<p class="api-kind">variable &middot; <span class="api-source">src/glorp/snes/platform.py:159</span></p>
+
+<pre class="api-sig"><code>HEADER_KEYS: tuple[str, ...] = ( ...</code></pre>
+
+<p>What a made image's header may say.</p>
+<script type="application/json" class="api-provenance">{"entries": {"glorp.snes.platform": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 324}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 277}], "kind": "model", "person": "claude"}, "glorp.snes.platform.NAME": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.platform.SPACE_WORDS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.platform.MADE_EXTENSION": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.platform.POINTER_BYTES": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.platform.BUS_END": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.platform.ROM_START": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.platform.REGISTERS_START": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.platform.CARTRIDGE_LOW_START": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.platform.SAVED_BANKS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.platform.WORK_RAM_BANK": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.platform.LARGEST_IMAGE": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.platform.HIROM_BANKS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.platform.ENTRY_CLASS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.platform.RAM_KINDS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 6}], "kind": "model", "person": "claude"}, "glorp.snes.platform.SRAM_BANKS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.snes.platform.SRAM_WINDOWS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.snes.platform.STACK_SIZE": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.platform.START_UP": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 5}], "kind": "model", "person": "claude"}, "glorp.snes.platform.REQUIRED_VECTORS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 1}], "kind": "model", "person": "claude"}, "glorp.snes.platform.LAYOUT_WORDS": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.snes.platform.HEADER_KEYS": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 7}], "kind": "model", "person": "claude"}, "glorp.snes.platform.Platform": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 210}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 200}], "kind": "model", "person": "claude"}, "glorp.snes.platform.Platform.__init__": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 9}, {"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 4}], "kind": "model", "person": "claude"}, "glorp.snes.platform.Platform.address": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 33}], "kind": "model", "person": "claude"}, "glorp.snes.platform.Platform.place": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 47}], "kind": "model", "person": "claude"}, "glorp.snes.platform.Platform.ram_ranges": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 32}], "kind": "model", "person": "claude"}, "glorp.snes.platform.Platform.reserved_ram": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 28}], "kind": "model", "person": "claude"}, "glorp.snes.platform.Platform.hardware": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 14}], "kind": "model", "person": "claude"}, "glorp.snes.platform.Platform.vector_at": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 32}], "kind": "model", "person": "claude"}, "glorp.snes.platform.Platform.vector_holds": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 28}], "kind": "model", "person": "claude"}, "glorp.snes.platform.Platform.entries": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 42}], "kind": "model", "person": "claude"}, "glorp.snes.platform.Platform.made_header": {"by": [{"label": "Claude Sonnet 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 56}], "kind": "model", "person": "claude"}, "glorp.snes.platform.Platform.loaded": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 70}], "kind": "model", "person": "claude"}, "glorp.snes.platform._layout_in": {"by": [{"label": "Claude Opus 5.5 (via J. \"Dorian Greyson\" L.)", "kind": "model", "lines": 19}], "kind": "model", "person": "claude"}}, "icons": {"human": "\u270e", "model": "\u2726", "locked": "\ud83d\udd12"}}</script>
     
 
         </main>
@@ -2877,6 +2956,11 @@ given</p>
         
             <li>
                 <a href="#glorp.snes.platform.Platform.entries">entries</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.snes.platform.Platform.made_header">made_header</a>
                 
             </li>
         
@@ -3014,6 +3098,11 @@ given</p>
         
             <li>
                 <a href="#glorp.snes.platform.LAYOUT_WORDS">LAYOUT_WORDS</a>
+                
+            </li>
+        
+            <li>
+                <a href="#glorp.snes.platform.HEADER_KEYS">HEADER_KEYS</a>
                 
             </li>
         
